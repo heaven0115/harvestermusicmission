@@ -390,10 +390,10 @@ main{flex:1;padding:16px 0 40px}
 /* ---------- 심방교적부 (종이 양식 · US Letter 가로 2-up · 속지 14×21.5cm) ----------
    Letter 가로(27.94×21.59cm) 한 장을 가운데 점선으로 반 자르면 왼쪽 절반
    (13.97×21.59cm)이 실제 바인더 속지(14×21.5cm)와 거의 같아 그대로 끼웁니다.
-   1쪽(앞면) : 왼쪽 반에 「교 적 부」 · 오른쪽 반은 잉크를 아끼도록 비워 둠
-   2쪽(뒷면) : 양면 인쇄 「짧은 쪽 넘김」 기준으로 앞면 왼쪽 반과 맞물리는 오른쪽 반에
-               「심 방 기 록」 24행 · 왼쪽 반은 비워 둠
-   타공 여백 : 앞면 좌 14mm · 절취선 쪽 8mm / 뒷면 절취선 쪽 8mm · 우 14mm → 거울 대칭 */
+   1쪽(앞면) : 왼쪽 반 · 오른쪽 반 모두 「교 적 부」 (같은 내용 2부)
+   2쪽(뒷면) : 양면 인쇄 「짧은 쪽 넘김」 후 두 반쪽 모두 「심 방 기 록」 24행
+   타공 여백 : 앞면 좌 14mm · 우 8mm / 뒷면 좌 8mm · 우 14mm (반쪽마다 동일)
+   → 반으로 자르면 두 장이 똑같고, 앞뒤 타공이 거울 대칭으로 포개짐 */
 #visit-area{display:none}
 .vt-stage{position:fixed;left:-20000px;top:0;width:1056px;background:#fff;pointer-events:none;z-index:0}
 .vt-page{
@@ -404,8 +404,8 @@ main{flex:1;padding:16px 0 40px}
 .vt-slot{position:absolute;top:0;width:528px;height:812px;display:flex;flex-direction:column;overflow:hidden}
 .vt-slot.vt-left{left:0}
 .vt-slot.vt-right{left:528px}
-.vt-slot.vt-front{padding:38px 30px 18px 53px}   /* 위 10mm · 좌 14mm(타공) · 우 8mm(절취선) */
-.vt-slot.vt-back{padding:38px 53px 18px 30px}    /* 위 10mm · 좌 8mm(절취선) · 우 14mm(타공) */
+.vt-slot.vt-front{padding:38px 30px 18px 53px}   /* 위 10mm · 좌 14mm(타공) · 우 8mm(절취선) — 양쪽 반 공통 */
+.vt-slot.vt-back{padding:38px 53px 18px 30px}    /* 위 10mm · 좌 8mm(절취선) · 우 14mm(타공) — 양쪽 반 공통 */
 .vt-blank{background:#fff}
 .vt-cut{position:absolute;top:0;left:528px;height:816px;border-left:1px dashed #9a9a9a;pointer-events:none}
 .vt-cut i{position:absolute;left:-5px;font-style:normal;font-size:11px;line-height:1;color:#8f8f8f;background:#fff}

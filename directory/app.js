@@ -1514,15 +1514,20 @@
       '<thead><tr><th>횟수</th><th>일자</th><th>찬송</th><th>성경</th><th>심방인</th><th>기도제목 및 기타</th></tr></thead>' +
       '<tbody>' + rows.join('') + '</tbody></table>';
   }
-  /* Letter 가로 한 장 = 2쪽(왼쪽 반 · 오른쪽 반). 가운데 점선으로 반 자르면 14×21.5cm 속지 */
+  /* Letter 가로 한 장 = 같은 심방교적부 2부(왼쪽 반 + 오른쪽 반).
+     가운데 점선으로 반 자르면 14×21.5cm 속지 2장이 나온다.
+     1쪽(앞면)은 양쪽 반 모두 「교 적 부」, 2쪽(뒷면)은 양쪽 반 모두 「심 방 기 록」.
+     반쪽마다 좌 14mm·우 8mm(뒷면은 좌 8mm·우 14mm) 타공 여백이 같아
+     양면 인쇄(짧은 쪽 넘김) 후 앞뒤 타공이 그대로 포개진다. */
   function visitSheetHTML(x) {
     var cut = '<div class="vt-cut" aria-hidden="true"><i class="t">✂</i><i class="b">✂</i></div>';
+    var front = vtFront(x), back = vtBack(x);
     return '<div class="vt-page vt-sheet-front">' +
-        '<div class="vt-slot vt-left vt-front">' + vtFront(x) + '</div>' +
-        '<div class="vt-slot vt-right vt-blank"></div>' + cut + '</div>' +
+        '<div class="vt-slot vt-left vt-front">' + front + '</div>' +
+        '<div class="vt-slot vt-right vt-front">' + front + '</div>' + cut + '</div>' +
       '<div class="vt-page vt-sheet-back">' +
-        '<div class="vt-slot vt-left vt-blank"></div>' +
-        '<div class="vt-slot vt-right vt-back">' + vtBack(x) + '</div>' + cut + '</div>';
+        '<div class="vt-slot vt-left vt-back">' + back + '</div>' +
+        '<div class="vt-slot vt-right vt-back">' + back + '</div>' + cut + '</div>';
   }
   function visitPageRule(on) {
     var el = $('vtPageRule');
@@ -1534,8 +1539,8 @@
   function visitHintHTML() {
     return '<p class="vhint">인쇄 — 용지 <b>Letter</b> · 방향 <b>가로</b> · 배율 <b>100%(실제 크기)</b> · ' +
       '양면 <b>짧은 쪽 넘김</b> · 여백 없음' +
-      '<span class="hs">한 장에 앞면·뒷면이 함께 나옵니다 — 가운데 점선으로 반을 자르면 14 × 21.5cm 속지가 되고, ' +
-      '앞뒤 3공 타공 여백이 정확히 맞습니다.</span></p>';
+      '<span class="hs">왼쪽 반·오른쪽 반에 <b>같은 심방교적부 2부</b>가 나옵니다 — 가운데 점선으로 반을 자르면 ' +
+      '14 × 21.5cm 속지 2장이 되고, 두 장 모두 앞뒤 3공 타공 여백이 정확히 맞습니다.</span></p>';
   }
   function visitPrint(id) {
     var x = ROWS[id];
@@ -1675,7 +1680,7 @@
       vtPdfBusy = false;
       var kb = Math.round(blob.size / 1024);
       var size = kb >= 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB';
-      openDlg('<h3>심방교적부 PDF</h3><p>2쪽(앞면 · 뒷면) <b>Letter 가로</b> PDF <b>' + size + '</b>를 만들었습니다.<br>' +
+      openDlg('<h3>심방교적부 PDF</h3><p>2쪽(앞면 · 뒷면) <b>Letter 가로</b> PDF <b>' + size + '</b>를 만들었습니다 — 왼쪽 반·오른쪽 반에 같은 심방교적부 2부.<br>' +
         '「PDF 저장 / 공유」를 누르면 파일로 저장하거나 바로 인쇄할 수 있습니다.</p>' +
         visitHintHTML() +
         '<div class="dlg-actions"><button class="primary" data-dlg="vtpdf">PDF 저장 / 공유</button>' +
