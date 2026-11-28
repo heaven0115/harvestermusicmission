@@ -404,8 +404,8 @@ main{flex:1;padding:16px 0 40px}
 .vt-slot{position:absolute;top:0;width:528px;height:812px;display:flex;flex-direction:column;overflow:hidden}
 .vt-slot.vt-left{left:0}
 .vt-slot.vt-right{left:528px}
-.vt-slot.vt-front{padding:38px 30px 18px 53px}   /* 위 9mm · 좌 14mm(타공) · 우 8mm(절취선) */
-.vt-slot.vt-back{padding:38px 53px 18px 30px}    /* 위 9mm · 좌 8mm(절취선) · 우 14mm(타공) */
+.vt-slot.vt-front{padding:38px 30px 18px 53px}   /* 위 10mm · 좌 14mm(타공) · 우 8mm(절취선) */
+.vt-slot.vt-back{padding:38px 53px 18px 30px}    /* 위 10mm · 좌 8mm(절취선) · 우 14mm(타공) */
 .vt-blank{background:#fff}
 .vt-cut{position:absolute;top:0;left:528px;height:816px;border-left:1px dashed #9a9a9a;pointer-events:none}
 .vt-cut i{position:absolute;left:-5px;font-style:normal;font-size:11px;line-height:1;color:#8f8f8f;background:#fff}
