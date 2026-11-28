@@ -1350,7 +1350,9 @@
 
   /* ============================================================
      심방교적부 (종이 양식) — 1쪽 앞면 「교 적 부」 · 2쪽 뒷면 「심 방 기 록」
-     US Letter · 3공 바인더 양면 인쇄 (앞면 좌 20mm / 뒷면 우 20mm 타공 여백)
+     US Letter 가로(27.94×21.59cm) 2-up · 반 자르면 14×21.5cm 속지
+     앞면은 왼쪽 반(타공 좌 14mm · 절취선 8mm), 뒷면은 「짧은 쪽 넘김」으로
+     앞면과 맞물리는 오른쪽 반(절취선 8mm · 타공 우 14mm) — 거울 대칭
      ============================================================ */
   function relOf(x) {
     var s = String(x.hr || '').replace(/\s+/g, ' ').trim();
@@ -1388,7 +1390,15 @@
     for (var i = 0; i < tok.length; i++) {
       if (VT_SUF.test(tok[i].replace(/\./g, '').toUpperCase())) si = i;
     }
-    if (si < 0) { out.l1 = tok.join(' ') + (st ? ' ' + st : ''); return out; }
+    if (si < 0) {
+      /* 도로 접미사(AVENIDA·CAMINO 등)를 못 찾으면 마지막 낱말을 도시로 본다 */
+      if (tok.length >= 3 && !/^[0-9#]/.test(tok[tok.length - 1])) {
+        out.l2 = (tok.pop() + (st ? ' ' + st : '')).trim();
+      }
+      out.l1 = tok.join(' ');
+      if (!out.l2 && st) out.l2 = st;
+      return out;
+    }
     var end = si;
     while (end + 1 < tok.length && VT_UNIT.test(tok[end + 1].toUpperCase())) {
       var w = tok[end + 1].toUpperCase();
@@ -1423,8 +1433,8 @@
         '<td class="c">' + esc(bday) + '</td><td class="c"></td>' +
         '<td class="c">' + esc(f.rs || '') + '</td><td>' + esc(f.p1 || '') + '</td></tr>');
     }
-    return '<table class="vt-t"><colgroup><col style="width:8%"><col style="width:18%"><col style="width:16%">' +
-      '<col style="width:8%"><col style="width:10%"><col></colgroup>' +
+    return '<table class="vt-t' + (n > 6 ? ' t-many' : '') + '"><colgroup><col style="width:8%"><col style="width:16%"><col style="width:16%">' +
+      '<col style="width:8%"><col style="width:15%"><col></colgroup>' +
       '<thead><tr><th>관계</th><th>성 명</th><th>생년월일</th><th>세례</th><th>직분</th><th>비&nbsp;&nbsp;&nbsp;&nbsp;고</th></tr></thead>' +
       '<tbody>' + rows.join('') + '</tbody></table>';
   }
@@ -1496,23 +1506,36 @@
       var d2 = p.length >= 3 ? p[0] : '';
       rows.push('<tr><td class="c">' + (k + 1) + '</td><td class="dt"><b>' + esc(d1) + '</b><i>' + esc(d2) + '</i></td>' +
         '<td class="c">' + esc(r.h || '') + '</td><td class="c">' + esc(r.b || '') + '</td>' +
-        '<td class="who">' + esc(r.w || '') + '</td><td class="note">' + esc(r.t || '') + '</td></tr>');    }
+        '<td class="who"><div class="cl2">' + esc(r.w || '') + '</div></td>' +
+        '<td class="note"><div class="cl2">' + esc(r.t || '') + '</div></td></tr>');    }
     return '<div class="vt-sec-t">심 방 기 록</div>' +
-      '<table class="vt-t"><colgroup><col style="width:6%"><col style="width:12%"><col style="width:9%">' +
-      '<col style="width:13%"><col style="width:17%"><col></colgroup>' +
+      '<table class="vt-t"><colgroup><col style="width:7%"><col style="width:12%"><col style="width:9%">' +
+      '<col style="width:14%"><col style="width:17%"><col></colgroup>' +
       '<thead><tr><th>횟수</th><th>일자</th><th>찬송</th><th>성경</th><th>심방인</th><th>기도제목 및 기타</th></tr></thead>' +
       '<tbody>' + rows.join('') + '</tbody></table>';
   }
+  /* Letter 가로 한 장 = 2쪽(왼쪽 반 · 오른쪽 반). 가운데 점선으로 반 자르면 14×21.5cm 속지 */
   function visitSheetHTML(x) {
-    return '<div class="vt-page vt-front">' + vtFront(x) + '</div>' +
-      '<div class="vt-page vt-back">' + vtBack(x) + '</div>';
+    var cut = '<div class="vt-cut" aria-hidden="true"><i class="t">✂</i><i class="b">✂</i></div>';
+    return '<div class="vt-page vt-sheet-front">' +
+        '<div class="vt-slot vt-left vt-front">' + vtFront(x) + '</div>' +
+        '<div class="vt-slot vt-right vt-blank"></div>' + cut + '</div>' +
+      '<div class="vt-page vt-sheet-back">' +
+        '<div class="vt-slot vt-left vt-blank"></div>' +
+        '<div class="vt-slot vt-right vt-back">' + vtBack(x) + '</div>' + cut + '</div>';
   }
   function visitPageRule(on) {
     var el = $('vtPageRule');
     if (on) {
       if (!el) { el = document.createElement('style'); el.id = 'vtPageRule'; document.head.appendChild(el); }
-      el.textContent = '@page{size:letter portrait;margin:0}';
+      el.textContent = '@page{size:letter landscape;margin:0}';
     } else if (el && el.parentNode) { el.parentNode.removeChild(el); }
+  }
+  function visitHintHTML() {
+    return '<p class="vhint">인쇄 — 용지 <b>Letter</b> · 방향 <b>가로</b> · 배율 <b>100%(실제 크기)</b> · ' +
+      '양면 <b>짧은 쪽 넘김</b> · 여백 없음' +
+      '<span class="hs">한 장에 앞면·뒷면이 함께 나옵니다 — 가운데 점선으로 반을 자르면 14 × 21.5cm 속지가 되고, ' +
+      '앞뒤 3공 타공 여백이 정확히 맞습니다.</span></p>';
   }
   function visitPrint(id) {
     var x = ROWS[id];
@@ -1616,7 +1639,7 @@
     if (vtPdfBusy) { toast('PDF를 만드는 중입니다 — 잠시만 기다려 주세요'); return; }
     vtPdfBusy = true;
     var name = '심방교적부_' + String(x.n).replace(/[\\/:*?"<>|]/g, '') + '_' + ymd(new Date()) + '.pdf';
-    openDlg('<h3>심방교적부 PDF</h3><p id="vtPdfMsg">2쪽 PDF를 만드는 중입니다…</p>' +
+    openDlg('<h3>심방교적부 PDF</h3><p id="vtPdfMsg">Letter 가로 2쪽 PDF를 만드는 중입니다…</p>' +
       '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>');
     var stage = document.createElement('div');
     stage.className = 'vt-stage';
@@ -1630,10 +1653,10 @@
         (function (el, idx) {
           chain = chain.then(function () {
             var msg = document.getElementById('vtPdfMsg');
-            if (msg) msg.textContent = '2쪽 PDF를 만드는 중입니다… (' + (idx + 1) + '/2쪽)';
+            if (msg) msg.textContent = 'Letter 가로 2쪽 PDF를 만드는 중입니다… (' + (idx + 1) + '/2쪽)';
             return window.html2canvas(el, {
               scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-              width: 816, height: 1050, windowWidth: 1024, windowHeight: 1200, scrollX: 0, scrollY: 0
+              width: 1056, height: 816, windowWidth: 1280, windowHeight: 1000, scrollX: 0, scrollY: 0
             }).then(function (c) { canvases.push(c); });
           });
         })(pages[i], i);
@@ -1641,10 +1664,10 @@
       return chain;
     }).then(function () {
       var JsPDF = window.jspdf.jsPDF;
-      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
+      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
       for (var i = 0; i < canvases.length; i++) {
-        if (i) pdf.addPage();
-        pdf.addImage(canvases[i].toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 215.9, 279.4, 'p' + i, 'FAST');
+        if (i) pdf.addPage('letter', 'landscape');
+        pdf.addImage(canvases[i].toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 279.4, 215.9, 'p' + i, 'FAST');
       }
       var blob = pdf.output('blob');
       if (stage.parentNode) stage.parentNode.removeChild(stage);
@@ -1652,8 +1675,9 @@
       vtPdfBusy = false;
       var kb = Math.round(blob.size / 1024);
       var size = kb >= 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB';
-      openDlg('<h3>심방교적부 PDF</h3><p>2쪽(앞면 · 뒷면) PDF <b>' + size + '</b>를 만들었습니다.<br>' +
+      openDlg('<h3>심방교적부 PDF</h3><p>2쪽(앞면 · 뒷면) <b>Letter 가로</b> PDF <b>' + size + '</b>를 만들었습니다.<br>' +
         '「PDF 저장 / 공유」를 누르면 파일로 저장하거나 바로 인쇄할 수 있습니다.</p>' +
+        visitHintHTML() +
         '<div class="dlg-actions"><button class="primary" data-dlg="vtpdf">PDF 저장 / 공유</button>' +
         '<button class="ghost" data-dlg="close">닫기</button></div>');
       if (!isStandaloneApp()) pdfDownload(blob, name);
@@ -1688,7 +1712,8 @@
     }
     h += '<div class="vacts">' +
       '<button class="plink" data-act="visitAdd">＋ 심방 기록 추가</button>' +
-      '<button class="plink print" data-act="visitPrint">' + icon('print') + '심방교적부 출력</button></div>';
+      '<button class="plink print" data-act="visitPrint">' + icon('print') + '심방교적부 출력</button></div>' +
+      visitHintHTML();
     return h;
   }
   function refreshVisitSec() {
