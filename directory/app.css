@@ -387,6 +387,114 @@ main{flex:1;padding:16px 0 40px}
 .fam-btn .favatar{overflow:hidden}
 .fam-btn .favatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
 
+/* ---------- 심방교적부 (종이 양식 · US Letter) ----------
+   1쪽 앞면(교 적 부)은 3공 바인더 타공 여백을 왼쪽에, 2쪽 뒷면(심 방 기 록)은
+   오른쪽에 두어 양면 인쇄했을 때 구멍이 정확히 포개집니다.
+   앞면 좌 20mm · 우 10mm / 뒷면 좌 10mm · 우 20mm (완전 대칭) */
+#visit-area{display:none}
+.vt-stage{position:fixed;left:-20000px;top:0;width:816px;background:#fff;pointer-events:none;z-index:0}
+.vt-page{
+  width:816px;height:1050px;position:relative;background:#fff;color:#1c1c1c;
+  font-family:"Apple Myungjo","AppleMyungjo","Nanum Myeongjo","Noto Serif CJK KR","Noto Serif KR",Batang,"바탕",serif;
+  font-size:14px;line-height:1.25;letter-spacing:-.01em;
+  display:flex;flex-direction:column;overflow:hidden
+}
+.vt-front{padding:40px 38px 30px 76px}
+.vt-back{padding:40px 76px 30px 38px}
+.vt-page b,.vt-page strong{font-weight:700}
+
+/* 제목 · 교인번호 */
+.vt-title{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  font-size:26px;font-weight:800;letter-spacing:13px;text-align:center;margin:0 0 0 13px;line-height:1.1}
+.vt-no{display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;margin-top:6px}
+.vt-no .vt-l{font-size:14px}
+.vt-no .vt-v{width:168px;border-bottom:1px solid #232323;padding:0 4px 1px;font-size:15px;min-height:22px;text-align:left}
+
+/* 칸 (라벨 + 밑줄) */
+.vt-f{display:flex;align-items:flex-end;gap:4px;min-width:0}
+.vt-f .vt-l{flex:0 0 auto;white-space:nowrap;font-size:13.5px;padding-bottom:2px}
+.vt-f .vt-v{flex:1 1 auto;min-width:0;border-bottom:1px solid #232323;padding:0 4px 1px;
+  font-size:15px;line-height:20px;min-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt-f .vt-v.num{letter-spacing:.02em}
+
+/* 기본 인적란 (2열) */
+.vt-grid{display:grid;grid-template-columns:1fr .95fr;column-gap:26px;row-gap:7px;margin-top:18px}
+.vt-grid>div{min-width:0}
+.vt-gap{height:13px}
+.vt-addr{display:flex;flex-direction:column;gap:5px;min-width:0}
+.vt-zip .vt-v{flex:1 1 auto}
+.vt-zl{flex:0 0 auto;font-size:12px;letter-spacing:.06em;padding:0 2px 3px;align-self:flex-end}
+.vt-zip .vt-zvv{flex:0 0 66px;border-bottom:1px solid #232323;min-height:22px;padding:0 4px 1px;font-size:14px}
+.vt-bd{display:inline-flex;align-items:flex-end;gap:2px;flex:1 1 auto;border-bottom:0 !important;overflow:visible !important}
+.vt-bd b{border-bottom:1px solid #232323;padding:0 3px 1px;font-weight:400;font-size:15px;min-height:22px;line-height:20px;text-align:center}
+.vt-bd b.y{min-width:58px}.vt-bd b.m,.vt-bd b.d{min-width:30px}
+.vt-bd em{font-style:normal;font-size:13.5px;padding:0 3px 2px}
+.vt-lun{display:inline-flex;align-items:center;gap:1px;font-size:13px;padding:0 0 2px;margin-left:-5px}
+.vt-lun i{font-style:normal;width:20px;height:20px;line-height:18px;text-align:center;border-radius:50%;border:1.4px solid transparent}
+.vt-lun i.on{border-color:#1c1c1c}
+
+/* 가족관계 */
+.vt-sec-t{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  text-align:center;font-size:17px;font-weight:800;letter-spacing:7px;margin:28px 0 11px;padding-left:7px}
+table.vt-t{border-collapse:collapse;width:100%;table-layout:fixed}
+table.vt-t th,table.vt-t td{border:1px solid #2b2b2b;padding:0 5px;vertical-align:middle;overflow:hidden}
+table.vt-t th{font-weight:700;text-align:center;font-size:12.5px;height:31px;letter-spacing:.04em}
+table.vt-t td{height:32px;font-size:13px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis}
+table.vt-t td.c{text-align:center}
+
+/* 하단 (도미·세례·비고 / 참고 상자) */
+.vt-bottom{display:flex;gap:20px;margin-top:26px}
+.vt-bl{flex:1 1 auto;min-width:0}
+.vt-bl .vt-f{margin-bottom:7px}
+.vt-bl .vt-f .vt-l{font-size:13.5px}
+.vt-lines i{display:block;border-bottom:1px solid #232323;height:25px}
+.vt-box{flex:0 0 292px;border:1.5px solid #2b2b2b;padding:11px 13px;font-size:12.5px;line-height:1.95;align-self:stretch}
+.vt-box div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 로고 · 출력일 */
+.vt-foot{margin-top:auto;padding-top:16px;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.vt-logo{display:flex;align-items:center;gap:11px;color:#3a3a3a}
+.vt-mark{width:50px;height:60px;flex:0 0 auto}
+.vt-lt{display:flex;flex-direction:column;gap:1px;color:#1c1c1c}
+.vt-lt .en{font-family:"Helvetica Neue",Arial,"Noto Sans KR",sans-serif;font-size:8.6px;letter-spacing:1.35px;font-weight:600;white-space:nowrap}
+.vt-lt .kr{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:18px;font-weight:800;letter-spacing:1.2px;white-space:nowrap}
+.vt-date{position:absolute;right:2px;bottom:6px;font-size:13px;letter-spacing:.16em}
+.vt-date b{font-weight:400;letter-spacing:0;padding:0 1px}
+
+/* 2쪽 뒷면 — 심방 기록 */
+.vt-back table.vt-t th{height:30px}
+.vt-back table.vt-t td{height:37px;font-size:12.5px}
+.vt-back table.vt-t td.dt{text-align:center;line-height:1.05}
+.vt-back .dt b{display:block;font-weight:400;font-size:12.5px}
+.vt-back .dt i{display:block;font-style:normal;font-size:9.5px;color:#3a3a3a}
+.vt-back td.note{white-space:normal;font-size:11.6px;line-height:1.24}
+.vt-back td.who{white-space:normal;font-size:11.4px;line-height:1.18}
+.vt-back td.c{text-align:center}
+
+/* 심방 기록 (모달) */
+#visitSec .vlist{display:flex;flex-direction:column;gap:7px;margin-bottom:9px}
+#visitSec .vrow{display:flex;gap:9px;align-items:flex-start;background:var(--sage-soft);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+#visitSec .vno{flex:0 0 22px;height:22px;border-radius:50%;background:var(--forest);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+#visitSec .vmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+#visitSec .vtop{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;font-weight:800;color:var(--ink)}
+#visitSec .vtop .tag{font-size:12px;font-weight:700;color:var(--forest-deep);background:var(--sage);border-radius:6px;padding:2px 6px}
+#visitSec .vwho{font-size:12.5px;font-weight:700;color:var(--muted)}
+#visitSec .vnote{font-size:13.5px;color:var(--ink-soft);line-height:1.45;white-space:pre-wrap;word-break:break-word}
+#visitSec .vbtns{flex:0 0 auto;display:flex;flex-direction:column;gap:5px}
+#visitSec .vbtns button{font-size:12px;font-weight:800;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 8px;min-height:0}
+#visitSec .vbtns button.del{color:var(--rose)}
+#visitSec .vempty{font-size:13.5px;color:var(--faint);font-weight:600;line-height:1.55;background:var(--sage-soft);border:1px dashed var(--line);border-radius:12px;padding:11px 12px;margin-bottom:9px}
+#visitSec .vacts{display:flex;gap:7px;flex-wrap:wrap}
+#visitSec .vacts .plink.print{background:var(--forest);color:#fff}
+.vform{display:flex;flex-direction:column;gap:10px;margin:2px 0 4px}
+.vform label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:800;color:var(--muted)}
+.vform input,.vform textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;font-weight:600;color:var(--ink);background:#FAFCFA;outline:none;min-height:42px;font-family:inherit}
+.vform textarea{min-height:86px;line-height:1.45;resize:vertical;font-size:14.5px}
+.vform .vrow2{display:flex;gap:9px}
+.vform .vrow2 label{flex:1 1 0;min-width:0}
+.pfbtn{display:inline-flex;align-items:center;gap:6px}
+.sheet-foot .fbtn.print{background:var(--forest-deep);color:#fff;font-size:13.5px;padding:0 8px}
+
 /* ---------- print ---------- */
 #print-area{display:none}
 @media print{
@@ -403,4 +511,13 @@ main{flex:1;padding:16px 0 40px}
   table.p-table td.num{text-align:right;color:#666}
   thead{display:table-header-group}
   tr{page-break-inside:avoid}
+}
+
+/* ---------- 심방교적부 인쇄 (2쪽 Letter 세로 · 타공 여백 대칭) ---------- */
+@media print{
+  body.vt-printing .app,body.vt-printing .modal,body.vt-printing .dlg,
+  body.vt-printing #toast,body.vt-printing #print-area{display:none !important}
+  body.vt-printing #visit-area{display:block !important}
+  #visit-area .vt-page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #visit-area .vt-page:last-child{break-after:auto;page-break-after:auto}
 }

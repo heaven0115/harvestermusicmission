@@ -152,19 +152,19 @@
 
   /* ---------- store (localStorage) ---------- */
   var LS = 'hb_kyobo_v1';
-  var FAV = {}, MEMO = {}, storeOK = true;
+  var FAV = {}, MEMO = {}, VISIT = {}, storeOK = true;
   try {
     var rawStore = localStorage.getItem(LS);
     if (rawStore) {
       var o = JSON.parse(rawStore);
-      if (o && typeof o === 'object') { FAV = o.fav || {}; MEMO = o.memo || {}; }
+      if (o && typeof o === 'object') { FAV = o.fav || {}; MEMO = o.memo || {}; VISIT = o.visit || {}; }
     }
     localStorage.setItem(LS + '_t', '1');
     localStorage.removeItem(LS + '_t');
   } catch (e) { storeOK = false; FAV = FAV || {}; MEMO = MEMO || {}; }
   function persist() {
     if (!storeOK) return;
-    try { localStorage.setItem(LS, JSON.stringify({ v: 1, fav: FAV, memo: MEMO })); }
+    try { localStorage.setItem(LS, JSON.stringify({ v: 2, fav: FAV, memo: MEMO, visit: VISIT })); }
     catch (e) { storeOK = false; showStoreBanner(); }
   }
   function showStoreBanner() {
@@ -612,9 +612,11 @@
         '<textarea id="memoText" placeholder="이 교인에 대한 메모를 남겨 두세요. (이 기기에만 저장됩니다)" maxlength="2000">' + esc(memoVal) + '</textarea>' +
         '<div class="memofoot"><span class="saved" id="memoSaved">' + '저장되었습니다' + '</span>' +
         '<span class="hint">자동 저장 · 이 기기 브라우저에만</span></div>' +
-      '</div></div>';
+      '</div></div>' +
+      '<div class="kvsec"><h3>심방 기록</h3><div id="visitSec">' + visitSecHTML(x) + '</div></div>';
 
     mFoot.innerHTML =
+      '<button class="fbtn print" data-act="visitPrint">' + icon('print') + '심방교적부</button>' +
       '<button class="fbtn' + (FAV[x.i] ? ' on' : '') + '" data-act="toggleFav" id="footFav">' + icon('star') + (FAV[x.i] ? '즐겨찾기 해제' : '즐겨찾기') + '</button>' +
       '<button class="fbtn primary" data-act="closeSheet">닫기</button>';
 
@@ -1170,8 +1172,11 @@
     Object.keys(MEMO).forEach(function (k) { if ((MEMO[k] || '').trim()) memN++; });
     var photos = {}, phN = 0;
     for (var k in PHOTO) { if (PHOTO[k] && ROWS[k]) { photos[k] = PHOTO[k]; phN++; } }
-    return { app: '하베스터 교적부', version: 2, exportedAt: new Date().toISOString(),
-      counts: { favorites: favN, memos: memN, photos: phN }, favorites: FAV, memos: MEMO, photos: photos };
+    var visits = {}, vsN = 0;
+    for (var vk in VISIT) { if (VISIT[vk] && VISIT[vk].length && ROWS[vk]) { visits[vk] = VISIT[vk]; vsN += VISIT[vk].length; } }
+    return { app: '하베스터 교적부', version: 3, exportedAt: new Date().toISOString(),
+      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN },
+      favorites: FAV, memos: MEMO, photos: photos, visits: visits };
   }
   function openBackup() {
     var p = payload();
@@ -1195,10 +1200,29 @@
     var fav = o.favorites || o.fav || {};
     var mem = o.memos || o.memo || {};
     var pho = o.photos || {};
+    var vis = o.visits || o.visit || {};
     if (typeof fav !== 'object' || typeof mem !== 'object') { toast('백업 파일 형식이 아닙니다'); return; }
-    var nf2 = 0, nm = 0, nph = 0, pend = 0;
+    var nf2 = 0, nm = 0, nph = 0, nvs = 0, pend = 0;
     Object.keys(fav).forEach(function (k) { if (fav[k] && ROWS[+k]) { FAV[+k] = 1; nf2++; } });
     Object.keys(mem).forEach(function (k) { if (typeof mem[k] === 'string' && mem[k].trim() && ROWS[+k]) { MEMO[+k] = mem[k]; nm++; } });
+    if (vis && typeof vis === 'object') {
+      Object.keys(vis).forEach(function (k) {
+        var id = +k;
+        if (!ROWS[id] || !vis[k] || !vis[k].length) return;
+        var cur = VISIT[id] || (VISIT[id] = []);
+        var seen = {};
+        cur.forEach(function (r) { seen[[r.d, r.b, r.h, r.w, r.t].join('\u0001')] = 1; });
+        vis[k].forEach(function (r) {
+          if (!r || typeof r !== 'object') return;
+          var rec = { d: String(r.d || ''), b: String(r.b || ''), h: String(r.h || ''), w: String(r.w || ''), t: String(r.t || '') };
+          if (!rec.d && !rec.b && !rec.h && !rec.w && !rec.t) return;
+          if (seen[[rec.d, rec.b, rec.h, rec.w, rec.t].join('\u0001')]) return;
+          seen[[rec.d, rec.b, rec.h, rec.w, rec.t].join('\u0001')] = 1;
+          cur.push(rec); nvs++;
+        });
+        cur.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+      });
+    }
     persist();
     if (pho && typeof pho === 'object') {
       var keys = Object.keys(pho).filter(function (k) { return ROWS[+k] && typeof pho[k] === 'string' && pho[k].indexOf('data:image/') === 0; });
@@ -1215,7 +1239,7 @@
       done = true;
       PHOTO_LOADED = true;
       refreshAfterEdit();
-      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 사진 ' + nf(nph) + '명');
+      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 사진 ' + nf(nph) + '명');
     }
     if (!pend) finishRestore();
     closeDlg();
@@ -1293,6 +1317,7 @@
     return p.join(' · ');
   }
   function doPrint() {
+    visitPageRule(false);
     var rows = activeRows();
     var hasMemo = rows.some(function (x) { return (MEMO[x.i] || '').trim(); });
     var input = '<div class="p-title">하베스터 교적부 · 세리토스장로교회</div>' +
@@ -1321,6 +1346,411 @@
     var name = '하베스터교적부_' + viewLabel() + '_' + ymd(new Date()) + '.csv';
     if (downloadFile(name, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8')) toast(nf(rows.length) + '명 CSV 저장');
     else toast('저장할 수 없습니다');
+  }
+
+  /* ============================================================
+     심방교적부 (종이 양식) — 1쪽 앞면 「교 적 부」 · 2쪽 뒷면 「심 방 기 록」
+     US Letter · 3공 바인더 양면 인쇄 (앞면 좌 20mm / 뒷면 우 20mm 타공 여백)
+     ============================================================ */
+  function relOf(x) {
+    var s = String(x.hr || '').replace(/\s+/g, ' ').trim();
+    var m = s.split(/\s*의\s*/);
+    var r = (m.length > 1 ? m[m.length - 1] : s).trim();
+    if (!r || r === '본인') return '';
+    return r.replace(/\s*\d+$/, '');   /* 아들1 · 딸1 → 아들 · 딸 (종이 양식 표기) */
+  }
+  function mmddyyyy(iso) {
+    if (!iso) return '';
+    var p = iso.split('-');
+    if (p.length < 3) return p[0] || '';
+    return pad(+p[1]) + '/' + pad(+p[2]) + '/' + p[0];
+  }
+  function korYMD(iso) {
+    if (!iso) return '';
+    var p = iso.split('-');
+    if (p.length < 3) return p[0] + '년';
+    return (+p[1]) + '월 ' + (+p[2]) + '일 ' + p[0] + '년';
+  }
+
+  /* 주소 → 1줄(도로명) · 2줄(도시 주) · ZIP */
+  var VT_SUF = /^(ST|STREET|AVE|AV|AVENUE|DR|DRIVE|RD|ROAD|BLVD|BOULEVARD|LN|LANE|WAY|CT|COURT|PL|PLACE|TRL|TRAIL|CIR|CIRCLE|HWY|PKWY|PARKWAY|TER|TERRACE|LOOP|PATH|WY|SQ|PT|EXPY|PLZ|MALL|RUN|XING)$/;
+  var VT_UNIT = /^(#.*|APT|APARTMENT|UNIT|STE|SUITE|BLDG|FL|RM|SPACE|SPC)$/;
+  function splitAddr(raw) {
+    var out = { l1: '', l2: '', zip: '' };
+    var ad = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!ad || ad === '미정' || ad === '없음' || ad === '-') return out;
+    var mz = ad.match(/(?:^|\s)(\d{5})(-\d{4})?$/);
+    if (mz) { out.zip = mz[1] + (mz[2] || ''); ad = ad.slice(0, mz.index).trim(); }
+    var tok = ad.replace(/,/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
+    var st = '';
+    if (tok.length > 1 && /^[A-Za-z]{2}$/.test(tok[tok.length - 1])) st = tok.pop().toUpperCase();
+    var si = -1;
+    for (var i = 0; i < tok.length; i++) {
+      if (VT_SUF.test(tok[i].replace(/\./g, '').toUpperCase())) si = i;
+    }
+    if (si < 0) { out.l1 = tok.join(' ') + (st ? ' ' + st : ''); return out; }
+    var end = si;
+    while (end + 1 < tok.length && VT_UNIT.test(tok[end + 1].toUpperCase())) {
+      var w = tok[end + 1].toUpperCase();
+      end++;
+      if (!/^#/.test(w) && /^[0-9A-Za-z-]{1,6}$/.test(tok[end + 1] || '')) end++;
+    }
+    out.l1 = tok.slice(0, end + 1).join(' ');
+    var city = tok.slice(end + 1).join(' ');
+    out.l2 = (city + (st ? ' ' + st : '')).trim() || st;
+    return out;
+  }
+
+  function vtField(label, val, cls) {
+    return '<div class="vt-f"><span class="vt-l">' + label + '</span>' +
+      '<span class="vt-v' + (cls ? ' ' + cls : '') + '">' + (val == null ? '' : val) + '</span></div>';
+  }
+  function vtAddrBlock(ad, noLabel) {
+    return '<div class="vt-addr">' +
+      '<div class="vt-f"><span class="vt-l"' + (noLabel ? ' style="visibility:hidden"' : '') + '>주소:</span>' +
+      '<span class="vt-v">' + esc(ad.l1) + '</span></div>' +
+      '<div class="vt-f vt-zip"><span class="vt-v">' + esc(ad.l2) + '</span>' +
+      '<span class="vt-zl">ZIP</span><span class="vt-zvv">' + esc(ad.zip) + '</span></div></div>';
+  }
+  function vtFamilyTable(x) {
+    var ids = x.mn ? (FAM[x.mn] || []).filter(function (f) { return f !== x.i; }) : [];
+    var n = Math.max(6, ids.length), rows = [];
+    for (var k = 0; k < n; k++) {
+      var f = ids[k] != null ? ROWS[ids[k]] : null;
+      if (!f) { rows.push('<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>'); continue; }
+      var bday = f.b ? mmddyyyy(f.b) : (f.by || '');
+      rows.push('<tr><td class="c">' + esc(relOf(f)) + '</td><td>' + esc(f.n) + '</td>' +
+        '<td class="c">' + esc(bday) + '</td><td class="c"></td>' +
+        '<td class="c">' + esc(f.rs || '') + '</td><td>' + esc(f.p1 || '') + '</td></tr>');
+    }
+    return '<table class="vt-t"><colgroup><col style="width:8%"><col style="width:18%"><col style="width:16%">' +
+      '<col style="width:8%"><col style="width:10%"><col></colgroup>' +
+      '<thead><tr><th>관계</th><th>성 명</th><th>생년월일</th><th>세례</th><th>직분</th><th>비&nbsp;&nbsp;&nbsp;&nbsp;고</th></tr></thead>' +
+      '<tbody>' + rows.join('') + '</tbody></table>';
+  }
+  function vtFront(x) {
+    var ad = splitAddr(x.ad);
+    var b = x.b ? x.b.split('-') : null;
+    var y = b ? b[0] : (x.by || '');
+    var mo = b ? String(+b[1]) : '';
+    var dd = b ? String(+b[2]) : '';
+    var lunar = x.l === '음' ? '음' : '양';
+    var birth = '<span class="vt-bd"><b class="y">' + y + '</b><em>년</em>' +
+      '<b class="m">' + mo + '</b><em>월</em><b class="d">' + dd + '</b><em>일</em>' +
+      '<span class="vt-lun">(<i class="' + (lunar === '음' ? 'on' : '') + '">음</i>' +
+      '<i class="' + (lunar === '양' ? 'on' : '') + '">양</i>)</span></span>';
+    var now = new Date();
+    var jdName = (x._jd && x._jd !== 'nb' && JD_MAP[x._jd]) ? JD_MAP[x._jd].name : '미정';
+    var cell = function (r, c, inner, span) {
+      return '<div style="grid-row:' + r + (span ? ' / span ' + span : '') + ';grid-column:' + c + '">' + inner + '</div>';
+    };
+    var birthField = '<div class="vt-f"><span class="vt-l">생년월일:</span>' + birth + '</div>';
+    return '<h1 class="vt-title">교 적 부</h1>' +
+      '<div class="vt-no"><span class="vt-l">교인번호:</span><span class="vt-v num">' + esc(x.mn || '') + '</span></div>' +
+      '<div class="vt-grid">' +
+        cell(1, 1, vtField('성명(한글):', esc(x.n))) +
+        cell(1, 2, vtField('집전화:', esc(x.p2 || ''))) +
+        cell(2, 1, vtField('(영어):', '&nbsp;')) +
+        cell(2, 2, vtField('휴대폰:', esc(x.p1 || ''))) +
+        cell(3, 1, '<div class="vt-gap"></div>') +
+        cell(3, 2, '<div class="vt-gap"></div>') +
+        cell(4, 1, birthField) +
+        cell(4, 2, vtField('직분:', esc(x.r || ''))) +
+        cell(5, 1, vtAddrBlock(ad), 2) +
+        cell(5, 2, vtField('인도자:', esc(x.inv || ''))) +
+        cell(6, 2, vtField('Tel:', '&nbsp;')) +
+        cell(7, 1, vtField('직업 및 사업체:', '&nbsp;')) +
+        cell(7, 2, vtAddrBlock({ l1: '', l2: '', zip: '' }, true), 2) +
+      '</div>' +
+      '<div class="vt-sec-t">가 족 관 계</div>' + vtFamilyTable(x) +
+      '<div class="vt-bottom"><div class="vt-bl">' +
+        '<div class="vt-f"><span class="vt-l">도미:</span><span class="vt-v" style="max-width:86px"></span>' +
+          '<span class="vt-l">년</span><span class="vt-v" style="max-width:64px"></span><span class="vt-l">월</span></div>' +
+        vtField('이전한국교회:', '&nbsp;') +
+        vtField('이전미국교회:', '&nbsp;') +
+        vtField('세례:', '&nbsp;') +
+        '<div class="vt-f"><span class="vt-l">비고:</span><span class="vt-v"></span></div>' +
+        '<div class="vt-lines"><i></i><i></i></div>' +
+      '</div>' +
+      '<div class="vt-box">' +
+        '<div>• 교회 등록일: ' + esc(korYMD(x.rd)) + '</div>' +
+        '<div>• 전도회: ' + esc(jdName) + '</div>' +
+        '<div>• 교구 · 순: ' + esc([x.d, x.g].filter(Boolean).join(' ') || '미지정') + '</div>' +
+        (x.vd ? '<div>• 최근 심방일: ' + esc(korYMD(x.vd)) + '</div>' : '') +
+      '</div></div>' +
+      '<div class="vt-foot"><div class="vt-logo">' +
+        '<svg class="vt-mark" viewBox="0 0 108 128" fill="none" stroke="#3a3a3a" stroke-width="9" aria-hidden="true">' +
+        '<circle cx="54" cy="58" r="42"/><path d="M54 8V120"/><path d="M27 58H96"/></svg>' +
+        '<span class="vt-lt"><span class="en">CERRITOS PRESBYTERIAN CHURCH</span>' +
+        '<span class="kr">세리토스장로교회</span></span></div>' +
+      '<div class="vt-date"><b>' + now.getFullYear() + '</b> 년 <b>' + (now.getMonth() + 1) + '</b> 월 <b>' + now.getDate() + '</b> 일</div></div>';
+  }
+  function vtBack(x) {
+    var all = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    var recs = all.slice(0, 24), rows = [];
+    for (var k = 0; k < 24; k++) {
+      var r = recs[k];
+      if (!r) { rows.push('<tr><td class="c"></td><td class="dt"></td><td class="c"></td><td class="c"></td><td></td><td class="note"></td></tr>'); continue; }
+      var p = String(r.d || '').split('-');
+      var d1 = p.length >= 3 ? (+p[1]) + '/' + (+p[2]) : '';
+      var d2 = p.length >= 3 ? p[0] : '';
+      rows.push('<tr><td class="c">' + (k + 1) + '</td><td class="dt"><b>' + esc(d1) + '</b><i>' + esc(d2) + '</i></td>' +
+        '<td class="c">' + esc(r.h || '') + '</td><td class="c">' + esc(r.b || '') + '</td>' +
+        '<td class="who">' + esc(r.w || '') + '</td><td class="note">' + esc(r.t || '') + '</td></tr>');    }
+    return '<div class="vt-sec-t">심 방 기 록</div>' +
+      '<table class="vt-t"><colgroup><col style="width:6%"><col style="width:12%"><col style="width:9%">' +
+      '<col style="width:13%"><col style="width:17%"><col></colgroup>' +
+      '<thead><tr><th>횟수</th><th>일자</th><th>찬송</th><th>성경</th><th>심방인</th><th>기도제목 및 기타</th></tr></thead>' +
+      '<tbody>' + rows.join('') + '</tbody></table>';
+  }
+  function visitSheetHTML(x) {
+    return '<div class="vt-page vt-front">' + vtFront(x) + '</div>' +
+      '<div class="vt-page vt-back">' + vtBack(x) + '</div>';
+  }
+  function visitPageRule(on) {
+    var el = $('vtPageRule');
+    if (on) {
+      if (!el) { el = document.createElement('style'); el.id = 'vtPageRule'; document.head.appendChild(el); }
+      el.textContent = '@page{size:letter portrait;margin:0}';
+    } else if (el && el.parentNode) { el.parentNode.removeChild(el); }
+  }
+  function visitPrint(id) {
+    var x = ROWS[id];
+    if (!x) { toast('교인 정보를 찾지 못했습니다'); return; }
+    var host = $('visit-area');
+    if (host) host.innerHTML = visitSheetHTML(x);
+    if (isStandaloneApp()) { visitPdf(x); return; }
+    document.body.classList.add('vt-printing');
+    visitPageRule(true);
+    var done = false;
+    var cleanup = function () {
+      if (done) return;
+      done = true;
+      window.removeEventListener('afterprint', cleanup);
+      document.removeEventListener('afterprint', cleanup);
+      /* 인쇄 창이 닫힌 뒤에도 종이 양식은 남겨 둔다 — 다음 출력에서 다시 채워지고,
+         목록 인쇄(doPrint)는 @page 규칙을 스스로 되돌린다. */
+      setTimeout(function () { document.body.classList.remove('vt-printing'); }, 400);
+    };
+    window.addEventListener('afterprint', cleanup);
+    document.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 120000);
+    try { window.print(); } catch (e) { cleanup(); visitPdf(x); }
+  }
+
+  /* ---- PDF (홈 화면 웹앱 PWA · iPad) ---- */
+  var PDF_LIBS = {}, VT_PDF = null, vtPdfBusy = false;
+  function isStandaloneApp() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (!window.matchMedia) return false;
+      var qs = ['(display-mode: standalone)', '(display-mode: fullscreen)', '(display-mode: minimal-ui)'];
+      for (var i = 0; i < qs.length; i++) {
+        try { if (window.matchMedia(qs[i]).matches) return true; } catch (e) { }
+      }
+    } catch (e) { }
+    return false;
+  }
+  function pdfLoadScript(key, urls) {
+    if (PDF_LIBS[key]) return PDF_LIBS[key];
+    var list = [].concat(urls);
+    PDF_LIBS[key] = new Promise(function (resolve, reject) {
+      var i = 0;
+      var next = function () {
+        if (i >= list.length) { delete PDF_LIBS[key]; reject(new Error('PDF 도구를 불러오지 못했습니다')); return; }
+        var s = document.createElement('script');
+        s.src = list[i++];
+        s.async = true;
+        s.onload = function () { resolve(true); };
+        s.onerror = function () { if (s.parentNode) s.parentNode.removeChild(s); next(); };
+        document.head.appendChild(s);
+      };
+      next();
+    });
+    return PDF_LIBS[key];
+  }
+  /* 저장소에 함께 놓인 사본(teaching/vendor)을 먼저 쓰고, 없으면 CDN */
+  function ensurePdfLibs() {
+    var jobs = [];
+    if (!window.html2canvas) jobs.push(pdfLoadScript('h2c', ['../teaching/vendor/html2canvas.min.js',
+      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js']));
+    if (!(window.jspdf && window.jspdf.jsPDF)) jobs.push(pdfLoadScript('jspdf', ['../teaching/vendor/jspdf.umd.min.js',
+      'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js']));
+    return Promise.all(jobs).then(function () {
+      if (!window.html2canvas) throw new Error('PDF 도구를 불러오지 못했습니다');
+      if (!(window.jspdf && window.jspdf.jsPDF)) throw new Error('PDF 도구를 불러오지 못했습니다');
+    });
+  }
+  function pdfDownload(blob, name) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 4000);
+      toast('PDF를 저장했습니다 · ' + name);
+    } catch (e) { toast('PDF를 저장하지 못했습니다 — 공유 버튼을 이용해 주세요'); }
+  }
+  function pdfSave(blob, name) {
+    var file = null;
+    try { file = new File([blob], name, { type: 'application/pdf' }); } catch (e) { file = null; }
+    var can = false;
+    if (file && navigator.share && navigator.canShare) {
+      try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
+    }
+    if (can) {
+      navigator.share({ files: [file], title: name }).then(function () {
+        toast('PDF를 내보냈습니다 · ' + name);
+      }, function (err) {
+        if (err && err.name === 'AbortError') return;
+        pdfDownload(blob, name);
+      });
+      return;
+    }
+    pdfDownload(blob, name);
+  }
+  function visitPdf(x) {
+    if (vtPdfBusy) { toast('PDF를 만드는 중입니다 — 잠시만 기다려 주세요'); return; }
+    vtPdfBusy = true;
+    var name = '심방교적부_' + String(x.n).replace(/[\\/:*?"<>|]/g, '') + '_' + ymd(new Date()) + '.pdf';
+    openDlg('<h3>심방교적부 PDF</h3><p id="vtPdfMsg">2쪽 PDF를 만드는 중입니다…</p>' +
+      '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>');
+    var stage = document.createElement('div');
+    stage.className = 'vt-stage';
+    stage.innerHTML = visitSheetHTML(x);
+    document.body.appendChild(stage);
+    var canvases = [];
+    ensurePdfLibs().then(function () {
+      var pages = stage.querySelectorAll('.vt-page');
+      var chain = Promise.resolve();
+      for (var i = 0; i < pages.length; i++) {
+        (function (el, idx) {
+          chain = chain.then(function () {
+            var msg = document.getElementById('vtPdfMsg');
+            if (msg) msg.textContent = '2쪽 PDF를 만드는 중입니다… (' + (idx + 1) + '/2쪽)';
+            return window.html2canvas(el, {
+              scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+              width: 816, height: 1050, windowWidth: 1024, windowHeight: 1200, scrollX: 0, scrollY: 0
+            }).then(function (c) { canvases.push(c); });
+          });
+        })(pages[i], i);
+      }
+      return chain;
+    }).then(function () {
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
+      for (var i = 0; i < canvases.length; i++) {
+        if (i) pdf.addPage();
+        pdf.addImage(canvases[i].toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 215.9, 279.4, 'p' + i, 'FAST');
+      }
+      var blob = pdf.output('blob');
+      if (stage.parentNode) stage.parentNode.removeChild(stage);
+      VT_PDF = { blob: blob, name: name };
+      vtPdfBusy = false;
+      var kb = Math.round(blob.size / 1024);
+      var size = kb >= 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB';
+      openDlg('<h3>심방교적부 PDF</h3><p>2쪽(앞면 · 뒷면) PDF <b>' + size + '</b>를 만들었습니다.<br>' +
+        '「PDF 저장 / 공유」를 누르면 파일로 저장하거나 바로 인쇄할 수 있습니다.</p>' +
+        '<div class="dlg-actions"><button class="primary" data-dlg="vtpdf">PDF 저장 / 공유</button>' +
+        '<button class="ghost" data-dlg="close">닫기</button></div>');
+      if (!isStandaloneApp()) pdfDownload(blob, name);
+    })['catch'](function (err) {
+      if (stage.parentNode) stage.parentNode.removeChild(stage);
+      vtPdfBusy = false;
+      openDlg('<h3>심방교적부 PDF</h3><p>PDF를 만들지 못했습니다 — 인터넷 연결을 확인한 뒤 다시 시도해 주세요.' +
+        (err && err.message ? '<br><span style="font-size:12px">(' + esc(err.message) + ')</span>' : '') + '</p>' +
+        '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>');
+    });
+  }
+
+  /* ---- 심방 기록 입력 · 저장 ---- */
+  function visitSecHTML(x) {
+    var recs = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    var h = '';
+    if (recs.length) {
+      h += '<div class="vlist">' + recs.map(function (r, k) {
+        var p = String(r.d || '').split('-');
+        var dtx = p.length >= 3 ? (p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일') : (r.d || '날짜 없음');
+        return '<div class="vrow"><span class="vno">' + (k + 1) + '</span><span class="vmain">' +
+          '<span class="vtop">' + esc(dtx) +
+            (r.b ? '<span class="tag">' + esc(r.b) + '</span>' : '') +
+            (r.h ? '<span class="tag">찬송 ' + esc(r.h) + '</span>' : '') + '</span>' +
+          (r.w ? '<span class="vwho">심방인 ' + esc(r.w) + '</span>' : '') +
+          (r.t ? '<span class="vnote">' + esc(r.t) + '</span>' : '') + '</span>' +
+          '<span class="vbtns"><button data-act="visitEdit" data-k="' + k + '">수정</button>' +
+          '<button class="del" data-act="visitDel" data-k="' + k + '">삭제</button></span></div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<p class="vempty">아직 저장된 심방 기록이 없습니다. 기록을 넣으면 뒷면 「심 방 기 록」 표에 인쇄되고, 나머지 칸은 손으로 쓰도록 빈 줄로 나갑니다.</p>';
+    }
+    h += '<div class="vacts">' +
+      '<button class="plink" data-act="visitAdd">＋ 심방 기록 추가</button>' +
+      '<button class="plink print" data-act="visitPrint">' + icon('print') + '심방교적부 출력</button></div>';
+    return h;
+  }
+  function refreshVisitSec() {
+    var el = $('visitSec');
+    if (el && S.modal != null && ROWS[S.modal]) el.innerHTML = visitSecHTML(ROWS[S.modal]);
+  }
+  function visitForm(k) {
+    var x = ROWS[S.modal];
+    if (!x) return;
+    var recs = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    var r = (k != null && recs[k]) ? recs[k] : {};
+    var kk = (k != null && recs[k]) ? String(k) : '';
+    openDlg('<h3>심방 기록 ' + (kk ? '수정' : '추가') + '</h3>' +
+      '<p style="margin-bottom:10px">' + esc(x.n) + ' · 저장한 기록은 이 기기 브라우저에 보관되고, 뒷면 「심 방 기 록」에 인쇄됩니다.</p>' +
+      '<div class="vform">' +
+        '<label>일자<input type="date" id="vDate" value="' + esc(r.d || ymd(new Date())) + '"></label>' +
+        '<div class="vrow2"><label>성경<input id="vBible" placeholder="예: 시 23:1-6" value="' + esc(r.b || '') + '"></label>' +
+        '<label>찬송<input id="vHymn" placeholder="예: 545장" value="' + esc(r.h || '') + '"></label></div>' +
+        '<label>심방인<input id="vWho" placeholder="예: 유효석, 최용진" value="' + esc(r.w || '') + '"></label>' +
+        '<label>기도제목 및 기타<textarea id="vNote" placeholder="예: 검사 결과가 좋게 나오고 장로님의 빠른 회복을 위해">' + esc(r.t || '') + '</textarea></label>' +
+      '</div>' +
+      '<div class="dlg-actions"><button class="primary" data-dlg="visitSave" data-k="' + kk + '">저장</button>' +
+      '<button class="ghost" data-dlg="close">취소</button></div>');
+    var dEl = $('vDate');
+    if (dEl) { try { dEl.focus({ preventScroll: true }); } catch (e) { } }
+  }
+  function visitSave(k) {
+    var x = ROWS[S.modal];
+    if (!x) return;
+    var g = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; };
+    var rec = { d: g('vDate'), b: g('vBible'), h: g('vHymn'), w: g('vWho'), t: g('vNote') };
+    if (!rec.d && !rec.b && !rec.h && !rec.w && !rec.t) { toast('내용을 넣어 주세요'); return; }
+    var arr = VISIT[x.i] || (VISIT[x.i] = []);
+    if (k != null && !isNaN(k) && arr[k]) arr[k] = rec; else arr.push(rec);
+    arr.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    persist();
+    closeDlg();
+    refreshVisitSec();
+    toast('심방 기록을 저장했습니다');
+  }
+  function visitAskDelete(k) {
+    var x = ROWS[S.modal];
+    if (!x) return;
+    var recs = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    var r = recs[k];
+    if (!r) return;
+    openDlg('<h3>심방 기록 삭제</h3><p>' + esc(r.d || '날짜 없음') + (r.b ? ' · ' + esc(r.b) : '') +
+      (r.t ? '<br>' + esc(r.t) : '') + '<br><br>이 기록을 지울까요?</p>' +
+      '<div class="dlg-actions"><button class="primary" data-dlg="visitDelOk" data-k="' + k + '">삭제</button>' +
+      '<button class="ghost" data-dlg="close">취소</button></div>');
+  }
+  function visitDoDelete(k) {
+    var x = ROWS[S.modal];
+    if (!x) return;
+    var arr = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    if (!arr[k]) { closeDlg(); return; }
+    arr.splice(k, 1);
+    if (arr.length) VISIT[x.i] = arr; else delete VISIT[x.i];
+    persist();
+    closeDlg();
+    refreshVisitSec();
+    toast('심방 기록을 지웠습니다');
   }
 
   /* ---------- events ---------- */
@@ -1417,6 +1847,10 @@
       if (act) {
         var a = act.dataset.act;
         if (a === 'closeSheet') { closeMember(); return; }
+        if (a === 'visitAdd') { visitForm(null); return; }
+        if (a === 'visitEdit') { visitForm(+act.dataset.k); return; }
+        if (a === 'visitDel') { visitAskDelete(+act.dataset.k); return; }
+        if (a === 'visitPrint') { visitPrint(S.modal); return; }
         if (a === 'toggleFav') { toggleFav(S.modal); return; }
         if (a === 'pickPhoto') { pickPhoto(S.modal); return; }
         if (a === 'delPhoto') { askDeletePhoto(S.modal); return; }
@@ -1450,6 +1884,9 @@
         }
         if (dk === 'copy') { copyText(JSON.stringify(payload(), null, 2)); return; }
         if (dk === 'restore') { applyRestore(document.getElementById('restoreText').value); return; }
+        if (dk === 'visitSave') { visitSave(d.dataset.k === '' ? null : +d.dataset.k); return; }
+        if (dk === 'visitDelOk') { visitDoDelete(+d.dataset.k); return; }
+        if (dk === 'vtpdf') { if (VT_PDF) pdfSave(VT_PDF.blob, VT_PDF.name); return; }
       }
     });
     document.addEventListener('change', function (e) {
