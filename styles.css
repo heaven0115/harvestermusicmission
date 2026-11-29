@@ -1235,7 +1235,7 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .tg-actions-help{margin-right:auto;font-size:11.5px;color:var(--muted);line-height:1.4;}
 .tg-actions .btn-line,.tg-actions .btn-solid{font-size:12.5px;padding:9px 12px;min-height:40px;line-height:1.25;}
 .tg-actions .btn-line.on{border-color:var(--forest);background:var(--sage);color:var(--forest-deep);}
-.tg-doc-wrap{margin:14px 0 0;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;}
+.tg-doc-wrap{margin:14px 0 0;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;scroll-margin-top:96px;}
 .tg-doc-wrap .doc{padding:30px 32px 40px;}
 .tg-doc-wrap .doc .doc-table td:first-child{width:20%;}
 .tg-doc-wrap .doc .doc-table td:nth-child(2){width:20%;}
