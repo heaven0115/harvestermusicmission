@@ -1293,3 +1293,10 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   .tg-print-holder{position:static;left:auto;top:auto;width:auto;height:auto;overflow:visible;}
   body.printing .tg-print-holder{display:block!important;}
 }
+
+/* 요약·적용 문서 문단 간격 */
+.tg-doc-wrap .doc-tgapply .doc-sec > p{margin:0 0 14px;}
+.tg-doc-wrap .doc-tgapply .doc-q{margin:0 0 10px;}
+.tg-doc-wrap .doc-tgapply .doc-list li{margin:6px 0;}
+.tg-doc-wrap .doc-tgapply .tm-key{margin:2px 0 14px;font-weight:800;color:#12251A;}
+.tg-doc-wrap .doc-study > .doc-sec > p{margin:0 0 12px;}
