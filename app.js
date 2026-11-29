@@ -5087,7 +5087,7 @@
 
   /* Ⅲ. 목회 요약·적용·찬송 */
   function tgApplyDoc(s, cls) {
-    var h = '<article class="' + cls + ' doc-apply">';
+    var h = '<article class="' + cls + ' doc-tgapply">';
     h += '<p class="doc-kicker">목회 요약 · 적용 · 찬송</p>';
     h += '<h1 class="doc-title">' + esc(s.title) + '</h1>';
     h += '<p class="doc-sub">' + esc(s.subtitle) + '</p>';
