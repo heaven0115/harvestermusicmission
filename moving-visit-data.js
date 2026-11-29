@@ -2,7 +2,7 @@
    본문: 대한성서공회 개역개정(GAE) www.bskorea.or.kr 직접 조회 (2026-11-28)
    이 파일은 data.js·thanksgiving-data.js와 분리되어 있어 서로 덮어쓰지 않습니다. */
 window.MOVINGVISIT = {
- "version": "20261128mv1",
+ "version": "20261128mv2",
  "updated": "2026-11-28",
  "source": "대한성서공회 개역개정(GAE) 본문 직접 조회",
  "sermons": [
