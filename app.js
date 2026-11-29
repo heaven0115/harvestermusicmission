@@ -29,6 +29,8 @@
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-3.6-3.6M12 15l3.6-3.6M5 19h14"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L8.4 8.6M12 5l3.6 3.6M5 19h14"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8 9.6 17.4 19 7.4"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.4-4.6-7.4-9.4A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.4 2.9C19.4 15.4 12 20 12 20z"/><path d="M12 7.7v3.1M10.5 9.2h3"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.6v-5.4H9.6V21H5a1 1 0 0 1-1-1z"/></svg>',
     leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-7.3 4.7-12 13-12 0 8.3-4.7 13-12 13z"/><path d="M5 19 13.5 10.5"/></svg>'
   };
 
@@ -78,7 +80,7 @@
   }
 
   function loadUi() {
-    var def = { tab: 'library', view: 'list', selectedId: null, weekStart: weekStartISO(todayISO()), search: '', filter: '전체 상태', section: 'analysis', scheduleView: 'list', calMonth: '', calDay: '', arcYear: '전체', arcService: '전체', arcQ: '', arcId: null, tgId: null, tgView: 'ten', tgBig: true };
+    var def = { tab: 'library', view: 'list', selectedId: null, weekStart: weekStartISO(todayISO()), search: '', filter: '전체 상태', section: 'analysis', scheduleView: 'list', calMonth: '', calDay: '', arcYear: '전체', arcService: '전체', arcQ: '', arcId: null, rooms: {} };
     try {
       var raw = localStorage.getItem(UI_KEY);
       if (!raw) return def;
@@ -88,8 +90,9 @@
       if (p.scheduleView !== 'calendar' && p.scheduleView !== 'list') p.scheduleView = 'list';
       if (typeof p.calMonth !== 'string') p.calMonth = '';
       if (typeof p.calDay !== 'string') p.calDay = '';
-      if (p.tgView !== 'ten' && p.tgView !== 'study' && p.tgView !== 'apply') p.tgView = 'ten';
-      if (p.tgBig === undefined) p.tgBig = true;
+      if (!p.rooms || typeof p.rooms !== 'object') p.rooms = {};
+      if (p.tgId && !p.rooms.thanksgiving) p.rooms.thanksgiving = { id: p.tgId, view: (p.tgView === 'study' || p.tgView === 'apply') ? p.tgView : 'ten', big: p.tgBig !== false };
+      delete p.tgId; delete p.tgView; delete p.tgBig;
       return p;
     } catch (e) { return def; }
   }
@@ -221,8 +224,8 @@
   }
 
   /* ---------------- shell ---------------- */
-  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', thanksgiving: '감사절 설교원고', progress: '진행률', review: '연결 및 검토' };
-  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, thanksgiving: ICON.leaf, progress: ICON.chart, review: ICON.gear };
+  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', thanksgiving: '감사절 설교원고', sickVisit: '환우심방 설교원고', movingVisit: '이사심방 설교원고', progress: '진행률', review: '연결 및 검토' };
+  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, thanksgiving: ICON.leaf, sickVisit: ICON.heart, movingVisit: ICON.home, progress: ICON.chart, review: ICON.gear };
 
   function buildNav() {
     var nav = document.getElementById('nav');
@@ -1026,13 +1029,13 @@
       if (ui.view === 'detail' && s && !s.deleted) body = toolbarHTML() + detailHTML(s);
       else { ui.view = 'list'; body = toolbarHTML() + listHTML(); }
     } else if (ui.tab === 'archive') { body = archiveHTML(); if (!ARC.index) loadArchiveIndex(); }
-    else if (ui.tab === 'thanksgiving') body = tgHTML();
+    else if (ROOMS[ui.tab]) body = roomHTML(ui.tab);
     else if (ui.tab === 'progress') body = toolbarHTML() + progressHTML();
     else body = reviewHTML();
 
-    document.getElementById('view').innerHTML = (ui.tab === 'thanksgiving' ? tgHeroHTML() : heroHTML()) + '<div class="content">' + body + '</div>';
+    document.getElementById('view').innerHTML = (ROOMS[ui.tab] ? roomHeroHTML(ui.tab) : heroHTML()) + '<div class="content">' + body + '</div>';
     bind();
-    if (ui.tab === 'thanksgiving') bindThanksgiving();
+    if (ROOMS[ui.tab]) bindRoom(ui.tab);
     saveUi();
     if (ui.tab === 'library' && ui.view === 'detail') mountEditor();
   }
@@ -4895,48 +4898,103 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
   }
 
-  /* ================= 추수감사절 설교 10편 =================
-     thanksgiving-data.js 에 들어 있는 10편을 그린다. data.js 는 건드리지 않는다. */
-  var TG = (window.THANKSGIVING && window.THANKSGIVING.sermons) || [];
-  var TG_VIEW_HELP = {
+  /* ============ 심방 설교방 — 감사절 · 환우심방 · 이사심방 ============
+     thanksgiving-data.js / sick-visit-data.js / moving-visit-data.js 의 원고를 그린다.
+     data.js 는 건드리지 않으며, 방마다 목록·상세 상태를 따로 기억한다. */
+  var OT_BOOKS = ['창세기', '출애굽기', '레위기', '민수기', '신명기', '여호수아', '사사기', '룻기', '사무엘상', '사무엘하',
+    '열왕기상', '열왕기하', '역대상', '역대하', '에스라', '느헤미야', '에스더', '욥기', '시편', '잠언', '전도서', '아가',
+    '이사야', '예레미야', '예레미야애가', '에스겔', '다니엘', '호세아', '요엘', '아모스', '오바댜', '요나', '미가', '나훔',
+    '하박국', '스바냐', '학개', '스가랴', '말라기'];
+
+  var ROOMS = {
+    thanksgiving: {
+      id: 'tg', emoji: '🍂', fest: '감사절 설교원고',
+      hero: '감사절 설교원고 10편', eyebrow: 'Thanksgiving Sermons · 추수감사절',
+      lead: '한 해의 결실을 드리는 강단을 위해 준비한 열 편의 감사 설교입니다.',
+      empty: '감사절 설교 원고를 불러오지 못했습니다',
+      emptyHint: 'thanksgiving-data.js 가 app.js 와 같은 폴더에 있는지 확인해 주세요.',
+      picksNote: '절기 설교로 바로 쓰실 수 있게 주제를 겹치지 않게 구성했습니다',
+      wordSubject: '추수감사절'
+    },
+    sickVisit: {
+      id: 'sv', emoji: '🕊️', fest: '환우심방 설교원고',
+      hero: '환우심방 설교원고 10편', eyebrow: 'Hospital Visit Sermons · 환우심방',
+      lead: '병상 곁에서 읽어 드리는 열 편의 심방 설교 — 개역개정 본문 · 효석패턴6 · 10분 심방 원고.',
+      empty: '환우심방 설교 원고를 불러오지 못했습니다',
+      emptyHint: 'sick-visit-data.js 가 app.js 와 같은 폴더에 있는지 확인해 주세요.',
+      picksNote: '병의 자리마다 골라 쓰실 수 있게 본문과 주제를 겹치지 않게 구성했습니다',
+      wordSubject: '환우심방'
+    },
+    movingVisit: {
+      id: 'mv', emoji: '🏡', fest: '이사심방 설교원고',
+      hero: '이사심방 설교원고 10편', eyebrow: 'House Blessing Sermons · 이사심방',
+      lead: '새 집의 첫 문을 열며 드리는 열 편의 심방 설교 — 개역개정 본문 · 효석패턴6 · 10분 심방 원고.',
+      empty: '이사심방 설교 원고를 불러오지 못했습니다',
+      emptyHint: 'moving-visit-data.js 가 app.js 와 같은 폴더에 있는지 확인해 주세요.',
+      picksNote: '새 집의 자리마다 골라 쓰실 수 있게 본문과 주제를 겹치지 않게 구성했습니다',
+      wordSubject: '이사심방'
+    }
+  };
+  ROOMS.thanksgiving.data = (window.THANKSGIVING && window.THANKSGIVING.sermons) || [];
+  ROOMS.sickVisit.data = (window.SICKVISIT && window.SICKVISIT.sermons) || [];
+  ROOMS.movingVisit.data = (window.MOVINGVISIT && window.MOVINGVISIT.sermons) || [];
+
+  var ROOM_VIEW_HELP = {
     ten: '강단에서 그대로 읽는 10분 구어체 원고',
     study: '효석패턴6 — 본문·배경·원어·절별 주해',
     apply: '목회 요약·적용 질문·실천·추천 찬송'
   };
+  var ROOM_VIEW_LABEL = { ten: '10분 설교 원고', study: '본문·원어 분석', apply: '요약·적용·찬송' };
 
-  function tgFind(id) {
-    for (var i = 0; i < TG.length; i++) if (TG[i].id === id) return TG[i];
+  function roomData(tab) { return (ROOMS[tab] && ROOMS[tab].data) || []; }
+  function roomState(tab) {
+    if (!ui.rooms) ui.rooms = {};
+    var st = ui.rooms[tab];
+    if (!st) { st = ui.rooms[tab] = { id: null, view: 'ten', big: true }; }
+    if (st.view !== 'ten' && st.view !== 'study' && st.view !== 'apply') st.view = 'ten';
+    if (st.big === undefined) st.big = true;
+    return st;
+  }
+  function sFind(tab, id) {
+    var l = roomData(tab);
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
     return null;
   }
-  function tgOrd(n) { return (n < 10 ? '0' : '') + n; }
-  function tgLabel(v) {
-    return { ten: '10분 설교 원고', study: '본문·원어 분석', apply: '요약·적용·찬송' }[v] || '10분 설교 원고';
+  function sOrd(n) { return (n < 10 ? '0' : '') + n; }
+  function isOT(passage) {
+    var p = String(passage || '');
+    for (var i = 0; i < OT_BOOKS.length; i++) if (p.indexOf(OT_BOOKS[i]) === 0) return true;
+    return false;
   }
 
-  function tgHeroHTML() {
-    if (ui.tgId && tgFind(ui.tgId)) return '';
-    var ot = TG.filter(function (s) { return s.n <= 6; }).length;
+  function roomHeroHTML(tab) {
+    var c = ROOMS[tab], st = roomState(tab);
+    if (st.id && sFind(tab, st.id)) return '';
+    var list = roomData(tab), ot = 0;
+    for (var i = 0; i < list.length; i++) if (isOT(list[i].passage)) ot += 1;
     return '<section class="hero hero-tg"><div class="hero-inner">' +
-      '<div><p class="eyebrow">Thanksgiving Sermons · 추수감사절</p>' +
-      '<h1>🍂 감사절 설교원고 10편</h1>' +
-      '<p class="lead">대한성서공회 개역개정 본문 · 효석패턴6 · 10분 강단 원고 — 한 해의 결실을 드리는 강단을 위해 준비했습니다.</p>' +
-      '<div class="tg-stats"><span>설교 ' + TG.length + '편</span><span>구약 ' + ot + ' · 신약 ' + (TG.length - ot) + '</span>' +
+      '<div><p class="eyebrow">' + esc(c.eyebrow) + '</p>' +
+      '<h1>' + c.emoji + ' ' + esc(c.hero) + '</h1>' +
+      '<p class="lead">' + esc(c.lead) + '</p>' +
+      '<div class="tg-stats"><span>설교 ' + list.length + '편</span><span>구약 ' + ot + ' · 신약 ' + (list.length - ot) + '</span>' +
       '<span>본문 개역개정</span><span>18pt 인쇄 · 워드 · 복사</span></div></div></div></section>';
   }
 
-  function tgHTML() {
-    if (!TG.length) {
-      return '<div class="card"><div class="empty"><strong>감사절 설교 원고를 불러오지 못했습니다</strong>' +
-        'thanksgiving-data.js 가 app.js 와 같은 폴더에 있는지 확인해 주세요.</div></div>';
+  function roomHTML(tab) {
+    var c = ROOMS[tab], list = roomData(tab);
+    if (!list.length) {
+      return '<div class="card"><div class="empty"><strong>' + esc(c.empty) + '</strong>' +
+        esc(c.emptyHint) + '</div></div>';
     }
-    var s = tgFind(ui.tgId);
-    return s ? tgDetailHTML(s) : tgListHTML();
+    var s = sFind(tab, roomState(tab).id);
+    return s ? roomDetailHTML(tab, s) : roomListHTML(tab);
   }
 
-  function tgListHTML() {
-    var rows = TG.map(function (s) {
+  function roomListHTML(tab) {
+    var list = roomData(tab);
+    var rows = list.map(function (s) {
       return '<tr class="tg-row" data-tg-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="' + esc(s.title) + ' 원고 열기">' +
-        '<td class="tg-cn"><span class="tg-num">' + tgOrd(s.n) + '</span></td>' +
+        '<td class="tg-cn"><span class="tg-num">' + sOrd(s.n) + '</span></td>' +
         '<td class="tg-ct"><strong>' + esc(s.title) + '</strong><span>' + esc(s.subtitle) + '</span>' +
         '<span class="tg-ct-ref">' + esc(s.passage) + '</span></td>' +
         '<td class="tg-cr"><b>' + esc(s.passage) + '</b><span>' + esc(s.ref) + '</span></td>' +
@@ -4945,9 +5003,9 @@
           return '<i>' + esc(p.no) + ' ' + esc(p.title) + ' <em>(' + esc(p.ref) + ')</em></i>';
         }).join('') + '</td></tr>';
     }).join('');
-    var cards = TG.map(function (s) {
+    var cards = list.map(function (s) {
       return '<button type="button" class="tg-card" data-tg-id="' + esc(s.id) + '">' +
-        '<span class="tg-card-top"><span class="tg-num">' + tgOrd(s.n) + '</span>' +
+        '<span class="tg-card-top"><span class="tg-num">' + sOrd(s.n) + '</span>' +
         '<span class="tg-card-ref">' + esc(s.passage) + '</span></span>' +
         '<strong>' + esc(s.title) + '</strong>' +
         '<span class="tg-card-sub">' + esc(s.subtitle) + '</span>' +
@@ -4955,31 +5013,33 @@
         '<span class="tg-card-go">원고 열기 →</span></button>';
     }).join('');
     return '<div class="card tg-sum-card">' +
-      '<div class="list-head"><h2>한눈에 보는 10편</h2>' +
+      '<div class="list-head"><h2>한눈에 보는 ' + list.length + '편</h2>' +
       '<span class="count">번·제목·본문·중심 주제</span></div>' +
       '<div class="tg-table-wrap"><table class="tg-table"><thead><tr>' +
       '<th class="tg-cn">번호</th><th class="tg-ct">설교 제목</th><th class="tg-cr">성경 본문 (개역개정)</th><th class="tg-cp">중심 주제 · 세 가지 대지</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<p class="tg-note">표의 줄이나 아래 카드를 누르면 그 편의 원고·분석·적용으로 바로 갑니다. 본문은 대한성서공회 개역개정을 직접 조회해 그대로 옮겼습니다.</p>' +
       '</div>' +
-      '<div class="tg-picks-head"><h2>10편 골라 보기</h2><span>절기 설교로 바로 쓰실 수 있게 주제를 겹치지 않게 구성했습니다</span></div>' +
+      '<div class="tg-picks-head"><h2>' + list.length + '편 골라 보기</h2><span>' + esc(ROOMS[tab].picksNote) + '</span></div>' +
       '<div class="tg-picks">' + cards + '</div>';
   }
 
-  function tgDetailHTML(s) {
-    var view = ui.tgView || 'ten';
-    var big = ui.tgBig !== false;
+  function roomDetailHTML(tab, s) {
+    var st = roomState(tab);
+    var view = st.view || 'ten';
+    var big = st.big !== false;
     var tabs = [['ten', '📝 10분 설교 원고'], ['study', '📖 본문·원어 분석'], ['apply', '🙏 요약·적용·찬송']].map(function (t) {
       return '<button type="button" class="tg-tab' + (view === t[0] ? ' on' : '') + '" data-tg-view="' + t[0] + '" role="tab" aria-selected="' + (view === t[0]) + '">' + t[1] + '</button>';
     }).join('');
-    var idx = TG.indexOf(s);
-    var prev = TG[idx - 1], next = TG[idx + 1];
+    var list = roomData(tab);
+    var idx = list.indexOf(s);
+    var prev = list[idx - 1], next = list[idx + 1];
     var pointChips = s.points.map(function (p) {
       return '<li><b>' + esc(p.no) + '</b> ' + esc(p.title) + ' <em>' + esc(p.ref) + '</em></li>';
     }).join('');
     return '<div class="card tg-detail">' +
-      '<button type="button" class="tg-back" id="tgBack">' + ICON.chevL + '<span>10편 목록</span></button>' +
-      '<p class="tg-kicker">' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + ' · ' + esc(s.passage) + '</p>' +
+      '<button type="button" class="tg-back" id="tgBack">' + ICON.chevL + '<span>' + list.length + '편 목록</span></button>' +
+      '<p class="tg-kicker">' + esc(s.feast) + ' 설교 ' + sOrd(s.n) + ' · ' + esc(s.passage) + '</p>' +
       '<h2 class="tg-title">' + esc(s.title) + '</h2>' +
       '<p class="tg-sub">' + esc(s.subtitle) + '</p>' +
       '<div class="tg-badges">' +
@@ -4989,31 +5049,31 @@
       '<ul class="tg-points">' + pointChips + '</ul>' +
       '<div class="tg-tabbar" role="tablist">' + tabs + '</div>' +
       '<div class="tg-actions">' +
-      '<span class="tg-actions-help">' + esc(TG_VIEW_HELP[view]) + '</span>' +
+      '<span class="tg-actions-help">' + esc(ROOM_VIEW_HELP[view]) + '</span>' +
       '<button type="button" class="btn-line' + (big ? ' on' : '') + '" id="tgSize">' + (big ? '기본 글씨' : '큰 글씨 (18pt)') + '</button>' +
       '<button type="button" class="btn-solid" id="tgPrintBtn">' + (isStandaloneApp() ? '🖨️ PDF로 저장' : '🖨️ 18pt 인쇄 / PDF 저장') + '</button>' +
       '<button type="button" class="btn-line" id="tgWordBtn">📄 워드로 저장 (.docx)</button>' +
       '<button type="button" class="btn-line" id="tgCopyBtn">📋 원고 복사</button>' +
       '</div>' +
-      '<div class="tg-doc-wrap" id="tgDocWrap">' + tgDocHTML(s, view, big) + '</div>' +
+      '<div class="tg-doc-wrap" id="tgDocWrap">' + roomDocHTML(s, view, big) + '</div>' +
       '<div class="tg-pager">' +
-      (prev ? '<button type="button" class="btn-line" data-tg-id="' + esc(prev.id) + '">' + ICON.chevL + '<span>' + tgOrd(prev.n) + ' · ' + esc(prev.title) + '</span></button>' : '<span></span>') +
-      (next ? '<button type="button" class="btn-line" data-tg-id="' + esc(next.id) + '"><span>' + tgOrd(next.n) + ' · ' + esc(next.title) + '</span>' + ICON.chevR + '</button>' : '<span></span>') +
+      (prev ? '<button type="button" class="btn-line" data-tg-id="' + esc(prev.id) + '">' + ICON.chevL + '<span>' + sOrd(prev.n) + ' · ' + esc(prev.title) + '</span></button>' : '<span></span>') +
+      (next ? '<button type="button" class="btn-line" data-tg-id="' + esc(next.id) + '"><span>' + sOrd(next.n) + ' · ' + esc(next.title) + '</span>' + ICON.chevR + '</button>' : '<span></span>') +
       '</div></div>';
   }
 
-  function tgDocHTML(s, view, big) {
+  function roomDocHTML(s, view, big) {
     var cls = 'doc' + (big ? ' doc-lg' : '');
-    if (view === 'study') return tgStudyDoc(s, cls);
-    if (view === 'apply') return tgApplyDoc(s, cls);
-    return tgTenDoc(s, cls);
+    if (view === 'study') return roomStudyDoc(s, cls);
+    if (view === 'apply') return roomApplyDoc(s, cls);
+    return roomTenDoc(s, cls);
   }
 
-  /* Ⅱ. 10분 강단 설교 원고 — 앱의 기존 10분 원고 서식(tm-*)을 그대로 쓴다. */
-  function tgTenDoc(s, cls) {
+  /* Ⅱ. 10분 심방·강단 설교 원고 — 앱의 기존 10분 원고 서식(tm-*)을 그대로 쓴다. */
+  function roomTenDoc(s, cls) {
     var t = s.ten;
     var h = '<article class="' + cls + ' doc-ten">';
-    h += '<p class="tm-kicker">' + esc(t.service) + ' · 10분 원고 · ' + esc(s.feast) + ' ' + tgOrd(s.n) + '</p>';
+    h += '<p class="tm-kicker">' + esc(t.service) + ' · 10분 원고 · ' + esc(s.feast) + ' ' + sOrd(s.n) + '</p>';
     h += '<h1 class="tm-title">' + esc(s.title) + '</h1>';
     h += '<p class="tm-lead">' + esc(s.subtitle) + '</p>';
     h += '<p class="tm-meta">본문: ' + esc(s.passage) + ' (개역개정) · 중심 말씀: ' + esc(s.centralRef) + ' · 세리토스장로교회</p>';
@@ -5043,9 +5103,9 @@
   }
 
   /* Ⅰ. 성경 본문 분석 (효석패턴6) */
-  function tgStudyDoc(s, cls) {
+  function roomStudyDoc(s, cls) {
     var h = '<article class="' + cls + ' doc-study">';
-    h += '<p class="doc-kicker">효석패턴6 · ' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + '</p>';
+    h += '<p class="doc-kicker">효석패턴6 · ' + esc(s.feast) + ' 설교 ' + sOrd(s.n) + '</p>';
     h += '<h1 class="doc-title">' + esc(s.title) + '</h1>';
     h += '<p class="doc-sub">' + esc(s.subtitle) + '</p>';
     h += '<p class="doc-meta">' + esc(s.passage) + ' (개역개정) · 세리토스장로교회</p>';
@@ -5086,12 +5146,12 @@
   }
 
   /* Ⅲ. 목회 요약·적용·찬송 */
-  function tgApplyDoc(s, cls) {
+  function roomApplyDoc(s, cls) {
     var h = '<article class="' + cls + ' doc-tgapply">';
     h += '<p class="doc-kicker">목회 요약 · 적용 · 찬송</p>';
     h += '<h1 class="doc-title">' + esc(s.title) + '</h1>';
     h += '<p class="doc-sub">' + esc(s.subtitle) + '</p>';
-    h += '<p class="doc-meta">' + esc(s.passage) + ' (개역개정) · ' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + '</p>';
+    h += '<p class="doc-meta">' + esc(s.passage) + ' (개역개정) · ' + esc(s.feast) + ' 설교 ' + sOrd(s.n) + '</p>';
     h += '<section class="doc-sec"><h2>1. 핵심 요약</h2>';
     h += s.summary.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
     h += '<p class="tm-key">' + esc(s.message) + '</p></section>';
@@ -5119,7 +5179,7 @@
   }
 
   /* 인쇄: 문서 모달과 같은 인쇄 서식을 빌려 이 화면의 문서만 찍는다. */
-  function tgPrintDoc(doc) {
+  function roomPrintDoc(doc) {
     var root = document.getElementById('modalRoot');
     if (!root) return;
     var holder = document.createElement('div');
@@ -5146,12 +5206,14 @@
     catch (e) { cleanup(); toast('인쇄 창을 열지 못했습니다 — 「PDF로 저장」을 이용해 주세요'); }
   }
 
-  function bindThanksgiving() {
+  function bindRoom(tab) {
     var view = document.getElementById('view');
     if (!view) return;
+    var st = roomState(tab);
     var open = function (id) {
-      ui.tgId = id;
-      ui.tgView = 'ten';
+      st.id = id;
+      st.view = 'ten';
+      saveUi();
       render();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     };
@@ -5164,22 +5226,22 @@
       }
     });
     var back = document.getElementById('tgBack');
-    if (back) back.addEventListener('click', function () { ui.tgId = null; render(); });
+    if (back) back.addEventListener('click', function () { st.id = null; saveUi(); render(); });
     Array.prototype.forEach.call(view.querySelectorAll('[data-tg-view]'), function (btn) {
       btn.addEventListener('click', function () {
-        ui.tgView = btn.getAttribute('data-tg-view');
+        st.view = btn.getAttribute('data-tg-view');
         saveUi();
-        var s = tgFind(ui.tgId);
+        var s = sFind(tab, st.id);
         var wrap = document.getElementById('tgDocWrap');
         if (s && wrap) {
-          wrap.innerHTML = tgDocHTML(s, ui.tgView, ui.tgBig !== false);
+          wrap.innerHTML = roomDocHTML(s, st.view, st.big !== false);
           Array.prototype.forEach.call(view.querySelectorAll('[data-tg-view]'), function (b) {
             var on = b === btn;
             b.classList.toggle('on', on);
             b.setAttribute('aria-selected', String(on));
           });
           var help = view.querySelector('.tg-actions-help');
-          if (help) help.textContent = TG_VIEW_HELP[ui.tgView] || '';
+          if (help) help.textContent = ROOM_VIEW_HELP[st.view] || '';
           try { wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
         } else render();
       });
@@ -5189,7 +5251,7 @@
       var doc = view.querySelector('#tgDocWrap .doc');
       if (!doc) return;
       var big = doc.classList.toggle('doc-lg');
-      ui.tgBig = big;
+      st.big = big;
       saveUi();
       sizeBtn.textContent = big ? '기본 글씨' : '큰 글씨 (18pt)';
       sizeBtn.classList.toggle('on', big);
@@ -5203,24 +5265,24 @@
         pdfExport({ docEl: doc, host: document.getElementById('tgDocWrap'), btn: printBtn });
         return;
       }
-      tgPrintDoc(doc);
+      roomPrintDoc(doc);
     });
     var wordBtn = document.getElementById('tgWordBtn');
     if (wordBtn) wordBtn.addEventListener('click', function () {
       var doc = view.querySelector('#tgDocWrap .doc');
       if (!doc) return;
-      var v = ui.tgView || 'ten';
+      var c = ROOMS[tab];
       docxExport(doc, wordBtn, {
-        kind: v === 'ten' ? 'ten' : 'doc',
-        subject: '추수감사절 ' + tgLabel(v),
-        suffix: '추수감사절'
+        kind: (st.view || 'ten') === 'ten' ? 'ten' : 'doc',
+        subject: c.wordSubject + ' ' + ROOM_VIEW_LABEL[st.view || 'ten'],
+        suffix: c.wordSubject
       });
     });
     var copyBtn = document.getElementById('tgCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', function () {
       var doc = view.querySelector('#tgDocWrap .doc');
       if (!doc) return;
-      copyText(doc.innerText, tgLabel(ui.tgView || 'ten'));
+      copyText(doc.innerText, ROOM_VIEW_LABEL[st.view || 'ten']);
     });
   }
 
