@@ -4914,6 +4914,7 @@
   }
 
   function tgHeroHTML() {
+    if (ui.tgId && tgFind(ui.tgId)) return '';
     var ot = TG.filter(function (s) { return s.n <= 6; }).length;
     return '<section class="hero hero-tg"><div class="hero-inner">' +
       '<div><p class="eyebrow">Thanksgiving Sermons · 추수감사절</p>' +
@@ -4936,7 +4937,8 @@
     var rows = TG.map(function (s) {
       return '<tr class="tg-row" data-tg-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="' + esc(s.title) + ' 원고 열기">' +
         '<td class="tg-cn"><span class="tg-num">' + tgOrd(s.n) + '</span></td>' +
-        '<td class="tg-ct"><strong>' + esc(s.title) + '</strong><span>' + esc(s.subtitle) + '</span></td>' +
+        '<td class="tg-ct"><strong>' + esc(s.title) + '</strong><span>' + esc(s.subtitle) + '</span>' +
+        '<span class="tg-ct-ref">' + esc(s.passage) + '</span></td>' +
         '<td class="tg-cr"><b>' + esc(s.passage) + '</b><span>' + esc(s.ref) + '</span></td>' +
         '<td class="tg-cp"><span class="tg-theme">' + esc(s.theme) + '</span>' +
         s.points.map(function (p) {
