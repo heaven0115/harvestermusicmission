@@ -28,7 +28,8 @@
     arrow: '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-3.6-3.6M12 15l3.6-3.6M5 19h14"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L8.4 8.6M12 5l3.6 3.6M5 19h14"/></svg>',
-    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8 9.6 17.4 19 7.4"/></svg>'
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8 9.6 17.4 19 7.4"/></svg>',
+    leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-7.3 4.7-12 13-12 0 8.3-4.7 13-12 13z"/><path d="M5 19 13.5 10.5"/></svg>'
   };
 
   /* ---------------- storage ---------------- */
@@ -77,7 +78,7 @@
   }
 
   function loadUi() {
-    var def = { tab: 'library', view: 'list', selectedId: null, weekStart: weekStartISO(todayISO()), search: '', filter: '전체 상태', section: 'analysis', scheduleView: 'list', calMonth: '', calDay: '', arcYear: '전체', arcService: '전체', arcQ: '', arcId: null };
+    var def = { tab: 'library', view: 'list', selectedId: null, weekStart: weekStartISO(todayISO()), search: '', filter: '전체 상태', section: 'analysis', scheduleView: 'list', calMonth: '', calDay: '', arcYear: '전체', arcService: '전체', arcQ: '', arcId: null, tgId: null, tgView: 'ten', tgBig: true };
     try {
       var raw = localStorage.getItem(UI_KEY);
       if (!raw) return def;
@@ -87,6 +88,8 @@
       if (p.scheduleView !== 'calendar' && p.scheduleView !== 'list') p.scheduleView = 'list';
       if (typeof p.calMonth !== 'string') p.calMonth = '';
       if (typeof p.calDay !== 'string') p.calDay = '';
+      if (p.tgView !== 'ten' && p.tgView !== 'study' && p.tgView !== 'apply') p.tgView = 'ten';
+      if (p.tgBig === undefined) p.tgBig = true;
       return p;
     } catch (e) { return def; }
   }
@@ -218,8 +221,8 @@
   }
 
   /* ---------------- shell ---------------- */
-  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', progress: '진행률', review: '연결 및 검토' };
-  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, progress: ICON.chart, review: ICON.gear };
+  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', thanksgiving: '감사절 설교원고', progress: '진행률', review: '연결 및 검토' };
+  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, thanksgiving: ICON.leaf, progress: ICON.chart, review: ICON.gear };
 
   function buildNav() {
     var nav = document.getElementById('nav');
@@ -1023,11 +1026,13 @@
       if (ui.view === 'detail' && s && !s.deleted) body = toolbarHTML() + detailHTML(s);
       else { ui.view = 'list'; body = toolbarHTML() + listHTML(); }
     } else if (ui.tab === 'archive') { body = archiveHTML(); if (!ARC.index) loadArchiveIndex(); }
+    else if (ui.tab === 'thanksgiving') body = tgHTML();
     else if (ui.tab === 'progress') body = toolbarHTML() + progressHTML();
     else body = reviewHTML();
 
-    document.getElementById('view').innerHTML = heroHTML() + '<div class="content">' + body + '</div>';
+    document.getElementById('view').innerHTML = (ui.tab === 'thanksgiving' ? tgHeroHTML() : heroHTML()) + '<div class="content">' + body + '</div>';
     bind();
+    if (ui.tab === 'thanksgiving') bindThanksgiving();
     saveUi();
     if (ui.tab === 'library' && ui.view === 'detail') mountEditor();
   }
@@ -4888,6 +4893,333 @@
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  /* ================= 추수감사절 설교 10편 =================
+     thanksgiving-data.js 에 들어 있는 10편을 그린다. data.js 는 건드리지 않는다. */
+  var TG = (window.THANKSGIVING && window.THANKSGIVING.sermons) || [];
+  var TG_VIEW_HELP = {
+    ten: '강단에서 그대로 읽는 10분 구어체 원고',
+    study: '효석패턴6 — 본문·배경·원어·절별 주해',
+    apply: '목회 요약·적용 질문·실천·추천 찬송'
+  };
+
+  function tgFind(id) {
+    for (var i = 0; i < TG.length; i++) if (TG[i].id === id) return TG[i];
+    return null;
+  }
+  function tgOrd(n) { return (n < 10 ? '0' : '') + n; }
+  function tgLabel(v) {
+    return { ten: '10분 설교 원고', study: '본문·원어 분석', apply: '요약·적용·찬송' }[v] || '10분 설교 원고';
+  }
+
+  function tgHeroHTML() {
+    var ot = TG.filter(function (s) { return s.n <= 6; }).length;
+    return '<section class="hero hero-tg"><div class="hero-inner">' +
+      '<div><p class="eyebrow">Thanksgiving Sermons · 추수감사절</p>' +
+      '<h1>🍂 감사절 설교원고 10편</h1>' +
+      '<p class="lead">대한성서공회 개역개정 본문 · 효석패턴6 · 10분 강단 원고 — 한 해의 결실을 드리는 강단을 위해 준비했습니다.</p>' +
+      '<div class="tg-stats"><span>설교 ' + TG.length + '편</span><span>구약 ' + ot + ' · 신약 ' + (TG.length - ot) + '</span>' +
+      '<span>본문 개역개정</span><span>18pt 인쇄 · 워드 · 복사</span></div></div></div></section>';
+  }
+
+  function tgHTML() {
+    if (!TG.length) {
+      return '<div class="card"><div class="empty"><strong>감사절 설교 원고를 불러오지 못했습니다</strong>' +
+        'thanksgiving-data.js 가 app.js 와 같은 폴더에 있는지 확인해 주세요.</div></div>';
+    }
+    var s = tgFind(ui.tgId);
+    return s ? tgDetailHTML(s) : tgListHTML();
+  }
+
+  function tgListHTML() {
+    var rows = TG.map(function (s) {
+      return '<tr class="tg-row" data-tg-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="' + esc(s.title) + ' 원고 열기">' +
+        '<td class="tg-cn"><span class="tg-num">' + tgOrd(s.n) + '</span></td>' +
+        '<td class="tg-ct"><strong>' + esc(s.title) + '</strong><span>' + esc(s.subtitle) + '</span></td>' +
+        '<td class="tg-cr"><b>' + esc(s.passage) + '</b><span>' + esc(s.ref) + '</span></td>' +
+        '<td class="tg-cp"><span class="tg-theme">' + esc(s.theme) + '</span>' +
+        s.points.map(function (p) {
+          return '<i>' + esc(p.no) + ' ' + esc(p.title) + ' <em>(' + esc(p.ref) + ')</em></i>';
+        }).join('') + '</td></tr>';
+    }).join('');
+    var cards = TG.map(function (s) {
+      return '<button type="button" class="tg-card" data-tg-id="' + esc(s.id) + '">' +
+        '<span class="tg-card-top"><span class="tg-num">' + tgOrd(s.n) + '</span>' +
+        '<span class="tg-card-ref">' + esc(s.passage) + '</span></span>' +
+        '<strong>' + esc(s.title) + '</strong>' +
+        '<span class="tg-card-sub">' + esc(s.subtitle) + '</span>' +
+        '<span class="tg-card-theme">' + esc(s.theme) + '</span>' +
+        '<span class="tg-card-go">원고 열기 →</span></button>';
+    }).join('');
+    return '<div class="card tg-sum-card">' +
+      '<div class="list-head"><h2>한눈에 보는 10편</h2>' +
+      '<span class="count">번·제목·본문·중심 주제</span></div>' +
+      '<div class="tg-table-wrap"><table class="tg-table"><thead><tr>' +
+      '<th class="tg-cn">번호</th><th class="tg-ct">설교 제목</th><th class="tg-cr">성경 본문 (개역개정)</th><th class="tg-cp">중심 주제 · 세 가지 대지</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="tg-note">표의 줄이나 아래 카드를 누르면 그 편의 원고·분석·적용으로 바로 갑니다. 본문은 대한성서공회 개역개정을 직접 조회해 그대로 옮겼습니다.</p>' +
+      '</div>' +
+      '<div class="tg-picks-head"><h2>10편 골라 보기</h2><span>절기 설교로 바로 쓰실 수 있게 주제를 겹치지 않게 구성했습니다</span></div>' +
+      '<div class="tg-picks">' + cards + '</div>';
+  }
+
+  function tgDetailHTML(s) {
+    var view = ui.tgView || 'ten';
+    var big = ui.tgBig !== false;
+    var tabs = [['ten', '📝 10분 설교 원고'], ['study', '📖 본문·원어 분석'], ['apply', '🙏 요약·적용·찬송']].map(function (t) {
+      return '<button type="button" class="tg-tab' + (view === t[0] ? ' on' : '') + '" data-tg-view="' + t[0] + '" role="tab" aria-selected="' + (view === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
+    var idx = TG.indexOf(s);
+    var prev = TG[idx - 1], next = TG[idx + 1];
+    var pointChips = s.points.map(function (p) {
+      return '<li><b>' + esc(p.no) + '</b> ' + esc(p.title) + ' <em>' + esc(p.ref) + '</em></li>';
+    }).join('');
+    return '<div class="card tg-detail">' +
+      '<button type="button" class="tg-back" id="tgBack">' + ICON.chevL + '<span>10편 목록</span></button>' +
+      '<p class="tg-kicker">' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + ' · ' + esc(s.passage) + '</p>' +
+      '<h2 class="tg-title">' + esc(s.title) + '</h2>' +
+      '<p class="tg-sub">' + esc(s.subtitle) + '</p>' +
+      '<div class="tg-badges">' +
+      '<span><b>중심 말씀</b>' + esc(s.centralRef) + '</span>' +
+      '<span><b>중심 주제</b>' + esc(s.theme) + '</span>' +
+      '<span><b>핵심 메시지</b>' + esc(s.message) + '</span></div>' +
+      '<ul class="tg-points">' + pointChips + '</ul>' +
+      '<div class="tg-tabbar" role="tablist">' + tabs + '</div>' +
+      '<div class="tg-actions">' +
+      '<span class="tg-actions-help">' + esc(TG_VIEW_HELP[view]) + '</span>' +
+      '<button type="button" class="btn-line' + (big ? ' on' : '') + '" id="tgSize">' + (big ? '기본 글씨' : '큰 글씨 (18pt)') + '</button>' +
+      '<button type="button" class="btn-solid" id="tgPrintBtn">' + (isStandaloneApp() ? '🖨️ PDF로 저장' : '🖨️ 18pt 인쇄 / PDF 저장') + '</button>' +
+      '<button type="button" class="btn-line" id="tgWordBtn">📄 워드로 저장 (.docx)</button>' +
+      '<button type="button" class="btn-line" id="tgCopyBtn">📋 원고 복사</button>' +
+      '</div>' +
+      '<div class="tg-doc-wrap" id="tgDocWrap">' + tgDocHTML(s, view, big) + '</div>' +
+      '<div class="tg-pager">' +
+      (prev ? '<button type="button" class="btn-line" data-tg-id="' + esc(prev.id) + '">' + ICON.chevL + '<span>' + tgOrd(prev.n) + ' · ' + esc(prev.title) + '</span></button>' : '<span></span>') +
+      (next ? '<button type="button" class="btn-line" data-tg-id="' + esc(next.id) + '"><span>' + tgOrd(next.n) + ' · ' + esc(next.title) + '</span>' + ICON.chevR + '</button>' : '<span></span>') +
+      '</div></div>';
+  }
+
+  function tgDocHTML(s, view, big) {
+    var cls = 'doc' + (big ? ' doc-lg' : '');
+    if (view === 'study') return tgStudyDoc(s, cls);
+    if (view === 'apply') return tgApplyDoc(s, cls);
+    return tgTenDoc(s, cls);
+  }
+
+  /* Ⅱ. 10분 강단 설교 원고 — 앱의 기존 10분 원고 서식(tm-*)을 그대로 쓴다. */
+  function tgTenDoc(s, cls) {
+    var t = s.ten;
+    var h = '<article class="' + cls + ' doc-ten">';
+    h += '<p class="tm-kicker">' + esc(t.service) + ' · 10분 원고 · ' + esc(s.feast) + ' ' + tgOrd(s.n) + '</p>';
+    h += '<h1 class="tm-title">' + esc(s.title) + '</h1>';
+    h += '<p class="tm-lead">' + esc(s.subtitle) + '</p>';
+    h += '<p class="tm-meta">본문: ' + esc(s.passage) + ' (개역개정) · 중심 말씀: ' + esc(s.centralRef) + ' · 세리토스장로교회</p>';
+    h += '<hr class="tm-rule">';
+    h += '<section class="tm-box"><h2 class="tm-box-h">본문 읽기 — ' + esc(s.passage) + ' (개역개정)</h2>';
+    h += s.verses.map(function (v) {
+      return '<p class="tm-v"><b>' + esc(v.n) + '</b><span>' + esc(v.t) + '</span></p>';
+    }).join('');
+    h += '</section>';
+    h += '<section class="tm-sec"><h2 class="tm-h">들어가며 — ' + esc(t.intro.h) + '</h2>';
+    h += t.intro.paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    h += '<blockquote class="tm-q"><p>' + esc(t.intro.quote.t) + '</p><cite>(' + esc(t.intro.quote.c) + ')</cite></blockquote>';
+    h += '<p class="tm-key">' + esc(t.intro.key) + '</p></section>';
+    t.points.forEach(function (p) {
+      h += '<section class="tm-sec"><h2 class="tm-h">' + esc(p.no) + ', ' + esc(p.title) +
+        ' <span class="tm-ref">(' + esc(p.ref) + ')</span></h2>';
+      h += p.paras.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('');
+      h += '<p class="tm-key">' + esc(p.key) + '</p></section>';
+    });
+    h += '<section class="tm-sec"><h2 class="tm-h">맺으며 — ' + esc(t.outro.h) + '</h2>';
+    h += t.outro.paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    h += '<blockquote class="tm-q"><p>' + esc(t.outro.quote.t) + '</p><cite>(' + esc(t.outro.quote.c) + ')</cite></blockquote>';
+    h += '<p>' + esc(t.outro.prayer) + '</p>';
+    h += '<p class="tm-bless">' + esc(t.outro.bless) + '</p></section>';
+    h += '<div class="tm-foot">' + esc(s.passage) + ' · ' + esc(t.service) + ' 설교 원고 (10분) · 효석패턴6 · 세리토스장로교회</div>';
+    return h + '</article>';
+  }
+
+  /* Ⅰ. 성경 본문 분석 (효석패턴6) */
+  function tgStudyDoc(s, cls) {
+    var h = '<article class="' + cls + ' doc-study">';
+    h += '<p class="doc-kicker">효석패턴6 · ' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + '</p>';
+    h += '<h1 class="doc-title">' + esc(s.title) + '</h1>';
+    h += '<p class="doc-sub">' + esc(s.subtitle) + '</p>';
+    h += '<p class="doc-meta">' + esc(s.passage) + ' (개역개정) · 세리토스장로교회</p>';
+    h += '<section class="doc-sec"><h2>1. 기본 정보</h2>' +
+      '<div class="doc-row"><span class="k">설교 제목</span><span class="v">' + esc(s.title) + ' — ' + esc(s.subtitle) + '</span></div>' +
+      '<div class="doc-row"><span class="k">성경 본문</span><span class="v">' + esc(s.passage) + '</span></div>' +
+      '<div class="doc-row"><span class="k">중심 말씀</span><span class="v">“' + esc(s.central) + '” (' + esc(s.centralRef) + ')</span></div>' +
+      '<div class="doc-row"><span class="k">중심 주제</span><span class="v">' + esc(s.theme) + '</span></div>' +
+      '<div class="doc-row"><span class="k">핵심 메시지</span><span class="v">' + esc(s.message) + '</span></div>' +
+      s.points.map(function (p) {
+        return '<div class="doc-row"><span class="k">' + esc(p.no) + ' 대지</span><span class="v">' + esc(p.title) + ' <b>(' + esc(p.ref) + ')</b></span></div>';
+      }).join('') + '</section>';
+    h += '<section class="doc-sec"><h2>2. 본문 (개역개정)</h2>';
+    h += s.verses.map(function (v) {
+      return '<p class="doc-verse"><b>' + esc(v.n) + '</b><span>' + esc(v.t) + '</span></p>';
+    }).join('');
+    h += '</section>';
+    h += '<section class="doc-sec"><h2>3. 역사적 배경과 문맥</h2>';
+    h += s.bg.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    h += '</section>';
+    h += '<section class="doc-sec"><h2>4. 핵심 원어</h2>';
+    h += '<table class="doc-table"><thead><tr><th>원어</th><th>음역 · 뜻</th><th>설교 포인트</th></tr></thead><tbody>';
+    h += s.words.map(function (w) {
+      return '<tr><td><b class="tg-heb">' + esc(w.w) + '</b><span>' + esc(w.tr) + '</span></td>' +
+        '<td>' + esc(w.mean) + '</td><td>' + esc(w.point) + '</td></tr>';
+    }).join('');
+    h += '</tbody></table></section>';
+    h += '<section class="doc-sec"><h2>5. 절별 핵심 주해</h2>';
+    h += s.notes.map(function (n) {
+      return '<div class="doc-block"><h3>' + esc(n.v) + ' · ' + esc(n.h) + '</h3><p>' + esc(n.body) + '</p></div>';
+    }).join('');
+    h += '</section>';
+    h += '<section class="doc-sec"><h2>6. 해석상 주의점</h2><ul class="doc-list">';
+    h += s.cautions.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('');
+    h += '</ul></section>';
+    h += '<p class="doc-foot">본문은 대한성서공회 개역개정(GAE)을 직접 조회해 그대로 옮겼습니다. 원어 표기는 히브리어·헬라어 사전형을 따랐습니다.</p>';
+    return h + '</article>';
+  }
+
+  /* Ⅲ. 목회 요약·적용·찬송 */
+  function tgApplyDoc(s, cls) {
+    var h = '<article class="' + cls + ' doc-apply">';
+    h += '<p class="doc-kicker">목회 요약 · 적용 · 찬송</p>';
+    h += '<h1 class="doc-title">' + esc(s.title) + '</h1>';
+    h += '<p class="doc-sub">' + esc(s.subtitle) + '</p>';
+    h += '<p class="doc-meta">' + esc(s.passage) + ' (개역개정) · ' + esc(s.feast) + ' 설교 ' + tgOrd(s.n) + '</p>';
+    h += '<section class="doc-sec"><h2>1. 핵심 요약</h2>';
+    h += s.summary.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    h += '<p class="tm-key">' + esc(s.message) + '</p></section>';
+    h += '<section class="doc-sec"><h2>2. 적용 질문</h2>';
+    h += s.questions.map(function (q, i) {
+      return '<p class="doc-q"><b>Q' + (i + 1) + '.</b> ' + esc(q) + '</p>';
+    }).join('');
+    h += '</section>';
+    h += '<section class="doc-sec"><h2>3. 이번 주 실천 과제</h2><ul class="doc-list">';
+    h += s.practices.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
+    h += '</ul></section>';
+    h += '<section class="doc-sec"><h2>4. 추천 찬송 (새찬송가)</h2>';
+    h += '<table class="doc-table"><thead><tr><th>순서</th><th>장</th><th>제목</th></tr></thead><tbody>';
+    h += s.hymns.map(function (x) {
+      return '<tr><td>' + esc(x.when) + '</td><td>' + esc(x.no) + '</td><td>' + esc(x.title) + '</td></tr>';
+    }).join('');
+    h += '</tbody></table></section>';
+    h += '<section class="doc-sec"><h2>5. 세 가지 대지 다시 보기</h2><ul class="doc-list">';
+    h += s.points.map(function (p) {
+      return '<li><b>' + esc(p.no) + ' — ' + esc(p.title) + '</b> (' + esc(p.ref) + ')</li>';
+    }).join('');
+    h += '</ul></section>';
+    h += '<p class="doc-foot">' + esc(s.passage) + ' · ' + esc(s.feast) + ' 설교 · 세리토스장로교회 · 효석패턴6</p>';
+    return h + '</article>';
+  }
+
+  /* 인쇄: 문서 모달과 같은 인쇄 서식을 빌려 이 화면의 문서만 찍는다. */
+  function tgPrintDoc(doc) {
+    var root = document.getElementById('modalRoot');
+    if (!root) return;
+    var holder = document.createElement('div');
+    holder.className = 'modal-back doc-back tg-print-holder';
+    var modal = document.createElement('div');
+    modal.className = 'modal doc-modal';
+    var body = document.createElement('div');
+    body.className = 'doc-body';
+    body.appendChild(doc.cloneNode(true));
+    modal.appendChild(body);
+    holder.appendChild(modal);
+    root.appendChild(holder);
+    document.body.classList.add('printing');
+    var cleanup = function () {
+      window.removeEventListener('afterprint', cleanup);
+      document.removeEventListener('afterprint', cleanup);
+      document.body.classList.remove('printing');
+      if (holder.parentNode) holder.parentNode.removeChild(holder);
+    };
+    window.addEventListener('afterprint', cleanup);
+    document.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 60000);
+    try { window.print(); }
+    catch (e) { cleanup(); toast('인쇄 창을 열지 못했습니다 — 「PDF로 저장」을 이용해 주세요'); }
+  }
+
+  function bindThanksgiving() {
+    var view = document.getElementById('view');
+    if (!view) return;
+    var open = function (id) {
+      ui.tgId = id;
+      ui.tgView = 'ten';
+      render();
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    };
+    Array.prototype.forEach.call(view.querySelectorAll('[data-tg-id]'), function (el) {
+      el.addEventListener('click', function () { open(el.getAttribute('data-tg-id')); });
+      if (el.tagName === 'TR') {
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(el.getAttribute('data-tg-id')); }
+        });
+      }
+    });
+    var back = document.getElementById('tgBack');
+    if (back) back.addEventListener('click', function () { ui.tgId = null; render(); });
+    Array.prototype.forEach.call(view.querySelectorAll('[data-tg-view]'), function (btn) {
+      btn.addEventListener('click', function () {
+        ui.tgView = btn.getAttribute('data-tg-view');
+        saveUi();
+        var s = tgFind(ui.tgId);
+        var wrap = document.getElementById('tgDocWrap');
+        if (s && wrap) {
+          wrap.innerHTML = tgDocHTML(s, ui.tgView, ui.tgBig !== false);
+          Array.prototype.forEach.call(view.querySelectorAll('[data-tg-view]'), function (b) {
+            var on = b === btn;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          var help = view.querySelector('.tg-actions-help');
+          if (help) help.textContent = TG_VIEW_HELP[ui.tgView] || '';
+          try { wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+        } else render();
+      });
+    });
+    var sizeBtn = document.getElementById('tgSize');
+    if (sizeBtn) sizeBtn.addEventListener('click', function () {
+      var doc = view.querySelector('#tgDocWrap .doc');
+      if (!doc) return;
+      var big = doc.classList.toggle('doc-lg');
+      ui.tgBig = big;
+      saveUi();
+      sizeBtn.textContent = big ? '기본 글씨' : '큰 글씨 (18pt)';
+      sizeBtn.classList.toggle('on', big);
+      toast(big ? '18pt 큰 글씨로 보여 드립니다' : '기본 글씨로 보여 드립니다');
+    });
+    var printBtn = document.getElementById('tgPrintBtn');
+    if (printBtn) printBtn.addEventListener('click', function () {
+      var doc = view.querySelector('#tgDocWrap .doc');
+      if (!doc) return;
+      if (isStandaloneApp() || typeof window.print !== 'function') {
+        pdfExport({ docEl: doc, host: document.getElementById('tgDocWrap'), btn: printBtn });
+        return;
+      }
+      tgPrintDoc(doc);
+    });
+    var wordBtn = document.getElementById('tgWordBtn');
+    if (wordBtn) wordBtn.addEventListener('click', function () {
+      var doc = view.querySelector('#tgDocWrap .doc');
+      if (!doc) return;
+      var v = ui.tgView || 'ten';
+      docxExport(doc, wordBtn, {
+        kind: v === 'ten' ? 'ten' : 'doc',
+        subject: '추수감사절 ' + tgLabel(v),
+        suffix: '추수감사절'
+      });
+    });
+    var copyBtn = document.getElementById('tgCopyBtn');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      var doc = view.querySelector('#tgDocWrap .doc');
+      if (!doc) return;
+      copyText(doc.innerText, tgLabel(ui.tgView || 'ten'));
+    });
   }
 
   /* ---------------- boot ---------------- */
