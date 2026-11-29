@@ -5073,7 +5073,9 @@
   function roomTenDoc(s, cls) {
     var t = s.ten;
     var h = '<article class="' + cls + ' doc-ten">';
-    h += '<p class="tm-kicker">' + esc(t.service) + ' · 10분 원고 · ' + esc(s.feast) + ' ' + sOrd(s.n) + '</p>';
+    var kick = t.service + ' · 10분 원고';
+    if (s.feast && String(t.service).indexOf(s.feast) < 0) kick += ' · ' + s.feast;
+    h += '<p class="tm-kicker">' + esc(kick) + ' ' + sOrd(s.n) + '</p>';
     h += '<h1 class="tm-title">' + esc(s.title) + '</h1>';
     h += '<p class="tm-lead">' + esc(s.subtitle) + '</p>';
     h += '<p class="tm-meta">본문: ' + esc(s.passage) + ' (개역개정) · 중심 말씀: ' + esc(s.centralRef) + ' · 세리토스장로교회</p>';
