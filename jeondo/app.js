@@ -34,17 +34,17 @@
   var JD_MAP = {};
   JD_ALL_GROUPS.forEach(function (d) { JD_MAP[d.k] = d; });
 
-  // 원드라이브 2027년도_전도회연령_담당교역자.hwp 참고 명단 (버튼으로 원할 때 불러오기)
-  var REF_2026 = {
-    '1': { chair: '김다니엘 집사', viceM: '안성혁 집사', viceF: '정슬기 집사', pastor: '구자경 목사 (KOO)' },
-    '2': { chair: '박사라 집사', viceM: '김주훈 집사', viceF: '김현주 집사', pastor: '박석영 목사 (PARK)' },
-    '3': { chair: '천명준 집사', viceM: '고관형 집사', viceF: '권지희 집사', pastor: '유효석 목사 (RYU)' },
-    '4': { chair: '이현천 집사', viceM: '차정원 집사', viceF: '허은형 집사', pastor: '최용진 목사 (CHOI)' },
-    '5': { chair: '', viceM: '', viceF: '', pastor: '' },
-    '6': { chair: '유병길 집사', viceM: '서성민 집사', viceF: '이효찬 권사', pastor: '유효석 목사 (RYU)' },
-    '7': { chair: '이병구 집사', viceM: '', viceF: '장인숙 권사', pastor: '최용진 목사 (CHOI)' },
-    '8': { chair: '이귀만 장로', viceM: '홍의표 장로', viceF: '김정민 권사', pastor: '박석영 목사 (PARK)' },
-    '9': { chair: '박금승 장로', viceM: '홍광성 집사', viceF: '심영숙 권사', pastor: '유연일 목사 (YOO)' }
+  // 2027년도 전도회 회장단 기본 명단 (전화번호는 잠금 해제 후 교적부에서 자동 매칭)
+  var DEFAULT_2027_OFFICERS = {
+    '1': { chair: '안성혁', viceM: '', viceF: '강주희', pastor: '구자경 목사 (KOO)' },
+    '2': { chair: '최영', viceM: '박정원', viceF: '김미연', pastor: '박석영 목사 (PARK)' },
+    '3': { chair: '김태훈', viceM: '고관형', viceF: '이혜정', pastor: '유효석 목사 (RYU)' },
+    '4': { chair: '김정양', viceM: '이덕남', viceF: '황진희', pastor: '최용진 목사 (CHOI)' },
+    '5': { chair: '강찬오', viceM: '', viceF: '', pastor: '' },
+    '6': { chair: '정현수', viceM: '', viceF: '노윤희', pastor: '유효석 목사 (RYU)' },
+    '7': { chair: '최진영', viceM: '', viceF: '김영비', pastor: '최용진 목사 (CHOI)' },
+    '8': { chair: '홍의표', viceM: '이득표', viceF: '채영자', pastor: '박석영 목사 (PARK)' },
+    '9': { chair: '홍광성', viceM: '김동규', viceF: '유계환', pastor: '유연일 목사 (YOO)' }
   };
 
   var PRACTICE_ROOMS = ['본당', 'FC 201호', 'FC 204호', 'FC 채플', '교육관 2층', '교육관 3층', '유치부실', '유아부실', '샬롬카페', '청년부실'];
@@ -150,17 +150,20 @@
   /* ---------- 상태 관리 (localStorage) ---------- */
   function emptyPerson() { return { name: '', phone: '' }; }
   function emptyAccomp() { return { name: '', phone: '', note: '' }; }
+  function emptyMissionary() { return { name: '', field: '', note: '' }; }
 
   function createDefaultState() {
     var groups = {};
     JD_DEFS.forEach(function (d) {
+      var defOff = DEFAULT_2027_OFFICERS[d.k] || {};
       groups[d.k] = {
-        pastor: d.defaultPastor || '',
-        chair: emptyPerson(),
-        viceM: emptyPerson(),
-        viceF: emptyPerson(),
+        pastor: defOff.pastor != null ? defOff.pastor : (d.defaultPastor || ''),
+        chair: { name: defOff.chair || '', phone: '' },
+        viceM: { name: defOff.viceM || '', phone: '' },
+        viceF: { name: defOff.viceF || '', phone: '' },
         newYearAccomp: emptyAccomp(),
         thanksAccomp: emptyAccomp(),
+        missionary: emptyMissionary(),
         practice: { room: '', time: '', style: '', note: '' }
       };
     });
@@ -197,6 +200,7 @@
           def.groups[d.k].viceF = Object.assign(emptyPerson(), g.viceF || {});
           def.groups[d.k].newYearAccomp = Object.assign(emptyAccomp(), g.newYearAccomp || {});
           def.groups[d.k].thanksAccomp = Object.assign(emptyAccomp(), g.thanksAccomp || {});
+          def.groups[d.k].missionary = Object.assign(emptyMissionary(), g.missionary || {});
           def.groups[d.k].practice = Object.assign({ room: '', time: '', style: '', note: '' }, g.practice || {});
         });
       }
@@ -245,32 +249,32 @@
     return withPhone || matches[0];
   }
 
-  function fillFrom2026Reference() {
-    var filledCount = 0;
-    Object.keys(REF_2026).forEach(function (k) {
-      var ref = REF_2026[k];
-      var g = STATE.groups[k];
+  function syncPhonesFromDirectory(showToast) {
+    var updated = 0;
+    JD_DEFS.forEach(function (d) {
+      var g = STATE.groups[d.k];
       if (!g) return;
-      if (ref.pastor && !g.pastor) g.pastor = ref.pastor;
-      if (ref.chair) {
-        var mChair = findMemberByNameText(ref.chair);
-        g.chair = { name: ref.chair, phone: mChair ? mChair._phone : '' };
-        filledCount++;
-      }
-      if (ref.viceM) {
-        var mVM = findMemberByNameText(ref.viceM);
-        g.viceM = { name: ref.viceM, phone: mVM ? mVM._phone : '' };
-        filledCount++;
-      }
-      if (ref.viceF) {
-        var mVF = findMemberByNameText(ref.viceF);
-        g.viceF = { name: ref.viceF, phone: mVF ? mVF._phone : '' };
-        filledCount++;
-      }
+      ['chair', 'viceM', 'viceF', 'newYearAccomp', 'thanksAccomp'].forEach(function (roleKey) {
+        var slot = g[roleKey];
+        if (!slot || !slot.name || !slot.name.trim()) return;
+        if (slot.phone && slot.phone.trim()) return;
+        var m = findMemberByNameText(slot.name);
+        if (m) {
+          if (slot.name.trim() === m.n && (m.rs || m.r)) {
+            slot.name = displayNameWithTitle(m);
+          }
+          if (m._phone) {
+            slot.phone = m._phone;
+            updated++;
+          }
+        }
+      });
     });
-    saveState();
-    render();
-    toast('참고 명단 ' + filledCount + '명과 교적부 연락처를 채웠습니다.');
+    if (updated > 0) saveState();
+    if (showToast) {
+      render();
+      toast(updated > 0 ? ('교적부에서 연락처 ' + updated + '건을 채웠습니다.') : '비어 있는 연락처가 없거나 교적부에서 일치하는 분을 찾지 못했습니다.');
+    }
   }
 
   /* ---------- 잠금 해제 ---------- */
@@ -312,6 +316,7 @@
       unlocked = true;
       indexRows(rows);
       STATE = loadState();
+      syncPhonesFromDirectory(false);
       lockScreen.hidden = true;
       appRoot.hidden = false;
       render();
@@ -474,8 +479,8 @@
       '<div class="toolbar-left"><div><h2 class="section-title">2027년도 전도회 회장단 · 반주자 관리</h2>' +
       '<p class="section-sub">모든 칸을 직접 수정하거나 “교적부 찾기”로 이름·전화번호를 바로 불러올 수 있습니다.</p></div></div>' +
       '<div class="toolbar-left">' +
-      '<button type="button" class="btn accent" id="btnFill2026">2026 회장단 참고 채우기</button>' +
-      '<button type="button" class="btn danger" id="btnResetAll">입력 초기화</button>' +
+      '<button type="button" class="btn accent" id="btnSyncPhones">교적부 연락처 자동 채우기</button>' +
+      '<button type="button" class="btn danger" id="btnResetAll">기본값 복원</button>' +
       '</div></div>' +
 
       '<div class="stats-row">' +
@@ -505,6 +510,14 @@
         '<div class="divider-lbl">반주자 지정</div>' +
         roleEditorHTML(d.k, 'newYearAccomp', '신년특새 반주자', 'p', '신년특새', g.newYearAccomp, true) +
         roleEditorHTML(d.k, 'thanksAccomp', '감사찬양제 반주자', 'p', '감사찬양제', g.thanksAccomp, true) +
+        '<div class="divider-lbl">후원 선교사</div>' +
+        '<div class="role-block">' +
+        '<div class="role-head"><span class="role-lbl">후원 선교사 <span class="gender-dot p">선교</span></span></div>' +
+        '<div class="field-row three">' +
+        '<input type="text" class="inp" data-bind="' + d.k + '.missionary.name" value="' + esc(g.missionary.name) + '" placeholder="선교사 성함">' +
+        '<input type="text" class="inp" data-bind="' + d.k + '.missionary.field" value="' + esc(g.missionary.field) + '" placeholder="선교지 / 기관">' +
+        '<input type="text" class="inp" data-bind="' + d.k + '.missionary.note" value="' + esc(g.missionary.note) + '" placeholder="기도제목 / 메모">' +
+        '</div></div>' +
         '</article>';
     });
 
@@ -539,13 +552,16 @@
       });
     });
 
-    document.getElementById('btnFill2026').addEventListener('click', fillFrom2026Reference);
+    document.getElementById('btnSyncPhones').addEventListener('click', function () {
+      syncPhonesFromDirectory(true);
+    });
     document.getElementById('btnResetAll').addEventListener('click', function () {
-      if (!confirm('입력한 2027년 회장단·반주자·연습공지 내용을 모두 비울까요?')) return;
+      if (!confirm('2027년 회장단 기본 명단으로 되돌릴까요? (직접 수정한 반주자·연습공지는 비워집니다)')) return;
       STATE = createDefaultState();
+      syncPhonesFromDirectory(false);
       saveState();
       render();
-      toast('입력 내용을 초기화했습니다.');
+      toast('2027년 회장단 기본 명단으로 복원했습니다.');
     });
   }
 
@@ -839,19 +855,22 @@
       '<p class="p-sub">Cerritos Presbyterian Church · 출력일 ' + new Date().toLocaleDateString('ko-KR') + '</p>';
 
     if (exportOpts.officers) {
-      html += '<h2 class="p-h2">1. 2027년 전도회 회장단 및 반주자</h2>' +
+      html += '<h2 class="p-h2">1. 2027년 전도회 회장단 · 반주자 · 후원 선교사</h2>' +
         '<table class="p-table"><thead><tr>' +
-        '<th>전도회(연령)</th><th>담당교역자</th><th>회장</th><th>남 부회장</th><th>여 부회장</th><th>신년특새 반주</th><th>감사찬양제 반주</th>' +
+        '<th>전도회(연령)</th><th>담당교역자</th><th>회장</th><th>남 부회장</th><th>여 부회장</th><th>신년특새 반주</th><th>감사찬양제 반주</th><th>후원 선교사</th>' +
         '</tr></thead><tbody>' +
         JD_DEFS.map(function (d) {
           var g = STATE.groups[d.k];
+          var mis = g.missionary || {};
+          var misStr = mis.name ? (mis.name + (mis.field ? '\n(' + mis.field + ')' : '') + (mis.note ? '\n' + mis.note : '')) : '-';
           return '<tr><td><strong>' + esc(d.name) + '</strong><br>' + esc(d.band + ' (' + d.years + ')') + '</td>' +
             '<td>' + esc(g.pastor || '-') + '</td>' +
             '<td>' + esc(personLine(g.chair)).replace(/\n/g, '<br>') + '</td>' +
             '<td>' + esc(personLine(g.viceM)).replace(/\n/g, '<br>') + '</td>' +
             '<td>' + esc(personLine(g.viceF)).replace(/\n/g, '<br>') + '</td>' +
             '<td>' + esc(personLine(g.newYearAccomp)).replace(/\n/g, '<br>') + (g.newYearAccomp.note ? '<br>' + esc(g.newYearAccomp.note) : '') + '</td>' +
-            '<td>' + esc(personLine(g.thanksAccomp)).replace(/\n/g, '<br>') + (g.thanksAccomp.note ? '<br>' + esc(g.thanksAccomp.note) : '') + '</td></tr>';
+            '<td>' + esc(personLine(g.thanksAccomp)).replace(/\n/g, '<br>') + (g.thanksAccomp.note ? '<br>' + esc(g.thanksAccomp.note) : '') + '</td>' +
+            '<td>' + esc(misStr).replace(/\n/g, '<br>') + '</td></tr>';
         }).join('') +
         '</tbody></table>';
     }
@@ -958,10 +977,12 @@
       { text: 'Cerritos Presbyterian Church · 출력일 ' + new Date().toLocaleDateString('ko-KR'), size: 20, color: '5F6B64', align: 'center', after: 240 }
     ];
     if (exportOpts.officers) {
-      blocks.push({ text: '1. 2027년 전도회 회장단 및 반주자', size: 26, bold: true, color: '1F5B3F', before: 160, after: 100, keepNext: true });
-      var rows1 = [['전도회(연령)', '담당교역자', '회장', '남 부회장', '여 부회장', '신년특새 반주', '감사찬양제 반주']];
+      blocks.push({ text: '1. 2027년 전도회 회장단 · 반주자 · 후원 선교사', size: 26, bold: true, color: '1F5B3F', before: 160, after: 100, keepNext: true });
+      var rows1 = [['전도회(연령)', '담당교역자', '회장', '남 부회장', '여 부회장', '신년특새 반주', '감사찬양제 반주', '후원 선교사']];
       JD_DEFS.forEach(function (d) {
         var g = STATE.groups[d.k];
+        var mis = g.missionary || {};
+        var misStr = mis.name ? (mis.name + (mis.field ? '\n(' + mis.field + ')' : '') + (mis.note ? '\n' + mis.note : '')) : '-';
         rows1.push([
           d.name + '\n(' + d.band + ' · ' + d.years + ')',
           g.pastor || '-',
@@ -969,10 +990,11 @@
           personLine(g.viceM),
           personLine(g.viceF),
           personLine(g.newYearAccomp),
-          personLine(g.thanksAccomp)
+          personLine(g.thanksAccomp),
+          misStr
         ]);
       });
-      blocks.push({ table: { header: true, size: 18, widths: [1450, 1150, 1300, 1300, 1300, 1300, 1270], rows: rows1 } });
+      blocks.push({ table: { header: true, size: 16, widths: [1300, 1020, 1150, 1150, 1150, 1100, 1100, 1100], rows: rows1 } });
     }
     if (exportOpts.praise) {
       var pn = STATE.praiseNotice;
