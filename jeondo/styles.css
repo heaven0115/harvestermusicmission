@@ -766,18 +766,30 @@ textarea.inp { resize: vertical; min-height: 68px; }
 /* ---------- 인쇄 전용 ---------- */
 .print-only { display: none; }
 
+.p-doc { font-family: 'Noto Sans KR', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #111; }
+.p-title { font-size: 16pt; font-weight: 800; text-align: center; margin: 0 0 3pt; }
+.p-sub { font-size: 9.5pt; text-align: center; color: #444; margin: 0 0 10pt; }
+.p-h2 { font-size: 12pt; font-weight: 800; margin: 10pt 0 6pt; border-bottom: 1.5pt solid #1F5B3F; padding-bottom: 3pt; color: #1F5B3F; break-after: avoid; page-break-after: avoid; }
+.p-table { width: 100%; border-collapse: collapse; font-size: 9pt; line-height: 1.32; margin-bottom: 10pt; }
+.p-table thead { display: table-header-group; }
+.p-table tbody { display: table-row-group; }
+.p-table tr { break-inside: avoid; page-break-inside: avoid; }
+.p-table th, .p-table td { border: 0.7pt solid #888; padding: 3.5pt 4.5pt; text-align: left; vertical-align: top; word-break: keep-all; break-inside: avoid; page-break-inside: avoid; }
+.p-table th { background: #E8F2EC; font-weight: 700; text-align: center; }
+.p-table.p-officers { font-size: 8.2pt; line-height: 1.28; }
+.p-table.p-officers th, .p-table.p-officers td { padding: 3pt 3.5pt; }
+.p-nowrap { white-space: nowrap; }
+.p-break { break-before: page; page-break-before: always; }
+
+@page {
+  margin: 12mm 10mm;
+}
+
 @media print {
-  body { background: #fff; color: #000; }
+  html, body { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
   .lock-wrap, .app, #modalRoot, .toast { display: none !important; }
   .print-only { display: block !important; padding: 0; }
-  .p-doc { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; color: #111; }
-  .p-title { font-size: 18pt; font-weight: 800; text-align: center; margin: 0 0 4pt; }
-  .p-sub { font-size: 10pt; text-align: center; color: #444; margin: 0 0 12pt; }
-  .p-h2 { font-size: 13pt; font-weight: 800; margin: 14pt 0 6pt; border-bottom: 1.5pt solid #1F5B3F; padding-bottom: 3pt; color: #1F5B3F; }
-  .p-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 10pt; }
-  .p-table th, .p-table td { border: 0.7pt solid #888; padding: 4.5pt 5pt; text-align: left; vertical-align: top; }
-  .p-table th { background: #E8F2EC; font-weight: 700; text-align: center; }
-  .p-break { page-break-before: always; }
+  .p-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ---------- 반응형 (모바일 / 태블릿) ---------- */

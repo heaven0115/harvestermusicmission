@@ -849,6 +849,11 @@
     return p.phone ? (p.name + '\n' + p.phone) : p.name;
   }
 
+  function personHTML(p) {
+    if (!p || !p.name) return '-';
+    return esc(p.name) + (p.phone ? '<br><span class="p-nowrap">' + esc(p.phone) + '</span>' : '');
+  }
+
   function buildPrintHTML() {
     var html = '<div class="p-doc">' +
       '<h1 class="p-title">세리토스장로교회 2027년 전도회 편성표</h1>' +
@@ -856,20 +861,20 @@
 
     if (exportOpts.officers) {
       html += '<h2 class="p-h2">1. 2027년 전도회 회장단 · 반주자 · 후원 선교사</h2>' +
-        '<table class="p-table"><thead><tr>' +
+        '<table class="p-table p-officers"><thead><tr>' +
         '<th>전도회(연령)</th><th>담당교역자</th><th>회장</th><th>남 부회장</th><th>여 부회장</th><th>신년특새 반주</th><th>감사찬양제 반주</th><th>후원 선교사</th>' +
         '</tr></thead><tbody>' +
         JD_DEFS.map(function (d) {
           var g = STATE.groups[d.k];
           var mis = g.missionary || {};
           var misStr = mis.name ? (mis.name + (mis.field ? '\n(' + mis.field + ')' : '') + (mis.note ? '\n' + mis.note : '')) : '-';
-          return '<tr><td><strong>' + esc(d.name) + '</strong><br>' + esc(d.band + ' (' + d.years + ')') + '</td>' +
+          return '<tr><td><strong>' + esc(d.name) + '</strong><br>' + esc(d.band) + '<br><span class="p-nowrap">' + esc(d.years) + '</span></td>' +
             '<td>' + esc(g.pastor || '-') + '</td>' +
-            '<td>' + esc(personLine(g.chair)).replace(/\n/g, '<br>') + '</td>' +
-            '<td>' + esc(personLine(g.viceM)).replace(/\n/g, '<br>') + '</td>' +
-            '<td>' + esc(personLine(g.viceF)).replace(/\n/g, '<br>') + '</td>' +
-            '<td>' + esc(personLine(g.newYearAccomp)).replace(/\n/g, '<br>') + (g.newYearAccomp.note ? '<br>' + esc(g.newYearAccomp.note) : '') + '</td>' +
-            '<td>' + esc(personLine(g.thanksAccomp)).replace(/\n/g, '<br>') + (g.thanksAccomp.note ? '<br>' + esc(g.thanksAccomp.note) : '') + '</td>' +
+            '<td>' + personHTML(g.chair) + '</td>' +
+            '<td>' + personHTML(g.viceM) + '</td>' +
+            '<td>' + personHTML(g.viceF) + '</td>' +
+            '<td>' + personHTML(g.newYearAccomp) + (g.newYearAccomp.note ? '<br>' + esc(g.newYearAccomp.note) : '') + '</td>' +
+            '<td>' + personHTML(g.thanksAccomp) + (g.thanksAccomp.note ? '<br>' + esc(g.thanksAccomp.note) : '') + '</td>' +
             '<td>' + esc(misStr).replace(/\n/g, '<br>') + '</td></tr>';
         }).join('') +
         '</tbody></table>';
@@ -877,6 +882,7 @@
 
     if (exportOpts.praise) {
       var pn = STATE.praiseNotice;
+      if (exportOpts.officers) html += '<div class="p-break"></div>';
       html += '<h2 class="p-h2">2. ' + esc(pn.title || '감사찬양제 연습장소 공지') + '</h2>';
       if (pn.eventDate || pn.rehearsalInfo || pn.body) {
         html += '<p style="font-size:9.5pt;margin:0 0 8pt;line-height:1.5;">' +
@@ -903,12 +909,13 @@
     if (exportOpts.members) {
       var jd = JD_MAP[exportOpts.membersGroup] || JD_DEFS[0];
       var mems = (GROUPS[jd.k] || []).slice().sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); });
-      html += '<div class="p-break"></div><h2 class="p-h2">3. ' + esc(jd.name) + ' 회원 명단 (' + mems.length + '명 · ' + esc(jd.years) + ')</h2>' +
+      if (exportOpts.officers || exportOpts.praise) html += '<div class="p-break"></div>';
+      html += '<h2 class="p-h2">3. ' + esc(jd.name) + ' 회원 명단 (' + mems.length + '명 · ' + esc(jd.years) + ')</h2>' +
         '<table class="p-table"><thead><tr><th>번호</th><th>이름</th><th>직분</th><th>성별</th><th>2027 나이</th><th>생년월일</th><th>연락처</th><th>소속</th></tr></thead><tbody>' +
         mems.map(function (r, idx) {
           return '<tr><td style="text-align:center;">' + (idx + 1) + '</td><td>' + esc(r.n) + '</td><td>' + esc(r.rs || '-') + '</td><td style="text-align:center;">' + esc(r.s || '-') + '</td>' +
-            '<td style="text-align:center;">' + (r._age27 != null ? r._age27 + '세' : '-') + '</td><td>' + esc(r.b || (r._by ? r._by + '년' : '-')) + '</td>' +
-            '<td>' + esc(r._phone || '-') + '</td><td>' + esc((r.c || '') + (r.g ? ' ' + r.g : '')) + '</td></tr>';
+            '<td style="text-align:center;">' + (r._age27 != null ? r._age27 + '세' : '-') + '</td><td class="p-nowrap">' + esc(r.b || (r._by ? r._by + '년' : '-')) + '</td>' +
+            '<td class="p-nowrap">' + esc(r._phone || '-') + '</td><td>' + esc((r.c || '') + (r.g ? ' ' + r.g : '')) + '</td></tr>';
         }).join('') +
         '</tbody></table>';
     }
@@ -926,32 +933,97 @@
       return;
     }
 
-    // iPadOS / iOS 홈 화면 PWA standalone 모드: html2canvas + jsPDF로 A4 PDF 직접 생성
+    // iPadOS / iOS 홈 화면 PWA standalone 모드: 행이 잘리지 않도록 페이지 단위로 나누어 PDF 생성
     if (!(window.html2canvas && window.jspdf && window.jspdf.jsPDF)) {
       toast('PDF 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');
       return;
     }
-    toast('A4 PDF를 만들고 있습니다…');
+    toast('페이지가 잘리지 않게 PDF를 만들고 있습니다…');
     var stage = document.createElement('div');
-    stage.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;padding:28px;color:#111;';
+    stage.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;padding:24px 28px;color:#111;box-sizing:border-box;';
     stage.innerHTML = printArea.innerHTML;
     document.body.appendChild(stage);
     try {
-      var canvas = await window.html2canvas(stage, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-      var pdf = new window.jspdf.jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-      var pageW = 210, pageH = 297, margin = 10;
-      var imgW = pageW - margin * 2;
-      var imgH = (canvas.height * imgW) / canvas.width;
-      var imgData = canvas.toDataURL('image/jpeg', 0.92);
-      var heightLeft = imgH, pos = margin;
-      pdf.addImage(imgData, 'JPEG', margin, pos, imgW, imgH);
-      heightLeft -= (pageH - margin * 2);
-      while (heightLeft > 0) {
-        pos = heightLeft - imgH + margin;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', margin, pos, imgW, imgH);
-        heightLeft -= (pageH - margin * 2);
+      var MAX_PAGE_H = 1040;
+      var doc = stage.querySelector('.p-doc');
+      var pages = [];
+      var curPage = document.createElement('div');
+      curPage.className = 'p-doc';
+      var curH = 0;
+
+      function pushPage() {
+        if (curPage.childNodes.length) pages.push(curPage);
+        curPage = document.createElement('div');
+        curPage.className = 'p-doc';
+        curH = 0;
       }
+
+      Array.from(doc.children).forEach(function (el) {
+        if (el.classList.contains('p-break')) {
+          pushPage();
+          return;
+        }
+        if (el.tagName === 'TABLE' && el.tBodies && el.tBodies[0]) {
+          var thead = el.tHead ? el.tHead.cloneNode(true) : null;
+          var rows = Array.from(el.tBodies[0].rows);
+          var tblClass = el.className;
+          var curTbl = document.createElement('table');
+          curTbl.className = tblClass;
+          if (thead) curTbl.appendChild(thead.cloneNode(true));
+          var curTb = document.createElement('tbody');
+          curTbl.appendChild(curTb);
+          var headH = el.tHead ? el.tHead.getBoundingClientRect().height : 28;
+          if (curH + headH + 40 > MAX_PAGE_H && curPage.childNodes.length) {
+            pushPage();
+          }
+          curPage.appendChild(curTbl);
+          curH += headH + 12;
+
+          rows.forEach(function (row) {
+            var rh = row.getBoundingClientRect().height || 26;
+            if (curH + rh > MAX_PAGE_H && curTb.rows.length > 0) {
+              pushPage();
+              curTbl = document.createElement('table');
+              curTbl.className = tblClass;
+              if (thead) curTbl.appendChild(thead.cloneNode(true));
+              curTb = document.createElement('tbody');
+              curTbl.appendChild(curTb);
+              curPage.appendChild(curTbl);
+              curH = headH + 12;
+            }
+            curTb.appendChild(row.cloneNode(true));
+            curH += rh;
+          });
+          return;
+        }
+        var eh = el.getBoundingClientRect().height + 10;
+        if (curH + eh > MAX_PAGE_H && curPage.childNodes.length) {
+          pushPage();
+        }
+        curPage.appendChild(el.cloneNode(true));
+        curH += eh;
+      });
+      pushPage();
+
+      var renderHost = document.createElement('div');
+      renderHost.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;padding:24px 28px;color:#111;box-sizing:border-box;';
+      document.body.appendChild(renderHost);
+      try {
+        var pdf = new window.jspdf.jsPDF({ orientation: 'p', unit: 'mm', format: 'letter' });
+        var pageW = 215.9, pageH = 279.4, margin = 8;
+        var imgW = pageW - margin * 2;
+        for (var pi = 0; pi < pages.length; pi++) {
+          renderHost.innerHTML = '';
+          renderHost.appendChild(pages[pi]);
+          var canvas = await window.html2canvas(renderHost, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          var imgH = Math.min(pageH - margin * 2, (canvas.height * imgW) / canvas.width);
+          if (pi > 0) pdf.addPage();
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, imgH);
+        }
+      } finally {
+        document.body.removeChild(renderHost);
+      }
+
       var pdfBlob = pdf.output('blob');
       var fname = 'CPC_전도회_2027.pdf';
       if (navigator.share && navigator.canShare) {
