@@ -458,7 +458,12 @@
       var r = ROWS[+item.getAttribute('data-idx')];
       if (!r) return;
       var g = STATE.groups[opts.groupKey];
-      if (g && g[opts.roleKey]) {
+      if (g && opts.roleKey === 'pastor') {
+        g.pastor = displayNameWithTitle(r);
+        saveState();
+        render();
+        toast(displayNameWithTitle(r) + ' 님이 담당교역자로 지정되었습니다.');
+      } else if (g && g[opts.roleKey]) {
         g[opts.roleKey].name = displayNameWithTitle(r);
         g[opts.roleKey].phone = r._phone || '';
         saveState();
@@ -527,10 +532,15 @@
         '<div class="jd-head">' +
         '<div class="jd-title-wrap">' +
         '<h3>' + esc(d.name) + ' <span class="age-tag">' + esc(d.band) + ' · ' + esc(d.years) + '</span> <span class="count-tag">' + cnt + '명</span></h3>' +
-        '<div class="pastor-row"><span>담당교역자</span>' +
-        '<input type="text" data-bind="' + d.k + '.pastor" value="' + esc(g.pastor) + '" placeholder="담당 교역자"></div>' +
         '</div>' +
         '<button type="button" class="btn sm" data-goto-members="' + d.k + '">회원명단 →</button>' +
+        '</div>' +
+        '<div class="role-block">' +
+        '<div class="role-head">' +
+        '<span class="role-lbl">담당교역자 <span class="gender-dot p">교역자</span></span>' +
+        '<button type="button" class="btn sm" data-pick="' + d.k + ':pastor">교적부 찾기</button>' +
+        '</div>' +
+        '<input type="text" class="inp" data-bind="' + d.k + '.pastor" value="' + esc(g.pastor) + '" placeholder="담당교역자 입력 (예: 구자경 목사 (KOO))">' +
         '</div>' +
         roleEditorHTML(d.k, 'chair', '회장', 'p', '대표', g.chair, false) +
         roleEditorHTML(d.k, 'viceM', '남 부회장', 'm', '남', g.viceM, false) +
