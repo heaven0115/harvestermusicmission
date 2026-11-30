@@ -862,7 +862,7 @@
     if (exportOpts.officers) {
       html += '<h2 class="p-h2">1. 2027년 전도회 회장단 · 반주자 · 후원 선교사</h2>' +
         '<table class="p-table p-officers"><thead><tr>' +
-        '<th>전도회(연령)</th><th>담당교역자</th><th>회장</th><th>남 부회장</th><th>여 부회장</th><th>신년특새 반주</th><th>감사찬양제 반주</th><th>후원 선교사</th>' +
+        '<th>전도회(연령)</th><th>담당교역자</th><th>회장</th><th>남 부회장</th><th>여 부회장</th><th>신년특새<br>반주</th><th>감사찬양제<br>반주</th><th>후원<br>선교사</th>' +
         '</tr></thead><tbody>' +
         JD_DEFS.map(function (d) {
           var g = STATE.groups[d.k];
