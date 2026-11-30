@@ -1278,6 +1278,7 @@
         var lastPage = (left <= pageH);
         var hPx = lastPage ? (left + 40) : pageH;
         var sheet = document.createElement('div');
+        sheet.className = 'pdf-export-sheet';
         sheet.style.cssText = 'position:relative;width:' + pageW + 'px;height:' + hPx + 'px;overflow:hidden;background:#fff;';
         var inner = document.createElement('div');
         inner.style.cssText = 'position:absolute;left:0;top:' + (-start) + 'px;width:' + pageW + 'px;background:#fff;';

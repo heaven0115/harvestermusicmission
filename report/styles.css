@@ -335,13 +335,17 @@ table.report [contenteditable="true"]:focus{
   position:fixed; left:-99999px; top:0; width:720px;
   background:#fff; z-index:-1; pointer-events:none;
 }
-.pdf-export-host .paper{
+.pdf-export-host .paper,
+.pdf-export-sheet .paper{
   width:720px !important; min-height:0 !important; padding:0 !important;
   box-shadow:none !important; margin:0 !important; transform:none !important;
 }
-.pdf-export-host table.report{width:100% !important}
-.pdf-export-host td.note-cell .note-memo:empty::before{content:none !important}
-.pdf-export-host [contenteditable="true"]:focus{outline:0 !important; background:transparent !important}
+.pdf-export-host table.report,
+.pdf-export-sheet table.report{width:100% !important}
+.pdf-export-host td.note-cell .note-memo:empty::before,
+.pdf-export-sheet td.note-cell .note-memo:empty::before{content:none !important}
+.pdf-export-host [contenteditable="true"]:focus,
+.pdf-export-sheet [contenteditable="true"]:focus{outline:0 !important; background:transparent !important}
 
 /* ---------- 태블릿/데스크톱 ---------- */
 @media (max-width:1079px){
