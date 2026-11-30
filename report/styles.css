@@ -330,6 +330,19 @@ table.report [contenteditable="true"]:focus{
 }
 .toast[hidden]{display:none}
 
+/* ---------- 오프스크린 PDF 렌더링 (PWA standalone용) ---------- */
+.pdf-export-host{
+  position:fixed; left:-99999px; top:0; width:720px;
+  background:#fff; z-index:-1; pointer-events:none;
+}
+.pdf-export-host .paper{
+  width:720px !important; min-height:0 !important; padding:0 !important;
+  box-shadow:none !important; margin:0 !important; transform:none !important;
+}
+.pdf-export-host table.report{width:100% !important}
+.pdf-export-host td.note-cell .note-memo:empty::before{content:none !important}
+.pdf-export-host [contenteditable="true"]:focus{outline:0 !important; background:transparent !important}
+
 /* ---------- 태블릿/데스크톱 ---------- */
 @media (max-width:1079px){
   .topbar{position:static}

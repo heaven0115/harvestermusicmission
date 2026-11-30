@@ -1087,10 +1087,265 @@
   qs('#btnDocx').addEventListener('click', saveDocx);
   qs('#btnDocx2').addEventListener('click', saveDocx);
 
-  /* 인쇄 / PDF */
+  /* 인쇄 / PDF
+     홈 화면에 추가한 웹앱(PWA standalone)이나 인앱 브라우저에서는 window.print()가
+     브라우저 차원에서 막혀 반응이 없으므로, 직접 US Letter PDF 파일을 만들어 저장·공유합니다.
+     일반 Safari 등 브라우저에서는 클릭 안에서 동기적으로 window.print()를 호출합니다. */
+  var PDF_LIBS = {};
+  var pdfBusy = false;
+  var lastPdfBlob = null;
+  var lastPdfName = '';
+
+  function isStandaloneApp() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) { return true; }
+      if (window.matchMedia) {
+        var qs = ['(display-mode: standalone)', '(display-mode: fullscreen)', '(display-mode: minimal-ui)'];
+        for (var i = 0; i < qs.length; i++) {
+          try { if (window.matchMedia(qs[i]).matches) { return true; } } catch (e) { /* 무시 */ }
+        }
+      }
+      var ua = (navigator.userAgent || '');
+      if (/KAKAOTALK|NAVER|FBAN|FBAV|Instagram|Line\//i.test(ua)) { return true; }
+    } catch (e) { /* 무시 */ }
+    return false;
+  }
+
+  function pdfLoadScript(key, url) {
+    if (PDF_LIBS[key]) { return PDF_LIBS[key]; }
+    PDF_LIBS[key] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = url;
+      s.async = true;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { delete PDF_LIBS[key]; reject(new Error('PDF 도구를 불러오지 못했습니다.')); };
+      document.head.appendChild(s);
+    });
+    return PDF_LIBS[key];
+  }
+
+  function ensurePdfLibs() {
+    var jobs = [];
+    if (!window.html2canvas) { jobs.push(pdfLoadScript('h2c', '../teaching/vendor/html2canvas.min.js?v=1.4.1')); }
+    if (!(window.jspdf && window.jspdf.jsPDF)) { jobs.push(pdfLoadScript('jspdf', '../teaching/vendor/jspdf.umd.min.js?v=2.5.2')); }
+    return Promise.all(jobs).then(function () {
+      if (!window.html2canvas || !(window.jspdf && window.jspdf.jsPDF)) {
+        throw new Error('PDF 도구를 불러오지 못했습니다.');
+      }
+    });
+  }
+
+  function pdfInkRows(canvas) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var data = null;
+    try {
+      data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    } catch (e) { return null; }
+    var ink = new Uint8Array(h);
+    var stepX = w > 900 ? 2 : 1;
+    for (var y = 0; y < h; y++) {
+      var off = y * w * 4;
+      for (var x = 0; x < w; x += stepX) {
+        var p = off + x * 4;
+        if (data[p] < 190 || data[p + 1] < 190 || data[p + 2] < 190) { ink[y] = 1; break; }
+      }
+    }
+    return ink;
+  }
+
+  function pdfCutRow(inkRows, scale, pageH) {
+    var h = inkRows.length;
+    if (!h) { return h; }
+    var minGap = Math.max(4, Math.round(5 * scale));
+    var y = h - 1;
+    while (y >= 0 && !inkRows[y]) { y--; }
+    var lastInk = y;
+    if (lastInk < 0 || lastInk < h - minGap) { return h; }
+    var limit = Math.max(0, lastInk - Math.round(pageH * 0.55 * scale));
+    var best = 0;
+    var run = 0;
+    for (var i = lastInk; i >= limit; i--) {
+      if (!inkRows[i]) { run += 1; continue; }
+      if (run >= minGap) { best = i + Math.round(run / 2); break; }
+      run = 0;
+    }
+    return best || h;
+  }
+
+  function pdfCropCanvas(canvas, keepCssPx, pageW) {
+    var scale = canvas.width / pageW;
+    var h = Math.max(1, Math.min(canvas.height, Math.round(keepCssPx * scale)));
+    if (h >= canvas.height - 1) { return canvas; }
+    var out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = h;
+    try { out.getContext('2d').drawImage(canvas, 0, 0); } catch (e) { return canvas; }
+    return out;
+  }
+
+  function openPdfModal(msg, ready) {
+    var modal = qs('#pdfModal');
+    var msgEl = qs('#pdfModalMsg');
+    var shareBtn = qs('#pdfShareBtn');
+    var dlBtn = qs('#pdfDownloadBtn');
+    if (msgEl) { msgEl.textContent = msg; }
+    if (shareBtn) { shareBtn.hidden = !ready; }
+    if (dlBtn) { dlBtn.hidden = !ready; }
+    if (modal) { modal.hidden = false; }
+  }
+  function closePdfModal() {
+    var modal = qs('#pdfModal');
+    if (modal) { modal.hidden = true; }
+  }
+  if (qs('#pdfModalClose')) { qs('#pdfModalClose').addEventListener('click', closePdfModal); }
+  if (qs('#pdfModal')) {
+    qs('#pdfModal').addEventListener('click', function (e) {
+      if (e.target === qs('#pdfModal')) { closePdfModal(); }
+    });
+  }
+  if (qs('#pdfShareBtn')) {
+    qs('#pdfShareBtn').addEventListener('click', function () {
+      if (!lastPdfBlob) { return; }
+      var file = null;
+      try { file = new File([lastPdfBlob], lastPdfName, { type: 'application/pdf' }); } catch (e) { file = null; }
+      var canShare = false;
+      if (file && navigator.share && navigator.canShare) {
+        try { canShare = navigator.canShare({ files: [file] }); } catch (e) { canShare = false; }
+      }
+      if (canShare) {
+        navigator.share({ files: [file], title: lastPdfName }).then(function () {
+          toast('PDF를 내보냈습니다.');
+          closePdfModal();
+        }, function (err) {
+          if (err && err.name === 'AbortError') { return; }
+          downloadBlob(lastPdfBlob, lastPdfName);
+          toast('PDF 파일을 내려받았습니다.');
+        });
+      } else {
+        downloadBlob(lastPdfBlob, lastPdfName);
+        toast('PDF 파일을 내려받았습니다.');
+      }
+    });
+  }
+  if (qs('#pdfDownloadBtn')) {
+    qs('#pdfDownloadBtn').addEventListener('click', function () {
+      if (!lastPdfBlob) { return; }
+      downloadBlob(lastPdfBlob, lastPdfName);
+      toast('PDF 파일을 내려받았습니다.');
+    });
+  }
+
+  async function exportPdfDirect() {
+    if (pdfBusy) { return; }
+    pdfBusy = true;
+    lastPdfBlob = null;
+    lastPdfName = '사역보고서_' + currentWeek().submit + '.pdf';
+    openPdfModal('PDF 도구를 준비하고 있습니다…', false);
+    var host = null;
+    try {
+      await ensurePdfLibs();
+      openPdfModal('보고서 페이지를 PDF로 만드는 중입니다…', false);
+
+      var pageW = 720; /* 7.5in at 96dpi (US Letter 8.5in - 좌우 여백 0.5in×2) */
+      var pageH = 960; /* 10.0in at 96dpi (US Letter 11in - 상하 여백 0.5in×2) */
+      host = document.createElement('div');
+      host.className = 'pdf-export-host';
+      var paperClone = qs('#paper').cloneNode(true);
+      paperClone.removeAttribute('id');
+      var tbl = paperClone.querySelector('table');
+      if (tbl) { tbl.removeAttribute('id'); }
+      host.appendChild(paperClone);
+      document.body.appendChild(host);
+
+      var imgs = host.querySelectorAll('img');
+      await Promise.all(Array.prototype.map.call(imgs, function (im) {
+        if (im.complete) { return Promise.resolve(); }
+        return new Promise(function (res) {
+          im.onload = res;
+          im.onerror = res;
+          setTimeout(res, 2000);
+        });
+      }));
+
+      var totalH = Math.ceil(paperClone.getBoundingClientRect().height) || 960;
+      var canvases = [];
+      var start = 0;
+      var guard = 0;
+      while (totalH - start > 4 && guard < 20) {
+        guard += 1;
+        var left = totalH - start;
+        var lastPage = (left <= pageH);
+        var hPx = lastPage ? (left + 40) : pageH;
+        var sheet = document.createElement('div');
+        sheet.style.cssText = 'position:relative;width:' + pageW + 'px;height:' + hPx + 'px;overflow:hidden;background:#fff;';
+        var inner = document.createElement('div');
+        inner.style.cssText = 'position:absolute;left:0;top:' + (-start) + 'px;width:' + pageW + 'px;background:#fff;';
+        inner.appendChild(paperClone.cloneNode(true));
+        sheet.appendChild(inner);
+        document.body.appendChild(sheet);
+
+        var canvas = null;
+        try {
+          canvas = await window.html2canvas(sheet, {
+            scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+            width: pageW, height: hPx, windowWidth: 1024, windowHeight: 1200, scrollX: 0, scrollY: 0
+          });
+        } finally {
+          if (sheet.parentNode) { sheet.parentNode.removeChild(sheet); }
+        }
+
+        var scale = canvas.width / pageW;
+        var ink = pdfInkRows(canvas);
+        var cutRow = canvas.height;
+        if (ink) {
+          if (lastPage) {
+            var y2 = ink.length - 1;
+            while (y2 >= 0 && !ink[y2]) { y2--; }
+            cutRow = (y2 < 0) ? ink.length : Math.min(ink.length, y2 + Math.round(8 * scale));
+          } else {
+            cutRow = pdfCutRow(ink, scale, pageH);
+          }
+        }
+        var keptCss = cutRow ? (cutRow / scale) : hPx;
+        var cropped = pdfCropCanvas(canvas, Math.max(8, keptCss), pageW);
+        var croppedInk = pdfInkRows(cropped);
+        var hasInk = true;
+        if (croppedInk) {
+          hasInk = false;
+          for (var r = 0; r < croppedInk.length; r++) { if (croppedInk[r]) { hasInk = true; break; } }
+        }
+        if (hasInk || !canvases.length) { canvases.push(cropped); }
+        start += Math.max(8, keptCss);
+      }
+
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
+      var leftMm = 12.7;
+      var topMm = 12.7;
+      var bwMm = 190.5; /* 7.5in */
+      for (var i = 0; i < canvases.length; i++) {
+        if (i) { pdf.addPage(); }
+        var bhMm = canvases[i].height * (bwMm / canvases[i].width);
+        pdf.addImage(canvases[i].toDataURL('image/jpeg', 0.95), 'JPEG', leftMm, topMm, bwMm, bhMm, 'p' + i, 'FAST');
+      }
+      lastPdfBlob = pdf.output('blob');
+      openPdfModal('PDF(' + canvases.length + '쪽)가 준비되었습니다. 아래 버튼을 눌러 저장하거나 인쇄해 주세요.', true);
+    } catch (err) {
+      openPdfModal('PDF 만들기 실패: ' + (err && err.message ? err.message : err), false);
+    } finally {
+      if (host && host.parentNode) { host.parentNode.removeChild(host); }
+      pdfBusy = false;
+    }
+  }
+
   function printReport() {
     flushSave();
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+    if (isStandaloneApp()) {
+      exportPdfDirect();
+      return;
+    }
     document.title = '사역보고서_' + fmtSubmit(currentWeek().submit);
     window.print();
     setTimeout(function () { document.title = '사역보고서 · 유효석 목사'; }, 1500);
