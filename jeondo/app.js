@@ -54,10 +54,11 @@
   var STATE = createDefaultState();
   var activeTab = 'officers';
   var memberGroup = '1';
+  var memberStatus = 'active';
   var memberSearch = '';
   var memberGender = 'all';
   var memberSort = 'name';
-  var exportOpts = { officers: true, praise: true, members: false, membersGroup: '1' };
+  var exportOpts = { officers: true, praise: true, members: false, membersGroup: '1', excludeFlagged: true };
   var blobCache = null;
   var unlocked = false;
 
@@ -176,6 +177,7 @@
         rehearsalInfo: '',
         body: ''
       },
+      memberFlags: {},
       groups: groups
     };
   }
@@ -189,6 +191,9 @@
       if (!parsed || typeof parsed !== 'object') return def;
       if (parsed.praiseNotice) {
         def.praiseNotice = Object.assign(def.praiseNotice, parsed.praiseNotice);
+      }
+      if (parsed.memberFlags && typeof parsed.memberFlags === 'object') {
+        def.memberFlags = Object.assign({}, parsed.memberFlags);
       }
       if (parsed.groups) {
         JD_DEFS.forEach(function (d) {
@@ -237,6 +242,29 @@
       if (!GROUPS[r._jd]) GROUPS[r._jd] = [];
       GROUPS[r._jd].push(r);
     });
+  }
+
+  var FLAG_LABELS = { moved: '교회옮김', inactive: '미참석', removed: '삭제됨' };
+  function memberKey(r) {
+    if (!r) return '';
+    return r.id ? String(r.id) : ((r.n || '') + '|' + (r.b || r._by || '') + '|' + (r._phone || r._idx));
+  }
+  function memberFlagOf(r) {
+    if (!STATE.memberFlags) return '';
+    return STATE.memberFlags[memberKey(r)] || '';
+  }
+  function setMemberFlag(r, flag) {
+    if (!STATE.memberFlags) STATE.memberFlags = {};
+    var k = memberKey(r);
+    var cur = STATE.memberFlags[k] || '';
+    if (cur === flag || !flag) {
+      delete STATE.memberFlags[k];
+      toast((r.n || '') + '님을 활동회원으로 복원했습니다.');
+    } else {
+      STATE.memberFlags[k] = flag;
+      toast((r.n || '') + '님을 「' + (FLAG_LABELS[flag] || flag) + '」으로 분류했습니다.');
+    }
+    saveState();
   }
 
   function findMemberByNameText(label) {
@@ -643,14 +671,38 @@
 
   function renderMembers(main) {
     var chipsHTML = JD_ALL_GROUPS.map(function (d) {
-      var cnt = (GROUPS[d.k] || []).length;
+      var grp = GROUPS[d.k] || [];
+      var cnt = grp.filter(function (r) { return !memberFlagOf(r); }).length;
       return '<button type="button" class="jd-chip' + (memberGroup === d.k ? ' active' : '') + '" data-mg="' + d.k + '">' +
         esc(d.short) + ' <span>' + cnt + '</span></button>';
     }).join('') +
-    '<button type="button" class="jd-chip' + (memberGroup === 'all' ? ' active' : '') + '" data-mg="all">전체 <span>' + ROWS.length + '</span></button>';
+    '<button type="button" class="jd-chip' + (memberGroup === 'all' ? ' active' : '') + '" data-mg="all">전체 <span>' +
+    ROWS.filter(function (r) { return !memberFlagOf(r); }).length + '</span></button>';
 
     var curDef = JD_MAP[memberGroup];
-    var list = (memberGroup === 'all' ? ROWS : (GROUPS[memberGroup] || [])).filter(function (r) {
+    var baseList = memberGroup === 'all' ? ROWS : (GROUPS[memberGroup] || []);
+    var stCounts = { active: 0, moved: 0, inactive: 0, removed: 0, all: baseList.length };
+    baseList.forEach(function (r) {
+      var fl = memberFlagOf(r);
+      if (!fl) stCounts.active++;
+      else if (stCounts[fl] != null) stCounts[fl]++;
+    });
+
+    var statusHTML =
+      '<div class="status-bar">' +
+      '<button type="button" class="st-chip' + (memberStatus === 'active' ? ' active' : '') + '" data-mst="active">활동회원 ' + stCounts.active + '</button>' +
+      '<button type="button" class="st-chip moved' + (memberStatus === 'moved' ? ' active' : '') + '" data-mst="moved">교회옮김 ' + stCounts.moved + '</button>' +
+      '<button type="button" class="st-chip inactive' + (memberStatus === 'inactive' ? ' active' : '') + '" data-mst="inactive">미참석 ' + stCounts.inactive + '</button>' +
+      '<button type="button" class="st-chip removed' + (memberStatus === 'removed' ? ' active' : '') + '" data-mst="removed">삭제됨 ' + stCounts.removed + '</button>' +
+      '<button type="button" class="st-chip' + (memberStatus === 'all' ? ' active' : '') + '" data-mst="all">전체 ' + stCounts.all + '</button>' +
+      '</div>';
+
+    var list = baseList.filter(function (r) {
+      var fl = memberFlagOf(r);
+      if (memberStatus === 'active' && fl) return false;
+      if (memberStatus === 'moved' && fl !== 'moved') return false;
+      if (memberStatus === 'inactive' && fl !== 'inactive') return false;
+      if (memberStatus === 'removed' && fl !== 'removed') return false;
       if (memberGender !== 'all' && r.s !== memberGender) return false;
       if (!memberSearch) return true;
       var nq = nospace(memberSearch);
@@ -670,18 +722,26 @@
     var cardsHTML = list.slice(0, 300).map(function (r) {
       var ageText = r._age27 != null ? ('2027년 ' + r._age27 + '세 (' + r._by + '년생)') : '생년월일 미상';
       var jdName = (JD_MAP[r._jd] && JD_MAP[r._jd].name) || '미상';
+      var fl = memberFlagOf(r);
+      var flagBadge = fl ? '<span class="m-flag ' + fl + '">' + esc(FLAG_LABELS[fl] || fl) + '</span>' : '';
       var telBtn = r._phone ? '<a class="tel-link" href="tel:' + esc(digits(r._phone)) + '">' + esc(r._phone) + '</a>' : '';
       var assignBtn = (JD_DEFS.some(function (d) { return d.k === r._jd; }))
         ? '<button type="button" class="btn sm" data-assign-idx="' + r._idx + '">임원 지정</button>' : '';
+      var flagBtns =
+        '<span class="flag-group">' +
+        '<button type="button" class="flag-btn moved' + (fl === 'moved' ? ' on' : '') + '" data-flag-idx="' + r._idx + '" data-flag="moved">교회옮김</button>' +
+        '<button type="button" class="flag-btn inactive' + (fl === 'inactive' ? ' on' : '') + '" data-flag-idx="' + r._idx + '" data-flag="inactive">미참석</button>' +
+        '<button type="button" class="flag-btn removed' + (fl === 'removed' ? ' on' : '') + '" data-flag-idx="' + r._idx + '" data-flag="removed">삭제</button>' +
+        '</span>';
       return '<div class="member-card">' +
         '<div class="member-info">' +
         '<div class="member-name">' + esc(r.n) +
         (r.rs ? '<span class="m-role">' + esc(r.rs) + '</span>' : '') +
         (r.s ? '<span class="m-role">' + esc(r.s) + '</span>' : '') +
-        '<span class="m-jd">' + esc(jdName) + '</span></div>' +
+        '<span class="m-jd">' + esc(jdName) + '</span>' + flagBadge + '</div>' +
         '<div class="member-meta">' + esc(ageText) + (r.b ? ' · ' + esc(r.b) : '') + (r.c ? ' · ' + esc(r.c) : '') + (r.g ? ' ' + esc(r.g) : '') + '</div>' +
         '</div>' +
-        '<div class="member-actions">' + telBtn + assignBtn + '</div></div>';
+        '<div class="member-actions">' + telBtn + assignBtn + flagBtns + '</div></div>';
     }).join('');
 
     if (!list.length) {
@@ -693,9 +753,10 @@
     main.innerHTML =
       '<div class="toolbar"><div class="toolbar-left"><div>' +
       '<h2 class="section-title">교적부 전도회별 회원 분류 (2027년 기준)</h2>' +
-      '<p class="section-sub">' + (curDef ? esc(curDef.name + ' (' + curDef.band + ' · ' + curDef.years + ')') : '전체 교인') + ' — 총 ' + list.length + '명</p>' +
+      '<p class="section-sub">' + (curDef ? esc(curDef.name + ' (' + curDef.band + ' · ' + curDef.years + ')') : '전체 교인') + ' — 표시 ' + list.length + '명 (활동 ' + stCounts.active + '명)</p>' +
       '</div></div></div>' +
       '<div class="chip-bar">' + chipsHTML + '</div>' +
+      statusHTML +
       '<div class="filter-bar">' +
       '<input type="search" class="search-inp" id="mSearchInp" value="' + esc(memberSearch) + '" placeholder="이름·초성(ㄱㅌㅎ)·전화번호·공동체 검색">' +
       '<select id="mGenderSel"><option value="all"' + (memberGender === 'all' ? ' selected' : '') + '>성별 전체</option><option value="남"' + (memberGender === '남' ? ' selected' : '') + '>남자</option><option value="여"' + (memberGender === '여' ? ' selected' : '') + '>여자</option></select>' +
@@ -706,12 +767,23 @@
     main.querySelectorAll('[data-mg]').forEach(function (btn) {
       btn.addEventListener('click', function () { memberGroup = btn.getAttribute('data-mg'); render(); });
     });
+    main.querySelectorAll('[data-mst]').forEach(function (btn) {
+      btn.addEventListener('click', function () { memberStatus = btn.getAttribute('data-mst'); render(); });
+    });
     document.getElementById('mSearchInp').addEventListener('input', function (e) { memberSearch = e.target.value; render(); });
     document.getElementById('mGenderSel').addEventListener('change', function (e) { memberGender = e.target.value; render(); });
     document.getElementById('mSortSel').addEventListener('change', function (e) { memberSort = e.target.value; render(); });
     main.querySelectorAll('[data-assign-idx]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         openAssignModal(ROWS[+btn.getAttribute('data-assign-idx')]);
+      });
+    });
+    main.querySelectorAll('[data-flag-idx]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = +btn.getAttribute('data-flag-idx');
+        var fl = btn.getAttribute('data-flag');
+        setMemberFlag(ROWS[idx], fl);
+        render();
       });
     });
   }
@@ -773,6 +845,7 @@
       '<label class="check-item"><input type="checkbox" id="exOfficers"' + (exportOpts.officers ? ' checked' : '') + '> 2027 전도회 회장단 및 반주자 총괄표</label>' +
       '<label class="check-item"><input type="checkbox" id="exPraise"' + (exportOpts.praise ? ' checked' : '') + '> 감사찬양제 연습장소 및 공지표</label>' +
       '<label class="check-item"><input type="checkbox" id="exMembers"' + (exportOpts.members ? ' checked' : '') + '> 전도회 회원 명단 포함</label>' +
+      '<label class="check-item" style="padding-left:22px;font-size:13px;color:var(--muted);"><input type="checkbox" id="exExcludeFlagged"' + (exportOpts.excludeFlagged ? ' checked' : '') + '> 교회옮김 · 미참석 · 삭제 제외</label>' +
       '<div><select id="exMembersJd" class="inp" style="max-width:240px;">' +
       JD_DEFS.map(function (d) {
         return '<option value="' + d.k + '"' + (exportOpts.membersGroup === d.k ? ' selected' : '') + '>' + esc(d.name) + ' (' + (GROUPS[d.k] || []).length + '명)</option>';
@@ -796,6 +869,7 @@
     document.getElementById('exOfficers').addEventListener('change', function (e) { exportOpts.officers = e.target.checked; });
     document.getElementById('exPraise').addEventListener('change', function (e) { exportOpts.praise = e.target.checked; });
     document.getElementById('exMembers').addEventListener('change', function (e) { exportOpts.members = e.target.checked; });
+    document.getElementById('exExcludeFlagged').addEventListener('change', function (e) { exportOpts.excludeFlagged = e.target.checked; });
     document.getElementById('exMembersJd').addEventListener('change', function (e) { exportOpts.membersGroup = e.target.value; });
 
     document.getElementById('btnDoPrint').addEventListener('click', runPrintOrPDF);
@@ -908,7 +982,8 @@
 
     if (exportOpts.members) {
       var jd = JD_MAP[exportOpts.membersGroup] || JD_DEFS[0];
-      var mems = (GROUPS[jd.k] || []).slice().sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); });
+      var mems = (GROUPS[jd.k] || []).filter(function (r) { return !exportOpts.excludeFlagged || !memberFlagOf(r); })
+        .slice().sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); });
       if (exportOpts.officers || exportOpts.praise) html += '<div class="p-break"></div>';
       html += '<h2 class="p-h2">3. ' + esc(jd.name) + ' 회원 명단 (' + mems.length + '명 · ' + esc(jd.years) + ')</h2>' +
         '<table class="p-table"><thead><tr><th>번호</th><th>이름</th><th>직분</th><th>성별</th><th>2027 나이</th><th>생년월일</th><th>연락처</th><th>소속</th></tr></thead><tbody>' +
@@ -1083,7 +1158,8 @@
     }
     if (exportOpts.members) {
       var jd = JD_MAP[exportOpts.membersGroup] || JD_DEFS[0];
-      var mems = (GROUPS[jd.k] || []).slice().sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); });
+      var mems = (GROUPS[jd.k] || []).filter(function (r) { return !exportOpts.excludeFlagged || !memberFlagOf(r); })
+        .slice().sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); });
       blocks.push({ text: '3. ' + jd.name + ' 회원 명단 (' + mems.length + '명 · ' + jd.years + ')', size: 26, bold: true, color: '1F5B3F', pageBreakBefore: true, after: 100, keepNext: true });
       var rows3 = [['번호', '이름', '직분', '성별', '2027 나이', '생년월일', '연락처']];
       mems.forEach(function (r, idx) {
