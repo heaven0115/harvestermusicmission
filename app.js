@@ -31,6 +31,7 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8 9.6 17.4 19 7.4"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.4-4.6-7.4-9.4A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.4 2.9C19.4 15.4 12 20 12 20z"/><path d="M12 7.7v3.1M10.5 9.2h3"/></svg>',
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.6v-5.4H9.6V21H5a1 1 0 0 1-1-1z"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19"/><circle cx="9" cy="7" r="3.4"/><path d="M22 19v-1.5a4 4 0 0 0-3-3.87"/><path d="M16.5 4.1a3.4 3.4 0 0 1 0 6.5"/></svg>',
     leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-7.3 4.7-12 13-12 0 8.3-4.7 13-12 13z"/><path d="M5 19 13.5 10.5"/></svg>'
   };
 
@@ -224,8 +225,8 @@
   }
 
   /* ---------------- shell ---------------- */
-  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', thanksgiving: '감사절 설교원고', sickVisit: '환우심방 설교원고', movingVisit: '이사심방 설교원고', progress: '진행률', review: '연결 및 검토' };
-  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, thanksgiving: ICON.leaf, sickVisit: ICON.heart, movingVisit: ICON.home, progress: ICON.chart, review: ICON.gear };
+  var TAB_TITLES = { board: '주간 보드', schedule: '일정', library: '설교 서재', archive: '과거 설교', thanksgiving: '감사절 설교원고', sickVisit: '환우심방 설교원고', movingVisit: '이사심방 설교원고', absence: '결석자 체크', progress: '진행률', review: '연결 및 검토' };
+  var TAB_ICONS = { board: ICON.grid, schedule: ICON.calendar, library: ICON.book, archive: ICON.archive, thanksgiving: ICON.leaf, sickVisit: ICON.heart, movingVisit: ICON.home, absence: ICON.users, progress: ICON.chart, review: ICON.gear };
 
   function buildNav() {
     var nav = document.getElementById('nav');
@@ -1030,12 +1031,15 @@
       else { ui.view = 'list'; body = toolbarHTML() + listHTML(); }
     } else if (ui.tab === 'archive') { body = archiveHTML(); if (!ARC.index) loadArchiveIndex(); }
     else if (ROOMS[ui.tab]) body = roomHTML(ui.tab);
+    else if (ui.tab === 'absence' && window.AbsenceRoom) body = window.AbsenceRoom.bodyHTML();
     else if (ui.tab === 'progress') body = toolbarHTML() + progressHTML();
     else body = reviewHTML();
 
-    document.getElementById('view').innerHTML = (ROOMS[ui.tab] ? roomHeroHTML(ui.tab) : heroHTML()) + '<div class="content">' + body + '</div>';
+    var hero = (ui.tab === 'absence' && window.AbsenceRoom) ? window.AbsenceRoom.heroHTML() : (ROOMS[ui.tab] ? roomHeroHTML(ui.tab) : heroHTML());
+    document.getElementById('view').innerHTML = hero + '<div class="content">' + body + '</div>';
     bind();
     if (ROOMS[ui.tab]) bindRoom(ui.tab);
+    if (ui.tab === 'absence' && window.AbsenceRoom) window.AbsenceRoom.bind();
     saveUi();
     if (ui.tab === 'library' && ui.view === 'detail') mountEditor();
   }
