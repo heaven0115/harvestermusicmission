@@ -77,7 +77,7 @@
     state.error = '';
     rerender();
     try {
-      var res = await fetch('absence-data.enc.json?v=20261201a', { cache: 'no-store' });
+      var res = await fetch('absence-data.enc.json?v=20261201abs2', { cache: 'no-store' });
       if (!res.ok) throw new Error('데이터 파일을 불러오지 못했습니다.');
       var enc = await res.json();
       var decoded = await decryptPayload(enc, password);
