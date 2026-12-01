@@ -1343,7 +1343,9 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .b-gray{background:#E5E7EB;color:#374151;}
 .abs-role{font-size:12px;background:#E8F3EC;color:#1F5B3F;padding:2px 7px;border-radius:6px;font-weight:700;}
 .abs-name{font-size:16.5px;color:#111827;display:block;margin-bottom:4px;word-break:keep-all;}
+.abs-phone-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
 .abs-tel{display:inline-block;color:#1F5B3F;font-weight:700;text-decoration:none;font-size:14.5px;background:#ECFDF5;padding:4px 10px;border-radius:8px;}
+.abs-sms{display:inline-block;color:#1D4ED8;font-weight:700;text-decoration:none;font-size:14.5px;background:#EFF6FF;padding:4px 10px;border-radius:8px;border:1px solid #BFDBFE;}
 .abs-nophone{font-size:13px;color:#9CA3AF;}
 .abs-reason{margin:6px 0 0;font-size:13.5px;color:#92400E;background:#FFFBEB;padding:5px 8px;border-radius:6px;}
 .abs-care{border-top:1px dashed #E5E7EB;padding-top:8px;display:flex;flex-direction:column;gap:6px;}
@@ -1362,7 +1364,7 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 /* 18pt 큰 글씨 모드 */
 .abs-big .abs-card h3{font-size:21px;}
 .abs-big .abs-name{font-size:19px;}
-.abs-big .abs-tel,.abs-big .abs-reason,.abs-big .abs-done-lbl,.abs-big .abs-memo-inp,.abs-big .abs-stats,.abs-big .abs-table{font-size:16px;}
+.abs-big .abs-tel,.abs-big .abs-sms,.abs-big .abs-reason,.abs-big .abs-done-lbl,.abs-big .abs-memo-inp,.abs-big .abs-stats,.abs-big .abs-table{font-size:16px;}
 
 @media (max-width:640px){
   .abs-list{grid-template-columns:1fr;}
@@ -1370,5 +1372,5 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   .abs-tab{flex:1 1 calc(50% - 4px);text-align:center;font-size:13px;padding:8px 6px;}
 }
 @media print{
-  .abs-toolbar,.abs-tabs,.abs-fbar,.abs-care{display:none!important;}
+  .abs-toolbar,.abs-tabs,.abs-fbar,.abs-care,.abs-sms{display:none!important;}
 }

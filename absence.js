@@ -270,7 +270,11 @@
         (x.status === '출석' ? 'b-green' : 'b-gray')));
       var loc = x.sun && x.sun !== '-' ? (x.district + ' ' + x.sun) : '미배정';
       var tel = x.phone ? x.phone.split('/')[0].replace(/[^0-9]/g, '') : '';
-      var phoneBtn = tel ? '<a class="abs-tel" href="tel:' + esc(tel) + '">📞 ' + esc(x.phone) + '</a>' : '<span class="abs-nophone">연락처 없음</span>';
+      var smsBody = encodeURIComponent('안녕하세요, 세리토스 장로교회 유효석 목사입니다. 주일 예배에 못 뵈어 안부 여쭙니다. 평안한 한 주 보내시길 기도합니다.');
+      var phoneBtn = tel
+        ? '<a class="abs-tel" href="tel:' + esc(tel) + '">📞 ' + esc(x.phone) + '</a>' +
+          '<a class="abs-sms" href="sms:' + esc(tel) + '?&body=' + smsBody + '">💬 문자</a>'
+        : '<span class="abs-nophone">연락처 없음</span>';
       var stLabel = x.status === '출석' ? ('출석 (' + x.service + '부)') : x.status;
 
       return '<div class="abs-item' + (rec.done ? ' is-done' : '') + '">' +
