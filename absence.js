@@ -592,6 +592,7 @@
     var back = document.getElementById('absSheetBack');
     if (back && back.parentNode) back.parentNode.removeChild(back);
     document.removeEventListener('keydown', absSheetKey);
+    state.sheetFilter = 'all';   /* 표를 닫으면 보기 조건을 원래대로 돌려 둡니다 */
   }
   function absSheetKey(e) { if (e.key === 'Escape') closeSheetModal(); }
   function openSheetModal() {

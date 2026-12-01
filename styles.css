@@ -1385,6 +1385,16 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   .abs-toolbar,.abs-tabs,.abs-fbar,.abs-care,.abs-sms{display:none!important;}
 }
 
+@media (max-width:640px){
+  .abs-sheet-back{padding:8px;}
+  .abs-sheet-modal{max-height:95vh;}
+  .abs-sheet-body{padding:12px 12px 14px;}
+  .abs-xbar{padding:10px;}
+  .abs-xbar-right{width:100%;}
+  .abs-xbar-right .btn-primary.small,
+  .abs-xbar-right .ghost.small{flex:1 1 calc(50% - 3px);text-align:center;justify-content:center;}
+}
+
 /* ============ 결석자 체크표 (표로 보기 · PDF · Word · 인쇄) ============ */
 .abs-sheet-back{z-index:90;}
 .abs-sheet-modal{width:min(1180px,100%);max-width:1180px;max-height:92vh;}
@@ -1396,6 +1406,7 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .abs-sheet-cond{margin:8px 0 10px;font-size:12.5px;color:#6B7280;}
 .abs-sheet-pills{margin-bottom:10px;}
 .abs-sheet-wrap{background:#fff;border:1px solid #E5E7EB;border-radius:10px;overflow:auto;}
+.abs-sheet-wrap .abs-sheet-table{min-width:820px;}
 .abs-sheet-hint{margin:10px 0 0;font-size:12px;color:#8A968F;line-height:1.5;}
 .abs-sheet-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;}
 .abs-sheet-table th,.abs-sheet-table td{border:1px solid #D7DED9;padding:6px 7px;vertical-align:middle;line-height:1.4;word-break:keep-all;overflow-wrap:break-word;}
