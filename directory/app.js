@@ -77,6 +77,7 @@
       layers: '<path d="M12 3.2l8.4 4.4L12 12 3.6 7.6z"/><path d="M3.6 12.2L12 16.6l8.4-4.4"/><path d="M3.6 16.6L12 21l8.4-4.4"/>',
       camera: '<path d="M3.6 8.6h2.7L7.8 5.8h8.4l1.5 2.8h2.7a1.6 1.6 0 0 1 1.6 1.6v7.6a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 17.8v-7.6a1.6 1.6 0 0 1 1.6-1.6z"/><circle cx="12" cy="13.4" r="3.3"/>',
       trash: '<path d="M4 7h16"/><path d="M9.4 7V4.7h5.2V7"/><path d="M6.6 7l.9 12.1a1.7 1.7 0 0 0 1.7 1.6h5.6a1.7 1.7 0 0 0 1.7-1.6L17.4 7"/>',
+      doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 13h8"/><path d="M8 17h5"/>',
       empty: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
     }[name] || '';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
@@ -1135,6 +1136,7 @@
   var TABS = [
     { id: 'search', label: '교인 검색', short: '검색', icon: 'search' },
     { id: 'jd', label: '전도회/청년부', short: '전도회', icon: 'layers' },
+    { id: 'jdform', label: '전도회 양식', short: '양식', icon: 'doc' },
     { id: 'groups', label: '공동체/순', short: '공동체', icon: 'users' },
     { id: 'birth', label: '이번 달 생일', short: '생일', icon: 'cake' },
     { id: 'memo', label: '즐겨찾기/메모', short: '메모', icon: 'bookmark' },
@@ -1148,6 +1150,7 @@
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
     if (v === 'groups') renderGroups();
     else if (v === 'jd') renderJd();
+    else if (v === 'jdform') { if (window.HarvesterJdDocs) window.HarvesterJdDocs.render($('v-jdform')); }
     else if (v === 'birth') renderBirth();
     else if (v === 'memo') renderMemos();
     else if (v === 'stats') renderStats();
@@ -1176,7 +1179,8 @@
     for (var vk in VISIT) { if (VISIT[vk] && VISIT[vk].length && ROWS[vk]) { visits[vk] = VISIT[vk]; vsN += VISIT[vk].length; } }
     return { app: '하베스터 교적부', version: 3, exportedAt: new Date().toISOString(),
       counts: { favorites: favN, memos: memN, photos: phN, visits: vsN },
-      favorites: FAV, memos: MEMO, photos: photos, visits: visits };
+      favorites: FAV, memos: MEMO, photos: photos, visits: visits,
+      jdDocs: window.HarvesterJdDocs ? window.HarvesterJdDocs.exportData() : null };
   }
   function openBackup() {
     var p = payload();
@@ -1223,6 +1227,7 @@
         cur.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
       });
     }
+    if (obj.jdDocs && window.HarvesterJdDocs) window.HarvesterJdDocs.importData(obj.jdDocs);
     persist();
     if (pho && typeof pho === 'object') {
       var keys = Object.keys(pho).filter(function (k) { return ROWS[+k] && typeof pho[k] === 'string' && pho[k].indexOf('data:image/') === 0; });
@@ -1984,6 +1989,9 @@
       .map(function (k) { return { v: k, l: k + ' (' + nf(roleMap[k]) + ')' }; });
     buildFilterOptions();
     bind();
+    if (window.HarvesterJdDocs) {
+      window.HarvesterJdDocs.init({ toast: toast, openDlg: openDlg, ensurePdfLibs: ensurePdfLibs, isStandaloneApp: isStandaloneApp });
+    }
     if (!storeOK) showStoreBanner();
     updateTabBadges();
     applyFilters();
