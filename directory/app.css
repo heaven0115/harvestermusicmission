@@ -542,6 +542,7 @@ table.vt-t.t-many td{height:23px;font-size:10px}
   body.vt-printing #visit-area{display:block !important;width:1056px;margin:0;padding:0}
   #visit-area .vt-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 /* ---------- 전도회 양식 · 출력 (jd-docs) ---------- */
 .jdf-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 4px 16px rgba(18,36,26,.04)}
 .jdf-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}
@@ -567,20 +568,27 @@ table.jdf-tbl tr:last-child td{border-bottom:0}
 .jdf-btn.primary{background:var(--forest);border-color:var(--forest);color:#fff}
 .jdf-btn.word{background:#1F4E8C;border-color:#1F4E8C;color:#fff}
 .jdf-btn.ghost{background:#fff;color:#4B6157}
-.jdf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-.jdf-chip{padding:6px 11px;border-radius:999px;border:1px solid #CFDCD4;background:#F7FAF8;color:#1F5B3F;font-size:12.5px;font-weight:700;cursor:pointer}
+.jdf-chipgroup{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:10px 12px;background:#F7FAF8;border:1px solid #DCE7E0;border-radius:12px}
+.jdf-chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.jdf-chiplbl{font-size:12px;font-weight:800;color:#17452F;min-width:48px;margin-right:2px}
+.jdf-chiplbl.vice{color:#2E4B8A}
+.jdf-chip{padding:6px 11px;border-radius:999px;border:1px solid #B8CEC0;background:#fff;color:#1F5B3F;font-size:12.5px;font-weight:700;cursor:pointer;transition:background .12s,border-color .12s}
 .jdf-chip:hover{background:#E5F0E9}
+.jdf-chip.active{background:#1F5B3F;border-color:#1F5B3F;color:#fff}
+.jdf-chip.vice{border-color:#C6D1E8;color:#2E4B8A}
+.jdf-chip.vice:hover{background:#EAF0FA}
+.jdf-chip.vice.active{background:#485B9E;border-color:#485B9E;color:#fff}
 .jdf-plategrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
 .jdf-plateform{display:flex;flex-direction:column;gap:10px;min-width:0}
 .jdf-plateform label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:#51655B}
 .jdf-plateform input[type="text"]{height:42px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15.5px;font-weight:700;color:#16202E;background:#FAFDFB;width:100%;box-sizing:border-box}
 .jdf-pvwrap{display:flex;justify-content:center}
 .jdp-pv{width:100%;max-width:260px;aspect-ratio:612/792;background:#fff;border:1px solid #D3DDD7;border-radius:10px;box-shadow:0 6px 20px rgba(16,32,24,.08);display:flex;flex-direction:column;justify-content:center;overflow:hidden;position:relative}
-.jdp-pv-bar{height:6.5%;background:#4B62AC;width:100%}
+.jdp-pv-bar{height:6.5%;background:#485B9E;width:100%}
 .jdp-pv-bar.bot{height:8%;display:flex;align-items:center;justify-content:flex-end;padding:0 5%;box-sizing:border-box}
 .jdp-pv-bar.bot img{height:68%;width:auto}
 .jdp-pv-mid{padding:10% 6% 8%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
-.jdp-pv-badge{background:#4B62AC;color:#fff;font-weight:800;font-size:14px;padding:5px 22px;border-radius:999px;letter-spacing:-.02em}
+.jdp-pv-badge{background:#485B9E;color:#fff;font-weight:800;font-size:14px;padding:5px 22px;border-radius:999px;letter-spacing:-.02em}
 .jdp-pv-name{font-weight:900;color:#111;letter-spacing:-.04em;line-height:1.1;text-align:center;word-break:keep-all}
 @media (max-width:720px){
   .jdf-plategrid{grid-template-columns:1fr}
@@ -601,13 +609,13 @@ table.jdp-tbl tbody td{height:64px}
 .jdp-logo-row{display:flex;justify-content:flex-end;margin-top:26px}
 .jdp-logo{height:58px;width:auto}
 
-.jdp-plate-page{display:flex;flex-direction:column;justify-content:center;padding-top:34px}
+.jdp-plate-page{display:flex;flex-direction:column;justify-content:center}
 .jdp-plate-inner{width:100%;display:flex;flex-direction:column}
-.jdp-bar-top{height:28px;background:#4B62AC;width:100%}
-.jdp-plate-mid{padding:48px 40px 44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;min-height:240px}
-.jdp-badge{background:#4B62AC;color:#fff;font-size:34px;font-weight:800;padding:9px 84px;border-radius:999px;letter-spacing:-.01em;line-height:1.2}
+.jdp-bar-top{height:32px;background:#485B9E;width:100%}
+.jdp-plate-mid{padding:52px 40px 48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;min-height:250px}
+.jdp-badge{background:#485B9E;color:#fff;font-size:36px;font-weight:800;padding:10px 90px;border-radius:999px;letter-spacing:-.01em;line-height:1.2}
 .jdp-name{font-weight:900;color:#111;letter-spacing:-.03em;line-height:1.1;text-align:center;white-space:nowrap}
-.jdp-bar-bot{height:44px;background:#4B62AC;width:100%;display:flex;align-items:center;justify-content:flex-end;padding:0 24px;box-sizing:border-box}
+.jdp-bar-bot{height:46px;background:#485B9E;width:100%;display:flex;align-items:center;justify-content:flex-end;padding:0 26px;box-sizing:border-box}
 .jdp-wlogo{height:30px;width:auto}
 
 @media print{

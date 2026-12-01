@@ -268,6 +268,21 @@
     });
   }
 
+  function getAllVicePlates() {
+    var list = [];
+    state.rows.forEach(function (r, idx) {
+      var m = String(r.group || '').match(/^\s*(\d+)/);
+      var num = m ? m[1] : String(idx + 1);
+      String(r.vice || '').split(/\r?\n/).forEach(function (ln) {
+        var clean = ln.replace(/\s+/g, '');
+        if (clean) {
+          list.push({ badge: num + '전도회 부회장', name: clean });
+        }
+      });
+    });
+    return list;
+  }
+
   /* ---------- Save / Share helpers ---------- */
   function saveBlob(blob, filename, mime) {
     var file = null;
@@ -309,11 +324,14 @@
     if (busy) { toast('변환 중입니다 — 잠시만 기다려 주세요'); return; }
     if (!host.ensurePdfLibs) { toast('PDF 도구를 찾을 수 없습니다'); return; }
     busy = true;
+    var viceList = kind === 'viceAll' ? getAllVicePlates() : [];
     var label = kind === 'table' ? '전도회 연령 및 회장단 표' :
-                (kind === 'plates9' ? '전도회 회장 명패 전체(9장)' : '전도회 명패');
+                (kind === 'plates9' ? '전도회 회장 명패 전체(9장)' :
+                (kind === 'viceAll' ? ('전도회 부회장 명패 전체(' + viceList.length + '장)') : '전도회 명패'));
     var fname = kind === 'table' ? (state.title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf') :
                 (kind === 'plates9' ? ('전도회_회장_명패_전체_' + ymd() + '.pdf') :
-                (String(state.badge + '_' + state.name).replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf'));
+                (kind === 'viceAll' ? ('전도회_부회장_명패_전체_' + ymd() + '.pdf') :
+                (String(state.badge + '_' + state.name).replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf')));
 
     if (host.openDlg) {
       host.openDlg('<h3>' + esc(label) + ' PDF</h3><p id="jdpMsg">Letter 세로 PDF를 만드는 중입니다…</p>' +
@@ -333,6 +351,10 @@
         stage.innerHTML = tableSheetHTML(logoUrl);
       } else if (kind === 'plates9') {
         stage.innerHTML = getAllChairPlates().map(function (p) {
+          return plateSheetHTML(p.badge, p.name, state.nameSize, logoUrl);
+        }).join('');
+      } else if (kind === 'viceAll') {
+        stage.innerHTML = viceList.map(function (p) {
           return plateSheetHTML(p.badge, p.name, state.nameSize, logoUrl);
         }).join('');
       } else {
@@ -401,6 +423,10 @@
         area.innerHTML = getAllChairPlates().map(function (p) {
           return plateSheetHTML(p.badge, p.name, state.nameSize, logoUrl);
         }).join('');
+      } else if (kind === 'viceAll') {
+        area.innerHTML = getAllVicePlates().map(function (p) {
+          return plateSheetHTML(p.badge, p.name, state.nameSize, logoUrl);
+        }).join('');
       } else {
         area.innerHTML = plateSheetHTML(state.badge, state.name, state.nameSize, logoUrl);
       }
@@ -465,7 +491,8 @@
     busy = true;
     var fname = kind === 'table' ? (state.title.replace(/[\\/:*?"<>|\s]+/g, '_') + '.docx') :
                 (kind === 'plates9' ? ('전도회_회장_명패_전체_' + ymd() + '.docx') :
-                (String(state.badge + '_' + state.name).replace(/[\\/:*?"<>|\s]+/g, '_') + '.docx'));
+                (kind === 'viceAll' ? ('전도회_부회장_명패_전체_' + ymd() + '.docx') :
+                (String(state.badge + '_' + state.name).replace(/[\\/:*?"<>|\s]+/g, '_') + '.docx')));
 
     var assetPath = kind === 'table' ? 'cpc-logo.jpeg' : 'cpc-logo-white.png';
     var imgExt = kind === 'table' ? 'jpeg' : 'png';
@@ -525,7 +552,8 @@
           '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>' +
             '<w:pgMar w:top="1080" w:right="1290" w:bottom="900" w:left="1290"/></w:sectPr>';
       } else {
-        var plates = (kind === 'plates9') ? getAllChairPlates() : [{ badge: state.badge, name: state.name }];
+        var plates = (kind === 'plates9') ? getAllChairPlates() :
+                     ((kind === 'viceAll') ? getAllVicePlates() : [{ badge: state.badge, name: state.name }]);
         var pageBlocks = plates.map(function (p, idx) {
           var fsz = Math.round(nameFontSizeFor(p.name, state.nameSize) * 0.72);
           var barTop = '<w:tbl><w:tblPr><w:tblW w:w="12240" w:type="dxa"/></w:tblPr>' +
@@ -645,16 +673,46 @@
       '<div class="jdp-pv-bar bot"><img src="cpc-logo-white.png" alt="세리토스장로교회"></div>';
   }
 
+  function buildQuickChipsHtml() {
+    var curBadge = String(state.badge || '').trim();
+    var curName = String(state.name || '').replace(/\s+/g, '');
+    var chairHtml = state.rows.map(function (r, idx) {
+      var m = String(r.group || '').match(/^\s*(\d+)/);
+      var num = m ? m[1] : String(idx + 1);
+      var b = num + '전도회 회장';
+      var n = String(r.chair || '').replace(/\s+/g, '');
+      var act = (curBadge === b && curName === n) ? ' active' : '';
+      return '<button type="button" class="jdf-chip' + act + '" data-jdbadge="' + esc(b) + '" data-jdname="' + esc(n) + '">' +
+        esc(num + '전도회 · ' + (r.chair || '미정')) + '</button>';
+    }).join('');
+
+    var viceHtml = '';
+    state.rows.forEach(function (r, idx) {
+      var m = String(r.group || '').match(/^\s*(\d+)/);
+      var num = m ? m[1] : String(idx + 1);
+      var b = num + '전도회 부회장';
+      String(r.vice || '').split(/\r?\n/).forEach(function (ln) {
+        var raw = ln.trim();
+        if (!raw) return;
+        var n = raw.replace(/\s+/g, '');
+        var act = (curBadge === b && curName === n) ? ' active' : '';
+        viceHtml += '<button type="button" class="jdf-chip vice' + act + '" data-jdbadge="' + esc(b) + '" data-jdname="' + esc(n) + '">' +
+          esc(num + '전도회 · ' + raw) + '</button>';
+      });
+    });
+
+    return '<div class="jdf-chiprow"><span class="jdf-chiplbl">회장</span>' + chairHtml + '</div>' +
+      '<div class="jdf-chiprow"><span class="jdf-chiplbl vice">부회장</span>' + viceHtml + '</div>';
+  }
+
+  function renderQuickChips() {
+    var box = document.getElementById('jdfChipGroup');
+    if (box) box.innerHTML = buildQuickChipsHtml();
+  }
+
   function render(el) {
     if (!el) return;
     containerRef = el;
-
-    var quickChips = state.rows.map(function (r, idx) {
-      var m = String(r.group || '').match(/^\s*(\d+)/);
-      var num = m ? m[1] : String(idx + 1);
-      return '<button type="button" class="jdf-chip" data-jdload="' + idx + '">' +
-        esc(num + '전도회 · ' + (r.chair || '미정')) + '</button>';
-    }).join('');
 
     var tableRows = state.rows.map(function (r, idx) {
       return '<tr data-r="' + idx + '">' +
@@ -700,8 +758,8 @@
 
       '<div class="jdf-card">' +
         '<h3 class="jdf-sub">2. 전도회 회장·부회장 명패 (표지)</h3>' +
-        '<p class="jdf-hint">위 표의 회장을 누르면 바로 채워지고, 직접 수정해서 1장 또는 1~9전도회 전체(9장)를 출력할 수 있습니다.</p>' +
-        '<div class="jdf-chips">' + quickChips + '</div>' +
+        '<p class="jdf-hint">아래 <b>회장 · 부회장</b> 버튼을 누르면 바로 채워지고, 직접 수정해서 1장 또는 전체를 출력할 수 있습니다.</p>' +
+        '<div class="jdf-chipgroup" id="jdfChipGroup">' + buildQuickChipsHtml() + '</div>' +
         '<div class="jdf-plategrid">' +
           '<div class="jdf-plateform">' +
             '<label><span>상단 직책 배지</span><input type="text" id="jdfBadge" value="' + esc(state.badge) + '" placeholder="예: 1전도회 회장"></label>' +
@@ -713,8 +771,10 @@
               '<button type="button" class="jdf-btn word" data-jdact="docxPlate">📘 이 명패 Word</button>' +
             '</div>' +
             '<div class="jdf-actions wrap" style="margin-top:8px;padding-top:10px;border-top:1px dashed var(--line)">' +
-              '<button type="button" class="jdf-btn primary" data-jdact="pdfAll">📄 1~9전도회 회장 전체(9장) PDF</button>' +
-              '<button type="button" class="jdf-btn word" data-jdact="docxAll">📘 전체(9장) Word(.docx)</button>' +
+              '<button type="button" class="jdf-btn primary" data-jdact="pdfAll">📄 회장 전체(9장) PDF</button>' +
+              '<button type="button" class="jdf-btn word" data-jdact="docxAll">📘 회장 전체 Word(.docx)</button>' +
+              '<button type="button" class="jdf-btn primary" data-jdact="pdfViceAll">📄 부회장 전체 PDF</button>' +
+              '<button type="button" class="jdf-btn word" data-jdact="docxViceAll">📘 부회장 전체 Word(.docx)</button>' +
             '</div>' +
           '</div>' +
           '<div class="jdf-pvwrap"><div class="jdp-pv" id="jdpPreviewBox"></div></div>' +
@@ -732,8 +792,8 @@
       var t = e.target;
       if (!t.closest || !t.closest('#v-jdform')) return;
       if (t.id === 'jdfTitle') { state.title = t.value; saveState(); return; }
-      if (t.id === 'jdfBadge') { state.badge = t.value; saveState(); renderPreviewPlate(); return; }
-      if (t.id === 'jdfName') { state.name = t.value; saveState(); renderPreviewPlate(); return; }
+      if (t.id === 'jdfBadge') { state.badge = t.value; saveState(); renderPreviewPlate(); renderQuickChips(); return; }
+      if (t.id === 'jdfName') { state.name = t.value; saveState(); renderPreviewPlate(); renderQuickChips(); return; }
       if (t.id === 'jdfSize') {
         state.nameSize = Number(t.value) || 108;
         var lbl = t.previousElementSibling;
@@ -748,10 +808,8 @@
         if (state.rows[idx]) {
           state.rows[idx][t.dataset.field] = t.value;
           saveState();
-          var chip = document.querySelector('.jdf-chip[data-jdload="' + idx + '"]');
-          if (chip && (t.dataset.field === 'group' || t.dataset.field === 'chair')) {
-            var m = String(state.rows[idx].group || '').match(/^\s*(\d+)/);
-            chip.textContent = (m ? m[1] : String(idx + 1)) + '전도회 · ' + (state.rows[idx].chair || '미정');
+          if (t.dataset.field === 'group' || t.dataset.field === 'chair' || t.dataset.field === 'vice') {
+            renderQuickChips();
           }
         }
       }
@@ -768,22 +826,17 @@
 
       if (!t.closest || !t.closest('#v-jdform')) return;
 
-      var chip = t.closest('[data-jdload]');
+      var chip = t.closest('[data-jdbadge]');
       if (chip) {
-        var idx = +chip.dataset.jdload;
-        var r = state.rows[idx];
-        if (r) {
-          var m = String(r.group || '').match(/^\s*(\d+)/);
-          var num = m ? m[1] : String(idx + 1);
-          state.badge = num + '전도회 회장';
-          state.name = String(r.chair || '').replace(/\s+/g, '');
-          saveState();
-          var bi = document.getElementById('jdfBadge');
-          var ni = document.getElementById('jdfName');
-          if (bi) bi.value = state.badge;
-          if (ni) ni.value = state.name;
-          renderPreviewPlate();
-        }
+        state.badge = chip.dataset.jdbadge || '';
+        state.name = chip.dataset.jdname || '';
+        saveState();
+        var bi = document.getElementById('jdfBadge');
+        var ni = document.getElementById('jdfName');
+        if (bi) bi.value = state.badge;
+        if (ni) ni.value = state.name;
+        renderPreviewPlate();
+        renderQuickChips();
         return;
       }
 
@@ -824,6 +877,8 @@
       if (act === 'docxPlate') { exportDocx('plate'); return; }
       if (act === 'pdfAll') { exportPdf('plates9'); return; }
       if (act === 'docxAll') { exportDocx('plates9'); return; }
+      if (act === 'pdfViceAll') { exportPdf('viceAll'); return; }
+      if (act === 'docxViceAll') { exportDocx('viceAll'); return; }
     });
   }
 
