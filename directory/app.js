@@ -191,23 +191,44 @@
     req.onerror = function () { PHOTO_DB_FAILED = true; cb(null); };
     req.onblocked = function () { PHOTO_DB_FAILED = true; cb(null); };
   }
+  var PHOTO_DEL = {};   // 직접 [사진 삭제]한 교인 — 기본 사진을 다시 채우지 않도록
+  try {
+    var _pdRaw = localStorage.getItem('hb_kyobo_photos_del');
+    if (_pdRaw) PHOTO_DEL = JSON.parse(_pdRaw) || {};
+  } catch (e) { PHOTO_DEL = {}; }
+  function photoDelMark(id, on) {
+    if (on) PHOTO_DEL[id] = 1; else delete PHOTO_DEL[id];
+    try { localStorage.setItem('hb_kyobo_photos_del', JSON.stringify(PHOTO_DEL)); } catch (e) {}
+  }
   function photosLoad(cb) {
     photoDB(function (db) {
-      if (!db) { cb(false); return; }
+      if (!db) { mergeSeed({}); cb(false); return; }
       try {
         var out = {}, tx = db.transaction('p', 'readonly');
         var rq = tx.objectStore('p').openCursor();
         rq.onsuccess = function () {
           var cur = rq.result;
           if (cur) { if (typeof cur.value === 'string') out[cur.key] = cur.value; cur.continue(); }
-          else { PHOTO = out; cb(true); }
+          else { mergeSeed(out); cb(true); }
         };
         rq.onerror = function () { cb(false); };
       } catch (e) { cb(false); }
     });
   }
+  /* 교적부에 기본으로 담아 둔 사진(window.__PHOTOS__)을 메모리에 얹습니다.
+     기기에 저장된 사진(직접 올린·바꾼 사진)이 있으면 그 사진이 우선이고,
+     [사진 삭제]로 지운 교인은 다시 채우지 않습니다. */
+  function mergeSeed(stored) {
+    PHOTO = stored || {};
+    var seed = window.__PHOTOS__, k;
+    if (!seed) return;
+    for (k in seed) {
+      if (seed[k] && ROWS[k] && !PHOTO[k] && !PHOTO_DEL[k]) PHOTO[k] = seed[k];
+    }
+  }
   function photoPut(id, data, cb) {
     PHOTO[id] = data;
+    photoDelMark(id, false);
     photoDB(function (db) {
       if (!db) { if (cb) cb(false); return; }
       try {
@@ -221,6 +242,7 @@
   }
   function photoRemove(id, cb) {
     delete PHOTO[id];
+    photoDelMark(id, true);
     photoDB(function (db) {
       if (!db) { if (cb) cb(false); return; }
       try {

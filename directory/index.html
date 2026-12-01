@@ -238,6 +238,41 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     for (var i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  var photosBlob = null;
+  // 명부 순서 지문 — 사진(photos.enc.json)이 다른 명부 기준이면 붙이지 않는다
+  function fpOf(rows) {
+    var h = 5381;
+    for (var i = 0; i < rows.length; i++) {
+      var s = rows[i].n || '';
+      for (var j = 0; j < s.length; j++) h = ((h * 33) + s.charCodeAt(j)) >>> 0;
+    }
+    return String(h);
+  }
+  // 교인사진(암호문 photos.enc.json)이 있으면 같은 비밀번호로 함께 풀어 window.__PHOTOS__ 에 담아 둡니다.
+  // 사진이 없거나 실패해도 교적부는 그대로 열립니다.
+  async function loadPhotos(pass, rows) {
+    try {
+      if (!photosBlob) {
+        var res = await fetch('photos.enc.json', { cache: 'no-store', credentials: 'omit' });
+        if (!res.ok) return;
+        photosBlob = await res.json();
+      }
+      var pb = photosBlob;
+      if (!pb || !pb.ct) return;
+      var enc = new TextEncoder();
+      var km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+      var key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64(pb.salt), iterations: pb.iter, hash: 'SHA-256' },
+        km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(pb.iv), tagLength: 128 }, key, b64(pb.ct));
+      var obj = JSON.parse(new TextDecoder().decode(plain));
+      if (!obj || !obj.photos) return;
+      if (pb.fp && (String(obj.fp || '') !== String(pb.fp) || fpOf(rows) !== String(pb.fp))) return;
+      window.__PHOTOS__ = obj.photos;
+    } catch (e) {
+      try { if (window.console) console.info('교인사진을 불러오지 못했습니다:', e && e.message); } catch (e2) {}
+    }
+  }
 
   toggle.addEventListener('click', function () {
     var show = pw.type === 'password';
@@ -258,7 +293,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     document.documentElement.classList.remove('locked');
     lockEl.classList.add('gone');
     var s = document.createElement('script');
-    s.src = 'app.js?v=20261201b';
+    s.src = 'app.js?v=20261201c';
     s.onload = function () {
       setTimeout(function () { lockEl.style.display = 'none'; }, 340);
       var q = $('q');
@@ -312,6 +347,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
       var rows;
       try { rows = JSON.parse(new TextDecoder().decode(plain)); } catch (e) { throw new Error('format'); }
       if (!Array.isArray(rows) || !rows.length) throw new Error('format');
+      await loadPhotos(pass, rows);
       submitBtn.textContent = '열었습니다';
       start(rows);
     } catch (e) {
@@ -346,7 +382,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     e.preventDefault();
     if (!unlocked) return;
     unlocked = false;
-    try { window.__ROWS__ = null; window.__META__ = null; } catch (err) {}
+    try { window.__ROWS__ = null; window.__META__ = null; window.__PHOTOS__ = null; } catch (err) {}
     blob = null;
     pw.value = '';
     location.replace(location.pathname + location.search);
