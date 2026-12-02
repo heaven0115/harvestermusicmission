@@ -2899,6 +2899,10 @@
         var junk = clone.querySelectorAll(strip[i]);
         for (var j = 0; j < junk.length; j++) if (junk[j].parentNode) junk[j].parentNode.removeChild(junk[j]);
       }
+      /* 직접 편집 중인 원고는 편집 상자 표시·커서 없이 종이처럼 찍힌다 */
+      clone.removeAttribute('contenteditable');
+      var ces = clone.querySelectorAll('[contenteditable]');
+      for (var k = 0; k < ces.length; k++) ces[k].removeAttribute('contenteditable');
       if (o.extraClass) clone.className += ' ' + o.extraClass;
       stage.appendChild(clone);
       document.body.appendChild(stage);
@@ -2947,13 +2951,16 @@
     back.innerHTML =
       '<div class="modal doc-modal" role="dialog" aria-modal="true">' +
       '<div class="doc-bar">' +
-      '<div class="doc-bar-t"><strong>' + esc(o.title) + '</strong><span>' + esc(o.sub) + '</span></div>' +
+      '<div class="doc-bar-t"><strong>' + esc(o.title) + '</strong><span>' + esc(o.sub) + '</span>' +
+      (o.edit ? '<div class="doc-edit-badge" data-doc-badge>✏️ 직접 편집 · 눌러서 고치면 자동 저장됩니다</div>' : '') +
+      '</div>' +
       '<div class="doc-bar-b">' +
       '<button type="button" class="btn-line" data-doc-size>큰 글씨 (18pt)</button>' +
       '<button type="button" class="btn-solid" data-doc-print>' + (isStandaloneApp() ? 'PDF로 저장' : '인쇄 / PDF 저장') + '</button>' +
       (o.word ? '<button type="button" class="btn-line" data-doc-word>워드로 저장</button>' : '') +
       (isStandaloneApp() ? '' : '<button type="button" class="btn-line" data-doc-pdf>PDF 파일</button>') +
       '<button type="button" class="btn-line" data-doc-copy>내용 복사</button>' +
+      (o.edit ? '<button type="button" class="btn-line" data-doc-revert>↺ 원본으로 되돌리기</button>' : '') +
       '<button type="button" class="btn-line" data-doc-close>닫기</button>' +
       '</div></div>' +
       '<div class="doc-body"></div></div>';
@@ -2961,10 +2968,12 @@
     body.innerHTML = o.html;
     root.appendChild(back);
     var doc = body.querySelector('.doc');
+    var editSave = null;   /* 직접 편집 중이면 닫을 때 밀린 저장을 마무리한다 */
     var onKey = function (e) { if (e.key === 'Escape') close(); };
     function close() {
       document.body.classList.remove('printing');
       document.removeEventListener('keydown', onKey);
+      if (editSave) { try { editSave.flush(); } catch (e) {} }
       if (back.parentNode) root.removeChild(back);
     }
     document.addEventListener('keydown', onKey);
@@ -2972,6 +2981,7 @@
     back.querySelector('[data-doc-close]').addEventListener('click', close);
     var sizeBtn = back.querySelector('[data-doc-size]');
     var liveDoc = function () { return body.querySelector('.doc') || doc; };
+    if (o.edit && doc) editSave = mountDocEdit(doc, o, back);
     if (doc && doc.classList.contains('doc-lg')) {
       sizeBtn.textContent = '기본 글씨';
       sizeBtn.classList.add('on');
@@ -3017,6 +3027,91 @@
     });
     return back;
   }
+
+  /* ---- 10분 설교 원고 직접 편집 (contenteditable + 설교별 자동 저장) ----
+     모달에 그린 원고를 그대로 눌러 고치게 하고, 고친 DOM(innerHTML)을
+     localStorage `harvester_ten_edit_{설교 id}` 에 담아 둔다. 내보내기
+     (인쇄·PDF·워드·복사)는 모두 이 살아 있는 DOM 을 읽으므로 고친 내용이
+     그대로 나간다. 「원본으로 되돌리기」는 저장본을 지우고 처음 원고로 돌린다. */
+  function mountDocEdit(docEl, o, back) {
+    var key = 'harvester_ten_edit_' + o.edit.key;
+    var badge = back.querySelector('[data-doc-badge]');
+    var revertBtn = back.querySelector('[data-doc-revert]');
+    var originalHTML = docEl.innerHTML;
+    var stamp = (function (t) {
+      var h = 5381, i = t.length;
+      while (i) { h = ((h * 33) ^ t.charCodeAt(--i)) >>> 0; }
+      return h.toString(36) + '-' + t.length;
+    })(originalHTML);
+    var timer = null, dirty = false, stale = false;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var clock = function () { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    var say = function (txt, cls) {
+      if (!badge) return;
+      badge.textContent = txt;
+      badge.className = 'doc-edit-badge' + (cls ? ' ' + cls : '');
+    };
+
+    /* 저장해 둔 수정본이 있으면 그대로 펼친다 */
+    var raw = null;
+    try { raw = localStorage.getItem(key); } catch (e) { raw = null; }
+    if (raw) {
+      var saved = null;
+      try { saved = JSON.parse(raw); } catch (e) { saved = null; }
+      if (typeof saved === 'string') saved = { html: saved };
+      if (saved && typeof saved.html === 'string' && saved.html) {
+        docEl.innerHTML = saved.html;
+        stale = !!(saved.v && saved.v !== stamp);
+      }
+    }
+
+    docEl.setAttribute('contenteditable', 'true');
+    docEl.setAttribute('spellcheck', 'false');
+    docEl.setAttribute('autocapitalize', 'off');
+    docEl.setAttribute('role', 'textbox');
+    docEl.setAttribute('aria-multiline', 'true');
+    docEl.setAttribute('aria-label', '설교 원고 본문 — 눌러서 바로 고칠 수 있습니다');
+    docEl.classList.add('doc-edit');
+
+    if (stale) say('✏️ 직접 편집 · 예전 원고 기준으로 고친 저장본입니다 · ↺ 로 새 원고 보기', 'warn');
+    else if (raw) say('✏️ 직접 편집 · 고쳐 둔 원고를 그대로 불러왔습니다', 'on');
+
+    var write = function () {
+      if (!back.parentNode) return;      /* 닫힌 뒤에는 쓰지 않는다 */
+      var payload;
+      try { payload = JSON.stringify({ v: stamp, at: Date.now(), html: docEl.innerHTML }); }
+      catch (e) { payload = docEl.innerHTML; }
+      try { localStorage.setItem(key, payload); }
+      catch (e) { say('✏️ 직접 편집 · 저장 공간이 부족해 저장하지 못했습니다', 'warn'); return; }
+      dirty = false;
+      say('✏️ 직접 편집 · ' + clock() + ' 자동 저장됨', 'on');
+    };
+    var flush = function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (dirty) write();
+    };
+    docEl.addEventListener('input', function () {
+      dirty = true;
+      say('✏️ 직접 편집 · 저장 중…', 'on');
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(write, 500);
+    });
+    docEl.addEventListener('blur', flush);
+    window.addEventListener('pagehide', flush);
+
+    if (revertBtn) revertBtn.addEventListener('click', function () {
+      if (!window.confirm('고친 내용을 모두 지우고 처음 만든 원고로 되돌릴까요?\n되돌린 뒤에는 되살릴 수 없습니다.')) return;
+      try { localStorage.removeItem(key); } catch (e) {}
+      docEl.innerHTML = originalHTML;
+      dirty = false;
+      if (timer) { clearTimeout(timer); timer = null; }
+      say('✏️ 직접 편집 · 처음 만든 원고로 되돌렸습니다 · 다시 고치면 자동 저장됩니다', 'on');
+      toast('처음 만든 원고로 되돌렸습니다');
+    });
+
+    return { flush: flush };
+  }
+
   function copyText(text, label) {
     var done = function (ok) { toast(ok ? label + ' 내용을 복사했습니다' : '복사하지 못했습니다 — 본문을 직접 선택해 주세요'); };
     var legacy = function () {
@@ -3872,13 +3967,14 @@
     openDocModal({
       title: '10분 설교 원고 미리보기',
       sub: (s.passage || '본문') + (custom
-        ? ' · 목사님 확정 새 패턴 · 인쇄하거나 PDF·워드로 저장할 수 있습니다'
-        : ' · 강단 낭독용 10분 압축 원고 · 인쇄하거나 PDF·워드로 저장할 수 있습니다'),
+        ? ' · 목사님 확정 새 패턴 · 원고를 눌러 바로 고치세요 · 고친 대로 PDF·워드에 나갑니다'
+        : ' · 강단 낭독용 10분 압축 원고 · 원고를 눌러 바로 고치세요 · 고친 대로 PDF·워드에 나갑니다'),
       html: custom ? tenCustomDoc(s) : tenDoc(tenModel(s)),
       copyLabel: '10분 설교 원고',
-      word: { kind: 'ten', subject: '10분 설교 원고' }
+      word: { kind: 'ten', subject: '10분 설교 원고' },
+      edit: { key: s.id }
     });
-    toast('10분 설교 원고를 만들었습니다 — 큰 글씨·인쇄·복사 그대로 쓰실 수 있습니다');
+    toast('10분 설교 원고를 만들었습니다 — 눌러서 바로 고치면 자동 저장 · 인쇄·PDF·복사 그대로 쓰세요');
   }
 
   /* ================= 과거 설교 원고 읽기 어댑터 ================= */

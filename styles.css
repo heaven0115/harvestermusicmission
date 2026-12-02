@@ -882,6 +882,16 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .doc-bar-b [hidden]{display:none!important;}
 .doc-bar-b .btn-line.on{border-color:var(--forest);background:var(--sage);color:var(--forest);}
 .doc-body{overflow-y:auto;padding:0;background:#fff;flex:1 1 auto;min-height:0;-webkit-overflow-scrolling:touch;}
+
+/* ---- 10분 설교 원고 직접 편집 (contenteditable) ----
+   원고를 그대로 눌러 고치는 상자라 테두리·포커스 표시를 두지 않고,
+   아이폰·아이패드에서도 글자 선택·커서가 들어가도록 user-select 를 살린다. */
+.doc-edit-badge{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;margin-top:5px;padding:3px 10px;border:1px solid var(--sage-line);border-radius:999px;background:var(--sage-soft);font-size:11.5px;font-weight:700;line-height:1.5;letter-spacing:-.01em;color:var(--muted);}
+.doc-edit-badge.on{background:var(--sage);border-color:#C9DCCF;color:var(--forest);}
+.doc-edit-badge.warn{background:#FDF1E4;border-color:#EBD3B4;color:#8A5A16;}
+.doc-edit,.doc[contenteditable]{outline:none!important;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text;}
+.doc-edit:focus,.doc-edit:focus-visible,.doc-edit *,.doc-edit *:focus{outline:none!important;}
+.doc-edit p:empty::after{content:'\00a0';}
 .doc{padding:34px 40px 44px;font-size:11.5pt;line-height:1.78;color:#1A2620;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;}
 .doc-lg{font-size:18pt;line-height:1.8;}
 .doc-head{padding-bottom:15px;border-bottom:2px solid var(--forest);margin-bottom:22px;}
@@ -967,6 +977,11 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   body.printing .doc{padding:0;font-size:10.5pt;line-height:1.72;}
   body.printing .doc.doc-lg{font-size:13pt;}
   body.printing .doc-sec{break-inside:auto;}
+  /* 직접 편집 상자의 포커스 테두리·안내 배지는 종이에 찍지 않는다 */
+  body.printing .doc-edit,
+  body.printing .doc[contenteditable],
+  body.printing .doc-edit *{outline:none!important;}
+  body.printing .doc-edit-badge{display:none!important;}
   body.printing .doc-block,body.printing .doc-pray,body.printing .doc-verse{break-inside:avoid;}
   body.printing .doc-sec > h2{break-after:avoid;}
   @page{size:A4;margin:16mm 15mm;}
