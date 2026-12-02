@@ -338,17 +338,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-col{width:116.6mm;flex:0 0 116.6mm;font-size:11pt;line-height:1.28;overflow:hidden;position:relative}
 .fun-title{text-align:center;font-family:var(--font-title);font-size:17.5pt;font-weight:700;letter-spacing:.02em;margin:.5mm 0 2mm}
 .fun-en{text-align:center;font-size:10pt;margin:-1mm 0 1.5mm}
-.fun-subline{display:flex;justify-content:space-between;align-items:baseline;font-size:10pt;padding-bottom:1.2mm;border-bottom:1pt solid #222;margin-bottom:1.6mm}
-.fun-ord{width:100%;border-collapse:collapse}
-.fun-ord td{padding:.9mm .5mm;font-size:10pt;vertical-align:middle}
-.fun-ord .k{width:23mm;white-space:nowrap;text-align:justify;text-align-last:justify;padding-right:1.5mm}
-.fun-ord .mid{padding:.9mm 1mm}
-.fun-ord .mid-line{display:flex;align-items:center;gap:1.5mm}
-.fun-ord .mid-line::before,.fun-ord .mid-line::after{content:"";flex:1;border-bottom:1pt dotted #333;transform:translateY(.2mm)}
+.fun-subline{display:flex;justify-content:space-between;align-items:baseline;font-size:10pt;padding-bottom:1.4mm;border-bottom:2.6pt double #222;margin-bottom:2mm}
+.fun-ord{width:100%;border-collapse:collapse;table-layout:fixed}
+.fun-ord td{padding:.9mm 0;font-size:10pt;vertical-align:middle}
+.fun-ord .k{width:21mm;padding-right:2mm}
+.fun-ord .fun-en-sub{font-size:8pt;text-align:left;line-height:1.15;margin-top:.3mm}
+.fun-ord .mid{padding:.9mm 0}
+.fun-ord .mid-line{display:flex;align-items:center;gap:1.5mm;min-height:1.28em}
+.fun-ord .mid-line::before,.fun-ord .mid-line::after{content:"";flex:1;border-bottom:1.2pt dotted #222;transform:translateY(.15mm)}
 .fun-ord .mid-line.no-txt{gap:0}
 .fun-ord .mid-line.no-txt::after{display:none}
+.fun-ord .mid-line.no-txt .mid-txt{width:0;overflow:hidden;display:inline-block}
 .fun-ord .mid-txt{white-space:nowrap;font-size:10pt}
-.fun-ord .w{width:23mm;text-align:center;font-size:10pt;white-space:nowrap}
+.fun-ord .w{width:24mm;padding-left:2mm;font-size:10pt;white-space:nowrap}
+.fun-ord .fun-w-txt{text-align:center}
+.fun-ord .fun-en-w{font-size:7.6pt;text-align:center;line-height:1.15;margin-top:.3mm}
 .fun-sec-head{display:flex;align-items:flex-end;gap:2mm;margin-bottom:1.5mm}
 .fun-sec-head .t{font-weight:700;font-size:10pt;white-space:nowrap}
 .fun-sec-head .line{flex:1;border-bottom:.75pt solid #333;margin-bottom:.6mm}

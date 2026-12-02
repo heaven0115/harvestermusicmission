@@ -150,17 +150,31 @@
     const use = list.length ? list : [''];
     return use.map(v => (D(v, W, PT) + (v ? ' ' + v + ' ' : '') + D(v, W, PT))).join('\n');
   }
+  function splitJustify(s) {
+    const t = String(s || '').replace(/\s+/g, '');
+    if (!t) return '';
+    return Array.from(t).map(c => `<span>${esc(c)}</span>`).join('');
+  }
+  function formatWho(wRaw) {
+    const w = String(wRaw || '').trim();
+    if (!w) return '';
+    const chars = Array.from(w);
+    if (!/\s/.test(w) && !/[A-Za-z0-9()]/.test(w) && chars.length >= 2 && chars.length <= 4) {
+      return `<div class="fam-jb">${splitJustify(w)}</div>`;
+    }
+    return `<div class="fun-w-txt">${esc(w)}</div>`;
+  }
   function orderTable(F) {
     return `<table class="fun-ord">
       ${F.order.map(r => {
         const dList = [r.d, F.bilingual ? r.dEn : ''].filter(v => v && String(v).trim());
         const midHtml = dList.length
           ? dList.map(v => `<div class="mid-line"><span class="mid-txt">${esc(v)}</span></div>`).join('')
-          : `<div class="mid-line no-txt"></div>`;
+          : `<div class="mid-line no-txt"><span class="mid-txt" aria-hidden="true">&nbsp;</span></div>`;
         return `<tr>
-          <td class="k">${esc(r.k || '')}${F.bilingual && r.en ? '<br><span style="font-size:8pt;text-align:left;text-align-last:left">' + esc(r.en) + '</span>' : ''}</td>
+          <td class="k"><div class="fam-jb">${splitJustify(r.k || '')}</div>${F.bilingual && r.en ? '<div class="fun-en-sub">' + esc(r.en) + '</div>' : ''}</td>
           <td class="mid">${midHtml}</td>
-          <td class="w">${esc(r.w || '')}${F.bilingual && r.wEn ? '<br><span style="font-size:7.6pt">' + esc(r.wEn) + '</span>' : ''}</td>
+          <td class="w">${formatWho(r.w)}${F.bilingual && r.wEn ? '<div class="fun-en-w">' + esc(r.wEn) + '</div>' : ''}</td>
         </tr>`;
       }).join('')}
     </table>`;
@@ -196,8 +210,8 @@
             </div>
             ${orderTable(F)}
             <div style="margin-top:3.5mm">
-              <div class="fun-sec-head"><span class="t">성경말씀${F.verseRef ? ' ' + esc(F.verseRef) : ''}</span><span class="line"></span></div>
-              <div class="fun-verse-body">${esc(F.verse || '')}</div>
+              <div class="fun-sec-head"><span class="t">성경말씀</span><span class="line"></span></div>
+              <div class="fun-verse-body">${esc(F.verse || '')}${F.verseRef && !(F.verse || '').includes(F.verseRef) ? ' (' + esc(F.verseRef) + ')' : ''}</div>
               ${F.bilingual && F.verseEn ? `<div class="fun-verse-body" style="margin-top:1.5mm;font-size:8pt">${esc(F.verseEn)}</div>` : ''}
             </div>
           </div>
