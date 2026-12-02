@@ -62,8 +62,7 @@
     family: '부인: 김귀숙 권사\n장녀: 김은주\n차녀: 김은영',
     greeting: '사랑하는 남편이자 아버지이신 故 김창수 집사님의 천국환송예배를 은혜 가운데 마칠 수 있게 해주신 하나님 아버지께 감사드립니다.\n담임목사님과 예배를 인도해 주신 목사님들께 깊은 감사의 말씀을 드립니다.\n바쁘신 중에도 귀한 시간을 내주셔서 함께 예배 드리고 위로해 주신 모든 분들께도 진심으로 감사드립니다.',
     meal: '예배 후 나가실 때, 북창동 순두부 식사권을 받아가 주시기 바랍니다.\n감사합니다.',
-    useLogo: true,
-    useCoverBg: true
+    useLogo: true
   };
 
   function hymnById(no) {
@@ -92,7 +91,6 @@
   function editorA() {
     ensureHymns();
     const F = get('funeral');
-    if (F.useCoverBg === undefined) F.useCoverBg = true;
     const bi = !!F.bilingual;
     return `
     ${UI.section('예배 종류', `
@@ -141,7 +139,7 @@
       ${UI.ta('유가족 (한 줄에 하나씩)', 'funeral.family', { rows: 4 })}
       ${UI.ta('인사말', 'funeral.greeting', { rows: 5 })}
       ${UI.ta('식사 안내', 'funeral.meal', { rows: 3 })}
-      ${UI.grid(2, UI.chk('표지에 교회 로고 넣기', 'funeral.useLogo') + UI.chk('표지 하늘·십자가 배경 넣기', 'funeral.useCoverBg'))}
+      ${UI.chk('표지에 교회 로고 넣기', 'funeral.useLogo')}
     `)}`;
   }
 
@@ -183,7 +181,6 @@
     const cov = COVER[F.type] || COVER['천국환송'];
     const life = (F.birth || F.death) ? `(${esc(F.birth || '')} – ${esc(F.death || '')})` : '';
     const hasBio = !!(F.bio && String(F.bio).trim());
-    const useBg = F.useCoverBg !== false;
     return [
       {
         cls: 'pg-funeral',
@@ -220,7 +217,7 @@
             </div>
           </div>
           <div class="fun-col">
-            <div class="fun-cover${useBg ? ' with-bg' : ''}">
+            <div class="fun-cover">
               <div class="fun-cover-top">
                 <div class="nm">${esc(F.name)}</div>
                 ${life ? `<div class="life">${life}</div>` : ''}
