@@ -37,6 +37,11 @@ sizes.forEach(function (s) {
           .filter(function (e) { return e.scrollWidth > e.clientWidth + 1; })
           .map(function (e) { return e.className.split(' ')[0] + '(' + e.scrollWidth + '>' + e.clientWidth + ')'; });
         head.textContent = s.n + ' ' + s.w + 'px · vw=' + de.clientWidth + ' · 넘침=' + over + 'px · 문제=' + (bad.join(' ') || '없음');
+        var card = d.querySelector('.redteam-ai-card');
+        if (card) {
+          var top = card.getBoundingClientRect().top + (f.contentWindow.pageYOffset || de.scrollTop) - 8;
+          f.contentWindow.scrollTo(0, top);
+        }
       }, 800);
     }, 500);
   });
