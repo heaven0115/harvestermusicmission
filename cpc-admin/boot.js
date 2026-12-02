@@ -12,7 +12,7 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js',
     'app.js'
   ];
-  var V = '?v=20261201c';
+  var V = '?v=20261201d';
   var BUILT = '2026-12-01';
 
   var $ = function (id) { return document.getElementById(id); };

@@ -25,6 +25,7 @@
   function editor() {
     ensureSermonLink();
     bindSermonLink();
+    bindFormatBar();
     const B = get('bulletin');
     const orderRows = (list, opts) => UI.rep(list, get(list), (r, i) => {
       const sermon = isSermonKey(r.k);
@@ -34,6 +35,7 @@
       return `
       ${UI.grid(2, UI.f('순서 항목', `${list}.${i}.k`) + UI.f('담당', `${list}.${i}.w`))}
       ${UI.f(contentLabel, `${list}.${i}.d`)}
+      ${fmtBar(`${list}.${i}`, r)}
       ${UI.grid(2, UI.f('내용 2 (2부/3부일 때)', `${list}.${i}.d2`) + UI.f('담당 2', `${list}.${i}.w2`))}
       ${UI.chk('일어서서 (*표시)', `${list}.${i}.s`)}
     `;
@@ -102,6 +104,95 @@
     return /^(말씀|설교)$/.test(String(k == null ? '' : k).replace(/\s+/g, ''));
   }
 
+  /* ── 행별 내용 글씨 크기·굵기 ─────────────
+     설교 제목(‘말 씀’)은 다른 행(9pt)보다 2pt 큰 11pt가 기본이다.
+     행마다 r.fs(pt 오프셋)·r.bd(굵게)를 저장하고, 값이 없는 예전 저장분은
+     기본값(설교 행 = 11pt·굵게, 나머지 = 9pt·보통)을 그대로 쓴다. */
+  const FS_BASE = 9;                        /* 내용 기본 글씨 */
+  const FS_SERMON = 11;                     /* 설교 제목 기본 글씨 (9pt + 2pt) */
+  const FS_MIN = 6.5, FS_MAX = 18;          /* 조절 범위 */
+  const PT_MM = 25.4 / 72;                  /* 1pt = 0.3528mm */
+  const ORD_LH = 1.16;                      /* 내용 줄 높이(.ml line-height) */
+
+  function baseFont(r) { return isSermonKey(r && r.k) ? FS_SERMON : FS_BASE; }
+  function clampFont(pt) { return Math.max(FS_MIN, Math.min(FS_MAX, Math.round(pt * 2) / 2)); }
+  function fsOffset(r) { const v = Number(r && r.fs); return isFinite(v) ? v : 0; }
+  function rowFont(r) { return clampFont(baseFont(r) + fsOffset(r)); }
+  function rowBold(r) {
+    if (r && r.bd !== undefined && r.bd !== null) return !!r.bd;
+    return isSermonKey(r && r.k);
+  }
+  function ptText(pt) { return (Math.round(pt * 10) / 10) + 'pt'; }
+
+  /* 편집 화면 — ‘내용’ 칸 아래 작은 서식 단추 (− 11pt ＋ B) */
+  function fmtBar(path, r) {
+    const base = baseFont(r), fs = rowFont(r), bd = rowBold(r);
+    const off = Math.round((fs - base) * 10) / 10;
+    const tip = '기본 ' + ptText(base) +
+      (off ? ' · 지금 ' + (off > 0 ? '+' : '−') + ptText(Math.abs(off)) : '') +
+      ' · 눌러서 기본 크기로';
+    return `<div class="or-fmt" data-orfmt="${path}">
+      <span class="or-fmt-k">내용 글씨</span>
+      <span class="or-fmt-ctl">
+        <button type="button" class="fbtn" data-orfs="${path}" data-delta="-0.5" title="글씨 작게 (0.5pt)" aria-label="내용 글씨 작게">−</button>
+        <button type="button" class="fbtn val" data-orfsr="${path}" title="${esc(tip)}">${ptText(fs)}</button>
+        <button type="button" class="fbtn" data-orfs="${path}" data-delta="0.5" title="글씨 크게 (0.5pt)" aria-label="내용 글씨 크게">＋</button>
+        <button type="button" class="fbtn bd${bd ? ' on' : ''}" data-orfsb="${path}" aria-pressed="${bd ? 'true' : 'false'}" title="굵게 켜기·끄기" aria-label="내용 굵게">B</button>
+      </span>
+    </div>`;
+  }
+
+  /* 정해진 행의 서식 값을 저장하고 화면·미리보기에 바로 반영 */
+  function setRowFormat(path, patch) {
+    Object.keys(patch).forEach(k => set(path + '.' + k, patch[k]));
+    syncSermonFmt(path);
+    paintFmt(path);
+    window.CPC.save();
+    window.CPC.refreshPreview(0);
+  }
+  /* 단추 글자(현재 크기·B 상태)만 그 자리에서 고쳐 쓴다 */
+  function paintFmt(path) {
+    const box = document.querySelector('[data-orfmt="' + path + '"]');
+    if (!box) return;
+    const r = get(path) || {};
+    const base = baseFont(r), fs = rowFont(r), bd = rowBold(r);
+    const off = Math.round((fs - base) * 10) / 10;
+    const val = box.querySelector('[data-orfsr]');
+    if (val) {
+      val.textContent = ptText(fs);
+      val.title = '기본 ' + ptText(base) +
+        (off ? ' · 지금 ' + (off > 0 ? '+' : '−') + ptText(Math.abs(off)) : '') +
+        ' · 눌러서 기본 크기로';
+    }
+    const b = box.querySelector('[data-orfsb]');
+    if (b) {
+      b.classList.toggle('on', bd);
+      b.setAttribute('aria-pressed', bd ? 'true' : 'false');
+    }
+  }
+  let fmtBound = false;
+  function bindFormatBar() {
+    if (fmtBound) return;
+    fmtBound = true;
+    document.addEventListener('click', e => {
+      const step = e.target.closest('[data-orfs]');
+      if (step) {
+        const path = step.dataset.orfs;
+        const r = get(path) || {};
+        const next = clampFont(rowFont(r) + (parseFloat(step.dataset.delta) || 0));
+        setRowFormat(path, { fs: Math.round((next - baseFont(r)) * 10) / 10 });
+        return;
+      }
+      const reset = e.target.closest('[data-orfsr]');
+      if (reset) { setRowFormat(reset.dataset.orfsr, { fs: 0 }); return; }
+      const bold = e.target.closest('[data-orfsb]');
+      if (bold) {
+        const path = bold.dataset.orfsb;
+        setRowFormat(path, { bd: !rowBold(get(path) || {}) });
+      }
+    });
+  }
+
   /* ── 좌·우 단 수평 기준선 ─────────────────
      왼단(2·3부)은 13행, 오른단(1부)은 15행이라 표 높이가 달라진다.
      두 표의 총 높이를 같게 맞춰 첫 행(* 예배의 선언)과 마지막 행(* 축 도),
@@ -113,12 +204,18 @@
     const ws = [r.w, r.w2].filter(v => v && String(v).trim());
     return Math.max(1, ds.length, ws.length);
   }
+  /* 행마다 정한 글씨 크기만큼 행 높이도 따라 늘려, 두 단의 수평선이 어긋나지 않게 한다 */
+  function rowMm(r) {
+    const lines = ordLines(r);
+    const extra = Math.max(0, (rowFont(r) - FS_BASE) * PT_MM * ORD_LH * lines);
+    return +(ORD_ROW_MM + (lines - 1) * ORD_LINE_MM + extra).toFixed(3);
+  }
   function ordNatural(rows) {
-    return +rows.reduce((a, r) => a + ORD_ROW_MM + (ordLines(r) - 1) * ORD_LINE_MM, 0).toFixed(3);
+    return +rows.reduce((a, r) => a + rowMm(r), 0).toFixed(3);
   }
   function ordHeights(rows, total) {
     const n = rows.length;
-    const nat = rows.map(r => +(ORD_ROW_MM + (ordLines(r) - 1) * ORD_LINE_MM).toFixed(3));
+    const nat = rows.map(rowMm);
     const gap = Math.max(0, total - nat.reduce((a, v) => a + v, 0));
     const hs = nat.slice();
     /* 첫 행(* 예배의 선언)과 마지막 행(* 축 도)은 양단 같은 높이로 그대로 두고,
@@ -158,7 +255,28 @@
     else if (!at && bt) { set('bulletin.order23.' + ai + '.d', b[bi].d); changed = true; }
     const aw = String(a[ai].w || '').trim(), bw = String(b[bi].w || '').trim();
     if (!bw && aw) { set('bulletin.order1.' + bi + '.w', a[ai].w); changed = true; }
+    /* 글씨 크기·굵기도 같은 제목이므로 한쪽 값이 있으면 다른 쪽에 옮긴다 */
+    const af = a[ai].fs, bf = b[bi].fs;
+    if (af != null && bf == null) { set('bulletin.order1.' + bi + '.fs', af); changed = true; }
+    else if (bf != null && af == null) { set('bulletin.order23.' + ai + '.fs', bf); changed = true; }
+    const ab = a[ai].bd, bb = b[bi].bd;
+    if (ab != null && bb == null) { set('bulletin.order1.' + bi + '.bd', ab); changed = true; }
+    else if (bb != null && ab == null) { set('bulletin.order23.' + ai + '.bd', bb); changed = true; }
     if (changed) window.CPC.save();
+  }
+
+  /* ‘말 씀’ 행의 크기·굵기는 2·3부와 1부가 같은 제목이므로 함께 맞춘다 */
+  function syncSermonFmt(path) {
+    const m = String(path).match(/^bulletin\.order(23|1)\.(\d+)$/);
+    if (!m) return;
+    const gi = m[1], idx = parseInt(m[2], 10);
+    if (sermonIndex(rowsOf(gi)) !== idx) return;
+    const tgi = twinOf(gi), ti = sermonIndex(rowsOf(tgi));
+    if (ti < 0) return;
+    const src = get(path) || {}, tp = 'bulletin.order' + tgi + '.' + ti;
+    if (src.fs != null) set(tp + '.fs', src.fs);
+    if (src.bd != null) set(tp + '.bd', src.bd);
+    paintFmt(tp);
   }
 
   /* 한쪽에 입력하면 다른 쪽 값도 함께 바꾸고, 화면 칸도 따라 바뀌게 한다 */
@@ -206,16 +324,20 @@
     return `<div class="ml"><span class="dg"></span>${t ? t + '<span class="dg"></span>' : ''}</div>`;
   }
   function orderTable(rows, hs) {
-    const H = hs || rows.map(() => ORD_ROW_MM);
+    const H = hs || rows.map(rowMm);
     return `<table class="doc-table ord">
       <colgroup><col class="c-k"><col class="c-m"><col class="c-w"></colgroup>
       ${rows.map((r, i) => {
         const ds = [r.d, r.d2].filter(v => v && String(v).trim());
         const ws = [r.w, r.w2].filter(v => v && String(v).trim());
         const cls = [i === 0 ? 'fr' : '', i === rows.length - 1 ? 'lr' : ''].filter(Boolean).join(' ');
+        const sermon = isSermonKey(r.k);
+        const fs = rowFont(r);
+        /* 기본값(설교 11pt·나머지 9pt)과 다를 때만 칸에 직접 크기를 적는다 */
+        const dev = Math.abs(fs - baseFont(r)) > 0.01;
         return `<tr${cls ? ` class="${cls}"` : ''} style="height:${H[i]}mm">
         <td class="k"><div class="kw"><span class="star">${r.s ? '*' : ''}</span>${spread(r.k, 'ks')}</div></td>
-        <td class="m">${midCell(ds, isSermonKey(r.k))}</td>
+        <td class="m${sermon ? ' sv' : ''}"${dev ? ` style="font-size:${fs}pt"` : ''}>${midCell(ds, rowBold(r))}</td>
         <td class="w">${ws.map(v => `<div class="wl">${spread(v, 'ws')}</div>`).join('')}</td>
       </tr>`;
       }).join('')}
@@ -371,11 +493,11 @@
 
   /* ── DOCX ───────────────────────────────── */
   /* 가운데 칸: 탭 리더(점선)로 글자 양쪽을 채운다 */
-  function midParas(vals, cellW, bold) {
+  function midParas(vals, cellW, bold, sz) {
     const list = vals.filter(v => v && String(v).trim());
     const use = list.length ? list : [''];
     return use.map(v => DX.p(v ? '\t' + v + '\t' : '\t', {
-      sz: 9, b: !!bold, align: 'left', line: 240, before: 0, after: 0,
+      sz: sz || FS_BASE, b: !!bold, align: 'left', line: 240, before: 0, after: 0,
       tabs: v
         ? [{ pos: cellW / 2, align: 'center', leader: 'dot' }, { pos: cellW - 0.12, align: 'right', leader: 'dot' }]
         : [{ pos: cellW - 0.12, align: 'left', leader: 'dot' }]
@@ -386,41 +508,47 @@
      첫 행(* 예배의 선언)과 마지막 행(* 축 도)은 양단 같은 높이로 두고 남는 높이는 가운데 행에 준다. */
   const ORD_DX_ROW = 340;   /* 한 줄 행 기본 높이 */
   const ORD_DX_DBL = 472;   /* 내용이 두 줄인 행 */
+  /* 행마다 정한 글씨 크기만큼 Word 행 높이도 늘린다 (1pt = 20 twips) */
+  function orderDocxH(r) {
+    const lines = ordLines(r);
+    const base = lines > 1 ? ORD_DX_DBL : ORD_DX_ROW;
+    return base + Math.round(Math.max(0, (rowFont(r) - FS_BASE) * ORD_LH * 20 * lines));
+  }
   function ordHeightsDocx(order23, order1) {
-    const pick = rows => rows.map(r => (ordLines(r) > 1 ? ORD_DX_DBL : ORD_DX_ROW));
+    const pick = rows => rows.map(orderDocxH);
+    const dbls = rows => rows.map(r => ordLines(r) > 1);
     const sum = a => a.reduce((x, y) => x + y, 0);
-    const aL = pick(order23), aR = pick(order1);
+    const aL = pick(order23), aR = pick(order1), dL = dbls(order23), dR = dbls(order1);
     const total = Math.max(sum(aL), sum(aR));
-    const fit = a => {
+    const fit = (a, dbl) => {
       const n = a.length;
       if (n <= 2) return a.slice();
-      const inner = a.slice(1, -1);
+      const inner = a.slice(1, -1), innerD = dbl.slice(1, -1);
       const fixed = a[0] + a[n - 1];
-      const doubles = sum(inner.filter(h => h > ORD_DX_ROW));
-      const singles = inner.filter(h => h <= ORD_DX_ROW).length;
+      const doubles = sum(inner.filter((h, i) => innerD[i]));
+      const singles = innerD.filter(d => !d).length;
       const per = singles ? Math.round((total - fixed - doubles) / singles) : ORD_DX_ROW;
-      const dbl = inner.map(h => h > ORD_DX_ROW);
-      const out = inner.map((h, i) => (dbl[i] ? h : per));
+      const out = inner.map((h, i) => (innerD[i] ? h : per));
       let diff = total - fixed - sum(out);
       for (let i = 0; i < out.length && diff !== 0; i++) {
-        if (dbl[i]) continue;
+        if (innerD[i]) continue;
         const adj = diff > 0 ? 1 : -1;
         out[i] += adj; diff -= adj;
       }
       return [a[0]].concat(out, [a[n - 1]]);
     };
-    return { L: fit(aL), R: fit(aR) };
+    return { L: fit(aL, dL), R: fit(aR, dR) };
   }
   function orderRowsDocx(rows, hs) {
     return rows.map((r, i) => {
       const ds = [r.d, r.d2].filter(v => v && String(v).trim());
       const ws = [r.w, r.w2].filter(v => v && String(v).trim());
       return {
-        h: (hs && hs[i]) || ORD_DX_ROW,
+        h: (hs && hs[i]) || orderDocxH(r),
         cells: [
-          { t: r.s ? '*' : '', sz: 9, align: 'left' },
-          { t: String(r.k || '').replace(/\s+/g, ''), sz: 9, align: 'distribute', b: true },
-          { paras: midParas(ds, ORD_W[2], isSermonKey(r.k)) },
+          { t: r.s ? '*' : '', sz: FS_BASE, align: 'left' },
+          { t: String(r.k || '').replace(/\s+/g, ''), sz: FS_BASE, align: 'distribute', b: true },
+          { paras: midParas(ds, ORD_W[2], rowBold(r), rowFont(r)) },
           { paras: (ws.length ? ws : ['']).map(v => DX.p(v, { sz: 8, align: 'distribute', line: 240, before: 0, after: 0 })) }
         ]
       };

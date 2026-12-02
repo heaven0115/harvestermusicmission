@@ -145,6 +145,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 }
 .item-actions button.del{color:var(--danger)}
 
+/* 행별 내용 글씨 크기·굵기 단추 (편집 화면) */
+.or-fmt{display:flex;align-items:center;gap:6px;margin:-2px 0 9px}
+.or-fmt-k{font-size:11.5px;font-weight:700;color:var(--muted)}
+.or-fmt-ctl{margin-left:auto;display:inline-flex;align-items:center;gap:2px;background:#f2f6fa;border:1px solid var(--line);border-radius:9px;padding:2px}
+.fbtn{
+  min-width:29px;height:28px;padding:0 7px;border:1px solid transparent;border-radius:7px;
+  background:#fff;color:var(--ink-2);font-size:14px;font-weight:700;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.fbtn:active{background:#e6edf5}
+.fbtn.val{min-width:46px;font-size:11.5px;font-weight:800;color:var(--ink);border-color:var(--line);font-variant-numeric:tabular-nums}
+.fbtn.bd{font-family:var(--font-doc);font-weight:800;font-size:13px}
+.fbtn.bd.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
 /* ── 미리보기 ─────────────────────────────── */
 .panel-preview{position:sticky;top:110px}
 @media (max-width:1080px){.panel-preview{position:static}}
@@ -264,6 +278,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .ord .tl{justify-content:flex-start}
 .ord .jb>span,.ord .tl>span{display:block}
 .ord td.m{padding:0 .9mm;text-align:center}
+/* 설교 제목(‘말 씀’) 기본 글씨 — 다른 행(9pt)보다 2pt 큰 11pt */
+.ord td.m.sv{font-size:11pt}
 .ord td.w{padding-left:.9mm}
 .ord .ml{display:flex;align-items:baseline;white-space:nowrap;line-height:1.16}
 .ord .dg{flex:1 1 auto;border-bottom:.9pt dotted #333;position:relative;top:-.3mm}
