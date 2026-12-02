@@ -3663,7 +3663,12 @@
   }
 
   /* ---- 본문 절 ---- */
-  function tenPassageVerses(s) {
+  function tenPassageVerses(s, P) {
+    if (s && s.verses && Array.isArray(s.verses) && s.verses.length) {
+      return s.verses.map(function (v) {
+        return { n: String(v.n || v.no || ''), t: tenFlat(v.t || v.text || '') };
+      }).filter(function (v) { return v.t; });
+    }
     var lines = (s.reading || []).filter(function (l) { return /^\s*\d{1,3}\s+\S/.test(l); });
     if (!lines.length) {
       var on = false;
@@ -3672,6 +3677,17 @@
         if (on && /^\d{1,3}\s+\S/.test(b)) { lines.push(b); return; }
         if (on && /^\d+\.\s/.test(b)) on = false;
       });
+    }
+    if (!lines.length) {
+      tenBlocks((s.sections && s.sections.sermon) || '').forEach(function (b) {
+        b.split(/\n+/).forEach(function (l) {
+          if (/^\s*\d{1,3}\s+[가-힣A-Za-z]/.test(l)) lines.push(l.trim());
+        });
+      });
+    }
+    if (!lines.length && P && P.meta && P.meta.centralText) {
+      var vn = (String(P.meta.centralRef || '').match(/(\d+)\s*절/) || [])[1] || '1';
+      lines.push(vn + ' ' + P.meta.centralText);
     }
     return lines.map(function (l) {
       var m = String(l).match(/^\s*(\d{1,3})\s+([\s\S]+)$/);
@@ -3694,28 +3710,79 @@
 
   /* ---- 30분 원고 구조 해석 ---- */
   function tenParts(s) {
-    var bl = tenBlocks((s.sections && s.sections.sermon) || '');
-    var P = { introTitle: '', intro: [], points: [], outroTitle: '', outro: [], have: false };
-    var mode = '', cur = null;
-    bl.forEach(function (raw) {
+    var rawText = (s.sections && s.sections.sermon) || '';
+    var rawBlocks = [];
+    rawText.replace(/\u00a0/g, ' ').split(/\n{2,}/).forEach(function (blk) {
+      blk = blk.trim();
+      if (!blk) return;
+      var lines = blk.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length > 1) {
+        var first = lines[0];
+        if (/^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\.\s*)?(?:서론|도입|들어가며|결론|맺음|맺으며|마무리|첫째|둘째|셋째|넷째|다섯째|(?:대지\s*)?[1-5]\s*[.)]|[(（][1-5][)）]|[①-⑤]|중심\s*말씀|중심\s*주제|핵심\s*메시지)/.test(first)) {
+          rawBlocks.push(first);
+          rawBlocks.push(lines.slice(1).join('\n'));
+          return;
+        }
+      }
+      rawBlocks.push(blk);
+    });
+
+    var P = {
+      introTitle: '', intro: [], points: [], outroTitle: '', outro: [],
+      pre: [], meta: { centralRef: '', centralText: '', theme: '', message: '' }, have: false
+    };
+    var mode = '', cur = null, expectCentral = false;
+    rawBlocks.forEach(function (raw) {
       var t = tenFlat(raw);
       if (!t) return;
-      if (/^설교\s*제목\s*:/.test(t)) return;
-      var mi = t.match(/^(?:[ⅠⅡⅢⅣⅤⅥ]+\.\s*)?(서론|도입)\s*[\u2014\u2013:-]\s*(.+)$/);
-      if (mi) { mode = 'intro'; P.introTitle = tenFlat(mi[2]); return; }
-      var mo = t.match(/^(?:[ⅠⅡⅢⅣⅤⅥ]+\.\s*)?(결론|맺음|마무리)\s*[\u2014\u2013:-]\s*(.+)$/);
-      if (mo) { mode = 'outro'; P.outroTitle = tenFlat(mo[2]); return; }
-      var mp = t.match(/^(첫째|둘째|셋째|넷째|다섯째)\s*[,.]?\s*(.+?)\s*[(\uff08]([^)\uff09]{1,26})[)\uff09]\s*$/);
-      if (mp && /\d/.test(mp[3])) {
-        cur = { ord: mp[1], title: tenFlat(mp[2]), ref: tenFlat(mp[3]), blocks: [] };
+      if (/^설교\s*제목\s*[:：]/.test(t)) { expectCentral = false; return; }
+      var mc = t.match(/^중심\s*말씀\s*[:：]\s*(.+)$/);
+      if (mc) { P.meta.centralRef = tenFlat(mc[1]); expectCentral = true; return; }
+      var mt = t.match(/^중심\s*주제\s*[:：]\s*(.+)$/);
+      if (mt) { P.meta.theme = tenFlat(mt[1]); expectCentral = false; return; }
+      var mm = t.match(/^핵심\s*메시지\s*[:：]\s*(.+)$/);
+      if (mm) { P.meta.message = tenFlat(mm[1]); expectCentral = false; return; }
+      if (expectCentral && mode === '' && !/^(서론|도입|들어가며|결론|맺음|맺으며|마무리|첫째|둘째|셋째|[1-5][.)])/.test(t)) {
+        P.meta.centralText = t;
+        expectCentral = false;
+        return;
+      }
+      expectCentral = false;
+
+      var mi = t.match(/^(?:[ⅠⅡⅢⅣⅤⅥ]+\.\s*)?(서론|도입|들어가며)(?:\s*[\u2014\u2013:-]\s*(.+))?$/);
+      if (mi && t.length <= 80) { mode = 'intro'; if (mi[2]) P.introTitle = tenFlat(mi[2]); return; }
+      var mo = t.match(/^(?:[ⅠⅡⅢⅣⅤⅥ]+\.\s*)?(결론|맺음|맺으며|마무리)(?:\s*[\u2014\u2013:-]\s*(.+))?$/);
+      if (mo && t.length <= 80) { mode = 'outro'; if (mo[2]) P.outroTitle = tenFlat(mo[2]); return; }
+
+      var mp = t.match(/^(첫째|둘째|셋째|넷째|다섯째)\s*[,.]?\s*(.+?)(?:\s*[(\uff08]([^)\uff09]{1,26})[)\uff09])?\s*$/);
+      if (mp && ((mp[3] && /\d/.test(mp[3])) || (mode !== 'outro' && t.length <= 75))) {
+        cur = { ord: mp[1], title: tenFlat(mp[2]), ref: mp[3] && /\d/.test(mp[3]) ? tenFlat(mp[3]) : '', blocks: [] };
         P.points.push(cur); mode = 'point'; return;
       }
+      var mn = t.match(/^(?:대지\s*)?([1-5])\s*[.)]\s+(.+?)(?:\s*[(\uff08]([^)\uff09]{1,26})[)\uff09])?\s*$/);
+      if (mn && mode !== 'outro' && t.length <= 70 && !/^\d+\.\s*(본문|절별|역사적|주요|신학|핵심|관련)/.test(t)) {
+        var ordWord = TEN_ORD_WORDS[+mn[1] - 1] || (mn[1] + '째');
+        cur = { ord: ordWord, title: tenFlat(mn[2]), ref: mn[3] && /\d/.test(mn[3]) ? tenFlat(mn[3]) : '', blocks: [] };
+        P.points.push(cur); mode = 'point'; return;
+      }
+      var mq = t.match(/^(?:[(（]([1-5])[)）]|([①-⑤]))\s*(.+?)(?:\s*[(\uff08]([^)\uff09]{1,26})[)\uff09])?\s*$/);
+      if (mq && mode !== 'outro' && t.length <= 70) {
+        var num = mq[1] ? +mq[1] : ('①②③④⑤'.indexOf(mq[2]) + 1);
+        var ordWordQ = TEN_ORD_WORDS[num - 1] || (num + '째');
+        cur = { ord: ordWordQ, title: tenFlat(mq[3]), ref: mq[4] && /\d/.test(mq[4]) ? tenFlat(mq[4]) : '', blocks: [] };
+        P.points.push(cur); mode = 'point'; return;
+      }
+
       if (/^[ⅠⅡⅢⅣⅤⅥⅦⅧ]\.\s*/.test(t)) return;
-      if (/^\d+\.\s/.test(t)) return;
       if (mode === 'intro') P.intro.push(t);
       else if (mode === 'point' && cur) cur.blocks.push(t);
       else if (mode === 'outro') P.outro.push(t);
+      else P.pre.push(t);
     });
+    if (!P.intro.length && P.points.length && P.pre.length) {
+      P.intro = P.pre.slice();
+      P.pre = [];
+    }
     P.have = P.points.length > 0;
     return P;
   }
@@ -3969,6 +4036,7 @@
       var a = tenClean(point.apply);
       return '그러므로 오늘 우리는 ' + a.replace(/[.]$/, '') + '는 은혜에로 나아가야 합니다.';
     }
+    if (!point.ord) return '';
     return '이것이 오늘 우리에게 주시는 ' + point.ord + ' 번째 말씀입니다.';
   }
 
@@ -3980,10 +4048,26 @@
     var points = P.points.length ? P.points : (s.outline || []).map(function (o, i) {
       return { ord: TEN_ORD_WORDS[i] || (i + 1) + '째', title: o.text || '', ref: o.ref || '', blocks: [] };
     });
+    if (!points.length) {
+      if (P.pre && P.pre.length) {
+        points = P.pre.slice(0, 3).map(function (blk, i) {
+          var firstSent = (blk.split('.')[0] || '').trim() + '.';
+          var candTitle = (firstSent.length > 5 && firstSent.length <= 35) ? firstSent : ('말씀 묵상 ' + (i + 1));
+          return { ord: TEN_ORD_WORDS[i] || ((i + 1) + '째'), title: candTitle, ref: '', blocks: [blk] };
+        });
+      } else if (P.meta && (P.meta.theme || P.meta.message)) {
+        if (P.meta.theme) {
+          points.push({ ord: '첫째', title: '말씀의 중심 은혜', ref: P.meta.centralRef || '', blocks: [P.meta.theme] });
+        }
+        if (P.meta.message) {
+          points.push({ ord: '둘째', title: '삶의 사명과 실천', ref: '', blocks: [P.meta.message] });
+        }
+      }
+    }
     points = points.slice(0, 4);
 
-    var theme = tenFlat(s.theme || '');
-    var message = tenFlat(s.message || '');
+    var theme = tenFlat(s.theme || (P.meta && P.meta.theme) || '');
+    var message = tenFlat(s.message || (P.meta && P.meta.message) || '');
     var lead = tenFirst(theme, 96) || tenFirst(message, 96) || '';
 
     var introBlocks = (P.intro || []).filter(function (b) {
@@ -4085,7 +4169,15 @@
       outro.blessing = outro.blessing.replace(/[.]?\s*$/, '') + ' 주님의 이름으로 축복합니다.';
     }
     var central = tenCentral(s, idx);
-    var verses = tenPassageVerses(s);
+    if (!central.text && P.meta && P.meta.centralText) {
+      central = {
+        text: P.meta.centralText,
+        cite: tenShortRef(P.meta.centralRef || s.passage || ''),
+        label: P.meta.centralRef || central.label
+      };
+    }
+    var verses = tenPassageVerses(s, P);
+    verses.forEach(function (v) { idx[tenNorm(v.t)] = 1; });
     var service = /^(일|주일|주일예배)$/.test(String(s.weekday || '')) ? '주일예배' : '새벽예배';
 
     return {
@@ -4140,7 +4232,7 @@
 
     m.points.forEach(function (p) {
       h += '<section class="tm-sec">';
-      h += '<h2 class="tm-h">' + tenEsc(p.ord) + ', ' + tenEsc(p.title) +
+      h += '<h2 class="tm-h">' + (p.ord ? tenEsc(p.ord) + ', ' : '') + tenEsc(p.title) +
         (p.ref ? ' <span class="tm-ref">(' + tenEsc(p.ref) + ')</span>' : '') + '</h2>';
       h += p.paras.map(function (t) { return '<p>' + tenEsc(t) + '</p>'; }).join('');
       if (p.key) h += '<p class="tm-key">' + tenEsc(p.key) + '</p>';
