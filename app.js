@@ -3822,6 +3822,40 @@
     x = x.replace(TEN_DOC_HEAD_RE, '');
     return tenFlat(x).replace(/^[\s,·:;—–-]+/, '').replace(/\s+([,.!?])/g, '$1');
   }
+  /* ---- 구획 머리말·대지 머리말이 본문과 한 문단으로 붙은 경우 ----
+     앱에서는 붙여넣은 원고의 줄바꿈이 문단 안에서 빈칸으로 합쳐진다.
+     "첫째, 어려서부터 나를 가르치신 하나님 시편 기자는 …"처럼 제목과 본문이
+     한 덩어리가 되므로 제목과 본문을 나누어야 대지로 읽을 수 있다. */
+  var TEN_BODY_START = /^(?:시편|성경|본문|오늘|우리|그는|그녀는|하나님은|하나님께서|예수|그러나|그런데|그래서|이것은|이는|사람은|믿음은|말씀은|성도는|다윗은|바울은|그러므로|또한)/;
+  function tenSplitHeadBody(rest) {
+    var x = tenFlat(rest);
+    if (!x) return { head: '', body: '' };
+    /* 머리말이 한 문장으로 끝나면 그 문장까지를 제목으로 */
+    var sm = x.match(/^(.{4,45}?[.?!])\s+(\S[\s\S]+)$/);
+    if (sm) return { head: tenTitleCut(sm[1]), raw: sm[1], body: sm[2] };
+    /* 제목 뒤에 본문이 붙은 경우: 본문다운 주어·접속어가 시작되는 자리에서 끊는다 */
+    var words = x.split(/\s+/), cut = 0;
+    for (var i = 0; i < words.length; i++) {
+      if (i > 1 && TEN_BODY_START.test(words[i])) { cut = i; break; }
+    }
+    if (cut > 1) return { head: words.slice(0, cut).join(' '), body: words.slice(cut).join(' ') };
+    if (x.length > 40) {
+      var h = x.slice(0, 40), sp = h.lastIndexOf(' ');
+      var head = tenTitleCut(sp > 12 ? h.slice(0, sp) : h);
+      return { head: head, body: x.slice(head.length).replace(/^[\s,.:;—–-]+/, '') };
+    }
+    return { head: x, body: '' };
+  }
+  function tenSplitOrdLine(t) {
+    var m = t.match(/^(첫째|둘째|셋째|넷째|다섯째)\s*[,，.]?\s+(\S[\s\S]+)$/);
+    if (!m) return null;
+    if (m[2].length < 60) return null;   /* 제목만 적힌 줄은 그대로 둔다 */
+    /* 문단 안에 또 다른 순서말이 있으면 본문 속 목록이지 대지 머리말이 아니다 */
+    if (/(?:첫째|둘째|셋째|넷째|다섯째)\s*[,，.]/.test(m[2])) return null;
+    var sp = tenSplitHeadBody(m[2]);
+    if (!sp.head || !sp.body || sp.body.length < 20) return null;
+    return [m[1] + ', ' + (sp.raw || sp.head), sp.body];
+  }
   function tenSermonSectionStart(t) {
     var x = tenFlat(t).replace(/^#{1,6}\s*/, '');
     /* 번호가 붙은 머리말("7. 30분 강단 설교")이거나, 그 머리말만 있는 줄 */
@@ -3969,6 +4003,12 @@
     };
     var body = [];               /* 메타·머리표를 걷어 낸 본문 줄 */
     var introIdx = -1, outroIdx = -1, expectCentral = false;
+    /* 제목과 본문이 한 문단으로 붙은 대지가 둘 이상일 때만 그렇게 읽는다 */
+    var longOrds = lines.filter(function (l) {
+      var x = tenFlat(l);
+      return x.length > 60 && /^(?:첫째|둘째|셋째|넷째|다섯째)\s*[,，.]/.test(x);
+    });
+    var allowOrdSplit = longOrds.length >= 2;
 
     lines.forEach(function (raw, i) {
       var t = tenFlat(raw);
@@ -3987,12 +4027,30 @@
         }
       }
       var mi = t.match(TEN_MARK_INTRO);
-      if (mi && t.length <= 90) { introIdx = body.length; if (mi[1]) P.introTitle = tenFlat(mi[1]); return; }
+      if (mi && (t.length <= 90 || (mi[1] && mi[1].length > 20))) {
+        introIdx = body.length;
+        if (mi[1]) {
+          var spI = (mi[1].length > 45 || /[.?!]\s+/.test(mi[1])) ? tenSplitHeadBody(mi[1]) : { head: mi[1], body: '' };
+          if (spI.head) P.introTitle = tenFlat(spI.head);
+          if (spI.body) body.push(spI.body);
+        }
+        return;
+      }
       var mo = t.match(TEN_MARK_OUTRO);
-      if (mo && t.length <= 90) { outroIdx = body.length; if (mo[1]) P.outroTitle = tenFlat(mo[1]); return; }
+      if (mo && (t.length <= 90 || (mo[1] && mo[1].length > 20))) {
+        outroIdx = body.length;
+        if (mo[1]) {
+          var spO = (mo[1].length > 45 || /[.?!]\s+/.test(mo[1])) ? tenSplitHeadBody(mo[1]) : { head: mo[1], body: '' };
+          if (spO.head) P.outroTitle = tenFlat(spO.head);
+          if (spO.body) body.push(spO.body);
+        }
+        return;
+      }
       t = tenStripDocHead(t);          /* 한 줄에 섞인 구획 머리말만 걷어낸다 */
       if (!t) return;
       if (tenIsNoise(t, s)) return;
+      var ordSplit = allowOrdSplit ? tenSplitOrdLine(t) : null;   /* "첫째, 제목 본문…"을 제목줄과 본문줄로 나눈다 */
+      if (ordSplit) { body.push(ordSplit[0]); body.push(ordSplit[1]); return; }
       body.push(t);
     });
 
@@ -4014,7 +4072,7 @@
     if (family !== 'none') {
       body.forEach(function (t, i) {
         var h = tenPointHead(t, family);
-        if (h) cands.push({ i: i, ord: h.ord, title: h.title, ref: h.ref });
+        if (h) cands.push({ i: i, ord: h.ord, title: h.title, ref: h.ref, len: t.length });
       });
       var section = function (c) {
         var nx = cands[cands.indexOf(c) + 1];
@@ -4046,7 +4104,8 @@
         var keep = [cands[0]];
         for (var ci = 1; ci < cands.length; ci++) {
           var prev = cands[ci - 1];
-          if (cands[ci].i - prev.i > 1) keep.push(cands[ci]);
+          /* 본문이 붙은 긴 머리말끼리 붙어 있으면 예고 목록이 아니라 대지다 */
+          if (cands[ci].i - prev.i > 1 || prev.len > 70 || cands[ci].len > 70) keep.push(cands[ci]);
           else prev.listing = true;
         }
         cands = keep;
@@ -4501,6 +4560,14 @@
     }
     var bodySet = {};
     outPoints.forEach(function (p) { (p.paras || []).forEach(function (t) { bodySet[tenNorm(t)] = 1; }); });
+    /* 결론 문단 끝에 붙은 축도 문장은 따로 한 번만 남긴다 */
+    if (blessing && blessing.length > 20) {
+      outroParas = outroParas.map(function (t) {
+        if (t === blessing || t.slice(-blessing.length) !== blessing) return t;
+        var restB = tenFlat(t.slice(0, t.length - blessing.length).replace(/[\s,;—–-]+$/, ''));
+        return restB.length >= 40 ? restB : t;
+      });
+    }
     outroParas = outroParas.filter(function (t) { return t !== blessing && !bodySet[tenNorm(t)]; });
     if (!outroParas.length) outroParas = [tenFirst(message, 160) || '오늘 말씀을 다시 마음에 새깁니다.'];
 
