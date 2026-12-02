@@ -14,12 +14,52 @@
     '유아세례': { ko: '유 아 세 례 증 서', en: 'Certificate of Infant Baptism' }
   };
 
+  const ADULT_Q_EN = [
+    'Do you truly believe in Jesus Christ as your personal Savior?',
+    'Do you believe that there is no salvation in any other name besides Jesus Christ?',
+    'Do you believe that Jesus is the Son of God and will come again in the future?',
+    'Do you believe that God is omniscient, omnipotent, and the Creator of all things?',
+    'Do you believe in the holy work of the Comforter, the Holy Spirit?',
+    'Do you believe in the doctrine of the Trinity—God the Father, the Son, and the Holy Spirit?',
+    'Do you believe that all 66 books of the Bible are the Word of God?',
+    'Do you accept the Apostles’ Creed as your confession of faith?',
+    'Do you believe literally in the biblical teaching that heaven and hell exist?',
+    'Do you believe that the Church was established by the Lord and that the Lord is the Head of the Church?',
+    'Will you faithfully attend Sunday worship without fail?',
+    'Will you willingly submit to the constitutional governance of the Presbyterian Church?',
+    'Do you believe that the tithe is the standard of Christian giving?',
+    'Do you vow to abstain from all idolatry from now on?',
+    '(For singles) Will you marry a believer and establish a Christian home?',
+    '(For married) Do you promise to send your children to Sunday School?',
+    'Will you strive for the peace and harmony of the church from now on?',
+    'After receiving baptism, do you promise to believe only according to the Bible and stay away from heresies?',
+    'Do you promise to stay away from alcohol, tobacco, hallucinogens, and other things unprofitable to your life of faith?',
+    'After receiving baptism, do you resolve to live your life of faith even more diligently?'
+  ];
+  const INFANT_Q_EN = [
+    'Have both of you, as parents, been baptized?',
+    'Do you believe that this child needs to receive salvation?',
+    'Do you believe that Jesus alone is the Savior of this child?',
+    'Have you ever prayed for this child?',
+    'Will you continue to pray for this child from now on?',
+    'When this child grows up, will you send them to Sunday School?',
+    'When this child grows up and marries, do you desire that they marry a believer?',
+    'Do you desire that God bless this child?',
+    'Do you desire that this child’s whole life be a life as a child of God?',
+    'As parents, will you strive to be a spiritual example for this child?'
+  ];
+
+  function isEn() { return get('baptism.qLang') === 'en'; }
   function qList() {
+    if (isEn()) return get('baptism.qType') === 'infant' ? INFANT_Q_EN : ADULT_Q_EN;
     return get('baptism.qType') === 'infant' ? window.CPC_INFANT_Q : window.CPC_BAPTISM_Q;
   }
+  function qFieldKey() {
+    const inf = get('baptism.qType') === 'infant';
+    return isEn() ? (inf ? 'infantQEn' : 'adultQEn') : (inf ? 'infantQ' : 'adultQ');
+  }
   function qEdited() {
-    const t = get('baptism.qType') === 'infant' ? 'infantQ' : 'adultQ';
-    return get('baptism.' + t);
+    return get('baptism.' + qFieldKey());
   }
   function questions() {
     const e = qEdited();
@@ -29,22 +69,49 @@
   /* ── 탭 1: 문답 ─────────────────────────── */
   function editorQ() {
     const B = get('baptism');
+    const en = isEn();
+    const fk = qFieldKey();
     return `
     ${UI.section('문답지', `
-      ${UI.sel('종류', 'baptism.qType', [['adult', '세례(입교) 문답 · 20문'], ['infant', '유아세례 문답 · 10문']], { rerender: true })}
-      ${UI.grid(2, UI.f('문답자 (한글)', 'baptism.candidate') + UI.f('문답일', 'baptism.qDate', { type: 'date' }))}
+      ${UI.grid(2,
+        UI.sel('종류', 'baptism.qType', [['adult', '세례(입교) 문답 · 20문'], ['infant', '유아세례 문답 · 10문']], { rerender: true }) +
+        UI.sel('언어', 'baptism.qLang', [['ko', '한글 (Korean)'], ['en', '영문 (English)']], { rerender: true }))}
+      ${UI.grid(2, UI.f(en ? '문답자 (영문/한글)' : '문답자 (한글)', 'baptism.candidate') + UI.f('문답일', 'baptism.qDate', { type: 'date' }))}
       <div class="hint">문답 문항은 교회 양식 그대로이며, 아래에서 고칠 수 있습니다.</div>
     `)}
     ${UI.section('문항 편집', `
       ${questions().map((q, i) => `<label class="field"><span class="field-label">${i + 1}번</span>
-        <textarea data-path="baptism.${B.qType === 'infant' ? 'infantQ' : 'adultQ'}.${i}" rows="2">${esc(q)}</textarea></label>`).join('')}
-      <button class="btn sm" data-act="resetQ">교회 원문으로 되돌리기</button>
+        <textarea data-path="baptism.${fk}.${i}" rows="2">${esc(q)}</textarea></label>`).join('')}
+      <button class="btn sm" data-act="resetQ">원문으로 되돌리기</button>
     `, { aside: questions().length + '문' })}`;
   }
   function previewQ() {
     const B = get('baptism');
     const qs = questions();
     const infant = B.qType === 'infant';
+    const en = isEn();
+    if (en) {
+      return [{
+        cls: 'pg-portrait',
+        html: `<div style="padding:3mm 4mm 0">
+          <div class="bq-h" style="font-size:15pt;letter-spacing:.06em">${infant ? 'INFANT BAPTISM EXAMINATION' : 'BAPTISM (CONFIRMATION) EXAMINATION'}</div>
+          ${infant ? '<div class="bq-note">*This examination is the confession of faith of you, the parents of this infant.</div>' : ''}
+          <div class="bq-note">*Please answer either ( Yes ) or ( No ).</div>
+          <table class="doc-table" style="width:100%;margin-bottom:3mm">
+            ${qs.map((q, i) => `<tr>
+              <td style="width:82%;font-size:9.3pt;line-height:1.28;padding:.95mm 0;vertical-align:top">${i + 1}. ${esc(q)}</td>
+              <td style="font-size:8.6pt;white-space:nowrap;text-align:right;vertical-align:top;padding-top:1mm">( Yes )　( No )</td>
+            </tr>`).join('')}
+          </table>
+          <div class="bq-line" style="font-size:9.5pt">${infant ? 'Child’s Name: (Korean) _________________ (English) _________________' : 'Candidate: (Korean) _________________ (English) _________________'}</div>
+          ${infant ? `<div class="bq-line" style="font-size:9.5pt">Parents: Father (Korean) ______________ (English) ______________</div>
+            <div class="bq-line" style="font-size:9.5pt">　　　　 Mother (Korean) ______________ (English) ______________</div>` : ''}
+          <div class="bq-line" style="font-size:9.5pt">Exam Date: ${esc(B.qDate || '______________')}　　　Baptism Date: ${esc(B.serviceDate || '______________')}</div>
+          <div class="bq-foot" style="font-size:10.5pt;letter-spacing:.08em">CERRITOS PRESBYTERIAN CHURCH</div>
+          <div style="text-align:center;margin-top:2.5mm"><img src="${window.CPC_ASSETS.logo}" style="width:32mm"></div>
+        </div>`
+      }];
+    }
     return [{
       cls: 'pg-portrait',
       html: `<div style="padding:4mm 4mm 0">
@@ -71,7 +138,26 @@
     const B = get('baptism');
     const qs = questions();
     const infant = B.qType === 'infant';
+    const en = isEn();
     const P = [];
+    if (en) {
+      P.push(DX.p(infant ? 'INFANT BAPTISM EXAMINATION' : 'BAPTISM (CONFIRMATION) EXAMINATION', { align: 'center', sz: 16, b: true, spacing: 2, after: 140 }));
+      if (infant) P.push(DX.p('*This examination is the confession of faith of you, the parents of this infant.', { sz: 9.5 }));
+      P.push(DX.p('*Please answer either ( Yes ) or ( No ).', { sz: 9.5, after: 140 }));
+      P.push(DX.table(qs.map((q, i) => ({
+        cells: [{ t: (i + 1) + '. ' + q, sz: 9.5, align: 'left' }, { t: '( Yes )   ( No )', sz: 9, align: 'right' }]
+      })), { widths: [14.2, 3.6], border: 'none', sz: 9.5, pad: 16 }));
+      P.push(DX.empty({ line: 200 }));
+      P.push(DX.p((infant ? 'Child’s Name:' : 'Candidate:') + '  (Korean) _________________  (English) _________________', { sz: 10, before: 100 }));
+      if (infant) {
+        P.push(DX.p('Parents: Father (Korean) ______________  (English) ______________', { sz: 10 }));
+        P.push(DX.p('         Mother (Korean) ______________  (English) ______________', { sz: 10 }));
+      }
+      P.push(DX.p('Exam Date: ' + (B.qDate || '') + '        Baptism Date: ' + (B.serviceDate || ''), { sz: 10, before: 100 }));
+      P.push(DX.p('CERRITOS PRESBYTERIAN CHURCH', { align: 'center', sz: 11, b: true, spacing: 2, before: 300 }));
+      P.push(DX.p([DX.img(window.CPC_ASSETS.logo, 3.2, 3.2 / 3.0598)], { align: 'center' }));
+      return DX.build({ body: P.join(''), title: infant ? 'Infant Baptism Examination' : 'Baptism Examination', defaultSz: 10, sect: { w: 8.5, h: 11, margins: [0.85, 0.9, 0.85, 0.9] } });
+    }
     P.push(DX.p(infant ? '유 아 세 례 문 답' : '세 례 ( 입 교 ) 문 답', { align: 'center', sz: 19, b: true, spacing: 4, after: 160 }));
     if (infant) P.push(DX.p('*이 문답은 유아의 부모된 여러분의 신앙고백서입니다.', { sz: 10 }));
     P.push(DX.p('*답은 (예) 또는 ( 아니오) 중에 하나로 하시기 바랍니다.', { sz: 10, after: 160 }));
@@ -218,18 +304,26 @@
     pdfName(sub) {
       if (sub.id === 'list') return '세례명찰라벨';
       if (sub.id === 'cert') return '세례증서_' + (get('baptism.cert.type') || '');
-      return get('baptism.qType') === 'infant' ? '유아세례문답' : '세례문답';
+      const base = get('baptism.qType') === 'infant' ? '유아세례문답' : '세례문답';
+      return isEn() ? base + '_EN' : base;
     },
     docxName(sub) { return this.pdfName(sub); },
     docx(sub) { return sub.id === 'list' ? docxTags() : sub.id === 'cert' ? docxCert() : docxQ(); },
     toolbar(sub) {
       if (sub.id === 'list') return `<button class="btn accent sm" data-act="png">🖼 명찰 PNG 저장</button><span class="hint">라벨지에 바로 인쇄하거나 PNG로 저장합니다.</span>`;
+      if (sub.id === 'q') {
+        const en = isEn();
+        return `<button class="btn sm ${en ? '' : 'primary'}" data-act="langKo">한글</button>
+          <button class="btn sm ${en ? 'primary' : ''}" data-act="langEn">English</button>
+          <span class="hint">클릭하면 한글 · 영문 문답지로 전환됩니다.</span>`;
+      }
       return '';
     },
     action(act) {
+      if (act === 'langKo') { set('baptism.qLang', 'ko'); return true; }
+      if (act === 'langEn') { set('baptism.qLang', 'en'); return true; }
       if (act === 'resetQ') {
-        const k = get('baptism.qType') === 'infant' ? 'infantQ' : 'adultQ';
-        set('baptism.' + k, []);
+        set('baptism.' + qFieldKey(), []);
         window.CPC.toast('교회 원문으로 되돌렸습니다', 'ok');
         return true;
       }
