@@ -158,9 +158,9 @@
   function formatWho(wRaw) {
     const w = String(wRaw || '').trim();
     if (!w) return '';
-    const chars = Array.from(w);
-    if (!/\s/.test(w) && !/[A-Za-z0-9()]/.test(w) && chars.length >= 2 && chars.length <= 4) {
-      return `<div class="fam-jb">${splitJustify(w)}</div>`;
+    const stripped = w.replace(/\s+/g, '');
+    if (/^[가-힣]{2,4}$/.test(stripped)) {
+      return `<div class="fam-jb">${splitJustify(stripped)}</div>`;
     }
     return `<div class="fun-w-txt">${esc(w)}</div>`;
   }
