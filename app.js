@@ -2,7 +2,7 @@
   'use strict';
 
   var DEFAULT = window.MINISTRY_DATA;
-  var FULL_VER = '20261201b';
+  var FULL_VER = '20261201c';
   var DB_KEY = 'ministry-weekly-v1';
   var UI_KEY = 'ministry-weekly-ui-v1';
   var SECTIONS = DEFAULT.sections;
@@ -56,8 +56,25 @@
     return { list: list, added: added };
   }
 
+  /* data.js 원고가 새로 갱신되면(dataStamp 변경) 저장된 설교의 본문·요약·대지·섹션만
+     새 원고로 맞춰 줍니다. 진행 상태(status)·검토 표시(reviewed)·삭제 여부는 그대로 둡니다. */
+  function refreshFromDefaults(list, defaults, dates) {
+    var byId = {}, only = {};
+    (dates || []).forEach(function (d) { only[d] = true; });
+    (defaults || []).forEach(function (s) { if (s && s.id) byId[s.id] = s; });
+    return list.map(function (saved) {
+      var def = saved && byId[saved.id];
+      if (!def || !only[saved.date]) return saved;
+      var next = clone(def);
+      if (saved.status) next.status = saved.status;
+      if (saved.reviewed) next.reviewed = saved.reviewed;
+      if (saved.deleted) { next.deleted = saved.deleted; next.deletedAt = saved.deletedAt; }
+      return next;
+    });
+  }
+
   function loadDb() {
-    var base = { version: DEFAULT.version, sermons: clone(DEFAULT.sermons), routines: clone(DEFAULT.routines), dayPlan: clone(DEFAULT.dayPlan), daily: clone(DEFAULT.daily), entries: clone(DEFAULT.entries || []), retiredSermons: [] };
+    var base = { version: DEFAULT.version, sermons: clone(DEFAULT.sermons), routines: clone(DEFAULT.routines), dayPlan: clone(DEFAULT.dayPlan), daily: clone(DEFAULT.daily), entries: clone(DEFAULT.entries || []), retiredSermons: [], dataStamp: (DEFAULT.builtAt || '') };
     try {
       var raw = localStorage.getItem(DB_KEY);
       if (!raw) return base;
@@ -65,17 +82,21 @@
       if (!p || !Array.isArray(p.sermons)) return base;
       var retired = Array.isArray(p.retiredSermons) ? p.retiredSermons : [];
       var merged = mergeSermons(p.sermons, DEFAULT.sermons, retired);
+      var stamp = DEFAULT.builtAt || '';
+      var stale = stamp && p.dataStamp !== stamp;
+      var list = stale ? refreshFromDefaults(merged.list, DEFAULT.sermons, DEFAULT.refreshDates) : merged.list;
       var out = {
         version: p.version || DEFAULT.version,
-        sermons: merged.list,
+        sermons: list,
         routines: p.routines || base.routines,
         dayPlan: p.dayPlan || base.dayPlan,
         daily: p.daily || base.daily,
         entries: Array.isArray(p.entries) ? p.entries : [],
-        retiredSermons: retired
+        retiredSermons: retired,
+        dataStamp: stamp
       };
-      /* 새 설교를 실제로 덧붙였을 때만 저장해, 다음 방문에서도 같은 결과가 유지되게 합니다. */
-      if (merged.added) { try { localStorage.setItem(DB_KEY, JSON.stringify(out)); } catch (e) {} }
+      /* 새 설교를 덧붙였거나 원고를 갱신했을 때만 저장해, 다음 방문에서도 같은 결과가 유지되게 합니다. */
+      if (merged.added || stale) { try { localStorage.setItem(DB_KEY, JSON.stringify(out)); } catch (e) {} }
       return out;
     } catch (e) { return base; }
   }
