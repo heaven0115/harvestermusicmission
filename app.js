@@ -1739,6 +1739,49 @@
     var pts = pointsOf(s).map(function (p) {
       return { ord: p.ord, ref: p.ref, text: p.text, apply: p.apply, verses: verseLines(s, p.ref, 2), paras: [] };
     });
+    var theme = preset['중심 주제'] || s.theme || '';
+    var core = preset['신학적 핵심'] || s.message || '';
+    var central = s.central || '';
+    var cText = centralVerses(s);
+    var verses = verseLines(s, '', 0);
+    var practice = practiceOf(s);
+
+    if (!theme || !core || !pts.length || !verses.length) {
+      var tp = (typeof tenParts === 'function') ? tenParts(s) : null;
+      if (tp) {
+        if (!theme && tp.meta && tp.meta.theme) theme = tp.meta.theme;
+        if (!core && tp.meta && tp.meta.message) core = tp.meta.message;
+        if (!central && tp.meta && tp.meta.centralRef) central = tp.meta.centralRef;
+        if (!cText.length && tp.meta && tp.meta.centralText) cText = [tp.meta.centralText];
+        if (!verses.length && tp.meta && tp.meta.centralText) {
+          var vn = (String(tp.meta.centralRef || s.passage || '').match(/(\d+)\s*절/) || [])[1] || '1';
+          verses = [{ n: vn, t: tp.meta.centralText }];
+        }
+        if (!theme && tp.pre && tp.pre.length) theme = tp.pre[0];
+        if (!core && tp.pre && tp.pre.length > 1) core = tp.pre[1];
+        if (!core && theme) core = theme;
+        if (!pts.length) {
+          if (tp.points && tp.points.length) {
+            pts = tp.points.map(function (p) {
+              var bodyFirst = (p.blocks && p.blocks[0]) ? firstSentence(p.blocks[0]) : '';
+              return { ord: p.ord || '', ref: p.ref || '', text: p.title || bodyFirst, apply: bodyFirst, verses: [], paras: p.blocks || [] };
+            });
+          } else {
+            if (theme) pts.push({ ord: '첫째', ref: central, text: firstSentence(theme), apply: '', verses: [], paras: [theme] });
+            if (core && core !== theme) pts.push({ ord: '둘째', ref: '', text: firstSentence(core), apply: firstSentence(core), verses: [], paras: [core] });
+            if (!pts.length && tp.pre && tp.pre.length) {
+              tp.pre.slice(0, 3).forEach(function (blk, idx) {
+                pts.push({ ord: ORD_LIST[idx] || (idx + 1) + '째', ref: '', text: firstSentence(blk), apply: '', verses: [], paras: [blk] });
+              });
+            }
+          }
+        }
+        if (!practice.length && core) {
+          practice = [firstSentence(core)];
+        }
+      }
+    }
+
     return {
       filled: false,
       kind: 'sermon',
@@ -1750,19 +1793,19 @@
       when: s.date ? (dateLabel(s.date) + ' ' + weekdayOf(s.date)) : '',
       serviceText: '새벽예배',
       series: s.series || '',
-      central: s.central || '',
-      centralText: centralVerses(s),
-      theme: preset['중심 주제'] || s.theme || '',
-      core: preset['신학적 핵심'] || s.message || '',
+      central: central,
+      centralText: cText,
+      theme: theme,
+      core: core,
       motifs: preset['주요 모티프'] || '',
-      verses: verseLines(s, '', 0),
+      verses: verses,
       summaryRows: rows,
       contexts: contextRows(s),
       hebrew: hebrewRows(s),
       keyLines: [],
       points: pts,
       questions: questionsOf(s),
-      practice: practiceOf(s),
+      practice: practice,
       prayer: prayerBody(s),
       hymns: hymnList(s)
     };
@@ -3764,7 +3807,17 @@
     return null;
   }
   function tenSermonLines(s) {
-    var raw = (s.sections && s.sections.sermon) || '';
+    var sec = (s && s.sections) || {};
+    var raw = String(sec.sermon || '').trim();
+    if (!raw) {
+      var order = ['analysis', 'context', 'group', 'theology', 'motif', 'hebrew', 'post'];
+      var best = '';
+      order.forEach(function (k) {
+        var v = String(sec[k] || '').trim();
+        if (v.length > best.length) best = v;
+      });
+      raw = best;
+    }
     return String(raw).replace(/\u00a0/g, ' ').split(/\n+/)
       .map(function (l) { return l.trim(); }).filter(Boolean);
   }
