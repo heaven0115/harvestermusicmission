@@ -228,7 +228,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .bul-cols{display:flex;gap:25.4mm;height:100%}
 .bul-col{width:114.3mm;flex:0 0 114.3mm;font-size:9pt;line-height:1.22;overflow:hidden}
 .bul-head{display:flex;justify-content:space-between;font-size:8pt;margin-bottom:2mm;letter-spacing:.02em}
-.bul-title{font-family:var(--font-title);font-size:15pt;text-align:center;letter-spacing:.28em;margin:0 0 1.4mm;font-weight:700}
+.bul-title{font-family:var(--font-title);font-size:15pt;line-height:17.6pt;text-align:center;letter-spacing:.28em;margin:0 0 1.4mm;font-weight:700}
 .bul-serv{font-size:9pt;display:flex;justify-content:space-between;gap:4mm}
 .bul-sub{font-family:var(--font-title);font-weight:700;font-size:10pt;text-align:center;letter-spacing:.1em;margin:2.6mm 0 1.2mm}
 .bul-table td{font-size:8pt;padding:.6mm .8mm;border:.5pt solid #000;text-align:center}
@@ -245,6 +245,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 
 /* ── 주보 1쪽: 예배순서 오와 열 ───────────────── */
 .bul-hd-tbl{font-size:8.4pt;margin-bottom:1.3mm;border-bottom:.7pt solid #333}
+.bul-hd-tbl td{padding:0}
+.bul-hd-tbl td.r{text-align:right}
+/* 2부·3부(2줄)와 1부(1줄)의 구분 실선이 같은 Y에 오도록 행 높이를 고정한다 */
+.bul-hd-tbl tr.hdrow{height:3.7mm}
 .ord{width:100%;table-layout:fixed}
 .ord col.c-k{width:24mm}
 .ord col.c-m{width:auto}

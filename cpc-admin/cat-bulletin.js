@@ -89,18 +89,54 @@
     return `<span class="${cls} ${even ? 'jb' : 'tl'}">${chars.map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
   }
 
+  /* ── 좌·우 단 수평 기준선 ─────────────────
+     왼단(2·3부)은 13행, 오른단(1부)은 15행이라 표 높이가 달라진다.
+     두 표의 총 높이를 같게 맞춰 첫 행(* 예배의 선언)과 마지막 행(* 축 도),
+     그 아래 * 표는 일어서서가 좌·우 같은 수평선에 오도록 한다. */
+  const ORD_ROW_MM = 7.37;   /* 한 줄짜리 행 높이(실측) */
+  const ORD_LINE_MM = 3.31;  /* 내용이 두 줄인 행에서 더 늘어나는 높이 */
+  function ordLines(r) {
+    const ds = [r.d, r.d2].filter(v => v && String(v).trim());
+    const ws = [r.w, r.w2].filter(v => v && String(v).trim());
+    return Math.max(1, ds.length, ws.length);
+  }
+  function ordNatural(rows) {
+    return +rows.reduce((a, r) => a + ORD_ROW_MM + (ordLines(r) - 1) * ORD_LINE_MM, 0).toFixed(3);
+  }
+  function ordHeights(rows, total) {
+    const n = rows.length;
+    const nat = rows.map(r => +(ORD_ROW_MM + (ordLines(r) - 1) * ORD_LINE_MM).toFixed(3));
+    const gap = Math.max(0, total - nat.reduce((a, v) => a + v, 0));
+    const hs = nat.slice();
+    /* 첫 행(* 예배의 선언)과 마지막 행(* 축 도)은 양단 같은 높이로 그대로 두고,
+       남는 높이는 가운데 행에만 나누어 준다. */
+    if (n > 2) {
+      const per = gap / (n - 2);
+      for (let i = 1; i < n - 1; i++) hs[i] = +(hs[i] + per).toFixed(3);
+      const idx = n - 2;
+      const rest = hs.reduce((a, v) => a + v, 0) - hs[idx];
+      hs[idx] = +(total - rest).toFixed(3);
+    } else {
+      const per = n ? gap / n : 0;
+      for (let i = 0; i < n; i++) hs[i] = +(hs[i] + per).toFixed(3);
+    }
+    return hs;
+  }
+
   /* ── 미리보기 ───────────────────────────── */
   function dotRow(v) {
     const t = v && String(v).trim() ? esc(v) : '';
     return `<div class="ml"><span class="dg"></span>${t ? `<span class="mv">${t}</span><span class="dg"></span>` : ''}</div>`;
   }
-  function orderTable(rows) {
+  function orderTable(rows, hs) {
+    const H = hs || rows.map(() => ORD_ROW_MM);
     return `<table class="doc-table ord">
       <colgroup><col class="c-k"><col class="c-m"><col class="c-w"></colgroup>
-      ${rows.map(r => {
+      ${rows.map((r, i) => {
         const ds = [r.d, r.d2].filter(v => v && String(v).trim());
         const ws = [r.w, r.w2].filter(v => v && String(v).trim());
-        return `<tr>
+        const cls = [i === 0 ? 'fr' : '', i === rows.length - 1 ? 'lr' : ''].filter(Boolean).join(' ');
+        return `<tr${cls ? ` class="${cls}"` : ''} style="height:${H[i]}mm">
         <td class="k"><div class="kw"><span class="star">${r.s ? '*' : ''}</span>${spread(r.k, 'ks')}</div></td>
         <td class="m">${(ds.length ? ds : ['']).map(v => dotRow(v)).join('')}</td>
         <td class="w">${ws.map(v => `<div class="wl">${spread(v, 'ws')}</div>`).join('')}</td>
@@ -184,6 +220,10 @@
     const noG = B.ads.length + 1;
     const noFlower = B.ads.length + (gyouLines.length ? 2 : 1);
     const noManna = noFlower + 1;
+    /* 좌·우 예배순서 표의 총 높이를 같게 맞춘다 */
+    const ordTarget = Math.max(ordNatural(B.order23), ordNatural(B.order1));
+    const hsL = ordHeights(B.order23, ordTarget);
+    const hsR = ordHeights(B.order1, ordTarget);
 
     // 1쪽 — 왼단: 2·3부 예배 + 예배 및 모임 안내 / 오른단: 1부 예배 + 예배위원
     pages.push({
@@ -193,21 +233,24 @@
           ${head(B)}
           <div class="bul-title doc-title">${esc(B.title23)}</div>
           <table class="doc-table bul-hd-tbl">
-            <tr><td style="width:56%">${esc(B.s2)}</td><td style="text-align:right">${esc(B.s23social)}</td></tr>
-            <tr><td>${esc(B.s3)}</td><td></td></tr>
+            <colgroup><col style="width:56%"><col></colgroup>
+            <tr class="hdrow"><td>${esc(B.s2)}</td><td class="r">${esc(B.s23social)}</td></tr>
+            <tr class="hdrow"><td>${esc(B.s3)}</td><td></td></tr>
           </table>
-          ${orderTable(B.order23)}
-          <div class="bul-sub doc-title" style="margin-top:4mm">예 배 및 모 임 안 내</div>
+          ${orderTable(B.order23, hsL)}
+          <div class="bul-sub doc-title" style="margin-top:3.4mm">예 배 및 모 임 안 내</div>
           ${meetingsTable(B.meetings)}
         </div>
         <div class="bul-col">
           ${head(B)}
           <div class="bul-title doc-title" style="font-size:14pt">${esc(B.title1)}</div>
           <table class="doc-table bul-hd-tbl">
-            <tr><td style="width:56%">${esc(B.s1)}</td><td style="text-align:right">${esc(B.s1social)}</td></tr>
+            <colgroup><col style="width:56%"><col></colgroup>
+            <tr class="hdrow"><td>&nbsp;</td><td></td></tr>
+            <tr class="hdrow"><td>${esc(B.s1)}</td><td class="r">${esc(B.s1social)}</td></tr>
           </table>
-          ${orderTable(B.order1)}
-          <div class="bul-sub doc-title" style="margin-top:5mm">예 배 위 원 및 봉 사 위 원</div>
+          ${orderTable(B.order1, hsR)}
+          <div class="bul-sub doc-title" style="margin-top:3.4mm">예 배 위 원 및 봉 사 위 원</div>
           ${workersTable(B)}
         </div>
       </div>`
@@ -261,12 +304,41 @@
     }));
   }
   const ORD_W = [0.5, 1.95, 6.5, 2.35];
-  function orderRowsDocx(rows) {
-    return rows.map(r => {
+  /* 행 높이(twips) — 왼단 13행(찬양 2줄)·오른단 15행의 표 총 높이를 같게 맞춘다.
+     첫 행(* 예배의 선언)과 마지막 행(* 축 도)은 양단 같은 높이로 두고 남는 높이는 가운데 행에 준다. */
+  const ORD_DX_ROW = 340;   /* 한 줄 행 기본 높이 */
+  const ORD_DX_DBL = 472;   /* 내용이 두 줄인 행 */
+  function ordHeightsDocx(order23, order1) {
+    const pick = rows => rows.map(r => (ordLines(r) > 1 ? ORD_DX_DBL : ORD_DX_ROW));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const aL = pick(order23), aR = pick(order1);
+    const total = Math.max(sum(aL), sum(aR));
+    const fit = a => {
+      const n = a.length;
+      if (n <= 2) return a.slice();
+      const inner = a.slice(1, -1);
+      const fixed = a[0] + a[n - 1];
+      const doubles = sum(inner.filter(h => h > ORD_DX_ROW));
+      const singles = inner.filter(h => h <= ORD_DX_ROW).length;
+      const per = singles ? Math.round((total - fixed - doubles) / singles) : ORD_DX_ROW;
+      const dbl = inner.map(h => h > ORD_DX_ROW);
+      const out = inner.map((h, i) => (dbl[i] ? h : per));
+      let diff = total - fixed - sum(out);
+      for (let i = 0; i < out.length && diff !== 0; i++) {
+        if (dbl[i]) continue;
+        const adj = diff > 0 ? 1 : -1;
+        out[i] += adj; diff -= adj;
+      }
+      return [a[0]].concat(out, [a[n - 1]]);
+    };
+    return { L: fit(aL), R: fit(aR) };
+  }
+  function orderRowsDocx(rows, hs) {
+    return rows.map((r, i) => {
       const ds = [r.d, r.d2].filter(v => v && String(v).trim());
       const ws = [r.w, r.w2].filter(v => v && String(v).trim());
       return {
-        h: 340,
+        h: (hs && hs[i]) || ORD_DX_ROW,
         cells: [
           { t: r.s ? '*' : '', sz: 9, align: 'left' },
           { t: String(r.k || '').replace(/\s+/g, ''), sz: 9, align: 'distribute', b: true },
@@ -284,16 +356,17 @@
     const headLine = () => DX.p([
       DX.runs(B.issueYear + ' ' + B.issueWeek, { sz: 8 }), DX.runs('\t', { sz: 8 }), DX.runs(krDate(B.date), { sz: 8 })
     ], { line: 240, tabs: [{ pos: 11.3, align: 'right' }] });
-    const orderTableDocx = (rows) => DX.table(orderRowsDocx(rows), { widths: ORD_W, border: 'none', sz: 9, pad: 20 });
+    const ordH = ordHeightsDocx(B.order23, B.order1);
+    const orderTableDocx = (rows, hs) => DX.table(orderRowsDocx(rows, hs), { widths: ORD_W, border: 'none', sz: 9, pad: 20 });
 
     // ── 1쪽 왼단
     P.push(headLine());
-    P.push(D(B.title23, { align: 'center', sz: 15, b: true, spacing: 5, before: 100, after: 60 }));
+    P.push(D(B.title23, { align: 'center', sz: 15, b: true, spacing: 5, before: 100, after: 60, line: 400, lineRule: 'exact' }));
     P.push(DX.p([DX.runs(B.s2 || '', { sz: 9 }), DX.runs('\t' + (B.s23social || ''), { sz: 9 })], { line: 240, tabs: [{ pos: 11.3, align: 'right' }] }));
     P.push(D(B.s3 || '', { align: 'left', sz: 9, line: 240, border: { sz: 6, val: 'single' } }));
-    P.push(orderTableDocx(B.order23));
+    P.push(orderTableDocx(B.order23, ordH.L));
     P.push(DX.p([DX.runs('* 표는 일어서서', { sz: 7 })], { line: 240, after: 120 }));
-    P.push(D('예 배 및 모 임 안 내', { align: 'center', sz: 10, b: true, spacing: 3, before: 160, after: 60 }));
+    P.push(D('예 배 및 모 임 안 내', { align: 'center', sz: 10, b: true, spacing: 3, before: 180, after: 60 }));
     P.push(DX.table(B.meetings.map((r, i) => ({
       cells: r.map((c, j) => ({
         t: c, sz: 7, align: j === 3 ? 'left' : 'center', b: i === 0, shd: i === 0 ? 'E6E6E6' : null,
@@ -304,12 +377,14 @@
 
     // ── 1쪽 오른단
     P.push(headLine());
-    P.push(D(B.title1, { align: 'center', sz: 14, b: true, spacing: 4, before: 100, after: 60 }));
+    P.push(D(B.title1, { align: 'center', sz: 14, b: true, spacing: 4, before: 100, after: 60, line: 400, lineRule: 'exact' }));
+    /* 2부·3부(2줄)와 1부(1줄)의 구분 실선이 같은 높이에 오도록 빈 줄을 먼저 둔다 */
+    P.push(DX.empty({ sz: 9, line: 240 }));
     P.push(DX.p([DX.runs(B.s1 || '', { sz: 9 }), DX.runs('\t' + (B.s1social || ''), { sz: 9 })],
       { line: 240, tabs: [{ pos: 11.3, align: 'right' }], border: { sz: 6, val: 'single' } }));
-    P.push(orderTableDocx(B.order1));
+    P.push(orderTableDocx(B.order1, ordH.R));
     P.push(DX.p([DX.runs('* 표는 일어서서', { sz: 7 })], { line: 240, after: 120 }));
-    P.push(D('예 배 위 원 및 봉 사 위 원', { align: 'center', sz: 10, b: true, spacing: 3, before: 200, after: 60 }));
+    P.push(D('예 배 위 원 및 봉 사 위 원', { align: 'center', sz: 10, b: true, spacing: 3, before: 180, after: 60 }));
     const lastW = B.workers.length - 1;
     P.push(DX.table(B.workers.map((w, i) => {
       const ed = i < lastW ? { bottom: ['dotted', 4] } : undefined;
