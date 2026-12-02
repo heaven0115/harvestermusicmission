@@ -153,19 +153,21 @@
 
   /* ---------- store (localStorage) ---------- */
   var LS = 'hb_kyobo_v1';
-  var FAV = {}, MEMO = {}, VISIT = {}, storeOK = true;
+  var FAV = {}, MEMO = {}, VISIT = {}, VMETA = {}, storeOK = true;
   try {
     var rawStore = localStorage.getItem(LS);
     if (rawStore) {
       var o = JSON.parse(rawStore);
-      if (o && typeof o === 'object') { FAV = o.fav || {}; MEMO = o.memo || {}; VISIT = o.visit || {}; }
+      if (o && typeof o === 'object') {
+        FAV = o.fav || {}; MEMO = o.memo || {}; VISIT = o.visit || {}; VMETA = o.visitMeta || {};
+      }
     }
     localStorage.setItem(LS + '_t', '1');
     localStorage.removeItem(LS + '_t');
   } catch (e) { storeOK = false; FAV = FAV || {}; MEMO = MEMO || {}; }
   function persist() {
     if (!storeOK) return;
-    try { localStorage.setItem(LS, JSON.stringify({ v: 2, fav: FAV, memo: MEMO, visit: VISIT })); }
+    try { localStorage.setItem(LS, JSON.stringify({ v: 3, fav: FAV, memo: MEMO, visit: VISIT, visitMeta: VMETA })); }
     catch (e) { storeOK = false; showStoreBanner(); }
   }
   function showStoreBanner() {
@@ -679,6 +681,7 @@
   function refreshAfterEdit() {
     if (S.view === 'search') { renderList(true); }
     else if (S.view === 'memo') renderMemos();
+    else if (S.view === 'visit') renderVisit();
     updateTabBadges();
   }
   function toggleFav(id) {
@@ -985,6 +988,7 @@
         m + '월<small>' + nf(counts[m] || 0) + '명</small></button>';
     }
     h += '</div>';
+    h += icsPanelHTML();
     var list = by[S.month] || [];
     var todayList = list.filter(function (x) { return +x.b.slice(8, 10) === TODAY.getDate(); });
     var isCur = S.month === TODAY.getMonth() + 1;
@@ -998,7 +1002,134 @@
         + '</div>';
     }
     $('v-birth').innerHTML = h;
+    icsCountText();
   }
+  /* ---------- 생일 캘린더 (.ics) 내보내기 ----------
+     복호화된 교인 데이터의 생일만큼 매년 반복되는 종일 일정을 만든다.
+     알림은 하루 전 오전 8시(종일 일정 시작 16시간 전).
+     음력 생일은 양력 변환 없이 날짜를 그대로 넣으면 해마다 틀리므로
+     기본은 빼고, 사용자가 직접 골랐을 때만 넣는다. */
+  var ICS_MONTH = 'all';
+  var ICS_LUNAR = false;
+
+  function icsPad(n) { return (n < 10 ? '0' : '') + n; }
+  function icsEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+      .replace(/\r\n|\r|\n/g, '\\n');
+  }
+  function icsFold(line) {
+    var out = [], cur = '', len = 0, limit = 73;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      var b = 1;
+      var c = ch.charCodeAt(0);
+      if (c >= 128) b = (c >= 0xD800 && c <= 0xDBFF) ? 4 : 3;
+      if (len + b > limit) { out.push(cur); cur = ' ' + ch; len = 1 + b; }
+      else { cur += ch; len += b; }
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+  function icsUtcNow() {
+    var d = new Date();
+    return d.getUTCFullYear() + icsPad(d.getUTCMonth() + 1) + icsPad(d.getUTCDate()) + 'T' +
+      icsPad(d.getUTCHours()) + icsPad(d.getUTCMinutes()) + icsPad(d.getUTCSeconds()) + 'Z';
+  }
+  function icsBirthList(month, includeLunar) {
+    return ROWS.filter(function (x) {
+      if (!x.b || !/^\d{4}-\d{2}-\d{2}$/.test(x.b)) return false;
+      var m = +x.b.slice(5, 7), d = +x.b.slice(8, 10);
+      if (!m || !d) return false;
+      if (month !== 'all' && m !== +month) return false;
+      if (!includeLunar && x.l === '음') return false;
+      return true;
+    }).sort(function (a, b) {
+      return a.b.slice(5).localeCompare(b.b.slice(5)) || a.n.localeCompare(b.n, 'ko');
+    });
+  }
+  function buildBirthIcs(month, includeLunar) {
+    var list = icsBirthList(month, includeLunar);
+    var stamp = icsUtcNow();
+    var calName = '세리토스장로교회 생일' + (month === 'all' ? '' : ' · ' + month + '월');
+    var L = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Harvester Directory//CPC Birthday//KO',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:' + icsEsc(calName),
+      'X-WR-TIMEZONE:America/Los_Angeles'
+    ];
+    list.forEach(function (x) {
+      var y = +x.b.slice(0, 4), m = +x.b.slice(5, 7), d = +x.b.slice(8, 10);
+      var start = String(y) + icsPad(m) + icsPad(d);
+      var nx = new Date(Date.UTC(y, m - 1, d + 1));
+      var end = nx.getUTCFullYear() + icsPad(nx.getUTCMonth() + 1) + icsPad(nx.getUTCDate());
+      var desc = [];
+      var jd = JD_MAP[x._jd];
+      if (jd && x._jd !== 'nb') desc.push('전도회: ' + jd.name);
+      if (x.c) desc.push('공동체: ' + x.c + (x.d ? ' · ' + x.d : '') + (x.g ? ' · ' + x.g : ''));
+      if (x.l === '음') desc.push('음력 생일입니다 — 날짜를 그대로 넣었으니 해마다 양력 날짜를 확인해 주세요.');
+      desc.push('하베스터 교적부에서 만든 생일 일정입니다.');
+      L.push('BEGIN:VEVENT');
+      L.push('UID:birth-' + x.i + '-' + x.b.replace(/-/g, '') + '@harvester-cpc');
+      L.push('DTSTAMP:' + stamp);
+      L.push('DTSTART;VALUE=DATE:' + start);
+      L.push('DTEND;VALUE=DATE:' + end);
+      L.push('RRULE:FREQ=YEARLY');
+      L.push('SUMMARY:' + icsEsc('🎂 ' + x.n + ' 생일'));
+      L.push('DESCRIPTION:' + icsEsc(desc.join(' / ')));
+      L.push('TRANSP:TRANSPARENT');
+      L.push('BEGIN:VALARM');
+      L.push('ACTION:DISPLAY');
+      L.push('DESCRIPTION:' + icsEsc('내일은 ' + x.n + ' 생일입니다'));
+      L.push('TRIGGER:-PT16H');
+      L.push('END:VALARM');
+      L.push('END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return { text: L.map(icsFold).join('\r\n') + '\r\n', count: list.length };
+  }
+  function icsPanelHTML() {
+    var opts = '<option value="all"' + (ICS_MONTH === 'all' ? ' selected' : '') + '>전체 (모든 달)</option>';
+    for (var m = 1; m <= 12; m++) {
+      opts += '<option value="' + m + '"' + (String(ICS_MONTH) === String(m) ? ' selected' : '') + '>' + m + '월만</option>';
+    }
+    return '<div class="ics-panel">' +
+      '<div class="ics-h"><b>생일 캘린더로 내보내기 (.ics)</b><span id="icsCount"></span></div>' +
+      '<p class="ics-note">교적부의 생년월일로 <b>매년 반복되는 종일 일정</b>을 만들어 아이폰·구글 캘린더에 한 번에 넣습니다. 알림은 <b>하루 전 오전 8시</b>입니다. 파일에는 이름·전도회·공동체만 담고 연락처는 담지 않습니다.</p>' +
+      '<div class="ics-ctrls">' +
+        '<label class="sel" style="max-width:170px"><span>기간</span><select id="icsMonth">' + opts + '</select></label>' +
+        '<label class="ics-check"><input type="checkbox" id="icsLunar"' + (ICS_LUNAR ? ' checked' : '') + '> 음력 생일도 포함</label>' +
+        '<button class="plink" data-act="ics">' + icon('cake') + '.ics 파일 내려받기</button>' +
+      '</div></div>';
+  }
+  function icsCountText() {
+    var el = document.getElementById('icsCount');
+    if (!el) return;
+    var inc = icsBirthList(ICS_MONTH, ICS_LUNAR).length;
+    var lunarAll = ROWS.filter(function (x) { return x.b && x.l === '음'; }).length;
+    el.innerHTML = '대상 <b>' + nf(inc) + '</b>명' + (!ICS_LUNAR && lunarAll ? ' · 음력 ' + nf(lunarAll) + '명은 빠집니다' : '');
+  }
+  function exportBirthIcs() {
+    var r = buildBirthIcs(ICS_MONTH, ICS_LUNAR);
+    if (!r.count) { toast('내보낼 생일이 없습니다'); return; }
+    var label = ICS_MONTH === 'all' ? '전체' : ICS_MONTH + '월';
+    var name = '교회생일_' + label + '_' + ymd(new Date()) + '.ics';
+    if (downloadFile(name, r.text, 'text/calendar;charset=utf-8')) {
+      toast('생일 ' + nf(r.count) + '명을 .ics로 저장했습니다 — 캘린더 앱에서 열어 가져오세요');
+      openDlg('<h3>생일 캘린더 파일을 만들었습니다</h3>' +
+        '<p><b>' + nf(r.count) + '명</b>의 생일을 매년 반복되는 종일 일정으로 담았습니다 (하루 전 오전 8시 알림).<br>' +
+        '<b>' + esc(name) + '</b> 파일이 내려받아졌습니다.</p>' +
+        '<p class="ics-help"><b>아이폰</b> · 파일 앱에서 이 파일을 눌러 ‘캘린더에 추가’를 고릅니다.<br>' +
+        '<b>구글 캘린더</b> · 설정 → 가져오기/내보내기 → 파일 선택 → ‘캘린더’를 새로 하나 만든 뒤 가져오면 다른 일정과 섞이지 않습니다.</p>' +
+        '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>');
+    } else {
+      toast('저장할 수 없습니다 · 브라우저 다운로드를 확인해 주세요');
+    }
+  }
+
   function bdayHTML(x, isToday) {
     var day = +x.b.slice(8, 10);
     var isT = isToday || (S.month === TODAY.getMonth() + 1 && day === TODAY.getDate());
@@ -1161,6 +1292,7 @@
     { id: 'jdform', label: '전도회 양식', short: '양식', icon: 'doc' },
     { id: 'groups', label: '공동체/순', short: '공동체', icon: 'users' },
     { id: 'birth', label: '이번 달 생일', short: '생일', icon: 'cake' },
+    { id: 'visit', label: '심방 관리', short: '심방', icon: 'map' },
     { id: 'memo', label: '즐겨찾기/메모', short: '메모', icon: 'bookmark' },
     { id: 'stats', label: '통계', short: '통계', icon: 'chart' }
   ];
@@ -1174,6 +1306,7 @@
     else if (v === 'jd') renderJd();
     else if (v === 'jdform') { if (window.HarvesterJdDocs) window.HarvesterJdDocs.render($('v-jdform')); }
     else if (v === 'birth') renderBirth();
+    else if (v === 'visit') renderVisit();
     else if (v === 'memo') renderMemos();
     else if (v === 'stats') renderStats();
     else renderList(true);
@@ -1199,9 +1332,15 @@
     for (var k in PHOTO) { if (PHOTO[k] && ROWS[k]) { photos[k] = PHOTO[k]; phN++; } }
     var visits = {}, vsN = 0;
     for (var vk in VISIT) { if (VISIT[vk] && VISIT[vk].length && ROWS[vk]) { visits[vk] = VISIT[vk]; vsN += VISIT[vk].length; } }
-    return { app: '하베스터 교적부', version: 3, exportedAt: new Date().toISOString(),
-      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN },
-      favorites: FAV, memos: MEMO, photos: photos, visits: visits,
+    var vmeta = {}, vmN = 0;
+    for (var mk in VMETA) {
+      var mv = VMETA[mk];
+      if (!mv || typeof mv !== 'object') continue;
+      if ((mv.reasons && mv.reasons.length) || (mv.prayer || '').trim() || (mv.note || '').trim()) { vmeta[mk] = mv; vmN++; }
+    }
+    return { app: '하베스터 교적부', version: 4, exportedAt: new Date().toISOString(),
+      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN },
+      favorites: FAV, memos: MEMO, photos: photos, visits: visits, visitMeta: vmeta,
       jdDocs: window.HarvesterJdDocs ? window.HarvesterJdDocs.exportData() : null };
   }
   function openBackup() {
@@ -1227,8 +1366,9 @@
     var mem = o.memos || o.memo || {};
     var pho = o.photos || {};
     var vis = o.visits || o.visit || {};
+    var vmetaIn = o.visitMeta || o.visitmeta || {};
     if (typeof fav !== 'object' || typeof mem !== 'object') { toast('백업 파일 형식이 아닙니다'); return; }
-    var nf2 = 0, nm = 0, nph = 0, nvs = 0, pend = 0;
+    var nf2 = 0, nm = 0, nph = 0, nvs = 0, nvm = 0, pend = 0;
     Object.keys(fav).forEach(function (k) { if (fav[k] && ROWS[+k]) { FAV[+k] = 1; nf2++; } });
     Object.keys(mem).forEach(function (k) { if (typeof mem[k] === 'string' && mem[k].trim() && ROWS[+k]) { MEMO[+k] = mem[k]; nm++; } });
     if (vis && typeof vis === 'object') {
@@ -1249,7 +1389,21 @@
         cur.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
       });
     }
-    if (obj.jdDocs && window.HarvesterJdDocs) window.HarvesterJdDocs.importData(obj.jdDocs);
+    /* 가정별 심방 메모·기도제목·특수 사유도 함께 복원한다 */
+    if (vmetaIn && typeof vmetaIn === 'object') {
+      Object.keys(vmetaIn).forEach(function (k) {
+        var src = vmetaIn[k];
+        if (!src || typeof src !== 'object') return;
+        if (k.indexOf('h:') !== 0 && k.indexOf('m:') !== 0) return;
+        var reasons = Array.isArray(src.reasons) ? src.reasons.filter(function (r) { return typeof r === 'string' && r.trim(); }) : [];
+        var prayer = typeof src.prayer === 'string' ? src.prayer : '';
+        var note = typeof src.note === 'string' ? src.note : '';
+        if (!reasons.length && !prayer.trim() && !note.trim()) return;
+        VMETA[k] = { reasons: reasons, prayer: prayer, note: note };
+        nvm++;
+      });
+    }
+    if (o.jdDocs && window.HarvesterJdDocs) window.HarvesterJdDocs.importData(o.jdDocs);
     persist();
     if (pho && typeof pho === 'object') {
       var keys = Object.keys(pho).filter(function (k) { return ROWS[+k] && typeof pho[k] === 'string' && pho[k].indexOf('data:image/') === 0; });
@@ -1266,7 +1420,7 @@
       done = true;
       PHOTO_LOADED = true;
       refreshAfterEdit();
-      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 사진 ' + nf(nph) + '명');
+      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 심방 메모 ' + nf(nvm) + '건, 사진 ' + nf(nph) + '명');
     }
     if (!pend) finishRestore();
     closeDlg();
@@ -1323,7 +1477,7 @@
     return ROWS.slice().sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
   }
   function viewLabel() {
-    return { search: '교인검색', jd: '전도회', groups: '공동체순', birth: S.month + '월생일', memo: '즐겨찾기메모', stats: '통계' }[S.view] || '목록';
+    return { search: '교인검색', jd: '전도회', groups: '공동체순', birth: S.month + '월생일', visit: '심방관리', memo: '즐겨찾기메모', stats: '통계' }[S.view] || '목록';
   }
   function filterSummary() {
     var p = [];
@@ -1360,6 +1514,41 @@
         (hasMemo ? '<td>' + esc((MEMO[x.i] || '').replace(/\n/g, ' ')) + '</td>' : '') + '</tr>';
     }).join('') + '</tbody>';
     $('print-area').innerHTML = input + '<table class="p-table">' + head + body + '</table>';
+    setTimeout(function () { window.print(); }, 60);
+  }
+  /* 심방 관리 탭에서 [인쇄] — 이번 주 추천 5가정과 기록 있는 가정을 한 장으로 */
+  function visitPlanPrint() {
+    visitPageRule(false);
+    var recs = recommendVisits(5);
+    var recsBody = recs.length ? recs.map(function (r, i) {
+      return '<tr><td class="num">' + (i + 1) + '</td><td><b>' + esc(r.h.title) + '</b></td>' +
+        '<td>' + esc([r.h.c, r.h.d, r.h.g].filter(Boolean).join(' · ') || '미지정') + '</td>' +
+        '<td>' + esc(r.last || '기록 없음') + '</td>' +
+        '<td>' + esc(r.why.map(function (w) { return w.t; }).join(' · ')) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5">추천할 가정이 없습니다.</td></tr>';
+    var rows = households().filter(function (h) {
+      var m = VMETA[h.key];
+      return hhVisitCount(h) > 0 || (m && ((m.reasons || []).length || String(m.prayer || '').trim()));
+    }).sort(function (a, b) { return String(hhLastVisit(b)).localeCompare(String(hhLastVisit(a))); }).slice(0, 150);
+    var recBody = rows.length ? rows.map(function (h, i) {
+      var meta = VMETA[h.key] || {}, last = hhLastVisit(h);
+      return '<tr><td class="num">' + (i + 1) + '</td><td><b>' + esc(h.title) + '</b></td>' +
+        '<td>' + esc([h.c, h.d, h.g].filter(Boolean).join(' · ') || '미지정') + '</td>' +
+        '<td>' + esc(last || '-') + '</td>' +
+        '<td>' + esc(hhVisitCount(h)) + '회</td>' +
+        '<td>' + esc((meta.reasons || []).join(' · ')) + '</td>' +
+        '<td>' + esc((meta.prayer || '').replace(/\n/g, ' ')) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7">아직 저장된 심방 기록이 없습니다.</td></tr>';
+    $('print-area').innerHTML =
+      '<div class="p-title">심방 관리 · 세리토스장로교회</div>' +
+      '<div class="p-meta">이번 주 추천 ' + recs.length + '가정 · 출력 ' + ymd(new Date()) + ' · 이 기기에만 있는 심방 메모 포함(외부 공유 금지)</div>' +
+      '<div class="p-sub">이번 주 심방 추천</div>' +
+      '<table class="p-table"><thead><tr><th style="width:6%">#</th><th style="width:18%">가정</th>' +
+      '<th style="width:20%">공동체 · 교구 · 순</th><th style="width:16%">최근 심방</th><th>사유</th></tr></thead><tbody>' + recsBody + '</tbody></table>' +
+      '<div class="p-sub">가정별 심방 기록</div>' +
+      '<table class="p-table"><thead><tr><th style="width:5%">#</th><th style="width:16%">가정</th>' +
+      '<th style="width:18%">공동체 · 교구 · 순</th><th style="width:12%">최근 심방</th><th style="width:8%">횟수</th>' +
+      '<th style="width:12%">특수 사유</th><th>중보기도 제목</th></tr></thead><tbody>' + recBody + '</tbody></table>';
     setTimeout(function () { window.print(); }, 60);
   }
   function doCSV() {
@@ -1784,6 +1973,7 @@
     persist();
     closeDlg();
     refreshVisitSec();
+    if (HH_MODE) { HH_MODE = false; S.modal = null; if (S.view === 'visit') renderVisit(); }
     toast('심방 기록을 저장했습니다');
   }
   function visitAskDelete(k) {
@@ -1808,6 +1998,261 @@
     closeDlg();
     refreshVisitSec();
     toast('심방 기록을 지웠습니다');
+  }
+
+  /* ============================================================
+     심방 관리 — 가정 묶음 · 이번 주 추천 5가정 · 가정별 기록
+     · 심방 기록(VISIT)은 사람 단위, 기도제목·특수 사유(VMETA)는 가정 단위
+     · 모든 자료는 이 기기 브라우저에만 저장되고 외부 공개 링크를 만들지 않는다
+     ============================================================ */
+  var VISIT_REASONS = ['입원', '수술', '실직', '새가족', '출산', '이사', '상(奠)', '기타'];
+  var REASON_W = { '입원': 55, '수술': 50, '상(奠)': 50, '실직': 40, '새가족': 30, '출산': 25, '이사': 15, '기타': 15 };
+  var HH_CACHE = null;
+  var VSQ = '';
+  var HH_MODE = false;
+
+  function cutText(t, n) {
+    var x = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    if (x.length <= n) return x;
+    return x.slice(0, n - 1).replace(/[\s,·:;\-]+$/, '') + '…';
+  }
+  function shortAddr(ad) {
+    var s = String(ad || '');
+    var m = s.match(/,\s*([^,]+?)\s*,\s*(CA|California)/i);
+    if (m) return m[1];
+    return cutText(s, 28);
+  }
+  function households() {
+    if (HH_CACHE) return HH_CACHE;
+    var map = {}, out = [];
+    ROWS.forEach(function (x) {
+      var key = x.mn ? ('h:' + x.mn) : ('m:' + x.i);
+      var h = map[key];
+      if (!h) { h = map[key] = { key: key, mn: x.mn || '', ids: [], members: [] }; out.push(h); }
+      h.ids.push(x.i); h.members.push(x);
+    });
+    out.forEach(function (h) {
+      h.members.sort(function (a, b) {
+        var aa = a._age === '' ? -1 : +a._age, bb = b._age === '' ? -1 : +b._age;
+        if (aa !== bb) return bb - aa;
+        return a.i - b.i;
+      });
+      h.head = h.members[0];
+      h.others = h.members.slice(1);
+      h.title = h.others.length ? (h.head.n + ' 가정') : h.head.n;
+      h.d = h.head.d || ''; h.g = h.head.g || ''; h.c = h.head.c || ''; h.ad = h.head.ad || '';
+      h.minor = h.head._age !== '' && +h.head._age < 19;
+      h._search = h.members.map(function (m) { return [m.n, m.ad, m.p1, m.p2, m.d, m.g, m.c].join(' '); }).join(' ');
+    });
+    HH_CACHE = out;
+    return out;
+  }
+  function hhByKey(key) {
+    var all = households();
+    for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
+    return null;
+  }
+  function hhLastVisit(h) {
+    var best = '';
+    h.ids.forEach(function (id) {
+      var arr = VISIT[id] || [];
+      for (var i = 0; i < arr.length; i++) {
+        var d = String(arr[i] && arr[i].d || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > best) best = d;
+      }
+      var vd = String((ROWS[id] && ROWS[id].vd) || '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(vd) && vd > best) best = vd;
+    });
+    return best;
+  }
+  function hhVisitCount(h) {
+    var n = 0;
+    h.ids.forEach(function (id) { n += (VISIT[id] || []).length; });
+    return n;
+  }
+  function daysSince(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
+    var p = iso.split('-');
+    var a = Date.UTC(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate());
+    var b = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    return Math.round((a - b) / 86400000);
+  }
+  function hhMeta(key) {
+    var m = VMETA[key];
+    if (!m || typeof m !== 'object') m = VMETA[key] = {};
+    if (!Array.isArray(m.reasons)) m.reasons = [];
+    if (typeof m.prayer !== 'string') m.prayer = '';
+    if (typeof m.note !== 'string') m.note = '';
+    return m;
+  }
+  function visitStats() {
+    var all = households(), over = 0, none = 0, bdayHh = 0, reasonHh = 0;
+    var cm = TODAY.getMonth() + 1;
+    all.forEach(function (h) {
+      var last = hhLastVisit(h);
+      if (!last) none++;
+      else if (daysSince(last) >= 90) over++;
+      if (h.members.some(function (m) { return m.b && +m.b.slice(5, 7) === cm; })) bdayHh++;
+      var meta = VMETA[h.key];
+      if (meta && ((meta.reasons || []).length)) reasonHh++;
+    });
+    return { hh: all.length, over90: over + none, none: none, bdayHh: bdayHh, reasonHh: reasonHh };
+  }
+  function recommendVisits(limit) {
+    var out = [], cm = TODAY.getMonth() + 1;
+    households().forEach(function (h) {
+      if (h.minor) return;
+      var last = hhLastVisit(h);
+      var days = last ? daysSince(last) : null;
+      if (days !== null && days <= 7) return;   /* 이번 주에 이미 다녀온 가정 */
+      var meta = VMETA[h.key] || {};
+      var reasons = (meta.reasons || []).slice();
+      var score = 0, why = [];
+      if (!last) { score += 90; why.push({ k: 'none', t: '미심방' }); }
+      else if (days >= 90) { score += 60 + Math.min(days, 720) / 12; why.push({ k: 'over', t: days + '일 경과' }); }
+      else if (days >= 60) { score += 18 + (days - 60) / 3; }
+      var bd = h.members.filter(function (m) { return m.b && +m.b.slice(5, 7) === cm; });
+      if (bd.length) {
+        score += 40;
+        var onDay = bd.some(function (m) { return +m.b.slice(8, 10) === TODAY.getDate(); });
+        if (onDay) score += 12;
+        why.push({ k: 'bday', t: onDay ? '오늘 생일' : ((+bd[0].b.slice(5, 7)) + '/' + (+bd[0].b.slice(8, 10)) + ' 생일') });
+      }
+      reasons.forEach(function (r) {
+        score += (REASON_W[r] || 15);
+        why.push({ k: 'risk', t: r });
+      });
+      if (!why.length) return;
+      out.push({ h: h, score: score, why: why, days: days, last: last });
+    });
+    out.sort(function (a, b) { return (b.score - a.score) || String(a.last).localeCompare(String(b.last)); });
+    return out.slice(0, limit);
+  }
+  function hhCardHTML(r) {
+    var h = r.h;
+    var meta = VMETA[h.key] || {};
+    return '<div class="vs-card">' +
+      '<div class="vs-top"><span class="vs-rank">' + r.rank + '</span><b>' + esc(h.title) + '</b>' +
+        (h.others.length ? '<span class="vs-sub">' + esc(h.others.map(function (m) { return m.n; }).join(' · ')) + '</span>' : '') + '</div>' +
+      '<div class="vs-meta">' + esc([h.c, h.d, h.g].filter(Boolean).join(' · ') || '공동체 미지정') + ' · ' +
+        (r.last ? '최근 심방 ' + r.last + ' (' + r.days + '일 전)' : '심방 기록 없음') +
+        (h.ad ? ' · ' + esc(shortAddr(h.ad)) : '') + '</div>' +
+      '<div class="vs-why">' + r.why.map(function (w) { return '<span class="vs-b ' + w.k + '">' + esc(w.t) + '</span>'; }).join('') + '</div>' +
+      ((meta.prayer || '').trim() ? '<div class="vs-memo">기도제목 · ' + esc(cutText(meta.prayer, 80)) + '</div>' : '') +
+      '<div class="vs-acts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
+        '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모 · 사유</button>' +
+        '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
+  }
+  function renderVsResults() {
+    var host = $('vsResults');
+    if (!host) return;
+    var q = nospace(VSQ || '');
+    var list;
+    if (q) {
+      list = households().filter(function (h) { return nospace(h._search).indexOf(q) > -1; });
+    } else {
+      list = households().filter(function (h) {
+        if (hhVisitCount(h) > 0) return true;
+        var m = VMETA[h.key];
+        return !!(m && ((m.reasons || []).length || String(m.prayer || '').trim() || String(m.note || '').trim()));
+      });
+      list.sort(function (a, b) { return String(hhLastVisit(b)).localeCompare(String(hhLastVisit(a))); });
+    }
+    if (!list.length) {
+      host.innerHTML = '<p class="vs-empty">' + (q ? '찾는 가정이 없습니다.' : '아직 저장된 심방 기록이 없습니다. 위 추천에서 「심방 기록」을 눌러 시작하세요.') + '</p>';
+      return;
+    }
+    var shown = list.slice(0, 60);
+    host.innerHTML = '<div class="vs-rows">' + shown.map(function (h) {
+      var last = hhLastVisit(h), days = last ? daysSince(last) : null, meta = VMETA[h.key] || {};
+      var cnt = hhVisitCount(h);
+      var tags = (meta.reasons || []).map(function (r) { return '<span class="vs-b risk">' + esc(r) + '</span>'; }).join('');
+      return '<div class="vs-row"><div class="vs-rmain"><b>' + esc(h.title) + '</b>' +
+        (h.others.length ? '<span class="vs-ssub">' + esc(h.others.map(function (m) { return m.n; }).join(' · ')) + '</span>' : '') +
+        '<span class="vs-rmeta">' + esc([h.c, h.d, h.g].filter(Boolean).join(' · ') || '공동체 미지정') +
+          ' · ' + (last ? '최근 심방 ' + last + ' (' + (days === 0 ? '오늘' : days + '일 전') + ')' : '심방 기록 없음') +
+          (cnt ? ' · ' + cnt + '회' : '') + '</span>' +
+        (String(meta.prayer || '').trim() ? '<span class="vs-rprayer">기도제목 · ' + esc(cutText(meta.prayer, 90)) + '</span>' : '') +
+        '</div><div class="vs-rside">' + tags + '</div>' +
+        '<div class="vs-racts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
+          '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모</button>' +
+          '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
+    }).join('') + '</div>' +
+      (list.length > shown.length ? '<p class="vs-more">' + nf(list.length - shown.length) + '가정 더 있습니다 — 이름·주소로 찾아보세요.</p>' : '');
+  }
+  function renderVisit() {
+    var recs = recommendVisits(5);
+    var st = visitStats();
+    var h = '<div class="sec-head"><h2>심방 관리</h2><p>가정별 기록 · 이번 주 추천</p></div>';
+    h += '<div class="stat-grid">' +
+      stat('전체 가정', nf(st.hh) + '<span class="u">가정</span>', '교인 ' + nf(TOTAL) + '명') +
+      stat('90일 넘은 가정', nf(st.over90) + '<span class="u">가정</span>', '미심방 ' + nf(st.none) + ' 포함') +
+      stat('이번 주 추천', recs.length + '<span class="u">가정</span>', '아래 목록') +
+      stat('이번 달 생일 가정', nf(st.bdayHh) + '<span class="u">가정</span>', (TODAY.getMonth() + 1) + '월') +
+      stat('특수 사유', nf(st.reasonHh) + '<span class="u">가정</span>', '입원·수술·실직 등') +
+      '</div>';
+
+    h += '<div class="card-panel" style="margin-top:14px"><div class="sec-head" style="margin:0 0 10px"><h2 style="font-size:17px">이번 주 심방 추천 ' + recs.length + '가정</h2><p>90일 경과 · 미심방 · 이번 달 생일 · 특수 사유</p></div>';
+    if (!recs.length) {
+      h += '<p class="vs-empty">추천할 가정이 없습니다. 모두 90일 안에 심방하셨고 특수 사유도 없습니다.</p>';
+    } else {
+      var groups = [], gmap = {};
+      recs.forEach(function (r, i) {
+        r.rank = i + 1;
+        var gk = r.h.d || r.h.c || '구역 미지정';
+        if (!gmap[gk]) { gmap[gk] = { k: gk, items: [] }; groups.push(gmap[gk]); }
+        gmap[gk].items.push(r);
+      });
+      h += groups.map(function (g) {
+        return '<div class="vs-group"><div class="vs-gh"><b>' + esc(g.k) + '</b><span>' + g.items.length + '가정</span></div>' +
+          g.items.map(hhCardHTML).join('') + '</div>';
+      }).join('');
+    }
+    h += '<p class="vs-note">추천은 이 기기의 심방 기록·생일·특수 사유로만 계산합니다. 다녀오신 뒤 「심방 기록」을 넣으면 다음 추천에서 빠집니다.</p></div>';
+
+    h += '<div class="card-panel" style="margin-top:14px"><div class="sec-head" style="margin:0 0 10px"><h2 style="font-size:17px">가정별 심방 기록</h2><p>이 기기에만 저장</p></div>' +
+      '<div class="vs-search"><input id="vsq" type="search" inputmode="search" placeholder="가정 이름 · 주소 · 전화로 찾기" aria-label="가정 찾기" value="' + esc(VSQ) + '">' +
+      '<button class="plink ghost" data-act="vsAll">전체 가정</button></div>' +
+      '<div id="vsResults"></div></div>';
+    h += '<div class="footnote" style="margin-top:12px">심방 기록·기도제목·특수 사유는 이 기기 브라우저에만 저장되며, 상단 <b>[백업]</b> JSON에 함께 담깁니다. 교인 주소·병명·기도제목은 외부로 내보내지 않습니다(공개 링크를 만들지 않습니다).</div>';
+    $('v-visit').innerHTML = h;
+    renderVsResults();
+  }
+  function hhAddVisit(key) {
+    var h = hhByKey(key);
+    if (!h) return;
+    S.modal = h.head.i;
+    HH_MODE = true;
+    visitForm(null);
+  }
+  function hhForm(key) {
+    var h = hhByKey(key);
+    if (!h) return;
+    var meta = hhMeta(key);
+    openDlg('<h3>가정 메모 · 특수 사유</h3><p>' + esc(h.title) + (h.others.length ? ' (' + esc(h.others.map(function (m) { return m.n; }).join(', ')) + ')' : '') +
+      ' · 저장한 내용은 이 기기 브라우저에만 보관됩니다.</p>' +
+      '<div class="vs-reasons">' + VISIT_REASONS.map(function (r) {
+        return '<label class="vs-rc"><input type="checkbox" value="' + esc(r) + '"' + (meta.reasons.indexOf(r) > -1 ? ' checked' : '') + '> ' + esc(r) + '</label>';
+      }).join('') + '</div>' +
+      '<div class="vform"><label>중보기도 제목<textarea id="hhPrayer" placeholder="예: 치료가 잘되어지고 가족이 함께 기도할 수 있도록">' + esc(meta.prayer || '') + '</textarea></label>' +
+      '<label>심방 메모 (조심할 이야기 등)<textarea id="hhNote" placeholder="예: 병명은 직접 언급하지 않기, 둘째 자녀 진학 상담">' + esc(meta.note || '') + '</textarea></label></div>' +
+      '<div class="dlg-actions"><button class="primary" data-dlg="hhSave" data-k="' + key + '">저장</button>' +
+      '<button class="ghost" data-dlg="close">취소</button></div>');
+  }
+  function hhSave(key) {
+    var meta = hhMeta(key);
+    var boxes = dlgCard.querySelectorAll('.vs-reasons input[type="checkbox"]');
+    var reasons = [];
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) reasons.push(boxes[i].value);
+    var p = document.getElementById('hhPrayer'), n = document.getElementById('hhNote');
+    meta.reasons = reasons;
+    meta.prayer = p ? String(p.value || '').trim() : '';
+    meta.note = n ? String(n.value || '').trim() : '';
+    if (!reasons.length && !meta.prayer && !meta.note) delete VMETA[key];
+    persist();
+    closeDlg();
+    if (S.view === 'visit') renderVisit();
+    toast('가정 메모를 저장했습니다');
   }
 
   /* ---------- events ---------- */
@@ -1914,13 +2359,18 @@
         if (a === 'photoMatch') { openPhotoMatch(); return; }
         if (a === 'backup') { openBackup(); return; }
         if (a === 'restore') { openRestore(); return; }
-        if (a === 'print') { doPrint(); return; }
+        if (a === 'print') { if (S.view === 'visit') visitPlanPrint(); else doPrint(); return; }
         if (a === 'csv') { doCSV(); return; }
+        if (a === 'ics') { exportBirthIcs(); return; }
+        if (a === 'hhAdd') { hhAddVisit(act.dataset.k); return; }
+        if (a === 'hhEdit') { hhForm(act.dataset.k); return; }
+        if (a === 'hhOpen') { openMember(+act.dataset.m); return; }
+        if (a === 'vsAll') { VSQ = ''; var qi = $('vsq'); if (qi) qi.value = ''; renderVsResults(); return; }
       }
       var d = t.closest('[data-dlg]');
       if (d) {
         var dk = d.dataset.dlg;
-        if (dk === 'close') { closeDlg(); return; }
+        if (dk === 'close') { HH_MODE = false; closeDlg(); return; }
         if (dk === 'pmpick') { if (MATCH) pickPhoto(MATCH.ids[MATCH.k]); return; }
         if (dk === 'pmskip') { if (MATCH) { MATCH.k++; renderMatch(); } return; }
         if (dk === 'photodel') {
@@ -1943,10 +2393,16 @@
         if (dk === 'restore') { applyRestore(document.getElementById('restoreText').value); return; }
         if (dk === 'visitSave') { visitSave(d.dataset.k === '' ? null : +d.dataset.k); return; }
         if (dk === 'visitDelOk') { visitDoDelete(+d.dataset.k); return; }
+        if (dk === 'hhSave') { hhSave(d.dataset.k); return; }
         if (dk === 'vtpdf') { if (VT_PDF) pdfSave(VT_PDF.blob, VT_PDF.name); return; }
       }
     });
+    document.addEventListener('input', function (e) {
+      if (e.target.id === 'vsq') { VSQ = e.target.value; renderVsResults(); return; }
+    });
     document.addEventListener('change', function (e) {
+      if (e.target.id === 'icsMonth') { ICS_MONTH = e.target.value === 'all' ? 'all' : +e.target.value; icsCountText(); return; }
+      if (e.target.id === 'icsLunar') { ICS_LUNAR = !!e.target.checked; icsCountText(); return; }
       if (e.target.id === 'photoFile') {
         var pf = e.target.files && e.target.files[0];
         if (pf) savePhotoFile(pf);

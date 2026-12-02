@@ -253,6 +253,7 @@ function emptyState() {
       rememberKey: true
     },
     currentId: null,
+    study: { steps: {}, redteam: { text: '', checks: {}, memos: {} } },
     ui: {}
   };
 }
@@ -1866,6 +1867,7 @@ function renderAll() {
   renderGrowth();
   renderCompare();
   renderExpressions();
+  renderStudy();
 }
 
 /* ---------- 리포트 ---------- */
@@ -3568,6 +3570,7 @@ function activateTab(name) {
   if (name === 'growth') renderGrowth();
   if (name === 'compare') renderCompare();
   if (name === 'expressions') renderExpressions();
+  if (name === 'study') renderStudy();
   if (name === 'analyze') updateModeUI();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -4147,6 +4150,292 @@ async function handleSermonFile(file) {
   }
 }
 
+/* =========================================================
+   설교 연구 — 12단계 체크리스트 · 레드팀 4역할
+   ========================================================= */
+
+/* 첫 줄은 언제나 "본문을 세 번 소리 내어 읽고 기도했는가".
+   해석 도구보다 무릎이 먼저라는 순서를 목록 자체에 새겨 둔다. */
+const STUDY_STEPS = [
+  { id: 'pray', no: '준비', first: true, title: '본문을 세 번 소리 내어 읽고 기도했는가',
+    desc: '해석보다 먼저 무릎입니다. 세 번 읽는 동안 마음에 걸린 한 문장을 적어 두세요. 그것이 이 설교의 씨앗입니다.' },
+  { id: 'congregation', no: '01', title: '회중 프로필 (익명)',
+    desc: '이 말씀을 들을 사람을 익명으로 그려 봅니다. 나이·형편·지난주에 겪은 일까지. 이름과 병명은 적지 않습니다.' },
+  { id: 'translations', no: '02', title: '번역 3종 비교',
+    desc: '개역개정·새번역·ESV(또는 NIV)를 나란히 놓고, 번역마다 달라지는 낱말에 표시를 합니다.' },
+  { id: 'original', no: '03', title: '원어 확인',
+    desc: '히브리어·헬라어 핵심 낱말 3~5개의 사전 뜻과 문법 형태를 확인합니다. 어원으로 새 뜻을 만들지 않습니다.' },
+  { id: 'interlinear', no: '04', title: '인터리니어 · 번역 노트',
+    desc: 'STEP Bible 인터리니어와 NET Bible 번역 노트로, 그 번역이 왜 그렇게 되었는지 확인합니다.' },
+  { id: 'commentary', no: '05', title: '주석 비교',
+    desc: 'Bible Hub 주석 3종 이상을 읽고 공통 해석 / 쟁점 / 내 설교의 판단을 나누어 적습니다.' },
+  { id: 'history', no: '06', title: '역사 · 지리 배경',
+    desc: '본문의 시대·장소·풍습을 확인합니다. 찾은 자료마다 A~D 신뢰 등급을 붙입니다.' },
+  { id: 'scholar', no: '07', title: '학술 자료',
+    desc: 'Google Scholar에서 본문을 다룬 연구 2~3편을 읽습니다. 논지가 다른 편을 하나는 꼭 넣습니다.' },
+  { id: 'bibliography', no: '08', title: '서지 검증',
+    desc: '인용할 책·논문이 실재하는지 Crossref(DOI)와 WorldCat(판본)으로 확인합니다.' },
+  { id: 'illustration', no: '09', title: '예화 검증',
+    desc: '모든 예화에 초록/노랑/빨강 등급을 붙입니다. 초록만 사실로 말하고, 빨강은 씁니다.' },
+  { id: 'application', no: '10', title: '회중 적용',
+    desc: '오늘 이 사람이 걸을 한 걸음을 씁니다. "기도하십시오"에서 멈추지 않습니다.' },
+  { id: 'bigidea', no: '11', title: 'Big Idea · 3대지',
+    desc: '한 문장(25단어 안팎)과 근거 절, 그리고 세 대지를 만듭니다. 후보 3개를 나란히 놓고 고릅니다.' },
+  { id: 'redteam', no: '12', title: '레드팀으로 다시 읽기',
+    desc: '초안을 네 역할(주해·사실·목회·복음)로 다시 읽고, 고칠 곳을 적습니다. 아래 「레드팀 4역할 점검」에서 합니다.' }
+];
+
+const STUDY_TOOLS = [
+  { name: '대한성서공회', tag: '본문', url: 'https://www.bskorea.or.kr/', use: '개역개정 본문 확인 · 인용 범위 안내' },
+  { name: 'STEP Bible', tag: '원어', url: 'https://www.stepbible.org/?interface=ko', use: '원어 · 인터리니어 · 번역 비교 (한국어 화면)' },
+  { name: 'Bible Hub', tag: '주석', url: 'https://biblehub.com/commentaries/', use: '주석 30여 종을 한 절에 나란히' },
+  { name: 'NET Bible', tag: '번역 노트', url: 'https://netbible.org/', use: '번역 노트 · 본문 비평 (무료 계정)' },
+  { name: 'Google Scholar', tag: '학술', url: 'https://scholar.google.com/', use: '본문 연구 논문 검색' },
+  { name: 'Crossref', tag: '서지', url: 'https://search.crossref.org/', use: 'DOI로 논문 실재 확인' },
+  { name: 'WorldCat', tag: '서지', url: 'https://search.worldcat.org/', use: '판본 · 도서관 소장 확인' }
+];
+
+const STUDY_RULES = [
+  { title: '원어는 번역 검증용, 어원 설교 금지',
+    body: '원어는 "이 번역이 왜 이렇게 되었나"를 확인하는 도구입니다. 낱말의 어원을 풀어 본문에 없는 뜻을 만드는 설교(예: "루아흐에 바람 뜻이 있으니 갈렙은 성령의 바람을 탄 사람")는 본문이 하지 않는 말입니다.' },
+  { title: '역사 자료는 A~D 등급',
+    body: 'A는 원자료·발굴 보고, B는 학계 다수 견해, C는 추정, D는 근거 없음. A만 단정하고, B는 "학자들은 ~로 봅니다"로 말하며, D는 설교에서 뺍니다.' },
+  { title: '예화는 초록 / 노랑 / 빨강',
+    body: '초록은 원자료 2곳 이상, 노랑은 출처 하나이거나 불확실, 빨강은 확인되지 않음. 빨강을 사실처럼 말하지 않고, 지어낸 교인 이야기는 쓰지 않습니다.' },
+  { title: '레드팀 4역할',
+    body: '주해 편집자(본문에서 벗어났는가) · 사실 검증자(근거가 있는가) · 목회적 청중(상처가 되는가) · 복음 중심 편집자(그리스도 없이도 성립하는가). 네 역할로 초안을 다시 읽습니다.' }
+];
+
+const REDTEAM_ROLES = [
+  { id: 'exegete', badge: '주', name: '주해 편집자', sub: '본문에서 벗어나지 않았는가',
+    items: [
+      '본문의 앞뒤 문맥(장·단락)을 벗어난 인용이 없다',
+      '대지가 본문의 구조에서 나왔고, 설교자의 아이디어를 본문에 얹지 않았다',
+      '원어 해석이 번역 검증 수준을 넘어 어원 설교가 되지 않았다',
+      '인용한 절 번호와 문장이 실제 본문과 일치한다',
+      '본문이 말하지 않은 것을 단정하지 않았다(특히 "하나님이 ~하실 것입니다")'
+    ] },
+  { id: 'fact', badge: '사', name: '사실 검증자', sub: '말한 것에 근거가 있는가',
+    items: [
+      '역사·지리·풍습 주장마다 출처와 등급(A~D)이 적혀 있다',
+      '인물·연도·지명·수치가 원자료와 맞는다',
+      '인용한 학자·책·논문이 실재하고, 그 문맥에서 쓰였다',
+      '모든 예화가 초록/노랑/빨강 등급을 거쳤고, 빨강을 사실로 말하지 않았다',
+      '인용한 성경 본문이 개역개정과 글자까지 맞다'
+    ] },
+  { id: 'pastor', badge: '목', name: '목회적 청중', sub: '이 사람에게 상처가 되지 않는가',
+    items: [
+      '오늘 회중의 실제 자리(병·재정·가족·일)에 닿는다',
+      '정죄가 은혜보다 앞서지 않는다',
+      '상처가 될 표현(정치·세대·성별·직분)이 없다',
+      '결론에 오늘 걸을 수 있는 한 걸음이 있다',
+      '초등학생도 알아들을 문장으로 말한다'
+    ] },
+  { id: 'gospel', badge: '복', name: '복음 중심 편집자', sub: '그리스도 없이도 성립하지 않는가',
+    items: [
+      '그리스도 없이도 성립하는 도덕 훈시가 아니다',
+      '복음이 결론의 장식이 아니라 설교의 출발점이다',
+      '회개의 자리와 믿음의 자리가 모두 있다',
+      '하나님의 은혜가 우리의 행위보다 앞선다',
+      '마지막에 아멘으로 응답할 수 있다'
+    ] }
+];
+
+function studyState() {
+  if (!state.study || typeof state.study !== 'object') state.study = {};
+  const st = state.study;
+  if (!st.steps || typeof st.steps !== 'object') st.steps = {};
+  if (!st.redteam || typeof st.redteam !== 'object') st.redteam = {};
+  const rt = st.redteam;
+  if (typeof rt.text !== 'string') rt.text = '';
+  if (!rt.checks || typeof rt.checks !== 'object') rt.checks = {};
+  if (!rt.memos || typeof rt.memos !== 'object') rt.memos = {};
+  return st;
+}
+
+let studySaveTimer = null;
+function scheduleStudySave() {
+  clearTimeout(studySaveTimer);
+  studySaveTimer = setTimeout(function () { saveState(); }, 600);
+}
+
+function studyDoneCount() {
+  const st = studyState();
+  return STUDY_STEPS.filter(function (s) { return !!st.steps[s.id]; }).length;
+}
+function rtDoneCount() {
+  const rt = studyState().redteam;
+  let n = 0;
+  REDTEAM_ROLES.forEach(function (r) {
+    r.items.forEach(function (_, i) { if (rt.checks[r.id + ':' + i]) n++; });
+  });
+  return n;
+}
+function rtTotalCount() {
+  return REDTEAM_ROLES.reduce(function (n, r) { return n + r.items.length; }, 0);
+}
+
+function renderStudy() {
+  const st = studyState();
+  const done = studyDoneCount(), total = STUDY_STEPS.length;
+  const doneEl = $('#study-done');
+  if (doneEl) doneEl.textContent = String(done);
+  const totalEl = $('#study-total');
+  if (totalEl) totalEl.textContent = String(total);
+  const fill = $('#study-bar-fill');
+  if (fill) fill.style.width = Math.round(done / total * 100) + '%';
+
+  const next = STUDY_STEPS.filter(function (s) { return !st.steps[s.id]; })[0] || null;
+  const nextEl = $('#study-next');
+  if (nextEl) {
+    nextEl.innerHTML = next
+      ? '다음 단계 · <b>' + esc(next.no + ' ' + next.title) + '</b>'
+      : '열두 단계를 모두 지나왔습니다. 이제 <b>레드팀 4역할</b>로 초안을 다시 읽어 보세요.';
+  }
+
+  const list = $('#study-checklist');
+  if (list) {
+    list.innerHTML = '<p class="study-sub" style="padding:0 1.15rem;margin-top:.85rem">체크하는 대로 이 브라우저에 자동 저장됩니다. 설교를 바꾸어도 이어서 보시려면 「체크 초기화」로 새 준비를 시작하세요.</p>' +
+      STUDY_STEPS.map(function (s) {
+        const on = !!st.steps[s.id];
+        const cls = 'study-step' + (on ? ' is-done' : '') + (next && next.id === s.id ? ' is-next' : '') + (s.first ? ' is-first' : '');
+        return '<label class="' + cls + '">' +
+          '<input type="checkbox" data-study-check="' + s.id + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="sbox" aria-hidden="true"></span>' +
+          '<span class="stitle"><span class="sno">' + esc(s.no) + '</span>' + esc(s.title) + '</span>' +
+          '<span class="sdesc">' + esc(s.desc) + '</span>' +
+        '</label>';
+      }).join('');
+  }
+
+  const tools = $('#study-tools');
+  if (tools) {
+    tools.innerHTML = '<h3>무료 검증 도구</h3><p class="study-sub">열두 단계는 모두 무료 도구로 돌 수 있습니다. 유료 주석 구독은 필요하지 않습니다.</p>' +
+      '<div class="study-tools">' + STUDY_TOOLS.map(function (t) {
+        return '<a class="study-tool" href="' + esc(t.url) + '" target="_blank" rel="noopener noreferrer">' +
+          '<b>' + esc(t.name) + '</b><span>' + esc(t.use) + '</span><i>' + esc(t.tag) + '</i></a>';
+      }).join('') + '</div>';
+  }
+
+  const rules = $('#study-rules');
+  if (rules) {
+    rules.innerHTML = '<h3>꼭 지킬 네 가지</h3><p class="study-sub">이 네 가지가 무너지면 12단계를 다 돌아도 설교가 상합니다.</p>' +
+      '<div class="study-rules">' + STUDY_RULES.map(function (r) {
+        return '<div class="study-rule"><b>' + esc(r.title) + '</b><p>' + esc(r.body) + '</p></div>';
+      }).join('') + '</div>';
+  }
+
+  renderRedteam();
+}
+
+function renderRedteam() {
+  const rt = studyState().redteam;
+  const doneEl = $('#rt-done');
+  if (doneEl) doneEl.textContent = String(rtDoneCount());
+  const totalEl = $('#rt-total');
+  if (totalEl) totalEl.textContent = String(rtTotalCount());
+
+  const textEl = $('#redteam-text');
+  if (textEl && textEl.value !== rt.text && document.activeElement !== textEl) textEl.value = rt.text;
+  const cnt = $('#redteam-count');
+  if (cnt) cnt.textContent = (rt.text || '').length.toLocaleString('ko-KR') + '자';
+
+  const host = $('#redteam-roles');
+  if (!host) return;
+  host.innerHTML = REDTEAM_ROLES.map(function (r) {
+    const items = r.items.map(function (txt, i) {
+      const key = r.id + ':' + i;
+      return '<label class="redteam-item">' +
+        '<input type="checkbox" data-rt-check="' + key + '"' + (rt.checks[key] ? ' checked' : '') + '>' +
+        '<span class="rbox" aria-hidden="true"></span>' +
+        '<span class="rtxt">' + esc(txt) + '</span></label>';
+    }).join('');
+    return '<div class="redteam-card">' +
+      '<div class="redteam-head"><span class="redteam-badge" aria-hidden="true">' + esc(r.badge) + '</span>' +
+        '<div><h3>' + esc(r.name) + '</h3><p>' + esc(r.sub) + '</p></div></div>' +
+      '<div class="redteam-items">' + items + '</div>' +
+      '<label class="rt-memo">고칠 점 · 메모<textarea data-rt-memo="' + r.id + '" rows="3" placeholder="예) 2대지의 인용 절이 14절이 아니라 15절입니다">' + esc(rt.memos[r.id] || '') + '</textarea></label>' +
+    '</div>';
+  }).join('');
+}
+
+function setStudyTab(name) {
+  $$('.study-tab').forEach(function (b) { b.classList.toggle('is-active', b.dataset.studyTab === name); });
+  $$('.study-panel').forEach(function (p) { p.classList.toggle('is-active', p.id === 'study-panel-' + name); });
+}
+
+function studySheetText() {
+  const st = studyState();
+  const s = currentSermon();
+  const L = [];
+  L.push('설교 연구 12단계 · 레드팀 점검');
+  if (s) L.push('설교 · ' + (s.title || '제목 없음') + ' / ' + (s.scripture || '본문 미정'));
+  L.push('기록일 · ' + fmtDate(todayISO()));
+  L.push('');
+  L.push('[ 12단계 ]');
+  STUDY_STEPS.forEach(function (x) {
+    L.push((st.steps[x.id] ? '[✓] ' : '[  ] ') + x.no + '. ' + x.title);
+  });
+  L.push('');
+  L.push('[ 레드팀 4역할 ] ' + rtDoneCount() + ' / ' + rtTotalCount() + ' 항목 점검');
+  REDTEAM_ROLES.forEach(function (r) {
+    let n = 0;
+    r.items.forEach(function (_, i) { if (st.redteam.checks[r.id + ':' + i]) n++; });
+    L.push('');
+    L.push('■ ' + r.name + ' (' + n + '/' + r.items.length + ') — ' + r.sub);
+    r.items.forEach(function (txt, i) {
+      L.push('  ' + (st.redteam.checks[r.id + ':' + i] ? '[✓] ' : '[  ] ') + txt);
+    });
+    const memo = (st.redteam.memos[r.id] || '').trim();
+    if (memo) L.push('  · 고칠 점: ' + memo.replace(/\n/g, ' / '));
+  });
+  return L.join('\n');
+}
+
+function printStudySheet() {
+  const host = $('#print-doc');
+  if (!host) return;
+  const s = currentSermon();
+  const title = s && s.title ? s.title + ' · 설교 연구 노트' : '설교 연구 노트';
+  const meta = (s ? (s.scripture || '본문 미정') + '  ·  ' : '') + fmtDate(todayISO()) + '  ·  므두셀라 티칭';
+  host.innerHTML = '<div class="print-page">' +
+    '<p class="print-eyebrow">설교 연구 · 레드팀</p>' +
+    '<h1 class="print-title">' + esc(title) + '</h1>' +
+    '<p class="print-meta">' + esc(meta) + '</p>' +
+    '<div class="print-body">' + esc(studySheetText()) + '</div>' +
+  '</div>';
+  const pageEl = host.querySelector('.print-page');
+  const name = safeFileName(title) + '.pdf';
+  if (isStandaloneApp() || typeof window.print !== 'function') {
+    exportPdfFromPage(pageEl, { name: name });
+    return;
+  }
+  document.body.classList.add('is-printing-doc');
+  const clear = function () {
+    document.body.classList.remove('is-printing-doc');
+    window.removeEventListener('afterprint', clear);
+  };
+  window.addEventListener('afterprint', clear);
+  setTimeout(clear, 60000);
+  printPageNow(function () { clear(); exportPdfFromPage(pageEl, { name: name }); });
+}
+
+function resetStudySteps() {
+  if (!window.confirm('12단계 체크를 모두 지우고 새 준비를 시작할까요?')) return;
+  studyState().steps = {};
+  saveState();
+  renderStudy();
+  toast('12단계 체크를 지웠습니다');
+}
+function resetRedteam() {
+  if (!window.confirm('레드팀 체크와 메모를 모두 지울까요? 설교 원고는 그대로 둡니다.')) return;
+  const rt = studyState().redteam;
+  rt.checks = {}; rt.memos = {};
+  saveState();
+  renderRedteam();
+  toast('레드팀 체크를 지웠습니다');
+}
+
 /* ---------- 이벤트 ---------- */
 function bindEvents() {
   document.addEventListener('click', function (ev) {
@@ -4161,6 +4450,14 @@ function bindEvents() {
 
     const rtab = t.closest('.rtab[data-rtab]');
     if (rtab) { setReportTab(rtab.dataset.rtab); return; }
+
+    const stab = t.closest('.study-tab[data-study-tab]');
+    if (stab) { setStudyTab(stab.dataset.studyTab); return; }
+
+    if (t.closest('#btn-study-print') || t.closest('#btn-redteam-print')) { printStudySheet(); return; }
+    if (t.closest('#btn-study-reset')) { resetStudySteps(); return; }
+    if (t.closest('#btn-redteam-reset')) { resetRedteam(); return; }
+    if (t.closest('#btn-redteam-copy')) { copyText(studySheetText(), '점검표를 복사했습니다.'); return; }
 
     const mark = t.closest('mark.hl');
     if (mark) { showComment(mark.dataset.kind, Number(mark.dataset.index)); return; }
@@ -4476,6 +4773,55 @@ function bindEvents() {
       toast('입력을 비웠습니다.');
     });
   }
+
+  /* 설교 연구 — 체크·메모는 누르는 즉시 저장한다 */
+  document.addEventListener('change', function (ev) {
+    const t = ev.target;
+    if (!t || !t.dataset) return;
+    if (t.dataset.studyCheck) {
+      const st = studyState();
+      if (t.checked) st.steps[t.dataset.studyCheck] = true;
+      else delete st.steps[t.dataset.studyCheck];
+      saveState();
+      const label = t.closest('.study-step');
+      if (label) label.classList.toggle('is-done', !!t.checked);
+      const done = studyDoneCount(), total = STUDY_STEPS.length;
+      const dEl = $('#study-done'); if (dEl) dEl.textContent = String(done);
+      const f = $('#study-bar-fill'); if (f) f.style.width = Math.round(done / total * 100) + '%';
+      const next = STUDY_STEPS.filter(function (s) { return !st.steps[s.id]; })[0] || null;
+      $$('.study-step').forEach(function (el) {
+        const id = el.querySelector('input') ? el.querySelector('input').dataset.studyCheck : '';
+        el.classList.toggle('is-next', !!next && next.id === id);
+      });
+      const nextEl = $('#study-next');
+      if (nextEl) nextEl.innerHTML = next ? '다음 단계 · <b>' + esc(next.no + ' ' + next.title) + '</b>' : '열두 단계를 모두 지나왔습니다. 이제 <b>레드팀 4역할</b>로 초안을 다시 읽어 보세요.';
+      return;
+    }
+    if (t.dataset.rtCheck) {
+      const rt = studyState().redteam;
+      if (t.checked) rt.checks[t.dataset.rtCheck] = true;
+      else delete rt.checks[t.dataset.rtCheck];
+      saveState();
+      const dEl = $('#rt-done'); if (dEl) dEl.textContent = String(rtDoneCount());
+      return;
+    }
+  });
+
+  document.addEventListener('input', function (ev) {
+    const t = ev.target;
+    if (!t || !t.dataset) return;
+    if (t.id === 'redteam-text') {
+      studyState().redteam.text = t.value;
+      const c = $('#redteam-count');
+      if (c) c.textContent = t.value.length.toLocaleString('ko-KR') + '자';
+      scheduleStudySave();
+      return;
+    }
+    if (t.dataset.rtMemo) {
+      studyState().redteam.memos[t.dataset.rtMemo] = t.value;
+      scheduleStudySave();
+    }
+  });
 
   const btnPrint = $('#btn-print');
   if (btnPrint) {

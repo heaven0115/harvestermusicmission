@@ -8,7 +8,7 @@
 <meta name="description" content="말씀 앞에서 설교를 살피는 코칭 워크스페이스. 설교를 10가지 항목으로 분석하고, 원문 근거와 함께 코칭 리포트를 남깁니다.">
 <meta name="theme-color" content="#1d2c47">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2c47'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f5efe2' font-family='Georgia,serif'%3E%E1%84%86%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261128c">
+<link rel="stylesheet" href="styles.css?v=20261202e">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -34,6 +34,7 @@
     <button class="tab" data-tab="growth" type="button">성장 그래프</button>
     <button class="tab" data-tab="compare" type="button">기준 설교자 비교</button>
     <button class="tab" data-tab="expressions" type="button">표현 모음</button>
+    <button class="tab" data-tab="study" type="button">설교 연구</button>
   </nav>
 </header>
 
@@ -294,6 +295,66 @@
     <div class="card" id="compare-body"></div>
   </section>
 
+  <!-- ============ 설교 연구 ============ -->
+  <section class="panel" id="tab-study" role="tabpanel" aria-label="설교 연구">
+    <div class="panel-head">
+      <h2>설교 연구 · 레드팀 검증</h2>
+      <p>본문을 세 번 소리 내어 읽고 기도한 자리에서 시작해, 무료 연구 도구로 열두 단계를 돌고, 초안을 네 역할로 다시 읽습니다.</p>
+    </div>
+
+    <div class="study-switch" role="group" aria-label="설교 연구 보기">
+      <button class="study-tab is-active" data-study-tab="steps" type="button">
+        <strong>12단계 체크리스트</strong><span>무료 도구로 도는 연구 순서</span>
+      </button>
+      <button class="study-tab" data-study-tab="redteam" type="button">
+        <strong>레드팀 4역할 점검</strong><span>초안을 네 역할로 다시 읽기</span>
+      </button>
+    </div>
+
+    <div class="study-panel is-active" id="study-panel-steps">
+      <div class="card study-progress-card">
+        <div class="study-progress-top">
+          <div>
+            <p class="study-progress-label">이번 설교 준비</p>
+            <p class="study-progress-value"><strong id="study-done">0</strong> / <span id="study-total">13</span> 단계</p>
+          </div>
+          <div class="btn-row study-progress-actions">
+            <button class="btn btn-outline" type="button" id="btn-study-print">인쇄 · PDF</button>
+            <button class="btn btn-ghost" type="button" id="btn-study-reset">체크 초기화</button>
+          </div>
+        </div>
+        <div class="study-bar" aria-hidden="true"><i id="study-bar-fill"></i></div>
+        <p class="study-next" id="study-next"></p>
+      </div>
+
+      <div class="card study-list-card" id="study-checklist"></div>
+
+      <div class="card study-tools-card" id="study-tools"></div>
+      <div class="card study-rules-card" id="study-rules"></div>
+    </div>
+
+    <div class="study-panel" id="study-panel-redteam">
+      <div class="card study-draft-card">
+        <h3>점검할 설교 원고</h3>
+        <p class="study-draft-hint">원고 전문을 붙여 넣으세요. 이 브라우저에만 저장되고 어디에도 전송되지 않습니다.</p>
+        <textarea id="redteam-text" rows="9" placeholder="설교 원고 전문을 붙여 넣으세요. 점검표와 함께 인쇄할 수 있습니다." aria-label="점검할 설교 원고"></textarea>
+        <div class="study-draft-foot"><span id="redteam-count">0자</span><span id="redteam-saved">이 브라우저에 자동 저장</span></div>
+      </div>
+
+      <div class="study-redteam-bar">
+        <p class="study-rt-score"><strong id="rt-done">0</strong> / <span id="rt-total">20</span> 항목 점검</p>
+        <div class="btn-row">
+          <button class="btn btn-outline" type="button" id="btn-redteam-print">인쇄 · PDF</button>
+          <button class="btn btn-outline" type="button" id="btn-redteam-copy">점검표 복사</button>
+          <button class="btn btn-ghost" type="button" id="btn-redteam-reset">체크 초기화</button>
+        </div>
+      </div>
+
+      <div class="redteam-grid" id="redteam-roles"></div>
+      <p class="study-redteam-note">점검표는 설교를 고치기 위한 것이지, 설교를 대신 써 주는 것이 아닙니다. 고칠 곳을 찾아 표시하고, 결정은 설교자가 합니다.</p>
+    </div>
+  </section>
+
   <!-- ============ 표현 모음 ============ -->
   <section class="panel" id="tab-expressions" role="tabpanel" aria-label="표현 모음">
     <div class="panel-head">
@@ -438,6 +499,6 @@ window.addEventListener('error', function (e) { if (window.__mtErrors.length < 2
 window.addEventListener('unhandledrejection', function (e) { if (window.__mtErrors.length < 20) window.__mtErrors.push('promise: ' + String(e.reason)); });
 </script>
 <script src="vendor/docx-lite.js?v=20261127ae"></script>
-<script src="app.js?v=20261128g"></script>
+<script src="app.js?v=20261202e"></script>
 </body>
 </html>

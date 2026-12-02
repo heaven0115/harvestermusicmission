@@ -381,6 +381,7 @@
       '<button type="button" class="gen-btn" id="genStudy"><span class="ico">📖</span><span class="tx"><strong>성경공부 교재 만들기</strong><small>인쇄 · PDF · 워드 · 복사</small></span></button>' +
       '<button type="button" class="gen-btn" id="genPrayer"><span class="ico">🙏</span><span class="tx"><strong>기도문 만들기</strong><small>예배 · 소그룹용</small></span></button>' +
       '<button type="button" class="gen-btn" id="genCard"><span class="ico">🖼️</span><span class="tx"><strong>말씀 묵상카드 만들기</strong><small>4:5 1080×1350 · PNG 저장</small></span></button>' +
+      '<button type="button" class="gen-btn gen-follow" id="genFollow"><span class="ico">📣</span><span class="tx"><strong>후속 콘텐츠 7종</strong><small>주보·나눔지·쇼츠·묵상·카드뉴스·주일학교·중보기도</small></span></button>' +
       '<button type="button" class="gen-btn gen-ten" id="genTen"><span class="ico">📝</span><span class="tx"><strong>10분 설교 원고 만들기</strong><small>강단 낭독용 10분 압축 · 18pt 인쇄 · 워드 · 복사</small></span></button>' +
       '</div></div>';
 
@@ -1100,6 +1101,7 @@
     if ($('genPrayer')) $('genPrayer').addEventListener('click', openPrayerDoc);
     if ($('genCard')) $('genCard').addEventListener('click', openCardModal);
     if ($('genTen')) $('genTen').addEventListener('click', tenOpenDoc);
+    if ($('genFollow')) $('genFollow').addEventListener('click', openFollowDoc);
     if ($('openFullDoc')) $('openFullDoc').addEventListener('click', function () { openFullDoc(sermonById(ui.selectedId)); });
     if ($('openFullDocFoot')) $('openFullDocFoot').addEventListener('click', function () { openFullDoc(sermonById(ui.selectedId)); });
     var arcYearSel = $('arcYear');
@@ -2998,7 +3000,7 @@
     var pdfBtn = back.querySelector('[data-doc-pdf]');
     var wordBtn = back.querySelector('[data-doc-word]');
     var pdfOpts = function (b) {
-      return { docEl: liveDoc(), host: back.querySelector('.modal'), before: body, btn: b };
+      return { docEl: liveDoc(), host: back.querySelector('.modal'), before: body, btn: b, strip: o.pdfStrip || [] };
     };
     if (wordBtn) wordBtn.addEventListener('click', function () {
       docxExport(liveDoc(), wordBtn, (o.word && typeof o.word === 'object') ? o.word : {});
@@ -3280,6 +3282,286 @@
       word: { kind: 'doc', subject: '기도문', suffix: '기도문' }
     });
     markStatus('prayer', '기도문을 만들었습니다 · 상태를 완료로 바꿨습니다');
+  }
+
+  /* ================= 후속 콘텐츠 7종 (설교 1편 → 주간 사역) =================
+     설교 하나에서 주보 요약·소그룹 나눔지·60초 쇼츠·단체방 묵상·카드뉴스·
+     주일학교 이야기·중보기도 제목을 한 번에 묶는다. 본문과 대지, 적용,
+     기도에서 읽은 문장을 그대로 살리고, 새 사실을 지어내지 않는다. */
+
+  function followSentence(t, n) {
+    return cut(firstSentence(t || '') || t || '', n || 120);
+  }
+  function followCore(m) {
+    return followSentence(m.core || m.theme || '', 110);
+  }
+  /* 대지와 삶의 적용은 설교 원고에서 세 가지 모양으로 적힌다.
+     ① '첫째 대지 · 본문 · 교훈 · 적용' ② '첫째 · 본문 · 교훈 · 적용'
+     ③ '이번 주 실천 과제' 아래 목록 · '삶의 적용'의 첫째·둘째 문장 */
+  function followPointRows(s) {
+    var out = [];
+    if (!s) return out;
+    toBlocks(secText(s, 'group')).forEach(function (b) {
+      var m = b.match(/^(첫째|둘째|셋째|넷째)\s*(?:대지)?\s*·\s*([^·\n]+?)\s*·\s*([^·\n]+?)\s*·\s*([^\n]+)$/);
+      if (m) out.push({ ord: m[1], ref: m[2].trim(), text: m[3].trim(), apply: m[4].trim() });
+    });
+    return out;
+  }
+  function followPoints(m, s) {
+    var rows = followPointRows(s);
+    if (rows.length) return rows.slice(0, 3);
+    return (m.points || []).slice(0, 3);
+  }
+  function followApplications(m, s) {
+    if (m.practice && m.practice.length) return m.practice.map(stripEnd);
+    var rows = followPointRows(s);
+    var withApply = rows.filter(function (r) { return r.apply; });
+    if (withApply.length >= 2) return withApply.map(function (r) { return stripEnd(r.apply); });
+    var out = [];
+    if (!s) return out;
+    var bl = toBlocks(secText(s, 'group'));
+    for (var i = 0; i < bl.length; i++) {
+      if (/실천\s*과제/.test(bl[i]) && bl[i].length < 40) {
+        for (var j = i + 1; j < bl.length && j < i + 8; j++) {
+          if (/^[·•]/.test(bl[j])) out.push(stripEnd(bl[j].replace(/^[·•]\s*/, '')));
+          else if (!out.length) continue;
+          else break;
+        }
+      }
+      if (/삶의\s*적용/.test(bl[i]) && bl[i].length < 40) {
+        for (var k = i + 1; k < bl.length && k < i + 10; k++) {
+          if (/^(첫째|둘째|셋째|넷째)[,\s]/.test(bl[k])) out.push(stripEnd(bl[k]));
+          else if (!/^(첫째|둘째|셋째|넷째)[,\s]/.test(bl[k]) && out.length && /^[ⅠⅡⅢⅣⅤⅥⅦⅧ🔖💡🙏🎵]/.test(bl[k])) break;
+        }
+      }
+    }
+    if (out.length) return out;
+    return withApply.map(function (r) { return stripEnd(r.apply); });
+  }
+  function followCentral(m) {
+    var vs = m.verses || [];
+    var nums = String(m.central || '').match(/\d+/g) || [];
+    for (var i = 0; i < nums.length; i++) {
+      for (var j = 0; j < vs.length; j++) {
+        if (String(vs[j].n) === nums[i]) return vs[j];
+      }
+    }
+    return vs[1] || vs[0] || null;
+  }
+  function followVerseRef(m) {
+    var v = followCentral(m);
+    var short = String(m.passageShort || m.passage || '').replace(/\s+/g, ' ').trim();
+    if (!v) return short;
+    return short + ' ' + v.n + '절';
+  }
+  function followDateAfter(iso, wd) {
+    var base = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? parseISO(iso) : new Date();
+    var d = new Date(base.getTime());
+    for (var k = 0; k < 8; k++) {
+      if (d.getDay() === wd) return ymdOf(d);
+      d.setDate(d.getDate() + 1);
+    }
+    return ymdOf(d);
+  }
+  function ymdOf(d) {
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function followPractice(m, i, apps) {
+    var pr = (apps && apps.length ? apps : (m.practice || []));
+    if (pr[i]) return stripEnd(pr[i]);
+    var p = followPoints(m)[i] || followPoints(m)[0];
+    if (p && p.apply) return stripEnd(p.apply);
+    return '';
+  }
+  function followPrayerLine(m) {
+    var pray = (m.prayer || []).map(function (x) { return String(x || '').trim(); })
+      .filter(function (x) { return x && !/^아멘\.?$/.test(x); });
+    if (pray.length) return cut(pray[pray.length - 1], 120);
+    return '주님, 오늘 이 말씀을 붙들고 하루를 살아가게 하여 주시옵소서. 아멘.';
+  }
+  function followSummary200(m, apps) {
+    var parts = [];
+    var core = followCore(m);
+    if (core) parts.push(core);
+    followPoints(m).forEach(function (p) { parts.push(stripEnd(p.text) + (p.ref ? ' (' + p.ref + ')' : '')); });
+    var act = followPractice(m, 0, apps);
+    if (act) parts.push('이번 주에는 ' + stripEnd(act) + '.');
+    var out = '';
+    for (var i = 0; i < parts.length; i++) {
+      var next = (out ? out + ' ' : '') + stripEnd(parts[i]) + '.';
+      if (next.length > 220 && out) break;
+      out = next;
+    }
+    out = cut(out.replace(/\.\./g, '.'), 230);
+    return { text: out, len: out.length };
+  }
+
+  function followDoc(m, s) {
+    var apps = followApplications(m, s);
+    var pts = followPoints(m, s);
+    var cv = followCentral(m);
+    var core = followCore(m);
+    var secs = [];
+    var sec = function (n, key, title, meta, body, copyText) {
+      secs.push('<section class="doc-sec follow-sec" data-follow="' + key + '">' +
+        '<div class="follow-head"><h2>' + n + '. ' + esc(title) + (meta ? ' <span class="follow-meta">' + esc(meta) + '</span>' : '') + '</h2>' +
+        '<button type="button" class="follow-copy" data-follow-copy="' + key + '">이 항목 복사</button></div>' +
+        body + '</section>');
+    };
+
+    /* 1. 주보 요약 */
+    var sum = followSummary200(m, apps);
+    var sumBody = '<p class="follow-lead">' + esc(sum.text) + '</p>' +
+      '<p class="doc-note">' + sum.len + '자 · 주보 ‘이번 주 말씀’ 난에 그대로 넣을 수 있습니다.</p>';
+    sec(1, 'bulletin', '주보 요약', '200자 내외', sumBody);
+
+    /* 2. 소그룹 나눔지 */
+    var qs = [];
+    qs.push({ q: '이번 주 말씀의 제목은 ‘' + (m.title || '') + '’입니다. 제목을 읽으며 가장 먼저 떠오르는 단어는 무엇입니까?', d: '정답 없이 한 단어씩 돌아가며 말합니다.' });
+    qs.push({ q: '본문 ' + (m.passage || '') + '을 함께 읽고, 반복되는 낱말과 인물을 찾아 표시해 봅시다.', d: '반복되는 말이 본문의 중심을 가리킵니다.' });
+    if (cv) qs.push({ q: '‘' + cut(cv.t, 80) + '’ — 이 말씀에서 하나님이 하시는 일은 무엇입니까?', d: cv.n + '절' });
+    if (pts[0]) qs.push({ q: '‘' + stripEnd(pts[0].text) + '’ — 본문 ' + (pts[0].ref || '') + '에서 이 말씀이 어떻게 드러납니까?', d: '대지 1' });
+    if (pts[1]) qs.push({ q: '‘' + stripEnd(pts[1].text) + '’ — 우리의 실제 삶에서는 어디에서 확인됩니까?', d: '대지 2' });
+    qs.push({ q: '이번 주 내 삶에서 이 말씀을 거스르는 습관 하나는 무엇이며, 무엇으로 바꿀 수 있습니까?', d: '한 사람당 한 가지만 말합니다.' });
+    var qBody = '<ul class="follow-q">' + (qs.length > 5 ? qs.filter(function (_, i) { return i !== 1; }) : qs).slice(0, 5).map(function (x, i) {
+      return '<li><b>Q' + (i + 1) + '.</b> ' + esc(x.q) + (x.d ? '<span class="follow-qd">' + esc(x.d) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+    var a1 = followPractice(m, 0, apps), a2 = followPractice(m, 1, apps);
+    if (a1 || a2) {
+      qBody += '<h3>이번 주 삶의 적용</h3><ul class="doc-list">' +
+        [a1, a2].filter(Boolean).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+    }
+    qBody += '<p class="doc-note">나눔은 50~60분을 기준으로, 질문마다 7분씩 두고 마지막 10분은 기도로 마칩니다.</p>';
+    sec(2, 'smallgroup', '소그룹(순모임) 나눔지', '핵심 질문 5 · 삶의 적용 2', qBody);
+
+    /* 3. 60초 쇼츠·릴스 대본 */
+    var hook = '지금 여러분 앞에 막힌 길이 있습니까?';
+    if (/기쁨|감사|소망|평안/.test(m.title || '')) hook = '지금 여러분의 마음에 남아 있는 기쁨은 무엇입니까?';
+    var verseLine = cv ? cut(cv.t, 110) : cut(m.verses && m.verses[0] ? m.verses[0].t : '', 110);
+    var sBody = '' +
+      '<h3>0–8초 · 훅</h3>' +
+      '<p>말 · “' + esc(hook) + '”</p>' +
+      '<p class="doc-note">자막 · 막힌 길 / 본문 ' + esc(m.passage || '') + ' · 화면은 표지와 본문 구절을 천천히 밀어 넣습니다.</p>' +
+      '<h3>8–38초 · 본문과 핵심</h3>' +
+      (verseLine ? '<p class="doc-quote">“' + esc(verseLine) + '”</p>' : '') +
+      '<p>낭독 · 본문 ' + esc(followVerseRef(m)) + '을 한 번 읽습니다.</p>' +
+      '<p>말 · ' + esc(core || '오늘 본문은 우리를 붙드시는 하나님을 보여 줍니다.') + '</p>' +
+      '<p class="doc-note">자막 · ' + esc(cut(stripEnd(core || (m.title || '')), 40)) + '</p>' +
+      '<h3>38–52초 · 적용</h3>' +
+      '<p>말 · ' + esc(a1 ? '이번 주에는 ' + stripEnd(a1) + '. 오늘 이 한 가지부터 시작해 보시면 좋겠습니다.' : '오늘 한 가지를 정해 조용히 해 보십시오.') + '</p>' +
+      '<h3>52–60초 · 마무리 기도</h3>' +
+      '<p>“주님, 오늘 이 말씀이 제 삶에 살아나게 하여 주시옵소서. 아멘.”</p>' +
+      '<p class="doc-note">쇼츠는 문맥이 잘리기 쉬우니, 이 대본에서 후보 3개를 만들어 보고 고르세요. 업로드 전에 본문 표기(개역개정)와 인용 범위를 한 번 더 확인합니다.</p>';
+    sec(3, 'shorts', '60초 쇼츠 · 릴스 대본', '도입 훅 · 핵심 · 마무리 기도', sBody);
+
+    /* 4. 단체방 묵상 3편 (월·수·금) */
+    var dd = [];
+    var monday = followDateAfter(m.date, 1);
+    var dayPlan = [
+      { iso: monday, label: '월요일', pick: 'verse', line: cv ? cut(cv.t, 70) : '' },
+      { iso: followDateAfter(monday, 3), label: '수요일', pick: 'point', line: pts[1] ? stripEnd(pts[1].text) : stripEnd(pts[0] ? pts[0].text : '') },
+      { iso: followDateAfter(monday, 5), label: '금요일', pick: 'apply', line: a1 || '' }
+    ];
+    dayPlan.forEach(function (p, i) {
+      var iso = p.iso;
+      var head = (iso.slice(5, 7) === '12' ? '12.' : (+iso.slice(5, 7)) + '.') + (+iso.slice(8, 10));
+      var title = ['본문에 머물기', '말씀에 비추어 보기', '한 걸음 내딛기'][i];
+      var mid = i === 0 ? (core || (m.title || '')) : (i === 1 ? (pts[1] ? stripEnd(pts[1].text) + ' — ' + (pts[1].apply ? stripEnd(pts[1].apply) : '오늘 이 자리에서 이 말씀을 붙들어 봅시다.') : core)
+        : (a1 || '이번 주 한 가지 결단을 정해 두고, 오늘 그것을 실제로 해 봅시다.'));
+      dd.push('<h3>' + p.label + ' · ' + esc(head) + ' 단체방 묵상 — ' + esc(title) + '</h3>' +
+        '<p>' + esc(followVerseRef(m)) + '</p>' +
+        (p.line ? '<p class="doc-quote">“' + esc(p.line) + '”</p>' : '') +
+        '<p>' + esc(cut(mid || '', 160)) + '</p>' +
+        '<p>🙏 주님, 오늘 이 말씀을 제 자리에서 살아 내게 하시고, 하루의 걸음을 인도하여 주시옵소서. 아멘.</p>' +
+        '<p class="doc-note">카톡 단체방에 그대로 붙여 넣을 수 있는 길이입니다.</p>');
+    });
+    sec(4, 'meditation', '단체방 묵상 3편', '월 · 수 · 금', dd.join(''));
+
+    /* 5. 카드뉴스 5장 구성안 */
+    var cards = [
+      { n: '1장 · 표지', q: m.title || '', d: (m.passage || '') + ' · 세리토스장로교회' },
+      { n: '2장 · 지금 우리의 자리', q: cut(followSentence(m.theme || core, 44), 44), d: '회중이 오늘 겪는 막힘을 짧게 짚습니다.' },
+      { n: '3장 · 본문', q: cv ? cut(cv.t, 52) : cut(verseLine, 52), d: followVerseRef(m) + ' / 개역개정' },
+      { n: '4장 · 은혜', q: cut(core || '', 48), d: '복음을 한 문장으로. 대지 셋을 늘어놓지 않습니다.' },
+      { n: '5장 · 이번 주 한 걸음', q: cut(a1 || '오늘 한 가지를 정해 조용히 해 보십시오.', 40), d: '마지막 장 아래에 짧은 기도문을 작게 넣습니다.' }
+    ];
+    var cBody = cards.map(function (c) {
+      return '<h3>' + esc(c.n) + '</h3><p class="doc-quote">“' + esc(c.q) + '”</p><p>' + esc(c.d) + '</p>';
+    }).join('') + '<p class="doc-note">1080×1350(4:5) 기준. 글자는 한 장에 두 줄을 넘기지 않고, 표지에는 본문 표기를 꼭 넣습니다.</p>';
+    sec(5, 'cardnews', '카드뉴스 5장 구성안', '표지 → 본문 → 은혜 → 적용', cBody);
+
+    /* 6. 어린이 · 주일학교 3분 이야기 */
+    var child = '' +
+      '<p class="doc-quote">이야기 제목 · “' + esc(m.title || '오늘의 이야기') + '”</p>' +
+      '<h3>1. 이런 때 있지요?</h3>' +
+      '<p>여러분, 자전거를 타고 가는데 앞에 큰 물웅덩이가 있는 거예요. 넘어갈 수가 없지요. 그런데 뒤에서 아빠가 와서 자전거를 번쩍 들어 넘어가게 해 주셨어요. 혼자서는 못 넘었지만, 아빠와 함께는 넘을 수 있었어요.</p>' +
+      '<h3>2. 오늘 성경 이야기</h3>' +
+      '<p>오늘 성경(' + esc(m.passage || '본문') + ')은 이렇게 말해요. ' + esc(cut(core || (m.title || ''), 120)) + '</p>' +
+      (pts[0] ? '<p>' + esc(cut(stripEnd(pts[0].text), 90)) + ' — 하나님은 우리가 혼자라고 생각할 때에도 함께 계세요.</p>' : '') +
+      '<h3>3. 예수님은 어떻게 보여 주셨어요?</h3>' +
+      '<p>예수님은 우리가 아무것도 못 할 때에 먼저 찾아오셨어요. 우리를 사랑하셔서 십자가에서 우리 대신 벌을 받으시고, 이제는 언제나 우리와 함께 계세요.</p>' +
+      '<h3>함께 나눌 질문</h3>' +
+      '<ul class="doc-list">' +
+        '<li>혼자서는 할 수 없었는데 도와주셔서 해낸 일이 있나요?</li>' +
+        '<li>오늘 말씀에서 하나님이 우리에게 하신 약속은 무엇인가요?</li>' +
+        '<li>이번 주에 함께 있어 주실 하나님을 믿고 해 볼 일은 무엇인가요?</li>' +
+      '</ul>' +
+      '<p class="doc-note">3분 분량 · 이야기 90초, 질문 90초. 자전거 이야기는 예화로 쓰셔도 되고, 아이들이 아는 일(수영장·학교 시험)로 바꾸셔도 됩니다.</p>';
+    sec(6, 'kids', '어린이 · 주일학교 3분 이야기', '쉬운 비유와 눈높이 질문', child);
+
+    /* 7. 중보기도 제목 5개 */
+    var themeLine = cut(followSentence(m.theme || core, 60), 60);
+    var prayerItems = [
+      { k: '가정', t: '이번 주 각 가정에 “' + cut(core || (m.title || ''), 40) + '” 이 말씀이 실제로 일어나도록 — 막힌 곳에 하나님의 길이 열리고, 가족 사이에 은혜의 대화가 있도록' },
+      { k: '교회', t: (m.passage || '오늘 본문') + '이 이번 주 예배와 성경공부에서 그대로 선포되고, 세리토스장로교회가 “' + cut(themeLine, 40) + '”를 함께 붙들도록' },
+      { k: '이웃', t: '아직 주님을 모르는 이웃 가운데 지금 막힌 일을 겪는 사람이 있어, 우리가 먼저 다가가 기도하고 섬길 수 있도록 — ' + (a1 || '한 사람의 이름을 떠올립니다.') },
+      { k: '선교', t: '먼 땅에서 복음을 전하는 선교사와 그 가정에 같은 하나님의 동행이 있도록 — 고난을 없애는 것이 아니라 함께 지나가시는 하나님을 경험하도록' },
+      { k: '개인', t: a1 ? (stripEnd(a1) + '. 이번 주 이 결단을 실제로 해낼 힘과 순종의 마음을 구합니다.') : '이번 주 내게 주신 이 말씀을 한 번에 하나씩 순종해 나갈 결단을 구합니다.' }
+    ];
+    var pBody = '<ul class="doc-list follow-pray">' + prayerItems.map(function (x) {
+      return '<li><b>' + esc(x.k) + '</b> · ' + esc(x.t) + '</li>';
+    }).join('') + '</ul>' +
+      '<p class="doc-note">기도 제목은 부르는 자리(주보·목장 공지·새벽기도 중보)에 따라 3~5개만 골라 쓰세요.</p>';
+    sec(7, 'prayer', '중보기도 제목 5개', '가정 · 교회 · 이웃 · 선교 · 개인', pBody);
+
+    var html = '<article class="doc doc-follow">' + docHead(m, '후속 콘텐츠 7종', '주보 · 소그룹 · 쇼츠 · 묵상 · 카드뉴스 · 주일학교 · 중보기도');
+    html += '<p class="doc-note">설교 한 편에서 일곱 가지를 한 번에 만들었습니다. 문장은 이 설교의 대지·적용·기도에서 읽은 것을 그대로 살렸습니다. 항목마다 [이 항목 복사]를 누르면 그 부분만 복사되고, 위 버튼으로 전체 복사·인쇄/PDF·워드 저장을 할 수 있습니다.</p>';
+    html += secs.join('');
+    html += '<p class="doc-foot">세리토스장로교회 · 효석패턴6 설교에서 자동으로 묶은 후속 콘텐츠입니다. 성도 이름·병명 같은 개인 정보는 넣지 않았으니, 주보·단체방·SNS에 나가기 전에 본문 표기(개역개정)와 사진 사용 동의를 한 번 더 확인해 주세요.</p>';
+    return html + '</article>';
+  }
+
+  function openFollowDoc() {
+    var s = sermonById(ui.selectedId);
+    if (!s) return;
+    stashEditor(s);
+    var back = openDocModal({
+      title: '후속 콘텐츠 7종 미리보기',
+      sub: (s.passage || '본문') + ' · 주보 · 나눔지 · 쇼츠 · 묵상 · 카드뉴스 · 주일학교 · 중보기도',
+      html: followDoc(sermonModel(s), s),
+      copyLabel: '후속 콘텐츠 7종',
+      pdfStrip: ['.follow-copy'],
+      word: { kind: 'doc', subject: '후속 콘텐츠 7종', suffix: '후속콘텐츠', strip: ['.follow-copy'] }
+    });
+    var body = back.querySelector('.doc-body');
+    if (body) {
+      body.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-follow-copy]') : null;
+        if (!b) return;
+        var secEl = b.closest('.follow-sec');
+        if (!secEl) return;
+        var h = secEl.querySelector('h2');
+        var label = h ? String((h.firstChild && h.firstChild.textContent) || h.textContent || '').trim() : '후속 콘텐츠';
+        var hide = [b];
+        var meta = secEl.querySelector('.follow-meta');
+        if (meta) hide.push(meta);
+        hide.forEach(function (el) { el.style.display = 'none'; });
+        var txt = secEl.innerText;
+        hide.forEach(function (el) { el.style.display = ''; });
+        copyText(txt, label);
+      });
+    }
   }
 
   /* ================= 10분 설교 원고 (강단 낭독용 압축 원고) ================= */

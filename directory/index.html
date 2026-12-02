@@ -13,7 +13,7 @@
 <meta name="format-detection" content="telephone=no,address=no,email=no">
 <meta name="description" content="세리토스장로교회 교적부">
 <title>하베스터 교적부 · 세리토스장로교회</title>
-<link rel="stylesheet" href="app.css?v=20261201b">
+<link rel="stylesheet" href="app.css?v=20261202e">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzFGNUIzRiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0VBRjRFQyIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2IDI2VjEyIi8+PHBhdGggZD0iTTE2IDEyYzAtMi42IDEuNi00LjUgNC01LjMtLjIgMi43LTEuOCA0LjUtNCA1LjN6Ii8+PHBhdGggZD0iTTE2IDEyYzAtMi42LTEuNi00LjUtNC01LjMuMiAyLjcgMS44IDQuNSA0IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYgMS42LTQuNSA0LTUuMy0uMiAyLjctMS44IDQuNS00IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYtMS42LTQuNS00LTUuMy4yIDIuNyAxLjggNC41IDQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNiAxLjYtNC41IDQtNS4zLS4yIDIuNy0xLjggNC41LTQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNi0xLjYtNC41LTQtNS4zLjIgMi43IDEuOCA0LjUgNCA1LjN6Ii8+PC9nPjwvc3ZnPg==">
 <style>
 /* ===== 잠금 화면 ===== */
@@ -159,12 +159,13 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
       <section class="view" id="v-jd" role="tabpanel" aria-label="전도회와 청년부"></section>
       <section class="view" id="v-jdform" role="tabpanel" aria-label="전도회 양식"></section>
       <section class="view" id="v-birth" role="tabpanel" aria-label="생일"></section>
+      <section class="view" id="v-visit" role="tabpanel" aria-label="심방 관리"></section>
       <section class="view" id="v-memo" role="tabpanel" aria-label="즐겨찾기와 메모"></section>
       <section class="view" id="v-stats" role="tabpanel" aria-label="통계"></section>
 
       <div class="footnote">
         교인명부 <b>2026-11-28</b> 기준 · 총 <b data-total>0</b>명 · 만든 날 <span id="builtAt">2026-11-28</span><br>
-        이 페이지는 비밀번호로 잠겨 있습니다. 여는 순간에만 암호화된 교적 파일을 받아 이 브라우저 안에서 풀어 쓰고, <b>[잠그기]</b>를 누르면 곧바로 다시 잠깁니다. 즐겨찾기·메모·사진은 이 기기의 브라우저에만 저장되며, 다른 기기로 옮기려면 상단 [백업]으로 JSON을 저장한 뒤 [복원]하세요.
+        이 페이지는 비밀번호로 잠겨 있습니다. 여는 순간에만 암호화된 교적 파일을 받아 이 브라우저 안에서 풀어 쓰고, <b>[잠그기]</b>를 누르면 곧바로 다시 잠깁니다. 즐겨찾기·메모·사진·심방 기록은 이 기기의 브라우저에만 저장되며, 다른 기기로 옮기려면 상단 [백업]으로 JSON을 저장한 뒤 [복원]하세요.
       </div>
     </div>
   </main>
@@ -293,7 +294,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     document.documentElement.classList.remove('locked');
     lockEl.classList.add('gone');
     var s = document.createElement('script');
-    s.src = 'app.js?v=20261201c';
+    s.src = 'app.js?v=20261202e';
     s.onload = function () {
       setTimeout(function () { lockEl.style.display = 'none'; }, 340);
       var q = $('q');

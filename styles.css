@@ -1527,3 +1527,26 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   .abs-print-foot{font-size:7.5pt;color:#777;margin-top:6pt;text-align:right;}
   @page{size:A4 landscape;margin:10mm 9mm;}
 }
+
+/* ---- 후속 콘텐츠 7종 ---- */
+.doc-follow .follow-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.doc-follow .follow-head h2{flex:1 1 auto;min-width:0;}
+.follow-copy{flex:0 0 auto;margin-top:-2px;padding:5px 10px;border:1px solid var(--sage-line);border-radius:999px;background:var(--sage-soft);color:var(--forest);font-size:11.5px;font-weight:700;letter-spacing:-.01em;min-height:30px;line-height:1.3;}
+.follow-copy:active{background:var(--sage);}
+.follow-meta{margin-left:6px;font-size:.72em;font-weight:700;color:var(--muted);}
+.follow-lead{margin:4px 0 6px;padding:12px 14px;border-left:3px solid var(--forest);background:var(--sage-soft);border-radius:0 8px 8px 0;font-size:1.02em;line-height:1.8;}
+.follow-q{margin:0;padding:0;list-style:none;}
+.follow-q li{position:relative;margin:0 0 9px;padding-left:2.1em;line-height:1.7;}
+.follow-q li b{position:absolute;left:0;top:0;color:var(--forest);font-weight:800;}
+.follow-qd{display:block;font-size:.86em;color:var(--muted);margin-top:1px;}
+.doc-follow h3{font-size:.98em;font-weight:800;color:#23372C;margin:16px 0 5px;line-height:1.55;}
+.doc-follow h3:first-child{margin-top:2px;}
+.follow-pray li{margin-bottom:7px;line-height:1.7;}
+.follow-pray li b{color:var(--forest);}
+@media (max-width:640px){
+  .follow-copy{font-size:11px;padding:5px 8px;}
+}
+@media print{
+  .follow-copy{display:none!important;}
+}
+body.printing .follow-copy{display:none!important;}
