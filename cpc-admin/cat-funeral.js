@@ -159,8 +159,12 @@
     const w = String(wRaw || '').trim();
     if (!w) return '';
     const stripped = w.replace(/\s+/g, '');
-    if (/^[가-힣]{2,4}$/.test(stripped)) {
-      return `<div class="fam-jb">${splitJustify(stripped)}</div>`;
+    // 한글만 2~6자(‘다 같이’, ‘사 회 자’, ‘최용진 목사’ 등)는 담당 칸 폭에 맞춰
+    // 글자마다 양끝을 고르게 펴 놓는다. 영문·괄호가 섞인 이름은 가운데 정렬 그대로.
+    if (/^[가-힣]{2,6}$/.test(stripped)) {
+      const n = stripped.length;
+      const fit = n >= 6 ? ' fam-jb-n6' : '';
+      return `<div class="fam-jb${fit}">${splitJustify(stripped)}</div>`;
     }
     return `<div class="fun-w-txt">${esc(w)}</div>`;
   }
