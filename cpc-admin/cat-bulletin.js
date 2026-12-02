@@ -72,33 +72,48 @@
     ${UI.section('교회 행사 일정', UI.rep('bulletin.events', B.events, (r, i) => `
       ${UI.grid(2, UI.f('날짜', `bulletin.events.${i}.date`) + UI.f('행사', `bulletin.events.${i}.label`))}
     `, { fresh: { date: '', label: '' }, addLabel: '일정 추가', label: (r) => r.label }))}
-    ${UI.section('강단 꽃 · 만나 대접 · 환영 문구', `
+    ${UI.section('교우동정 · 강단 꽃 · 만나 대접 · 환영 문구', `
+      ${UI.ta('교우동정', 'bulletin.gyoudong', { rows: 3, hint: '광고 다음 번호로 이어집니다. 비우면 인쇄되지 않습니다.' })}
       ${UI.f('오늘 강단 꽃', 'bulletin.flower')}
       ${UI.f('오늘 만나 대접', 'bulletin.manna')}
       ${UI.ta('새가족 환영 문구', 'bulletin.welcome', { rows: 3 })}
     `)}`;
   }
 
+  /* ── 오와 열 보정 도우미 ─────────────────── */
+  /* 글자를 칸 폭에 고르게 벌려 인쇄 주보처럼 양끝을 맞춘다 */
+  function spread(txt, cls) {
+    const chars = Array.from(String(txt == null ? '' : txt).replace(/\s+/g, ''));
+    if (!chars.length) return '';
+    const even = chars.length <= 5;
+    return `<span class="${cls} ${even ? 'jb' : 'tl'}">${chars.map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
+  }
+
   /* ── 미리보기 ───────────────────────────── */
-  function midHtml(vals) {
-    const W = 71.3, PT = 9;
-    const list = vals.filter(v => v && String(v).trim());
-    const use = list.length ? list : [''];
-    return use.map(v => `<div style="white-space:nowrap;overflow:hidden;line-height:1.25">${window.CPC.dotLeader(v, W, PT)}<span style="padding:0 1.4mm">${esc(v)}</span>${window.CPC.dotLeader(v, W, PT)}</div>`).join('');
+  function dotRow(v) {
+    const t = v && String(v).trim() ? esc(v) : '';
+    return `<div class="ml"><span class="dg"></span>${t ? `<span class="mv">${t}</span><span class="dg"></span>` : ''}</div>`;
   }
   function orderTable(rows) {
-    return `<table class="doc-table ord" style="width:100%">
-      ${rows.map(r => `<tr>
-        <td style="width:21mm" class="k">${r.s ? '*' : ''}${esc(r.k)}</td>
-        <td style="text-align:center">${midHtml([r.d, r.d2])}</td>
-        <td style="width:23mm;text-align:center" class="w">${esc(r.w || '')}${r.w2 ? '<br>' + esc(r.w2) : ''}</td>
-      </tr>`).join('')}
-      <tr><td colspan="3" style="font-size:7pt;padding-top:1.2mm">* 표는 일어서서</td></tr>
+    return `<table class="doc-table ord">
+      <colgroup><col class="c-k"><col class="c-m"><col class="c-w"></colgroup>
+      ${rows.map(r => {
+        const ds = [r.d, r.d2].filter(v => v && String(v).trim());
+        const ws = [r.w, r.w2].filter(v => v && String(v).trim());
+        return `<tr>
+        <td class="k"><div class="kw"><span class="star">${r.s ? '*' : ''}</span>${spread(r.k, 'ks')}</div></td>
+        <td class="m">${(ds.length ? ds : ['']).map(v => dotRow(v)).join('')}</td>
+        <td class="w">${ws.map(v => `<div class="wl">${spread(v, 'ws')}</div>`).join('')}</td>
+      </tr>`;
+      }).join('')}
+      <tr><td colspan="3" class="ord-note">* 표는 일어서서</td></tr>
     </table>`;
   }
   function meetingsTable(rows) {
-    return `<table class="doc-table bul-table nowrap" style="font-size:6.9pt">
-      ${rows.map((r, i) => `<tr>${r.map((c, j) => `<td class="${j === 3 ? 'l' : ''}" ${i === 0 ? 'style="font-weight:700;background:#ededed"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}
+    const W = ['19.3%', '16.4%', '12.8%', '16.4%', '22.4%', '12.7%'];
+    return `<table class="doc-table bul-table meet nowrap">
+      <colgroup>${W.map(w => `<col style="width:${w}">`).join('')}</colgroup>
+      ${rows.map((r, i) => `<tr>${r.map((c, j) => `<td class="${j === 3 ? 'l grp' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}
     </table>`;
   }
   function head(B) {
@@ -126,21 +141,49 @@
     if (cur.length) cols.push(cur);
     return cols;
   }
+  function workerLines(v) {
+    const raw = String(v == null ? '' : v);
+    /* ‘이번주(…) … / 다음주(…)' 는 실제 주보처럼 두 줄로 나눈다 */
+    const parts = raw.indexOf('\n') > -1 ? raw.split('\n')
+      : (/다음주\s*\(/.test(raw) ? raw.split(/\s+\/\s+/) : [raw]);
+    return parts.map(t => t.trim()).filter(Boolean);
+  }
   function workersTable(B) {
-    return `<table class="doc-table" style="width:100%">
+    return `<table class="doc-table wk">
       ${B.workers.map(w => `<tr>
-        <td style="width:32mm;font-size:7.8pt;vertical-align:top;padding-right:2mm">${esc(w.k)}</td>
-        <td style="font-size:8pt;border-bottom:.4pt dotted #777;padding:.7mm 0">${nl2br(w.v || '')}</td>
+        <td class="wk-k">${esc(w.k)}</td>
+        <td class="wk-v">${workerLines(w.v).map(t => `<div>${esc(t).replace(/ {2}/g, '&nbsp;&nbsp;')}</div>`).join('')}</td>
       </tr>`).join('')}
     </table>`;
+  }
+  function familyTable(B) {
+    const rows = (B.newFamily || []).filter(r => r && (r.no || r.name || r.group));
+    const body = rows.length
+      ? rows.map(r => `<tr><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.group)}</td></tr>`).join('')
+      : '<tr class="blank"><td colspan="3">&nbsp;</td></tr>';
+    return `<table class="doc-table fam3">
+      <colgroup><col style="width:32%"><col style="width:38%"><col style="width:30%"></colgroup>
+      <tr class="hd"><td>교인번호</td><td>이 름</td><td>전도회</td></tr>
+      ${body}
+    </table>`;
+  }
+  function eventBox(B) {
+    return `<div class="event-box">
+      <div class="eb-title">교 회 행 사 일 정</div>
+      <div class="eb-list">
+        ${(B.events || []).map(e => `<div class="eb-row"><span class="eb-d">${esc(e.date)}</span><span class="eb-l">${esc(e.label)}</span></div>`).join('')}
+      </div>
+    </div>`;
   }
 
   function preview() {
     const B = get('bulletin');
     const cols = splitAds(B);
     const pages = [];
-    const noFlower = B.ads.length + 1;
-    const noManna = B.ads.length + 2;
+    const gyouLines = lines(B.gyoudong);
+    const noG = B.ads.length + 1;
+    const noFlower = B.ads.length + (gyouLines.length ? 2 : 1);
+    const noManna = noFlower + 1;
 
     // 1쪽 — 왼단: 2·3부 예배 + 예배 및 모임 안내 / 오른단: 1부 예배 + 예배위원
     pages.push({
@@ -149,7 +192,7 @@
         <div class="bul-col">
           ${head(B)}
           <div class="bul-title doc-title">${esc(B.title23)}</div>
-          <table class="doc-table" style="font-size:8.4pt;margin-bottom:1.4mm">
+          <table class="doc-table bul-hd-tbl">
             <tr><td style="width:56%">${esc(B.s2)}</td><td style="text-align:right">${esc(B.s23social)}</td></tr>
             <tr><td>${esc(B.s3)}</td><td></td></tr>
           </table>
@@ -160,7 +203,7 @@
         <div class="bul-col">
           ${head(B)}
           <div class="bul-title doc-title" style="font-size:14pt">${esc(B.title1)}</div>
-          <table class="doc-table" style="font-size:8.4pt;margin-bottom:1.4mm">
+          <table class="doc-table bul-hd-tbl">
             <tr><td style="width:56%">${esc(B.s1)}</td><td style="text-align:right">${esc(B.s1social)}</td></tr>
           </table>
           ${orderTable(B.order1)}
@@ -187,18 +230,17 @@
               ${right.length ? adsHtml(B, right) : ''}
               <div class="bul-sub doc-title" style="margin-top:${right.length ? '3mm' : '0'}">새 가 족 을 환 영 합 니 다</div>
               ${lines(B.welcome).map(t => `<p style="margin:0 0 .9mm;padding-left:${t.startsWith('・') ? '0' : '3.6mm'}">${esc(t)}</p>`).join('')}
-              ${B.newFamily && B.newFamily.length ? `<table class="doc-table bul-table" style="margin-top:1.6mm">
-                <tr><td style="width:33%">교인번호</td><td>이름</td><td style="width:26%">전도회</td></tr>
-                ${B.newFamily.map(r => `<tr><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.group)}</td></tr>`).join('')}
-              </table>` : ''}
-              <div style="margin-top:2.4mm" class="sosik">
+              ${familyTable(B)}
+              <div class="fam-rule"></div>
+              ${gyouLines.length ? `<div class="sosik" style="margin-bottom:1.6mm">
+                <p class="ad-t">${noG}. 교우동정</p>
+                ${gyouLines.map(t => `<p style="padding-left:3.6mm">${esc(t)}</p>`).join('')}
+              </div>` : ''}
+              <div class="sosik">
                 <p class="ad-t">${noFlower}. 오늘 강단 꽃 &nbsp;&nbsp;&nbsp; ${esc(B.flower)}</p>
                 <p class="ad-t">${noManna}. 오늘 만나 대접 &nbsp;&nbsp; ${esc(B.manna)}</p>
               </div>
-              <div class="event-box" style="margin-top:3mm">
-                <div style="text-align:center;font-weight:700;font-family:var(--font-title);font-size:8.8pt;margin-bottom:1mm">교 회 행 사 일 정</div>
-                ${B.events.map(e => `<div class="eb-row"><span>${esc(e.date)}</span><span>${esc(e.label)}</span></div>`).join('')}
-              </div>` : adsHtml(B, right)}
+              <div style="margin-top:3.4mm">${eventBox(B)}</div>` : adsHtml(B, right)}
           </div>
         </div>`
       });
@@ -207,20 +249,32 @@
   }
 
   /* ── DOCX ───────────────────────────────── */
-  function midText(vals) {
-    const W = 71.3, PT = 9;
+  /* 가운데 칸: 탭 리더(점선)로 글자 양쪽을 채운다 */
+  function midParas(vals, cellW) {
     const list = vals.filter(v => v && String(v).trim());
     const use = list.length ? list : [''];
-    return use.map(v => window.CPC.dotLeader(v, W, PT) + (v ? ' ' + v + ' ' : '') + window.CPC.dotLeader(v, W, PT)).join('\n');
-  }
-  function orderRowsDocx(rows) {
-    return rows.map(r => ({
-      cells: [
-        { t: (r.s ? '*' : '') + (r.k || ''), sz: 9, align: 'left' },
-        { t: midText([r.d, r.d2]), sz: 9, align: 'center' },
-        { t: (r.w || '') + (r.w2 ? '\n' + r.w2 : ''), sz: 8, align: 'center', spacing: 1 }
-      ]
+    return use.map(v => DX.p(v ? '\t' + v + '\t' : '\t', {
+      sz: 9, align: 'left', line: 240, before: 0, after: 0,
+      tabs: v
+        ? [{ pos: cellW / 2, align: 'center', leader: 'dot' }, { pos: cellW - 0.12, align: 'right', leader: 'dot' }]
+        : [{ pos: cellW - 0.12, align: 'left', leader: 'dot' }]
     }));
+  }
+  const ORD_W = [0.5, 1.95, 6.5, 2.35];
+  function orderRowsDocx(rows) {
+    return rows.map(r => {
+      const ds = [r.d, r.d2].filter(v => v && String(v).trim());
+      const ws = [r.w, r.w2].filter(v => v && String(v).trim());
+      return {
+        h: 340,
+        cells: [
+          { t: r.s ? '*' : '', sz: 9, align: 'left' },
+          { t: String(r.k || '').replace(/\s+/g, ''), sz: 9, align: 'distribute', b: true },
+          { paras: midParas(ds, ORD_W[2]) },
+          { paras: (ws.length ? ws : ['']).map(v => DX.p(v, { sz: 8, align: 'distribute', line: 240, before: 0, after: 0 })) }
+        ]
+      };
+    });
   }
   function docx() {
     DX.reset();
@@ -228,34 +282,44 @@
     const P = [];
     const D = (t, o) => DX.p(t, Object.assign({ sz: 9 }, o || {}));
     const headLine = () => DX.p([
-      DX.runs(B.issueYear + ' ' + B.issueWeek, { sz: 8 }), DX.runs('\t\t', { sz: 8 }), DX.runs(krDate(B.date), { sz: 8 })
-    ], { line: 240 });
-    const orderTableDocx = (rows, widths) => DX.table(orderRowsDocx(rows), { widths, border: 'single', borderSz: 4, sz: 9, pad: 20 });
+      DX.runs(B.issueYear + ' ' + B.issueWeek, { sz: 8 }), DX.runs('\t', { sz: 8 }), DX.runs(krDate(B.date), { sz: 8 })
+    ], { line: 240, tabs: [{ pos: 11.3, align: 'right' }] });
+    const orderTableDocx = (rows) => DX.table(orderRowsDocx(rows), { widths: ORD_W, border: 'none', sz: 9, pad: 20 });
 
     // ── 1쪽 왼단
     P.push(headLine());
     P.push(D(B.title23, { align: 'center', sz: 15, b: true, spacing: 5, before: 100, after: 60 }));
-    P.push(DX.p([DX.runs(B.s2 || '', { sz: 9 }), DX.runs('\t' + (B.s23social || ''), { sz: 9 })], { line: 240 }));
-    P.push(D(B.s3 || '', { align: 'left', sz: 9, line: 240 }));
-    P.push(orderTableDocx(B.order23, [2.06, 7.13, 2.22]));
+    P.push(DX.p([DX.runs(B.s2 || '', { sz: 9 }), DX.runs('\t' + (B.s23social || ''), { sz: 9 })], { line: 240, tabs: [{ pos: 11.3, align: 'right' }] }));
+    P.push(D(B.s3 || '', { align: 'left', sz: 9, line: 240, border: { sz: 6, val: 'single' } }));
+    P.push(orderTableDocx(B.order23));
     P.push(DX.p([DX.runs('* 표는 일어서서', { sz: 7 })], { line: 240, after: 120 }));
     P.push(D('예 배 및 모 임 안 내', { align: 'center', sz: 10, b: true, spacing: 3, before: 160, after: 60 }));
     P.push(DX.table(B.meetings.map((r, i) => ({
-      cells: r.map((c, j) => ({ t: c, sz: 7.5, align: j === 3 ? 'left' : 'center', b: i === 0, shd: i === 0 ? 'EDEDED' : null }))
-    })), { widths: [2.18, 1.85, 1.45, 1.85, 2.53, 1.55], border: 'single', borderSz: 4, sz: 7.2, pad: 15 }));
+      cells: r.map((c, j) => ({
+        t: c, sz: 7, align: j === 3 ? 'left' : 'center', b: i === 0, shd: i === 0 ? 'E6E6E6' : null,
+        edges: j === 3 ? { left: ['single', 12], top: ['single', 4], bottom: ['single', 4], right: ['single', 4] } : undefined
+      }))
+    })), { widths: [2.25, 1.8, 1.38, 1.8, 2.6, 1.47], border: 'single', borderSz: 4, sz: 7, pad: 15 }));
     P.push(DX.colBreak());
 
     // ── 1쪽 오른단
     P.push(headLine());
     P.push(D(B.title1, { align: 'center', sz: 14, b: true, spacing: 4, before: 100, after: 60 }));
-    P.push(D(B.s1 || '', { align: 'left', sz: 9, line: 240 }));
-    P.push(DX.p([DX.runs('\t' + (B.s1social || ''), { sz: 9 })], { align: 'right' }));
-    P.push(orderTableDocx(B.order1, [2.06, 7.13, 2.22]));
+    P.push(DX.p([DX.runs(B.s1 || '', { sz: 9 }), DX.runs('\t' + (B.s1social || ''), { sz: 9 })],
+      { line: 240, tabs: [{ pos: 11.3, align: 'right' }], border: { sz: 6, val: 'single' } }));
+    P.push(orderTableDocx(B.order1));
     P.push(DX.p([DX.runs('* 표는 일어서서', { sz: 7 })], { line: 240, after: 120 }));
     P.push(D('예 배 위 원 및 봉 사 위 원', { align: 'center', sz: 10, b: true, spacing: 3, before: 200, after: 60 }));
-    P.push(DX.table(B.workers.map(w => ({
-      cells: [{ t: w.k, sz: 7.8, align: 'left' }, { t: w.v, sz: 8, align: 'left' }]
-    })), { widths: [3.33, 7.14], border: 'none', sz: 8, pad: 20 }));
+    const lastW = B.workers.length - 1;
+    P.push(DX.table(B.workers.map((w, i) => {
+      const ed = i < lastW ? { bottom: ['dotted', 4] } : undefined;
+      return {
+        cells: [
+          { t: w.k, sz: 7.5, align: 'left', valign: 'center', edges: ed },
+          { paras: workerLines(w.v).map(t => DX.p(t, { sz: 8, align: 'left', line: 260 })), edges: ed }
+        ]
+      };
+    }), { widths: [3.2, 8.15], border: 'none', sz: 8, pad: 15 }));
     P.push(DX.pageBreak());
 
     // ── 2쪽 이후: CPC 소식
@@ -280,17 +344,39 @@
         if (right.length) { adsBlock(right); P.push(DX.empty({ line: 240 })); }
         P.push(D('새 가 족 을 환 영 합 니 다', { align: 'center', sz: 10, b: true, spacing: 3, before: right.length ? 200 : 0, after: 60 }));
         lines(B.welcome).forEach(t => P.push(D(t, { sz: 9, indent: t.startsWith('・') ? 0 : 200, line: 240 })));
-        if (B.newFamily && B.newFamily.length) {
-          P.push(DX.table([{ cells: [{ t: '교인번호', sz: 8, align: 'center', b: true }, { t: '이름', sz: 8, align: 'center', b: true }, { t: '전도회', sz: 8, align: 'center', b: true }] }]
-            .concat(B.newFamily.map(r => ({ cells: [{ t: r.no, sz: 8, align: 'center' }, { t: r.name, sz: 8, align: 'center' }, { t: r.group, sz: 8, align: 'center' }] }))),
-            { widths: [3, 5.5, 2.91], border: 'single', borderSz: 4, sz: 8, pad: 20 }));
+        // 새가족 표 (등록자가 없으면 빈 한 줄)
+        const fam = (B.newFamily || []).filter(r => r && (r.no || r.name || r.group));
+        const famRows = fam.length ? fam : [{ no: '', name: '', group: '' }];
+        P.push(DX.p('', { after: 40 }));
+        P.push(DX.table(
+          [{ cells: ['교인번호', '이 름', '전도회'].map(t => ({ t, sz: 7.5, align: 'center', b: true, shd: 'CBCBCB' })) }]
+            .concat(famRows.map(r => ({
+              h: 280,
+              cells: [{ t: r.no, sz: 7.5, align: 'center' }, { t: r.name, sz: 7.5, align: 'center' }, { t: r.group, sz: 7.5, align: 'center' }]
+            }))),
+          { widths: [1.6, 1.9, 1.5], border: 'single', borderSz: 4, sz: 7.5, pad: 20 }));
+        // 이중 구분선
+        P.push(DX.p('', { border: { val: 'double', sz: 6 }, before: 120, after: 140 }));
+        const gy = lines(B.gyoudong);
+        const noG = B.ads.length + 1;
+        const noFlower = B.ads.length + (gy.length ? 2 : 1);
+        const noManna = noFlower + 1;
+        if (gy.length) {
+          P.push(D(noG + '. 교우동정', { sz: 9, after: 20 }));
+          gy.forEach(t => P.push(D(t, { sz: 8.8, indent: 200, line: 240 })));
         }
-        P.push(D((B.ads.length + 1) + '. 오늘 강단 꽃        ' + (B.flower || ''), { sz: 9, before: 160 }));
-        P.push(D((B.ads.length + 2) + '. 오늘 만나 대접     ' + (B.manna || ''), { sz: 9 }));
-        P.push(D('교 회 행 사 일 정', { align: 'center', sz: 9.5, b: true, before: 240, after: 60 }));
-        P.push(DX.table(B.events.map(e => ({
-          cells: [{ t: e.date, sz: 8, align: 'left' }, { t: e.label, sz: 8, align: 'right' }]
-        })), { widths: [5.5, 5.91], border: 'single', borderSz: 8, sz: 8, pad: 30 }));
+        P.push(D(noFlower + '. 오늘 강단 꽃        ' + (B.flower || ''), { sz: 9, before: gy.length ? 120 : 160 }));
+        P.push(D(noManna + '. 오늘 만나 대접     ' + (B.manna || ''), { sz: 9, after: 160 }));
+        // 교회 행사 일정 (이중 테두리 상자)
+        P.push(DX.table([
+          { cells: [{ t: '교 회 행 사 일 정', span: 3, sz: 9, align: 'center', b: true, edges: { bottom: null } }] }
+        ].concat((B.events || []).map(e => ({
+          cells: [
+            { t: '', sz: 8 },
+            { t: e.date, sz: 8, align: 'left' },
+            { t: e.label, sz: 8, align: 'left' }
+          ]
+        }))), { widths: [1.2, 4.4, 5.7], border: 'double', borderSz: 8, inside: false, sz: 8, pad: 40 }));
       } else {
         adsBlock(right);
         P.push(DX.pageBreak());

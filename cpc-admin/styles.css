@@ -230,9 +230,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .bul-head{display:flex;justify-content:space-between;font-size:8pt;margin-bottom:2mm;letter-spacing:.02em}
 .bul-title{font-family:var(--font-title);font-size:15pt;text-align:center;letter-spacing:.28em;margin:0 0 1.4mm;font-weight:700}
 .bul-serv{font-size:9pt;display:flex;justify-content:space-between;gap:4mm}
-.ord td{padding:.7mm .8mm;font-size:9pt}
-.ord .k{font-family:var(--font-title);font-weight:700}
-.ord .w{font-size:8pt;text-align:center;letter-spacing:.12em}
 .bul-sub{font-family:var(--font-title);font-weight:700;font-size:10pt;text-align:center;letter-spacing:.1em;margin:2.6mm 0 1.2mm}
 .bul-table td{font-size:8pt;padding:.6mm .8mm;border:.5pt solid #000;text-align:center}
 .bul-table.nowrap td{white-space:nowrap}
@@ -240,8 +237,56 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .sosik p{margin:0 0 .9mm}
 .sosik .ad-t{font-weight:700}
 .sosik .ad-i{font-size:8.4pt}
-.event-box{border:1.4pt solid #000;padding:1.6mm 2mm;font-size:8pt;line-height:1.45}
-.event-box .eb-row{display:flex;justify-content:space-between;gap:2mm}
+.event-box{border:3px double #222;padding:2mm 2.2mm 2.4mm;font-size:8pt;line-height:1.42}
+.event-box .eb-title{text-align:center;font-weight:700;font-family:var(--font-title);font-size:8.8pt;letter-spacing:.1em;margin-bottom:1.4mm}
+.event-box .eb-list{padding-left:11mm}
+.event-box .eb-row{display:grid;grid-template-columns:42% 1fr;column-gap:2mm}
+.event-box .eb-d,.event-box .eb-l{text-align:left;white-space:nowrap}
+
+/* ── 주보 1쪽: 예배순서 오와 열 ───────────────── */
+.bul-hd-tbl{font-size:8.4pt;margin-bottom:1.3mm;border-bottom:.7pt solid #333}
+.ord{width:100%;table-layout:fixed}
+.ord col.c-k{width:24mm}
+.ord col.c-m{width:auto}
+.ord col.c-w{width:20mm}
+.ord td{padding:1.75mm 0;font-size:9pt;vertical-align:middle}
+.ord td.k{white-space:nowrap;padding-right:0}
+.ord .kw{display:flex;align-items:baseline}
+.ord .star{flex:0 0 2.8mm;width:2.8mm;font-family:var(--font-title);font-weight:700}
+.ord .ks,.ord .ws{display:flex;align-items:baseline;font-family:var(--font-title);font-weight:700}
+.ord .ks{flex:1 1 auto;padding-right:.9mm}
+.ord .ws{font-size:8pt;font-weight:400;font-family:var(--font-doc);flex:1 1 auto}
+.ord .jb{justify-content:space-between}
+.ord .tl{justify-content:flex-start}
+.ord .jb>span,.ord .tl>span{display:block}
+.ord td.m{padding:0 .9mm;text-align:center}
+.ord td.w{padding-left:.9mm}
+.ord .ml{display:flex;align-items:baseline;white-space:nowrap;line-height:1.16}
+.ord .dg{flex:1 1 auto;border-bottom:.9pt dotted #333;position:relative;top:-.3mm}
+.ord .mv{padding:0 1.1mm;flex:0 0 auto}
+.ord .wl{display:flex}
+.ord .wl+.wl{margin-top:.3mm}
+.ord .ord-note{font-size:7pt;padding-top:1.3mm}
+
+/* ── 주보 1쪽: 예배 및 모임 안내 표 ───────────── */
+.bul-table.meet{font-size:6.8pt;table-layout:fixed}
+.bul-table.meet td{padding:.95mm .4mm;white-space:nowrap}
+.bul-table.meet tr:first-child td{font-weight:700;background:#e2e2e2;letter-spacing:.08em}
+.bul-table.meet td.grp{border-left-width:1.1pt;text-align:left;padding-left:1.1mm}
+
+/* ── 주보 1쪽: 예배위원 및 봉사위원 ───────────── */
+.wk{width:100%}
+.wk td{padding:.85mm .8mm;font-size:8pt;vertical-align:middle;border-bottom:.8pt dotted #555}
+.wk tr:last-child td{border-bottom:0}
+.wk .wk-k{width:32.5mm;font-size:7.5pt;white-space:nowrap;padding-left:0}
+.wk .wk-v div{line-height:1.38}
+
+/* ── 주보 2쪽: 새가족 표 · 구분선 ─────────────── */
+.fam3{width:50mm;table-layout:fixed;font-size:7.6pt;margin-top:1.8mm}
+.fam3 td{border:.6pt solid #333;padding:.55mm .5mm;text-align:center;height:4.6mm}
+.fam3 tr.hd td{background:#cbcbcb;letter-spacing:.06em}
+.fam3 tr.blank td{color:transparent}
+.fam-rule{height:.8mm;border-top:.9pt solid #333;border-bottom:.9pt solid #333;margin:3.2mm 0 2.4mm}
 
 /* 장례 2단 */
 .fun-cols{display:flex;gap:15.875mm;height:100%}
@@ -370,4 +415,64 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
   .list-table td,.list-table th{padding:6px 4px;font-size:12px}
   .list-table td b{font-size:12.5px}
   .chip{font-size:10.5px;padding:2px 6px}
+}
+
+/* ── 잠금 화면 (boot.js) ─────────────────────
+   data.enc.json 을 비밀번호로 풀기 전에는 앱 내용을 감춥니다. */
+body.locked{height:100%;overflow:hidden}
+body.locked .app,body.locked .modal,body.locked .toast-wrap,
+body.locked .print-root,body.locked .capture-root{visibility:hidden}
+.lock{
+  position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(160deg,#16324f 0%,#1d3f63 48%,#24507c 100%);
+  color:#fff;transition:opacity .32s ease;font-family:var(--font-ui);
+}
+.lock.gone{opacity:0;pointer-events:none}
+.lock-card{
+  width:100%;max-width:392px;text-align:center;
+  background:rgba(255,255,255,.082);border:1px solid rgba(255,255,255,.16);
+  border-radius:22px;padding:32px 22px 26px;
+  box-shadow:0 18px 48px rgba(6,18,32,.42);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+.lock-card.shake{animation:lockshake .34s}
+@keyframes lockshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.lock-mark{
+  width:60px;height:60px;margin:0 auto 16px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);
+}
+.lock-mark svg{width:32px;height:32px;color:#fff}
+.lock-card h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.25;color:#fff}
+.lock-sub{margin:7px 0 0;font-size:14.5px;font-weight:600;color:#bed3e7;letter-spacing:-.01em}
+.lock-form{margin-top:26px;text-align:left}
+.lock-field{position:relative}
+.lock-field input{
+  width:100%;height:56px;padding:0 54px 0 17px;border-radius:14px;border:1px solid rgba(255,255,255,.28);
+  background:rgba(255,255,255,.1);color:#fff;font-size:17px;font-weight:600;letter-spacing:.02em;outline:none;
+}
+.lock-field input::placeholder{color:#a8bdcf;font-weight:600;letter-spacing:0}
+.lock-field input:focus{border-color:#cfe0f0;box-shadow:0 0 0 3px rgba(207,224,240,.28)}
+.pw-toggle{
+  position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;border-radius:11px;
+  background:transparent;color:#c9d8e6;display:flex;align-items:center;justify-content:center;
+}
+.pw-toggle svg{width:21px;height:21px}
+.pw-toggle:active{background:rgba(255,255,255,.12)}
+.lock-btn{
+  width:100%;height:56px;margin-top:11px;border-radius:14px;border:0;cursor:pointer;
+  background:#fff;color:#16324f;font-size:17px;font-weight:800;letter-spacing:-.01em;
+  transition:transform .12s ease,background .12s ease;
+}
+.lock-btn:hover{background:#f4f7fa}
+.lock-btn:active{transform:scale(.985);background:#e3ebf3}
+.lock-btn[disabled]{opacity:.72;cursor:default;transform:none}
+.lock-msg{min-height:22px;margin:14px 0 0;font-size:14.5px;font-weight:700;letter-spacing:-.01em;color:#ffd9d2}
+.lock-msg.info{color:#cfe0f0}
+.lock-foot{margin:16px 0 0;font-size:12.5px;line-height:1.6;color:rgba(255,255,255,.6);letter-spacing:-.01em}
+.lock-err .lock-field input{border-color:#e9a79b;box-shadow:0 0 0 3px rgba(233,167,155,.26)}
+@media (max-width:420px){
+  .lock-card{padding:28px 18px 22px;border-radius:20px}
+  .lock-card h1{font-size:23px}
+  .lock-field input,.lock-btn{height:54px}
 }

@@ -42,7 +42,9 @@ window.DX = (function () {
     o = o || {};
     const pPr = [];
     if (o.keepNext) pPr.push('<w:keepNext/>');
-    if (o.border) pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="${o.border.sz || 6}" w:space="1" w:color="000000"/></w:pBdr>`);
+    if (o.border) pPr.push(`<w:pBdr><w:bottom w:val="${o.border.val || 'single'}" w:sz="${o.border.sz || 6}" w:space="1" w:color="000000"/></w:pBdr>`);
+    if (o.tabs) pPr.push(`<w:tabs>${o.tabs.map(t => `<w:tab w:val="${t.align || 'left'}" w:leader="${t.leader || 'none'}" w:pos="${Math.round((t.pos || 0) * CM)}"/>`).join('')}</w:tabs>`);
+    if (o.hanging != null) pPr.push(`<w:ind w:left="${Math.round((o.indent || 0) * CM)}" w:hanging="${Math.round(o.hanging * CM)}"/>`);
     const sp = [];
     if (o.before != null) sp.push(`w:before="${o.before}"`);
     if (o.after != null) sp.push(`w:after="${o.after}"`);
@@ -69,6 +71,13 @@ window.DX = (function () {
     if (c.vmerge === 'restart') tcPr.push('<w:vMerge w:val="restart"/>');
     else if (c.vmerge === 'continue') tcPr.push('<w:vMerge/>');
     if (c.borders === false) tcPr.push('<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>');
+    if (c.edges) {
+      const eg = Object.keys(c.edges).map(k => {
+        const v = c.edges[k];
+        return `<w:${k} w:val="${v ? (v[0] || 'single') : 'nil'}" w:sz="${v ? (v[1] || 4) : 0}" w:space="0" w:color="000000"/>`;
+      }).join('');
+      tcPr.push(`<w:tcBorders>${eg}</w:tcBorders>`);
+    }
     if (c.shd) tcPr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${c.shd}"/>`);
     const pad = ctx.pad != null ? ctx.pad : 40;
     tcPr.push(`<w:tcMar><w:top w:w="${pad}" w:type="dxa"/><w:bottom w:w="${pad}" w:type="dxa"/><w:left w:w="${pad}" w:type="dxa"/><w:right w:w="${pad}" w:type="dxa"/></w:tcMar>`);
@@ -81,7 +90,7 @@ window.DX = (function () {
       const al = c.align || ctx.align || 'left';
       const txt = c.t == null ? '' : String(c.t);
       const ls = txt.split('\n');
-      paras = ls.map(t => p(t, { align: al, sz, b: c.b, line: c.line || ctx.line, spacing: c.spacing, after: 0, before: 0, rFonts: c.rFonts }));
+      paras = ls.map(t => p(t, { align: al, sz, b: c.b, line: c.line || ctx.line, spacing: c.spacing, after: 0, before: 0, rFonts: c.rFonts, indent: c.indent, hanging: c.hanging, tabs: c.tabs }));
     }
     return `<w:tc>${tcPr.length ? '<w:tcPr>' + tcPr.join('') + '</w:tcPr>' : ''}${paras.join('') || p('')}</w:tc>`;
   }
@@ -92,13 +101,14 @@ window.DX = (function () {
     const ctx = { widths, sz: o.sz || 9, align: o.align, pad: o.pad, valign: o.valign, line: o.line };
     const grid = widths ? `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${cm(w)}"/>`).join('')}</w:tblGrid>` : '';
     let borders = '';
-    const bs = o.border === 'none' ? 'nil' : (o.border === 'dashed' ? 'dotted' : 'single');
+    const bs = o.border === 'none' ? 'nil' : (o.border === 'dashed' ? 'dotted' : (o.border === 'double' ? 'double' : 'single'));
+    const inside = o.inside === false ? 'nil' : bs;
     if (o.border === 'none') {
       borders = '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
     } else {
       const sz = o.borderSz || 4;
       borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k =>
-        `<w:${k} w:val="${bs}" w:sz="${sz}" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
+        `<w:${k} w:val="${(k.startsWith('inside') ? inside : bs)}" w:sz="${sz}" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
     }
     const tblPr = `<w:tblPr><w:tblW w:w="${widths ? cm(widths.reduce((a, b) => a + b, 0)) : 0}" w:type="${widths ? 'dxa' : 'auto'}"/>
       ${borders}<w:tblLayout w:type="fixed"/>
