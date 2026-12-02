@@ -353,7 +353,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-ord .mid-line.no-txt .mid-txt{width:0;overflow:hidden;display:inline-block}
 .fun-ord .mid-txt{white-space:nowrap;font-size:11pt}
 .fun-ord.bi .mid-txt{font-size:9.8pt}
-.fun-ord .w{width:24.5mm;box-sizing:border-box;padding-left:2.5mm;font-size:11pt;white-space:nowrap}
+.fun-ord .w{width:21.5mm;box-sizing:border-box;padding-left:2.2mm;font-size:11pt;white-space:nowrap}
 .fun-ord.bi .w{font-size:9.8pt}
 .fun-ord .fun-w-txt{text-align:center}
 .fun-ord .fun-en-w{font-size:7.6pt;text-align:center;line-height:1.15;margin-top:.3mm}
