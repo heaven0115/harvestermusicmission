@@ -96,7 +96,7 @@
     const chars = Array.from(String(txt == null ? '' : txt).replace(/\s+/g, ''));
     if (!chars.length) return '';
     const even = chars.length <= 5;
-    return `<span class="${cls} ${even ? 'jb' : 'tl'}">${chars.map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
+    return `<span class="${cls} ${even ? 'jb' : 'tl'}" data-jb="chars">${chars.map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
   }
 
   /* ‘말 씀’처럼 설교 제목이 들어가는 행인지 (글자 사이 공백은 무시) */

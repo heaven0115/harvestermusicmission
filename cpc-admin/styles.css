@@ -40,7 +40,11 @@ h1,h2,h3,h4{margin:0 0 .4em}
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand-logo{width:34px;height:auto;background:#fff;border-radius:6px;padding:2px 3px;flex:0 0 auto}
-.brand-text{min-width:0}
+.brand-text{min-width:0;flex:1 1 auto}
+/* 로고 옆 새로고침 — 저장된 내용은 그대로 두고 최신 판을 다시 불러온다 */
+.brand-reload{flex:0 0 auto;margin-left:2px;font-size:17px;border-color:rgba(255,255,255,.34);background:rgba(255,255,255,.14)}
+.brand-reload.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .brand-title{font-weight:700;font-size:16px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-sub{font-size:11px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -166,6 +170,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .preview-title{font-weight:800;font-size:13.5px;color:var(--ink)}
 .preview-tools{display:flex;gap:6px;flex-wrap:wrap}
 .preview-tools .btn{padding:7px 11px;font-size:13px;min-height:34px}
+/* 지면 편집 서식 바 */
+.preview-format-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--line);background:#f7f9fb}
+.fb-label{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.02em;margin-right:2px}
+.fb-btn{
+  border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;
+  min-width:38px;min-height:34px;padding:0 10px;font-size:13.5px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;
+}
+.fb-btn:active{background:#e6edf5}
+.fb-b{font-family:var(--font-doc);font-size:15px}
+.fb-reset{font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.fb-chip{margin-left:auto;font-size:11px;font-weight:800;color:#fff;background:var(--accent);border-radius:20px;padding:3px 9px}
+.fb-chip[hidden]{display:none}
 .preview-scroll{background:#dfe3e9;border-radius:0 0 var(--radius) var(--radius);padding:14px;overflow:auto;max-height:calc(100vh - 170px)}
 @media (max-width:1080px){.preview-scroll{max-height:none}}
 .preview-stage{position:relative;transform-origin:top left}
@@ -378,7 +396,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fam-ord-clean .dots-line{border-bottom:1.8pt dotted #222;height:1px}
 .fam-ord-clean .w{width:27mm}
 .fam-jb{display:flex;justify-content:space-between;align-items:baseline;width:100%}
-.fam-jb-words{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+/* ‘매일성경 본문’처럼 두 단어 이상인 담당 칸 — 단어마다 글자를 고르게 펴고
+   단어 사이는 글자 수에 비례한 폭과 좁은 틈(.9em)으로 나눈다.
+   → ‘매 일 성 경’이 ‘가 족 중’ 아래에, ‘본 문’이 ‘대 표’ 아래에 놓인다. */
+.fam-jb-words{display:flex;justify-content:space-between;align-items:baseline;width:100%;gap:.9em}
+.fam-jb-words>.jbw{display:flex;justify-content:space-between;align-items:baseline;min-width:0}
 .fam-sec-h{font-weight:700;font-size:9.8pt;margin:0 0 1.8mm 5mm;text-align:left}
 .fam-bible-tbl{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:4mm}
 .fam-bible-tbl td,.fam-bible-tbl th{border:.7pt solid #000;text-align:center;padding:1.9mm 1mm;font-size:9.4pt}
@@ -544,3 +566,11 @@ body.locked .print-root,body.locked .capture-root{visibility:hidden}
   .lock-card h1{font-size:23px}
   .lock-field input,.lock-btn{height:54px}
 }
+
+/* ── 미리보기 직접 편집 (contenteditable) ───────
+   지면 안 글자를 그 자리에서 고치고, 굵게·크게 한 결과가 인쇄·PDF에 그대로 쓰인다. */
+.doc-page[contenteditable="true"]{caret-color:#0a58ca;cursor:text;-webkit-user-select:text;user-select:text}
+.doc-page[contenteditable="true"]:focus{outline:2px solid rgba(22,50,79,.5);outline-offset:2px}
+/* 편집하는 동안에는 글자를 한 덩어리로 펴서 커서·타이핑이 자연스럽게 */
+[data-jb][data-flat]{display:block !important}
+.doc-page b,.doc-page strong{font-weight:700}

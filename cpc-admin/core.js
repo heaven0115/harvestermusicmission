@@ -173,11 +173,209 @@ window.CPC = (function () {
   function renderPreview() {
     const stage = $('#previewStage');
     const list = pages();
-    stage.innerHTML = list.map(p => `<div class="doc-page ${p.cls}" data-pw="${p.w || ''}" data-ph="${p.h || ''}">${p.html}</div>`).join('') ||
+    const ov = edGet();
+    stage.innerHTML = ov || list.map(p => `<div class="doc-page ${p.cls}" data-pw="${p.w || ''}" data-ph="${p.h || ''}">${p.html}</div>`).join('') ||
       '<div class="empty" style="background:#fff">미리보기가 없습니다.</div>';
+    makeEditable(stage);
     const t = $('#previewTitle');
-    if (t) t.textContent = (cat().previewTitle ? cat().previewTitle(subData()) : '미리보기') + ' · ' + list.length + '쪽';
+    if (t) t.textContent = (cat().previewTitle ? cat().previewTitle(subData()) : '미리보기') + ' · ' + $$('.doc-page', stage).length + '쪽';
+    updateEdChip();
     fitPreview();
+  }
+
+  /* ── 미리보기 직접 편집 ─────────────────────
+     지면(.doc-page) 안의 글자를 그 자리에서 고치고, 굵게·크게 하고,
+     그 결과를 인쇄·PDF에 그대로 쓰기 위한 부분. 편집본은 카테고리+서브탭
+     (path + ':' + subId)마다 이 기기(localStorage)에 0.4초 디바운스로 저장된다. */
+  const ED_KEY = 'cpc-admin-edits-v1';
+  let ED = null, savedRange = null, edTimer = null;
+
+  function edAll() {
+    if (ED) return ED;
+    try { ED = JSON.parse(localStorage.getItem(ED_KEY) || '{}') || {}; } catch (e) { ED = {}; }
+    return ED;
+  }
+  function edKey() { return S.path + ':' + (subId() || ''); }
+  function edHas() { const a = edAll(); return !!(a[edKey()] && a[edKey()].html); }
+  function edGet() { const a = edAll(); return a[edKey()] ? richHtml(a[edKey()].html) : ''; }
+
+  /* 저장할 때 base64 그림은 자리표시자로 바꿔 localStorage를 아낀다 */
+  function slimHtml(html) {
+    let out = String(html || '');
+    const A = window.CPC_ASSETS || {};
+    Object.keys(A).forEach(k => { if (A[k]) out = out.split(A[k]).join('[[asset:' + k + ']]'); });
+    return out;
+  }
+  function richHtml(html) {
+    return String(html || '').replace(/\[\[asset:([A-Za-z0-9_]+)\]\]/g, (m, k) => (window.CPC_ASSETS && window.CPC_ASSETS[k]) || '');
+  }
+  function edSave(html) {
+    const a = edAll();
+    a[edKey()] = { html: slimHtml(html), ts: Date.now() };
+    try {
+      localStorage.setItem(ED_KEY, JSON.stringify(a));
+      setChip('편집 저장됨', true);
+    } catch (e) {
+      setChip('저장 실패', false);
+      toast('편집본 저장 공간이 부족합니다', 'err');
+    }
+    updateEdChip();
+  }
+  function edDrop() {
+    const a = edAll(); const k = edKey();
+    if (!a[k]) return false;
+    delete a[k];
+    try { localStorage.setItem(ED_KEY, JSON.stringify(a)); } catch (e) { }
+    updateEdChip();
+    return true;
+  }
+  function edClearAll() {
+    ED = {};
+    try { localStorage.removeItem(ED_KEY); } catch (e) { }
+    updateEdChip();
+  }
+  function updateEdChip() {
+    const el = $('#editChip');
+    if (el) el.hidden = !edHas();
+  }
+  function edCommitSoon() {
+    clearTimeout(edTimer);
+    edTimer = setTimeout(() => { const st = $('#previewStage'); if (st) edSave(st.innerHTML); }, 400);
+  }
+
+  /* 글자 하나하나를 칸 폭에 고르게 펴 둔 곳(data-jb)은 편집할 때는
+     한 덩어리 글자로 펴서 커서·타이핑이 자연스럽게 하고, 지면을 벗어나면 다시 편다. */
+  function charsHtml(t) {
+    return Array.from(String(t || '')).map(c => '<span>' + esc(c) + '</span>').join('');
+  }
+  function expandJB(el) {
+    if (!el) return;
+    const mode = el.dataset.jb || 'chars';
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    delete el.dataset.flat;
+    if (!txt) { el.innerHTML = ''; return; }
+    if (mode === 'words') {
+      el.innerHTML = txt.split(' ').map(w => {
+        const n = Array.from(w).length;
+        return '<span class="jbw" data-jb="chars" style="flex:' + Math.max(1, n) + ' 1 0">' + charsHtml(w) + '</span>';
+      }).join('');
+    } else {
+      el.innerHTML = charsHtml(txt.replace(/ /g, ''));
+    }
+  }
+  function flattenJB(el) {
+    if (!el || el.dataset.flat === '1') return;
+    el.textContent = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    el.dataset.flat = '1';
+  }
+  function expandAllFlat(root) {
+    const box = root || $('#previewStage');
+    if (!box) return false;
+    const list = $$('[data-jb][data-flat]', box);
+    list.forEach(el => expandJB(el));
+    return list.length > 0;
+  }
+  /* 인쇄·PDF 직전: 펴 두었던 글자를 원래 배치로 되돌리고 편집본을 저장 */
+  function flushEdits() {
+    const st = $('#previewStage');
+    if (!st) return;
+    if (expandAllFlat(st)) { savedRange = null; edSave(st.innerHTML); }
+  }
+
+  function makeEditable(stage) {
+    $$('.doc-page', stage).forEach(p => {
+      p.setAttribute('contenteditable', 'true');
+      p.setAttribute('spellcheck', 'false');
+      p.setAttribute('autocapitalize', 'off');
+      p.setAttribute('autocorrect', 'off');
+    });
+    expandAllFlat(stage);
+    savedRange = null;
+  }
+
+  function pageOf(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return el && el.closest ? el.closest('.doc-page') : null;
+  }
+  function trackSelection() {
+    const stage = $('#previewStage');
+    const sel = window.getSelection();
+    if (!stage || !sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (!r.startContainer || !r.startContainer.isConnected) return;
+    if (!stage.contains(r.startContainer) || !stage.contains(r.endContainer)) return;
+    savedRange = r.cloneRange();
+  }
+  function restoreSel() {
+    const stage = $('#previewStage');
+    const sel = window.getSelection();
+    if (!stage || !sel) return false;
+    let r = savedRange;
+    if (r && (!r.startContainer || !r.startContainer.isConnected)) r = null;
+    if (!r) return false;
+    savedRange = r;
+    const page = pageOf(r.startContainer);
+    if (page) { try { page.focus({ preventScroll: true }); } catch (e) { try { page.focus(); } catch (e2) { } } }
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return true;
+  }
+  function clampPx(v) { return Math.max(6, Math.min(120, Math.round(v * 10) / 10)); }
+  function blockTarget(node) {
+    const host = $('#previewStage');
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el && el !== host) {
+      const d = getComputedStyle(el).display;
+      if (/^(block|table-cell|list-item|flex|grid|table)$/.test(d)) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  /* 선택한 글자(또는 커서가 놓인 한 덩어리)의 글씨 크기를 단계적으로 키우거나 줄인다 */
+  function sizeStep(r, factor) {
+    const anchor = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    const base = parseFloat(getComputedStyle(anchor).fontSize) || 12;
+    if (r.collapsed) {
+      const blk = blockTarget(r.startContainer);
+      if (!blk) { toast('지면에서 글자를 눌러 커서를 둔 뒤 눌러 주세요', '', 2400); return; }
+      const cur = parseFloat(getComputedStyle(blk).fontSize) || base;
+      blk.style.fontSize = clampPx(cur * factor) + 'px';
+      return;
+    }
+    /* 선택 영역은 <font>로 감싼 뒤 span[style]로 바꾼다 — iOS 사파리에서도 확실하다 */
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontSize', false, '7');
+    const stage = $('#previewStage');
+    const px = clampPx(base * factor);
+    $$('font[size="7"]', stage).forEach(f => {
+      const sp = document.createElement('span');
+      sp.style.fontSize = px + 'px';
+      while (f.firstChild) sp.appendChild(f.firstChild);
+      if (f.parentNode) f.parentNode.replaceChild(sp, f);
+    });
+  }
+  function applyFmt(kind) {
+    const stage = $('#previewStage');
+    if (!stage || !stage.querySelector('.doc-page')) { toast('미리보기가 없습니다', 'err'); return; }
+    if (kind === 'reset') { resetPreview(); return; }
+    if (!restoreSel()) { toast('먼저 지면에서 글자를 눌러 커서를 두세요', '', 2600); return; }
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) { toast('먼저 지면에서 글자를 눌러 커서를 두세요', '', 2600); return; }
+    const r = sel.getRangeAt(0);
+    if (kind === 'bold') {
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('bold');
+    } else {
+      sizeStep(r, kind === 'up' ? 1.18 : 0.85);
+    }
+    clearTimeout(edTimer);
+    edSave(stage.innerHTML);
+    try { savedRange = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; } catch (e) { savedRange = null; }
+  }
+  function resetPreview() {
+    const had = edDrop();
+    renderPreview();
+    toast(had ? '직접 편집한 내용을 지우고 원본으로 되돌렸습니다' : '되돌릴 직접 편집본이 없습니다', had ? 'ok' : '');
   }
   function fitPreview() {
     const holder = $('#previewHolder');
@@ -353,6 +551,7 @@ window.CPC = (function () {
     const old = btn.textContent;
     btn.textContent = '만드는 중…';
     try {
+      flushEdits();
       const caps = await capturePages(2);
       const imgs = caps.map(({ el, canvas }) => {
         const d = pageDims(el);
@@ -374,6 +573,7 @@ window.CPC = (function () {
     const c = cat();
     const name = (c.pdfName ? c.pdfName(subData()) : 'CPC문서');
     try {
+      flushEdits();
       const caps = await capturePages(2);
       caps.forEach(({ canvas }, i) => {
         canvas.toBlob(b => download(b, (caps.length > 1 ? name + '-' + (i + 1) : name) + '.png'), 'image/png');
@@ -393,15 +593,16 @@ window.CPC = (function () {
       exportPDF();
       return;
     }
-    const c = cat();
-    const list = pages();
+    const stage = $('#previewStage');
+    if (!stage || !$$('.doc-page', stage).length) { toast('미리보기가 없습니다', 'err'); return; }
+    flushEdits();
+    const nodes = $$('.doc-page', stage);
     const root = $('#printRoot');
-    root.innerHTML = list.map(p => `<div class="doc-page ${p.cls}" data-pw="${p.w || ''}" data-ph="${p.h || ''}">${p.html}</div>`).join('');
-    const first = list[0] || { cls: 'pg-portrait' };
-    const dim = SIZE_BY_CLASS[first.cls] || [215.9, 279.4];
+    root.innerHTML = nodes.map(p => p.outerHTML).join('');
+    const dim = pageDims(nodes[0]);
     let style = $('#printPageStyle');
     if (!style) { style = document.createElement('style'); style.id = 'printPageStyle'; document.head.appendChild(style); }
-    style.textContent = '@page{size:' + dim[0] + 'mm ' + dim[1] + 'mm;margin:0}';
+    style.textContent = '@page{size:' + dim.wmm + 'mm ' + dim.hmm + 'mm;margin:0}';
     setTimeout(() => { window.print(); }, 120);
   }
 
@@ -477,6 +678,7 @@ window.CPC = (function () {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, msg: '백업 파일 형식이 아닙니다' };
     if (!('bulletin' in obj) && !('funeral' in obj) && !('admin' in obj)) return { ok: false, msg: 'CPC 백업 파일이 아닙니다' };
     Object.assign(S.data, deepMerge(clone(window.CPC_SEED), stripUi(obj)));
+    edClearAll();
     save(true);
     rerenderAll();
     return { ok: true, msg: (label || '백업') + '을 불러왔습니다' };
@@ -484,6 +686,13 @@ window.CPC = (function () {
 
   /* ── 이벤트 위임 ──────────────────────────── */
   function bindGlobal() {
+    const rb = $('#btnReload');
+    if (rb) rb.addEventListener('click', () => {
+      rb.classList.add('spin');
+      setChip('새로 고치는 중…', false);
+      const url = location.pathname + '?v=' + Date.now();
+      setTimeout(() => { location.replace(url); }, 60);
+    });
     $('#nav').addEventListener('click', e => {
       const b = e.target.closest('[data-cat]');
       if (b) setPath(b.dataset.cat);
@@ -496,6 +705,23 @@ window.CPC = (function () {
       const b = e.target.closest('[data-view]');
       if (b) setView(b.dataset.view);
     });
+    /* ── 미리보기 직접 편집 ── */
+    const stage = $('#previewStage');
+    if (stage) {
+      document.addEventListener('selectionchange', trackSelection);
+      stage.addEventListener('pointerdown', e => {
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        const jb = hit && hit.closest ? hit.closest('[data-jb]') : null;
+        $$('[data-jb][data-flat]', stage).forEach(x => { if (!jb || !jb.contains(x)) expandJB(x); });
+        if (jb) flattenJB(jb);
+      });
+      stage.addEventListener('input', edCommitSoon);
+    }
+    const fmt = (id, fn) => { const b = $('#' + id); if (b) b.addEventListener('click', ev => { ev.preventDefault(); fn(); }); };
+    fmt('fmtBold', () => applyFmt('bold'));
+    fmt('fmtUp', () => applyFmt('up'));
+    fmt('fmtDown', () => applyFmt('down'));
+    fmt('fmtReset', () => applyFmt('reset'));
     $('#btnPdf').addEventListener('click', exportPDF);
     $('#btnDocx').addEventListener('click', exportDOCX);
     $('#btnPrint').addEventListener('click', printDoc);
@@ -542,6 +768,7 @@ window.CPC = (function () {
       else v = el.value;
       set(path, v);
       if (el.dataset.live === 'off') { save(); return; }
+      if (edHas()) { edDrop(); toast('왼쪽 입력값으로 다시 그렸습니다 (직접 편집본 해제)', '', 2200); }
       refreshPreview(200);
       save();
       if (el.dataset.rerenderTyping === '1') {
@@ -555,7 +782,7 @@ window.CPC = (function () {
     });
     document.addEventListener('change', e => {
       const el = e.target.closest('[data-path][data-rerender]');
-      if (el) { save(); renderEditor(); renderPreview(); }
+      if (el) { save(); edDrop(); renderEditor(); renderPreview(); }
     });
 
     // 구조 변경 동작 (추가·삭제·이동·복사)
@@ -570,6 +797,7 @@ window.CPC = (function () {
       if (btn.dataset.cat) { setPath(btn.dataset.cat); return; }
       const c = cat();
       if (c && typeof c.action === 'function' && c.action(act, btn)) {
+        edDrop();
         save(); renderToolbar(); renderEditor(); renderPreview(); return;
       }
       const listPath = btn.dataset.list;
@@ -592,7 +820,7 @@ window.CPC = (function () {
       } else if (act === 'copy' && idx >= 0) {
         arr.splice(idx + 1, 0, clone(arr[idx]));
       }
-      save(); renderEditor(); renderPreview();
+      save(); edDrop(); renderEditor(); renderPreview();
     });
 
     window.addEventListener('resize', () => { clearTimeout(window.__cpcFit); window.__cpcFit = setTimeout(fitPreview, 120); });
@@ -616,6 +844,7 @@ window.CPC = (function () {
     setPath, setSub, setView, renderNav, renderSubtabs, renderToolbar, renderEditor,
     renderEditorKeepScroll, renderPreview, refreshPreview, rerenderAll, fitPreview, pages,
     exportPDF, exportPNG, exportDOCX, printDoc, download, isStandalone, buildPDF, xlsx,
-    backupJSON, restoreText, boot, pageDims
+    backupJSON, restoreText, boot, pageDims,
+    flushEdits, resetPreview, edHas, edDrop, expandJB, flattenJB
   };
 })();

@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=20261202e">
+<link rel="stylesheet" href="styles.css?v=20261202f">
 </head>
 <body class="locked">
 
@@ -28,6 +28,7 @@
         <div class="brand-title">CPC 행정 도우미</div>
         <div class="brand-sub">세리토스장로교회 · Cerritos Presbyterian Church</div>
       </div>
+      <button class="icon-btn brand-reload" id="btnReload" type="button" title="새로고침 (최신 판 불러오기)" aria-label="새로고침">↻</button>
     </div>
     <div class="topbar-actions">
       <span class="save-chip" id="saveChip">자동 저장</span>
@@ -57,6 +58,14 @@
           <button class="btn" id="btnPdf">PDF 저장</button>
           <button class="btn primary" id="btnDocx">DOCX 저장</button>
         </div>
+      </div>
+      <div class="preview-format-bar" id="previewFormatBar">
+        <span class="fb-label">지면 편집</span>
+        <button type="button" class="fb-btn fb-b" id="fmtBold" title="선택한 글자를 굵게" aria-label="굵게">B</button>
+        <button type="button" class="fb-btn" id="fmtUp" title="글씨 크게" aria-label="글씨 크게">A+</button>
+        <button type="button" class="fb-btn" id="fmtDown" title="글씨 작게" aria-label="글씨 작게">A−</button>
+        <button type="button" class="fb-btn fb-reset" id="fmtReset" title="직접 편집한 내용을 지우고 원본으로" aria-label="원본 복원">↺ 원본 복원</button>
+        <span class="fb-chip" id="editChip" hidden>직접 편집본</span>
       </div>
       <div class="preview-scroll" id="previewScroll">
         <div class="preview-holder" id="previewHolder">
@@ -103,19 +112,23 @@
     <div class="modal-body help-body">
       <h3>1. 입력하면 바로 저장됩니다</h3>
       <p>왼쪽(휴대폰은 ‘편집’)에서 내용만 고치면 오른쪽 미리보기에 바로 반영되고, 이 기기에 자동 저장됩니다. 인터넷이 없어도 다시 열면 그대로 남아 있습니다.</p>
-      <h3>2. 행마다 글씨 크기·굵게</h3>
+      <h3>2. 미리보기에서 그 자리에서 고치기</h3>
+      <p>오른쪽 미리보기 지면을 누르면 글자를 직접 고칠 수 있습니다. 지우고 새로 쓰기·문장 바꾸기 모두 그 자리에서 됩니다. 고친 내용은 0.4초마다 이 기기에 자동 저장되어, 다른 탭을 보다 돌아오거나 앱을 다시 열어도 그대로 남아 있습니다.</p>
+      <p>지면 위 <b>지면 편집</b> 줄의 <b>B</b>는 선택한 글자를 굵게, <b>A+</b>·<b>A−</b>는 선택한 글자(선택이 없으면 커서가 놓인 그 줄)의 글씨를 키우고 줄입니다. <b>↺ 원본 복원</b>은 직접 고친 것을 지우고 왼쪽 입력값 기준으로 되돌립니다. 고친 지면은 인쇄·PDF·PNG에 그대로 들어갑니다.</p>
+      <p class="hint">왼쪽 입력 칸을 고치면 그 탭의 직접 편집본은 해제되고 입력값 기준으로 다시 그려집니다(편집본이 있을 때만 안내가 뜽니다).</p>
+      <h3>3. 행마다 글씨 크기·굵게</h3>
       <p>예배순서 각 행의 ‘내용’ 칸 바로 아래 <b>− 11pt ＋ B</b> 단추로 그 줄 내용만 글씨를 키우거나(0.5pt씩) 줄이고, <b>B</b>로 굵게 할 수 있습니다. 가운데 크기(예: 11pt)를 누르면 기본 크기로 돌아갑니다. 설교 제목(‘말 씀’)은 기본이 11pt·굵게이며, 2·3부와 1부의 ‘말 씀’은 함께 맞춰집니다. 미리보기·인쇄·PDF·DOCX에 모두 그대로 들어갑니다.</p>
-      <h3>3. PDF 저장</h3>
+      <h3>4. PDF 저장</h3>
       <p>‘PDF 저장’은 화면 그대로의 지면을 PDF 파일로 만들어 줍니다. 아이패드 홈 화면 앱(standalone)에서도 인쇄 창 없이 바로 저장됩니다. ‘인쇄’는 일반 브라우저에서 인쇄 창을 엽니다.</p>
-      <h3>4. DOCX 저장</h3>
+      <h3>5. DOCX 저장</h3>
       <p>‘DOCX 저장’은 워드에서 바로 열리는 문서를 만듭니다. 교회 PC에 설치된 <b>산돌다솔 L</b> 글꼴을 기준으로 만들었으니, 워드에서 열면 주보·순서지 원본과 같은 모양으로 나옵니다.</p>
-      <h3>5. 아이패드 · 아이폰에서</h3>
-      <p>세로 화면에서는 위쪽 ‘편집 / 미리보기’ 단추로 화면을 바꿔 씁니다. 지면은 화면 폭에 맞춰 자동으로 줄어듭니다.</p>
-      <h3>6. 지난 광고 정리</h3>
+      <h3>6. 아이패드 · 아이폰에서</h3>
+      <p>세로 화면에서는 위쪽 ‘편집 / 미리보기’ 단추로 화면을 바꿔 씁니다. 지면은 화면 폭에 맞춰 자동으로 줄어듭니다. 제목 로고 옆의 <b>↻</b>를 누르면 이 기기에 저장된 내용은 그대로 둔 채 최신 판을 다시 불러옵니다.</p>
+      <h3>7. 지난 광고 정리</h3>
       <p>주보의 ‘CPC 소식’은 이번 주 광고만 남기고 ‘지난 광고 일괄 정리’로 한 번에 비울 수 있습니다. 지난 주 파일에 남아 있던 묵은 광고가 되살아나지 않습니다.</p>
-      <h3>7. 백업</h3>
+      <h3>8. 백업</h3>
       <p>기기를 바꾸실 때는 ⇅ 백업에서 JSON을 내려받아 새 기기에서 불러오세요. 스마트 따옴표가 섞여도 자동으로 읽습니다.</p>
-      <h3>8. 잠금과 개인정보</h3>
+      <h3>9. 잠금과 개인정보</h3>
       <p>교인 명단·세례 대상자·유가족 같은 개인정보는 암호화되어 서버에 보관되고, 처음 화면에서 비밀번호를 넣어야 열립니다. 비밀번호를 모르면 앱 내용이 보이지 않습니다.</p>
       <p class="hint">※ 문서 내용은 이 기기에만 저장됩니다. 서버로 보내지 않습니다.</p>
     </div>
@@ -155,6 +168,6 @@
 
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/html2canvas.min.js"></script>
-<script src="boot.js?v=20261202e"></script>
+<script src="boot.js?v=20261202f"></script>
 </body>
 </html>

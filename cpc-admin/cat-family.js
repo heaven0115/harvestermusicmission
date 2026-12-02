@@ -56,8 +56,25 @@
 
   function splitJustify(s) {
     const t = String(s || '').replace(/\s+/g, '');
-    if (t.length <= 1) return `<span>${esc(t)}</span>`;
-    return t.split('').map(c => `<span>${esc(c)}</span>`).join('');
+    if (!t) return '';
+    return Array.from(t).map(c => `<span>${esc(c)}</span>`).join('');
+  }
+
+  /* 담당 칸(오른쪽) 글자 배치
+     · 한 단어(“가족 중 대표” → 가 족 중 대 표, “다 같이”)는 글자 전체를 칸 폭에 고르게 편다.
+     · 두 단어 이상(예: “매일성경 본문”)은 단어마다 글자를 고르게 펴고, 단어 사이는
+       글자 수에 비례한 폭(4글자 : 2글자 = 2 : 1)과 좁은 틈(.9em)으로 나눠
+       오리지날 순서지처럼 ‘매 일 성 경’이 ‘가 족 중’ 아래, ‘본 문’이 ‘대 표’ 아래에 놓인다. */
+  function orderValue(wRaw) {
+    const words = String(wRaw || '').trim().split(/\s+/).filter(Boolean);
+    const chars = words.join('').length;
+    if (words.length > 1 && chars > 5) {
+      return `<div class="fam-jb-words" data-jb="words">${words.map(w => {
+        const n = Array.from(w).length;
+        return `<span class="jbw" data-jb="chars" style="flex:${Math.max(1, n)} 1 0">${splitJustify(w)}</span>`;
+      }).join('')}</div>`;
+    }
+    return `<div class="fam-jb" data-jb="chars">${splitJustify(wRaw)}</div>`;
   }
 
   function preview() {
@@ -78,15 +95,10 @@
         <div class="fam-ord-wrap">
           <table class="fam-ord-clean">
             ${(F.order || []).map(r => {
-              const wRaw = String(r.w || '').trim();
-              const isMultiWord = wRaw.includes(' ') && wRaw.replace(/\s+/g, '').length > 5;
-              const wHtml = isMultiWord
-                ? `<div class="fam-jb-words">${wRaw.split(/\s+/).map(p => `<span>${esc(p)}</span>`).join('')}</div>`
-                : `<div class="fam-jb">${splitJustify(wRaw)}</div>`;
               return `<tr>
-                <td class="k"><div class="fam-jb">${splitJustify(r.k)}</div></td>
+                <td class="k"><div class="fam-jb" data-jb="chars">${splitJustify(r.k)}</div></td>
                 <td class="dots"><div class="dots-line"></div></td>
-                <td class="w">${wHtml}</td>
+                <td class="w">${orderValue(r.w)}</td>
               </tr>`;
             }).join('')}
           </table>
@@ -95,17 +107,17 @@
         <table class="fam-bible-tbl">
           <thead>
             <tr>
-              <th class="lbl"><div class="fam-jb">${splitJustify('요일')}</div></th>
+              <th class="lbl"><div class="fam-jb" data-jb="chars">${splitJustify('요일')}</div></th>
               ${days.map(d => `<th>${esc(d.d)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="lbl"><div class="fam-jb">${splitJustify('성경')}</div></td>
+              <td class="lbl"><div class="fam-jb" data-jb="chars">${splitJustify('성경')}</div></td>
               ${days.map(d => `<td>${esc(d.b)}</td>`).join('')}
             </tr>
             <tr>
-              <td class="lbl"><div class="fam-jb">${splitJustify('찬송')}</div></td>
+              <td class="lbl"><div class="fam-jb" data-jb="chars">${splitJustify('찬송')}</div></td>
               ${days.map(d => `<td>${esc(d.h)}</td>`).join('')}
             </tr>
           </tbody>
