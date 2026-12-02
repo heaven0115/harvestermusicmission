@@ -174,6 +174,9 @@ window.CPC = (function () {
     const stage = $('#previewStage');
     const list = pages();
     const ov = edGet();
+    /* 지난 인쇄 때 printRoot에 남은 지면은 지운다 */
+    const pr = $('#printRoot');
+    if (pr) pr.innerHTML = '';
     stage.innerHTML = ov || list.map(p => `<div class="doc-page ${p.cls}" data-pw="${p.w || ''}" data-ph="${p.h || ''}">${p.html}</div>`).join('') ||
       '<div class="empty" style="background:#fff">미리보기가 없습니다.</div>';
     makeEditable(stage);
@@ -612,6 +615,7 @@ window.CPC = (function () {
     if (!style) { style = document.createElement('style'); style.id = 'printPageStyle'; document.head.appendChild(style); }
     style.textContent = '@page{size:' + dim.wmm + 'mm ' + dim.hmm + 'mm;margin:0}';
     setTimeout(() => { window.print(); }, 120);
+    setTimeout(() => { const r = $('#printRoot'); if (r) r.innerHTML = ''; }, 2500);
   }
 
   async function exportDOCX() {
