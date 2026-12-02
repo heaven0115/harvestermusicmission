@@ -327,8 +327,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-ord .mid{padding:.9mm 1mm}
 .fun-ord .mid-line{display:flex;align-items:center;gap:1.5mm}
 .fun-ord .mid-line::before,.fun-ord .mid-line::after{content:"";flex:1;border-bottom:1pt dotted #333;transform:translateY(.2mm)}
-.fun-ord .mid-line.empty{gap:0}
-.fun-ord .mid-line.empty::after{display:none}
+.fun-ord .mid-line.no-txt{gap:0}
+.fun-ord .mid-line.no-txt::after{display:none}
 .fun-ord .mid-txt{white-space:nowrap;font-size:10pt}
 .fun-ord .w{width:23mm;text-align:center;font-size:10pt;white-space:nowrap}
 .fun-sec-head{display:flex;align-items:flex-end;gap:2mm;margin-bottom:1.5mm}
@@ -337,13 +337,16 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-verse-body{font-size:8pt;line-height:1.38;text-align:justify;white-space:pre-wrap;word-break:keep-all}
 .hymn-h{text-align:center;font-family:var(--font-title);font-size:18pt;font-weight:700;margin:0 0 2mm}
 .hymn-no{font-weight:700;font-size:14.5pt;margin:0 0 2.5mm;text-align:center;letter-spacing:.03em}
-.hymn-v{display:flex;gap:2.2mm;margin-bottom:2.2mm}
-.hymn-v .v{width:10mm;flex:0 0 10mm;font-size:10pt;font-weight:600}
-.hymn-v .t{flex:1;font-size:10.5pt;line-height:1.36}
+.hymn-blk{margin:0 auto 5.5mm;text-align:center}
+.hymn-verses{display:inline-block;text-align:left;max-width:100%}
+.hymn-v{display:flex;gap:2.4mm;margin-bottom:2.4mm;align-items:flex-start}
+.hymn-v .v{width:9mm;flex:0 0 9mm;font-size:10pt;font-weight:600;white-space:nowrap}
+.hymn-v .t{font-size:10pt;line-height:1.38;text-align:left}
 .fun-back{height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:6mm;gap:5.5mm}
-.fun-back.has-bio{justify-content:flex-start;padding-top:3mm;padding-bottom:0;gap:4mm}
+.fun-back.has-bio{justify-content:flex-start;padding-top:2mm;padding-bottom:2mm;gap:2.8mm}
 .fun-sec-box{margin-bottom:0}
 .fun-sec-box .b{white-space:pre-wrap;font-size:10pt;line-height:1.58;word-break:keep-all}
+.fun-back.has-bio .fun-sec-box .b{font-size:9.2pt;line-height:1.45}
 .fun-cover{height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:11mm 5mm 5mm;position:relative;box-sizing:border-box}
 .fun-cover.with-bg{background:url('assets/funeral-cover-bg.jpg') center/cover no-repeat}
 .fun-cover.with-bg::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.16);pointer-events:none}

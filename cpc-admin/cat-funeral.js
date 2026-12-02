@@ -156,7 +156,7 @@
         const dList = [r.d, F.bilingual ? r.dEn : ''].filter(v => v && String(v).trim());
         const midHtml = dList.length
           ? dList.map(v => `<div class="mid-line"><span class="mid-txt">${esc(v)}</span></div>`).join('')
-          : `<div class="mid-line empty"></div>`;
+          : `<div class="mid-line no-txt"></div>`;
         return `<tr>
           <td class="k">${esc(r.k || '')}${F.bilingual && r.en ? '<br><span style="font-size:8pt;text-align:left;text-align-last:left">' + esc(r.en) + '</span>' : ''}</td>
           <td class="mid">${midHtml}</td>
@@ -166,13 +166,15 @@
     </table>`;
   }
   function hymnBlock(h) {
-    return `<div style="margin-bottom:5.5mm">
-      <div class="hymn-no">${esc(h.no)}장 &nbsp;${esc(h.title || '')}${h.titleEn ? '<br><span style="font-size:9pt;font-weight:400">' + esc(h.titleEn) + '</span>' : ''}</div>
+    return `<div class="hymn-blk">
+      <div class="hymn-no">${esc(h.no)}장 &nbsp;${esc(h.title || '')}</div>
+      <div class="hymn-verses">
       ${(h.verses || []).map(v => {
         const lbl = String(v.v || '').trim();
         const showLbl = lbl ? (lbl.endsWith(':') ? lbl : lbl + ':') : '';
         return `<div class="hymn-v"><div class="v">${esc(showLbl)}</div><div class="t">${nl2br(v.t)}</div></div>`;
       }).join('')}
+      </div>
     </div>`;
   }
   function previewA() {
