@@ -111,8 +111,6 @@
   const FS_BASE = 9;                        /* 내용 기본 글씨 */
   const FS_SERMON = 11;                     /* 설교 제목 기본 글씨 (9pt + 2pt) */
   const FS_MIN = 6.5, FS_MAX = 18;          /* 조절 범위 */
-  const PT_MM = 25.4 / 72;                  /* 1pt = 0.3528mm */
-  const ORD_LH = 1.16;                      /* 내용 줄 높이(.ml line-height) */
 
   function baseFont(r) { return isSermonKey(r && r.k) ? FS_SERMON : FS_BASE; }
   function clampFont(pt) { return Math.max(FS_MIN, Math.min(FS_MAX, Math.round(pt * 2) / 2)); }
@@ -204,11 +202,12 @@
     const ws = [r.w, r.w2].filter(v => v && String(v).trim());
     return Math.max(1, ds.length, ws.length);
   }
-  /* 행마다 정한 글씨 크기만큼 행 높이도 따라 늘려, 두 단의 수평선이 어긋나지 않게 한다 */
+  /* 행 높이는 실제 인쇄본에서 잰 값을 그대로 쓴다.
+     글씨를 키워 그 행 높이를 넘기면 표가 그 자리에서 늘어나므로(최소 높이),
+     기본값(설교 11pt)에서는 예전 주보와 같은 배치가 그대로 유지된다. */
   function rowMm(r) {
     const lines = ordLines(r);
-    const extra = Math.max(0, (rowFont(r) - FS_BASE) * PT_MM * ORD_LH * lines);
-    return +(ORD_ROW_MM + (lines - 1) * ORD_LINE_MM + extra).toFixed(3);
+    return +(ORD_ROW_MM + (lines - 1) * ORD_LINE_MM).toFixed(3);
   }
   function ordNatural(rows) {
     return +rows.reduce((a, r) => a + rowMm(r), 0).toFixed(3);
@@ -508,11 +507,10 @@
      첫 행(* 예배의 선언)과 마지막 행(* 축 도)은 양단 같은 높이로 두고 남는 높이는 가운데 행에 준다. */
   const ORD_DX_ROW = 340;   /* 한 줄 행 기본 높이 */
   const ORD_DX_DBL = 472;   /* 내용이 두 줄인 행 */
-  /* 행마다 정한 글씨 크기만큼 Word 행 높이도 늘린다 (1pt = 20 twips) */
+  /* 행 높이는 예전 DOCX와 같은 값(340·472 twips)을 그대로 쓴다.
+     글씨가 그 높이를 넘으면 Word가 그 행만 늘린다(w:trHeight atLeast). */
   function orderDocxH(r) {
-    const lines = ordLines(r);
-    const base = lines > 1 ? ORD_DX_DBL : ORD_DX_ROW;
-    return base + Math.round(Math.max(0, (rowFont(r) - FS_BASE) * ORD_LH * 20 * lines));
+    return ordLines(r) > 1 ? ORD_DX_DBL : ORD_DX_ROW;
   }
   function ordHeightsDocx(order23, order1) {
     const pick = rows => rows.map(orderDocxH);
