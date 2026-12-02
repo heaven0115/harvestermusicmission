@@ -336,27 +336,31 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 /* 장례 2단 */
 .fun-cols{display:flex;gap:15.875mm;height:100%}
 .fun-col{width:116.6mm;flex:0 0 116.6mm;font-size:11pt;line-height:1.28;overflow:hidden;position:relative}
-.fun-title{text-align:center;font-family:var(--font-title);font-size:17.5pt;font-weight:700;letter-spacing:.02em;margin:.5mm 0 2mm}
-.fun-en{text-align:center;font-size:10pt;margin:-1mm 0 1.5mm}
-.fun-subline{display:flex;justify-content:space-between;align-items:baseline;font-size:10pt;padding-bottom:1.4mm;border-bottom:2.6pt double #222;margin-bottom:2mm}
+.fun-title{text-align:center;font-family:var(--font-title);font-size:19pt;font-weight:700;letter-spacing:.02em;margin:2mm 0 3.5mm}
+.fun-en{text-align:center;font-size:10pt;margin:-2mm 0 2.5mm}
+.fun-subline{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5pt;padding-bottom:1.6mm;border-bottom:2.6pt double #222;margin-bottom:3mm}
 .fun-ord{width:100%;border-collapse:collapse;table-layout:fixed}
-.fun-ord td{padding:.9mm 0;font-size:10pt;vertical-align:middle}
-.fun-ord .k{width:21mm;padding-right:2mm}
+.fun-ord td{padding:1.85mm 0;font-size:11pt;vertical-align:middle}
+.fun-ord.bi td{padding:.85mm 0;font-size:9.8pt}
+.fun-ord .k{width:22mm;padding-right:2.5mm}
 .fun-ord .fun-en-sub{font-size:8pt;text-align:left;line-height:1.15;margin-top:.3mm}
-.fun-ord .mid{padding:.9mm 0}
+.fun-ord .mid{padding:1.85mm 0}
+.fun-ord.bi .mid{padding:.85mm 0}
 .fun-ord .mid-line{display:flex;align-items:center;gap:1.5mm;min-height:1.28em}
 .fun-ord .mid-line::before,.fun-ord .mid-line::after{content:"";flex:1;border-bottom:1.2pt dotted #222;transform:translateY(.15mm)}
 .fun-ord .mid-line.no-txt{gap:0}
 .fun-ord .mid-line.no-txt::after{display:none}
 .fun-ord .mid-line.no-txt .mid-txt{width:0;overflow:hidden;display:inline-block}
-.fun-ord .mid-txt{white-space:nowrap;font-size:10pt}
-.fun-ord .w{width:24mm;padding-left:2mm;font-size:10pt;white-space:nowrap}
+.fun-ord .mid-txt{white-space:nowrap;font-size:11pt}
+.fun-ord.bi .mid-txt{font-size:9.8pt}
+.fun-ord .w{width:26mm;padding-left:2.5mm;font-size:11pt;white-space:nowrap}
+.fun-ord.bi .w{font-size:9.8pt}
 .fun-ord .fun-w-txt{text-align:center}
 .fun-ord .fun-en-w{font-size:7.6pt;text-align:center;line-height:1.15;margin-top:.3mm}
-.fun-sec-head{display:flex;align-items:flex-end;gap:2mm;margin-bottom:1.5mm}
-.fun-sec-head .t{font-weight:700;font-size:10pt;white-space:nowrap}
-.fun-sec-head .line{flex:1;border-bottom:.75pt solid #333;margin-bottom:.6mm}
-.fun-verse-body{font-size:8pt;line-height:1.38;text-align:justify;white-space:pre-wrap;word-break:keep-all}
+.fun-sec-head{display:flex;align-items:flex-end;gap:2mm;margin-bottom:1.8mm}
+.fun-sec-head .t{font-weight:700;font-size:10.5pt;white-space:nowrap}
+.fun-sec-head .line{flex:1;border-bottom:.8pt solid #333;margin-bottom:.6mm}
+.fun-verse-body{font-size:9.2pt;line-height:1.48;text-align:justify;white-space:pre-wrap;word-break:keep-all}
 .hymn-h{text-align:center;font-family:var(--font-title);font-size:18pt;font-weight:700;margin:0 0 2mm}
 .hymn-no{font-weight:700;font-size:14.5pt;margin:0 0 2.5mm;text-align:center;letter-spacing:.03em}
 .hymn-blk{margin:0 auto 5.5mm;text-align:center}

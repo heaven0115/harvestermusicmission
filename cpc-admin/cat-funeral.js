@@ -165,7 +165,7 @@
     return `<div class="fun-w-txt">${esc(w)}</div>`;
   }
   function orderTable(F) {
-    return `<table class="fun-ord">
+    return `<table class="fun-ord${F.bilingual ? ' bi' : ''}">
       ${F.order.map(r => {
         const dList = [r.d, F.bilingual ? r.dEn : ''].filter(v => v && String(v).trim());
         const midHtml = dList.length
@@ -209,7 +209,7 @@
               <span>사회: ${esc(F.social || F.officiant)}</span>
             </div>
             ${orderTable(F)}
-            <div style="margin-top:3.5mm">
+            <div style="margin-top:4.5mm">
               <div class="fun-sec-head"><span class="t">성경말씀</span><span class="line"></span></div>
               <div class="fun-verse-body">${esc(F.verse || '')}${F.verseRef && !(F.verse || '').includes(F.verseRef) ? ' (' + esc(F.verseRef) + ')' : ''}</div>
               ${F.bilingual && F.verseEn ? `<div class="fun-verse-body" style="margin-top:1.5mm;font-size:8pt">${esc(F.verseEn)}</div>` : ''}
