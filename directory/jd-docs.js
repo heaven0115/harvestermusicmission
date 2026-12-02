@@ -7,17 +7,10 @@
 
   var LS_KEY = 'harvester_jd_docs_v1';
 
-  var DEFAULT_ROWS = [
-    { group: '1(~44)', years: '~1981', chair: '김다니엘 집사', vice: '정슬기 집사\n안성혁 집사', pastor: '구자경목사' },
-    { group: '2(45-49)', years: '1980-1976', chair: '박사라 집사', vice: '김주훈 집사\n김현주 집사', pastor: '박석영목사' },
-    { group: '3(50-54)', years: '1975-1971', chair: '천명준 집사', vice: '고관형 집사\n권지희 집사', pastor: '유효석목사' },
-    { group: '4(55-59)', years: '1970-1966', chair: '이현천 집사', vice: '차정원 집사\n허은형 집사', pastor: '최용진목사' },
-    { group: '5(60-64)', years: '1965-1961', chair: '유병길 집사', vice: '서성민 집사\n이효찬 권사', pastor: '유효석목사' },
-    { group: '6(65-69)', years: '1960-1956', chair: '유병길 집사', vice: '서성민 집사\n이효찬 권사', pastor: '유효석목사' },
-    { group: '7(70-74)', years: '1955-1951', chair: '이병구 집사', vice: '장인숙 권사', pastor: '최용진목사' },
-    { group: '8(75-79)', years: '1950-1946', chair: '이귀만 장로', vice: '홍의표 장로\n김정민 권사', pastor: '박석영목사' },
-    { group: '9(80세이상)', years: '1945~', chair: '박금승 장로', vice: '홍광성 집사\n심영숙 권사', pastor: '유연일목사' }
-  ];
+  // 회장단 이름은 공개 저장소에 두지 않습니다.
+  // 잠금을 풀 때 같은 비밀번호로 푼 officers.enc.json(jd2026)이 setEncryptedDefaults()로 들어옵니다.
+  var DEFAULT_ROWS = [];
+  var ENC_DEFAULTS = null;
 
   function cloneDefault() {
     return {
@@ -26,9 +19,42 @@
         return { group: r.group, years: r.years, chair: r.chair, vice: r.vice, pastor: r.pastor };
       }),
       badge: '1전도회 회장',
-      name: '박영호집사',
+      name: '',
       nameSize: 108
     };
+  }
+
+  function cloneObj(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function defaultsNow() {
+    return ENC_DEFAULTS ? cloneObj(ENC_DEFAULTS) : cloneDefault();
+  }
+
+  // 잠금 해제 후 불러온 jd2026 기본값을 메모리에만 담아 둡니다(저장소에는 쓰지 않음).
+  function setEncryptedDefaults(jd2026) {
+    if (!jd2026 || !Array.isArray(jd2026.rows)) return;
+    ENC_DEFAULTS = {
+      title: String(jd2026.title || '2026전도회 연령 및 회장단'),
+      rows: jd2026.rows.map(function (r) {
+        return {
+          group: String(r.group || ''),
+          years: String(r.years || ''),
+          chair: String(r.chair || ''),
+          vice: String(r.vice || ''),
+          pastor: String(r.pastor || '')
+        };
+      }),
+      badge: String(jd2026.badge || '1전도회 회장'),
+      name: String(jd2026.name || ''),
+      nameSize: Number(jd2026.nameSize) || 108
+    };
+    var saved = null;
+    try { saved = localStorage.getItem(LS_KEY); } catch (e) {}
+    if (!saved || !state.rows || !state.rows.length) {
+      state = cloneObj(ENC_DEFAULTS);
+      var box = document.getElementById('v-jdform');
+      if (containerRef && box && box.classList.contains('on')) render(containerRef);
+    }
   }
 
   function loadState() {
@@ -49,7 +75,7 @@
           };
         }),
         badge: String(obj.badge || '1전도회 회장'),
-        name: String(obj.name || '박영호집사'),
+        name: String(obj.name || ''),
         nameSize: Number(obj.nameSize) || 108
       };
     } catch (e) {
@@ -763,7 +789,7 @@
         '<div class="jdf-plategrid">' +
           '<div class="jdf-plateform">' +
             '<label><span>상단 직책 배지</span><input type="text" id="jdfBadge" value="' + esc(state.badge) + '" placeholder="예: 1전도회 회장"></label>' +
-            '<label><span>이름 (큰 글씨)</span><input type="text" id="jdfName" value="' + esc(state.name) + '" placeholder="예: 박영호집사"></label>' +
+            '<label><span>이름 (큰 글씨)</span><input type="text" id="jdfName" value="' + esc(state.name) + '" placeholder="이름을 입력하세요"></label>' +
             '<label><span>이름 글자 크기 (' + state.nameSize + 'pt)</span><input type="range" id="jdfSize" min="64" max="126" value="' + state.nameSize + '"></label>' +
             '<div class="jdf-actions wrap">' +
               '<button type="button" class="jdf-btn" data-jdact="printPlate">🖨️ 이 명패 인쇄</button>' +
@@ -857,7 +883,7 @@
       if (act === 'yearMinus') { bumpYear(-1); return; }
       if (act === 'reset') {
         if (!window.confirm('2026년 기본 표와 명패 값으로 되돌릴까요?')) return;
-        state = cloneDefault();
+        state = defaultsNow();
         saveState();
         render(containerRef);
         toast('2026년 초기값으로 복원했습니다');
@@ -885,6 +911,7 @@
   window.HarvesterJdDocs = {
     init: function (h) { host = h || {}; bind(); },
     render: render,
+    setEncryptedDefaults: setEncryptedDefaults,
     exportData: function () { return state; },
     importData: function (d) {
       if (d && Array.isArray(d.rows) && d.rows.length) {

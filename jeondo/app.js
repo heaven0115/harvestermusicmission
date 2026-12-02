@@ -34,17 +34,19 @@
   var JD_MAP = {};
   JD_ALL_GROUPS.forEach(function (d) { JD_MAP[d.k] = d; });
 
-  // 2027년도 전도회 회장단 기본 명단 (전화번호는 잠금 해제 후 교적부에서 자동 매칭)
+  // 2027년도 전도회 회장단 기본 명단 — 회장·부회장 이름은 공개 저장소에 두지 않습니다.
+  // 잠금을 풀 때 같은 비밀번호로 푼 ../directory/officers.enc.json(jd2027)에서 채워집니다.
+  // (전화번호는 잠금 해제 후 교적부에서 자동 매칭)
   var DEFAULT_2027_OFFICERS = {
-    '1': { chair: '안성혁', viceM: '', viceF: '강주희', pastor: '구자경 목사 (KOO)' },
-    '2': { chair: '최영', viceM: '박정원', viceF: '김미연', pastor: '박석영 목사 (PARK)' },
-    '3': { chair: '김태훈', viceM: '고관형', viceF: '이혜정', pastor: '유효석 목사 (RYU)' },
-    '4': { chair: '김정양', viceM: '이덕남', viceF: '황진희', pastor: '최용진 목사 (CHOI)' },
-    '5': { chair: '강찬오', viceM: '', viceF: '', pastor: '' },
-    '6': { chair: '정현수', viceM: '', viceF: '노윤희', pastor: '유효석 목사 (RYU)' },
-    '7': { chair: '최진영', viceM: '', viceF: '김영비', pastor: '최용진 목사 (CHOI)' },
-    '8': { chair: '홍의표', viceM: '이득표', viceF: '채영자', pastor: '박석영 목사 (PARK)' },
-    '9': { chair: '홍광성', viceM: '김동규', viceF: '유계환', pastor: '유연일 목사 (YOO)' }
+    '1': { chair: '', viceM: '', viceF: '', pastor: '구자경 목사 (KOO)' },
+    '2': { chair: '', viceM: '', viceF: '', pastor: '박석영 목사 (PARK)' },
+    '3': { chair: '', viceM: '', viceF: '', pastor: '유효석 목사 (RYU)' },
+    '4': { chair: '', viceM: '', viceF: '', pastor: '최용진 목사 (CHOI)' },
+    '5': { chair: '', viceM: '', viceF: '', pastor: '' },
+    '6': { chair: '', viceM: '', viceF: '', pastor: '유효석 목사 (RYU)' },
+    '7': { chair: '', viceM: '', viceF: '', pastor: '최용진 목사 (CHOI)' },
+    '8': { chair: '', viceM: '', viceF: '', pastor: '박석영 목사 (PARK)' },
+    '9': { chair: '', viceM: '', viceF: '', pastor: '유연일 목사 (YOO)' }
   };
 
   var PRACTICE_ROOMS = ['본당', 'FC 201호', 'FC 204호', 'FC 채플', '교육관 2층', '교육관 3층', '유치부실', '유아부실', '샬롬카페', '청년부실'];
@@ -60,6 +62,8 @@
   var memberSort = 'name';
   var exportOpts = { officers: true, praise: true, members: false, membersGroup: '1', excludeFlagged: true };
   var blobCache = null;
+  var officersBlob = null;
+  var OFFICERS_2027 = null;
   var unlocked = false;
 
   /* ---------- 유틸리티 ---------- */
@@ -305,6 +309,53 @@
     }
   }
 
+  /* ---------- 회장단 기본값(officers.enc.json) ---------- */
+  // 잠금을 풀 때 같은 비밀번호로 함께 푸는 2027년 회장단 명단. 실패해도 앱은 그대로 열립니다.
+  async function loadOfficers(pass) {
+    try {
+      if (!officersBlob) {
+        var res = await fetch('../directory/officers.enc.json', { cache: 'no-store', credentials: 'omit' });
+        if (!res.ok) return;
+        officersBlob = await res.json();
+      }
+      var ob = officersBlob;
+      if (!ob || !ob.ct) return;
+      var enc = new TextEncoder();
+      var km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+      var key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64(ob.salt), iterations: ob.iter, hash: 'SHA-256' },
+        km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+      );
+      var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(ob.iv), tagLength: 128 }, key, b64(ob.ct));
+      var obj = JSON.parse(new TextDecoder().decode(plain));
+      if (!obj || !obj.jd2027) return;
+      OFFICERS_2027 = obj.jd2027;
+      JD_DEFS.forEach(function (d) {
+        var o = OFFICERS_2027[d.k];
+        if (!o) return;
+        var cur = DEFAULT_2027_OFFICERS[d.k] || (DEFAULT_2027_OFFICERS[d.k] = { chair: '', viceM: '', viceF: '', pastor: '' });
+        ['chair', 'viceM', 'viceF', 'pastor'].forEach(function (f) {
+          if (!cur[f] && o[f]) cur[f] = String(o[f]);
+        });
+      });
+    } catch (e) {
+      try { if (window.console) console.info('전도회 회장단 정보를 불러오지 못했습니다:', e && e.message); } catch (e2) {}
+    }
+  }
+
+  // 비어 있는 회장·부회장 칸만 암호화 명단으로 채웁니다(직접 고쳐 둔 값은 그대로 둡니다).
+  function fillOfficerDefaults() {
+    if (!OFFICERS_2027) return;
+    JD_DEFS.forEach(function (d) {
+      var o = OFFICERS_2027[d.k];
+      var g = STATE.groups[d.k];
+      if (!o || !g) return;
+      ['chair', 'viceM', 'viceF'].forEach(function (f) {
+        if (g[f] && !String(g[f].name || '').trim() && o[f]) g[f].name = String(o[f]);
+      });
+    });
+  }
+
   /* ---------- 잠금 해제 ---------- */
   var lockScreen = document.getElementById('lockScreen');
   var appRoot = document.getElementById('appRoot');
@@ -341,9 +392,11 @@
       }
       var rows = JSON.parse(new TextDecoder().decode(plain));
       if (!Array.isArray(rows) || !rows.length) throw new Error('format');
+      await loadOfficers(pass);
       unlocked = true;
       indexRows(rows);
       STATE = loadState();
+      fillOfficerDefaults();
       syncPhonesFromDirectory(false);
       lockScreen.hidden = true;
       appRoot.hidden = false;
@@ -372,6 +425,8 @@
     ROWS = [];
     GROUPS = {};
     blobCache = null;
+    officersBlob = null;
+    OFFICERS_2027 = null;
     pwInput.value = '';
     location.reload();
   });

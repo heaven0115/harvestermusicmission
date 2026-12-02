@@ -86,20 +86,43 @@
   /* ---------- 전도회 (2026 세리토스장로교회 전도회 연령 기준) ---------- */
   var JD_LIST = [
     { k: 'youth', name: '청년부', short: '청년부', band: '만 19~34세', years: '1992~2007년생', memo: '기혼으로 표기된 분은 제1전도회' },
-    { k: '1', name: '제1전도회', short: '1전도회', band: '~44세', years: '1981~1991년생', chair: '김다니엘 집사', vice: '정슬기 집사 · 안성혁 집사', pastor: '구자경 목사', memo: '청년부 연령대 기혼자 포함' },
-    { k: '2', name: '제2전도회', short: '2전도회', band: '45~49세', years: '1976~1980년생', chair: '박사라 집사', vice: '김주훈 집사 · 김현주 집사', pastor: '박석영 목사' },
-    { k: '3', name: '제3전도회', short: '3전도회', band: '50~54세', years: '1971~1975년생', chair: '천명준 집사', vice: '고관형 집사 · 권지희 집사', pastor: '유효석 목사' },
-    { k: '4', name: '제4전도회', short: '4전도회', band: '55~59세', years: '1966~1970년생', chair: '이현천 집사', vice: '차정원 집사 · 허은형 집사', pastor: '최용진 목사' },
-    { k: '5', name: '제5전도회', short: '5전도회', band: '60~64세', years: '1961~1965년생', chair: '유병길 집사', vice: '서성민 집사 · 이효찬 권사', pastor: '유효석 목사' },
-    { k: '6', name: '제6전도회', short: '6전도회', band: '65~69세', years: '1956~1960년생', chair: '유병길 집사', vice: '서성민 집사 · 이효찬 권사', pastor: '유효석 목사' },
-    { k: '7', name: '제7전도회', short: '7전도회', band: '70~74세', years: '1951~1955년생', chair: '이병구 집사', vice: '장인숙 권사', pastor: '최용진 목사' },
-    { k: '8', name: '제8전도회', short: '8전도회', band: '75~79세', years: '1946~1950년생', chair: '이귀만 장로', vice: '홍의표 장로 · 김정민 권사', pastor: '박석영 목사' },
-    { k: '9', name: '제9전도회', short: '9전도회', band: '80세 이상', years: '1945년생 이전', chair: '박금승 장로', vice: '홍광성 집사 · 심영숙 권사', pastor: '유연일 목사' },
+    { k: '1', name: '제1전도회', short: '1전도회', band: '~44세', years: '1981~1991년생', pastor: '구자경 목사', memo: '청년부 연령대 기혼자 포함' },
+    { k: '2', name: '제2전도회', short: '2전도회', band: '45~49세', years: '1976~1980년생', pastor: '박석영 목사' },
+    { k: '3', name: '제3전도회', short: '3전도회', band: '50~54세', years: '1971~1975년생', pastor: '유효석 목사' },
+    { k: '4', name: '제4전도회', short: '4전도회', band: '55~59세', years: '1966~1970년생', pastor: '최용진 목사' },
+    { k: '5', name: '제5전도회', short: '5전도회', band: '60~64세', years: '1961~1965년생', pastor: '유효석 목사' },
+    { k: '6', name: '제6전도회', short: '6전도회', band: '65~69세', years: '1956~1960년생', pastor: '유효석 목사' },
+    { k: '7', name: '제7전도회', short: '7전도회', band: '70~74세', years: '1951~1955년생', pastor: '최용진 목사' },
+    { k: '8', name: '제8전도회', short: '8전도회', band: '75~79세', years: '1946~1950년생', pastor: '박석영 목사' },
+    { k: '9', name: '제9전도회', short: '9전도회', band: '80세 이상', years: '1945년생 이전', pastor: '유연일 목사' },
     { k: 'cs', name: '교회학교·다음세대', short: '교회학교', band: '18세 이하', years: '2008년생 이후' },
     { k: 'nb', name: '생년월일 미상', short: '미상', band: '생일 미기재', years: '' }
   ];
   var JD_MAP = {};
   JD_LIST.forEach(function (d) { JD_MAP[d.k] = d; });
+
+  /* 잠금을 풀 때 같은 비밀번호로 푼 officers.enc.json(jd2026)의 회장·부회장을 채웁니다.
+     공개 저장소에는 이름을 두지 않고, 브라우저 메모리에서만 씁니다. */
+  function applyOfficers(off) {
+    var src = off || window.__OFFICERS__;
+    if (!src || !src.jd2026) return;
+    var rows = Array.isArray(src.jd2026.rows) ? src.jd2026.rows : [];
+    var byNum = {};
+    rows.forEach(function (r) {
+      var m = String(r.group || '').match(/^\s*(\d+)/);
+      if (m) byNum[m[1]] = r;
+    });
+    JD_LIST.forEach(function (d) {
+      var r = byNum[d.k];
+      if (!r) return;
+      d.chair = String(r.chair || '');
+      d.vice = String(r.vice || '').replace(/\s*\r?\n\s*/g, ' · ').trim();
+    });
+    if (window.HarvesterJdDocs && window.HarvesterJdDocs.setEncryptedDefaults) {
+      try { window.HarvesterJdDocs.setEncryptedDefaults(src.jd2026); } catch (e) {}
+    }
+  }
+  window.HarvesterDirectory = { applyOfficers: applyOfficers };
   function jdInfo(x) { return JD_MAP[x._jd] || JD_MAP.nb; }
   // 상세 모달·카드에서 쓰는 전도회 표기
   function jdBadgeHTML(x) {
@@ -2453,6 +2476,7 @@
   function init() {
     if (inited) return;
     inited = true;
+    applyOfficers();
     document.querySelector('.brand-text p b').textContent = nf(TOTAL);
     var tb = document.querySelector('.tabbar');
     tb.innerHTML = TABS.map(function (t) {
