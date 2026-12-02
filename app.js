@@ -3764,6 +3764,125 @@
   var TEN_META_THEME = /^중심\s*주제\s*[:：]\s*(.*)$/;
   var TEN_META_MSG = /^(?:핵심\s*메시지|핵심\s*주제)\s*[:：]\s*(.*)$/;
 
+  /* ---- 문서 표지·목차·구획 머리말 ----
+     ChatGPT 등에서 받은 30분 원고 문서를 통째로 붙여넣으면 표지 줄과 목차,
+     "5. 본문의 문장구조와 주요 모티프" 같은 문서 구획 머리말이 설교 본문에 섞인다.
+     이런 줄은 대지 제목이나 본문 문단으로 쓰지 않는다. */
+  var TEN_SEC_PHRASES = [
+    '본문\\s*분석\\s*프리셋', '본문\\s*전체\\s*인용',
+    '역사적\\s*배경과\\s*전후\\s*(?:문맥|맥락)',
+    '본문의\\s*주요\\s*모티프\\s*분석', '본문의\\s*문장\\s*구조와\\s*주요\\s*모티프',
+    '본문의\\s*문장\\s*구조와\\s*신학적\\s*흐름', '주요\\s*인물과\\s*동기\\s*분석',
+    '핵심\\s*히브리어\\s*원어\\s*분석', '히브리어\\s*원어와\\s*한국어\\s*발음', '히브리어\\s*원어',
+    '설교\\s*핵심\\s*요약과\\s*삶의\\s*적용', '강단\\s*발화용\\s*설교\\s*원고', '30분\\s*강단\\s*설교',
+    '강단\\s*설교\\s*원고', '절별\\s*주해', '본문\\s*분석', '역사적\\s*배경', '전후\\s*문맥', '전후\\s*맥락',
+    '모티프\\s*분석', '주요\\s*모티프', '모티프', '문장\\s*구조', '신학적\\s*의미', '신학적\\s*배경', '신학',
+    '핵심\\s*원어', '원어\\s*분석', '삶의\\s*적용', '마무리\\s*기도\\s*[·,]\\s*찬송', '마무리\\s*기도',
+    '새\\s*찬송가', '블로그\\s*게시용\\s*글', '블로그\\s*게시용', '게시\\s*제목',
+    '소그룹\\s*적용\\s*[·,]\\s*묵상', '소그룹\\s*적용', '소그룹\\s*나눔', '묵상\\s*질문',
+    '설교\\s*원고', '표지', '목차'
+  ];
+  var TEN_SEC_ALT = TEN_SEC_PHRASES.join('|');
+  var TEN_SEC_RE = new RegExp('(?:' + TEN_SEC_ALT + ')');
+  var TEN_SEC_FULL = new RegExp('^(?:' + TEN_SEC_ALT + ')$');
+  /* "1. 본문 분석" · "Ⅳ. 마무리 기도" · "## 5. 본문의 문장구조와 주요 모티프" */
+  var TEN_DOC_HEAD_RE = new RegExp('^(?:#{1,6}\\s*|[■◆▶►◦•]\\s*)?(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\\s*[.．]|\\d{1,2}\\s*[.．)])\\s*(?:' + TEN_SEC_ALT + ')\\s*');
+
+  function tenTocLine(x) {
+    if (x.indexOf('·') < 0) return false;
+    if (/[.!?。]\s*$/.test(x)) return false;
+    var segs = x.split(/\s*·\s*/).map(tenFlat).filter(Boolean);
+    if (segs.length < 3) return false;
+    var known = segs.filter(function (g) { return TEN_SEC_RE.test(g); }).length;
+    if (known >= 3) return true;
+    return segs.length >= 4 && segs.every(function (g) { return g.length <= 18; });
+  }
+  /* 표지·목차·머리말 줄이면 true. 머리말 뒤에 본문이 붙은 줄은 tenStripDocHead가 걷어낸다. */
+  function tenIsDocMeta(t, s) {
+    var x = tenFlat(t);
+    if (!x) return true;
+    if (/효석패턴/.test(x)) return true;
+    if (/부제\s*[:：]/.test(x) && x.length <= 220) return true;
+    if (/^(?:게시\s*제목|블로그\s*게시용(?:\s*글)?|표지|목차|문서\s*제목)\s*[:：]/.test(x)) return true;
+    if (/^(?:성경|시편\s*표제|설교\s*제목|중심\s*구절|중심\s*주제|중심\s*말씀|핵심\s*메시지|본문\s*성격|주요\s*등장\s*주체|주요\s*모티프|신학적\s*핵심|삶의\s*적용|핵심\s*교훈)\s*[—–]\s*/.test(x)) return true;
+    if (tenTocLine(x)) return true;
+    var m = x.match(TEN_DOC_HEAD_RE);
+    if (m) {
+      var rest = tenFlat(x.slice(m[0].length));
+      if (!rest || rest.length <= 12 || TEN_SEC_FULL.test(rest)) return true;
+    }
+    return false;
+  }
+  /* 한 줄 안에 섞인 구획 머리말만 걷어낸다 ("… 신실하심입니다. 5. 본문의 문장구조와 주요 모티프 두 절에 …") */
+  function tenStripDocHead(t) {
+    var x = tenFlat(t);
+    if (!x) return '';
+    var inline = new RegExp('(^|[.!?。])\\s*(?:#{1,6}\\s*)?(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\\s*[.．]|\\d{1,2}\\s*[.．)])\\s*(?:' + TEN_SEC_ALT + ')\\s*', 'g');
+    x = x.replace(inline, '$1 ');
+    x = x.replace(TEN_DOC_HEAD_RE, '');
+    return tenFlat(x).replace(/^[\s,·:;—–-]+/, '').replace(/\s+([,.!?])/g, '$1');
+  }
+  function tenSermonSectionStart(t) {
+    var x = tenFlat(t).replace(/^#{1,6}\s*/, '');
+    /* 번호가 붙은 머리말("7. 30분 강단 설교")이거나, 그 머리말만 있는 줄 */
+    if (/^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\s*[.．]|\d{1,2}\s*[.．)])\s*(?:30분\s*)?강단\s*(?:발화용\s*)?설교/.test(x)) return true;
+    return /^(?:30분\s*)?강단\s*(?:발화용\s*)?설교(?:\s*원고)?$/.test(x);
+  }
+  function tenSermonSectionEnd(t) {
+    var x = tenFlat(t).replace(/^#{1,6}\s*/, '');
+    return /^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\s*[.．]|\d{1,2}\s*[.．)])\s*(?:마무리\s*기도|기도문|새\s*찬송가|찬송|블로그|소그룹|묵상)/.test(x);
+  }
+  /* 문서 전체가 한 칸에 붙여 넣어진 경우 "30분 강단 설교" 구획만 설교 본문으로 쓴다 */
+  function tenSermonWindow(lines) {
+    var start = -1, end = lines.length, i;
+    for (i = 0; i < lines.length; i++) {
+      if (tenSermonSectionStart(lines[i])) { start = i + 1; break; }
+    }
+    if (start < 0) return tenWindowBySections(lines);
+    for (i = start; i < lines.length; i++) {
+      if (tenSermonSectionEnd(lines[i])) { end = i; break; }
+    }
+    var out = lines.slice(start, end);
+    var head = tenStripDocHead(lines[start - 1]);
+    if (head) out.unshift(head);
+    return out;
+  }
+  /* "30분 강단 설교" 머리말이 없는 문서: 표지·목차가 보이면 강단 설교 구획만 남긴다 */
+  function tenWindowBySections(lines) {
+    var toc = 0, heads = 0;
+    lines.forEach(function (l) {
+      var t = tenFlat(l);
+      if (/효석패턴/.test(t) || tenTocLine(t)) toc++;
+      if (TEN_DOC_HEAD_RE.test(t)) heads++;
+    });
+    if (!toc && heads < 3) return lines;
+    var out = [], keep = false;
+    lines.forEach(function (l) {
+      var t = tenFlat(l);
+      if (TEN_DOC_HEAD_RE.test(t)) {
+        keep = /(?:30분\s*)?강단\s*(?:발화용\s*)?설교|설교\s*원고/.test(t.slice(0, 60));
+        var rest = tenStripDocHead(t);
+        if (keep && rest) out.push(rest);
+        return;
+      }
+      if (keep) out.push(t);
+    });
+    if (!out.length) {
+      /* 강단 설교 구획 표시가 없는 문서: "서론 —"에서 "마무리 기도" 앞까지만 쓴다 */
+      var s0 = -1, e0 = lines.length, i;
+      for (i = 0; i < lines.length; i++) {
+        if (/^(?:[ⅠⅡⅢⅣⅤⅥⅦⅧ]+\s*[.．]|\d{1,2}\s*[.．)])?\s*(?:서론|도입|들어가며)\s*[—–:-]/.test(tenFlat(lines[i]))) { s0 = i; break; }
+      }
+      if (s0 >= 0) {
+        for (i = s0 + 1; i < lines.length; i++) {
+          if (tenSermonSectionEnd(lines[i])) { e0 = i; break; }
+        }
+        out = lines.slice(s0, e0);
+      }
+    }
+    return out.length ? out : lines;
+  }
+
   function tenVocative(t) {
     return /^(?:사랑하는\s*)?성도\s*(?:여러분|님들?)[!,.·\s]*$/.test(t) || /^(?:여러분|성도님들?)[!,.·\s]*$/.test(t);
   }
@@ -3818,12 +3937,14 @@
       });
       raw = best;
     }
-    return String(raw).replace(/\u00a0/g, ' ').split(/\n+/)
+    var lines = String(raw).replace(/\u00a0/g, ' ').split(/\n+/)
       .map(function (l) { return l.trim(); }).filter(Boolean);
+    return tenSermonWindow(lines);
   }
   function tenIsNoise(t, s) {
     if (!t) return true;
     if (tenVocative(t)) return true;
+    if (tenIsDocMeta(t, s)) return true;
     if (/^설교\s*제목\s*[:：]/.test(t)) return true;
     if (/^제목\s*[:：]/.test(t) && t.length < 140) return true;
     if (/^본문\s*[:：]/.test(t)) return true;
@@ -3852,6 +3973,7 @@
     lines.forEach(function (raw, i) {
       var t = tenFlat(raw);
       if (!t) return;
+      if (tenIsDocMeta(t, s)) return;   /* 표지·목차·구획 머리말 줄 */
       var mc = t.match(TEN_META_CENTRAL);
       if (mc) { P.meta.centralRef = tenFlat(mc[1]); expectCentral = true; return; }
       var mt = t.match(TEN_META_THEME);
@@ -3868,6 +3990,8 @@
       if (mi && t.length <= 90) { introIdx = body.length; if (mi[1]) P.introTitle = tenFlat(mi[1]); return; }
       var mo = t.match(TEN_MARK_OUTRO);
       if (mo && t.length <= 90) { outroIdx = body.length; if (mo[1]) P.outroTitle = tenFlat(mo[1]); return; }
+      t = tenStripDocHead(t);          /* 한 줄에 섞인 구획 머리말만 걷어낸다 */
+      if (!t) return;
       if (tenIsNoise(t, s)) return;
       body.push(t);
     });
@@ -3934,7 +4058,7 @@
       cands.forEach(function (c, ci) {
         var end = ci + 1 < cands.length ? cands[ci + 1].i : body.length;
         var blocks = body.slice(c.i + 1, end);
-        P.points.push({ ord: c.ord, title: c.title, ref: c.ref, blocks: blocks });
+        P.points.push({ ord: c.ord, title: tenCleanPointTitle(c.title || c.ord, ci), ref: c.ref, blocks: blocks });
       });
       P.have = true;
       var first = cands[0].i;
@@ -4188,29 +4312,54 @@
   }
 
   /* ---- 본문 제목 만들기 (대지가 없는 원고) ---- */
+  /* 제목 끝에 남으면 문장이 중간에 끊긴 것처럼 보이는 조사·연결어미 */
+  var TEN_TITLE_TAIL = /(?:의|은|는|이|가|을|를|에서|에게|께서|으로|로|와|과|부터|까지|보다|처럼|하며|하고|해서|하지만|는데|지만|며|고|나|야)$/;
+  function tenTitleCut(x) {
+    var t = tenFlat(x).replace(/[.?!\u2026]+\s*$/, '').replace(/[\s,·:;\u2014\u2013-]+$/, '');
+    var words = t.split(/\s+/).filter(Boolean);
+    while (words.length > 2 && TEN_TITLE_TAIL.test(words[words.length - 1])) words.pop();
+    return words.join(' ').replace(/[\s,·:;\u2014\u2013-]+$/, '');
+  }
+  /* 원고가 스스로 적은 대지 제목: 짧으면 그대로 쓰고, 문서 잔여물이 섞여 길면 다듬는다 */
+  function tenCleanPointTitle(txt, i) {
+    var x = tenFlat(txt || '');
+    if (!x) return '말씀 묵상 ' + (i + 1);
+    if (x.length <= 60) return x.replace(/[.?!]\s*$/, '').replace(/[\s,·:;\u2014\u2013-]+$/, '');
+    return tenPointTitle(x, i);
+  }
   function tenPointTitle(txt, i) {
     var x = tenFlat(txt || '');
     if (!x) return '말씀 묵상 ' + (i + 1);
     var sents = x.match(/[^.?!]+[.?!]?/g) || [x];
     sents = sents.map(function (t) { return tenFlat(t); }).filter(Boolean);
+    var first = sents[0] || x;
     var pick = '';
-    if (sents.length && sents[0].length <= 36) pick = sents[0];
+    /* 첫 문장이 짧은 서술문이면 그대로 제목으로 쓴다 (문장을 잘라 쓰지 않는다) */
+    if (first.length >= 8 && first.length <= 38 && !/[?\uff1f]\s*$/.test(first)) pick = first;
+    /* 질문이거나 긴 문장이면 뒤따르는 짧은 서술문을 제목으로 고른다 */
     if (!pick) {
-      for (var k = 1; k < sents.length && k < 4; k++) {
-        if (sents[k].length >= 10 && sents[k].length <= 32) { pick = sents[k]; break; }
+      for (var k = 1; k < sents.length && k < 5; k++) {
+        if (sents[k].length >= 10 && sents[k].length <= 34 && !/[?\uff1f]\s*$/.test(sents[k])) { pick = sents[k]; break; }
       }
     }
-    if (!pick) pick = sents[0] || x;
-    pick = pick.replace(/[.?!]\s*$/, '');
+    if (!pick) pick = first;
+    pick = pick.replace(/[.?!]+\s*$/, '');
     pick = pick.replace(/^(?:첫째|둘째|셋째|넷째|다섯째)(?:로|는)?\s*[,.]?\s+/, '');
     pick = pick.replace(/^[\u201c"\u2018']+/, '').replace(/[\u201d"\u2019']+$/, '');
-    pick = pick.replace(/[\s,·:;\u2014\u2013-]+$/, '');
-    if (pick.length > 36) {
-      pick = pick.slice(0, 36);
-      var cut = pick.lastIndexOf(' ');
-      if (cut > 14) pick = pick.slice(0, cut);
-      pick = pick.replace(/[\s,·:;\u2014\u2013-]+$/, '');
+    pick = tenTitleCut(pick);
+    if (pick.length > 38) {
+      /* 쉼표·쌍점·줄표 같은 절 경계에서 먼저 끊고, 없으면 어절 경계에서 끊은 뒤 조사를 걷어낸다 */
+      var m = pick.match(/^(.{10,38}?)[,;:·\u2014\u2013]/);
+      var head = m ? m[1] : (function () {
+        var h = pick.slice(0, 38);
+        var sp = h.lastIndexOf(' ');
+        return sp > 12 ? h.slice(0, sp) : h;
+      })();
+      var cut = tenTitleCut(head);
+      if (cut.length < 8) cut = tenTitleCut(pick.slice(0, 38));
+      if (cut.length >= 6) pick = cut;
     }
+    pick = tenTitleCut(pick);
     if (pick.length < 6) return '말씀 묵상 ' + (i + 1);
     return pick;
   }
@@ -4300,6 +4449,12 @@
       }
       if (p.auto && paras.length) {
         paras[0] = paras[0].replace(/^(?:첫째|둘째|셋째|넷째|다섯째)(?:로|는)?\s*[,.]?\s+/, '');
+        /* 제목으로 뽑은 첫 문장이 문단에 그대로 남지 않게 한다 */
+        var ttl = tenFlat(p.title || '');
+        if (ttl.length >= 8 && paras[0].indexOf(ttl) === 0) {
+          var restP = tenFlat(paras[0].slice(ttl.length).replace(/^[\s,.:;—–?!]+/, ''));
+          if (restP.length >= 30) paras[0] = restP;
+        }
       }
       return { ord: p.ord, title: p.title, ref: p.ref, paras: paras, key: tenKey(p, exeg) };
     });
