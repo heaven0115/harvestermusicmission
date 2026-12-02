@@ -6086,4 +6086,16 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+
+  /* ---- 사이드바 새로고침 버튼 (PWA 캐시 우회 재로드) ---- */
+  (function () {
+    var rb = document.getElementById('brandRefreshBtn');
+    if (rb) {
+      rb.addEventListener('click', function () {
+        rb.classList.add('spinning');
+        var url = location.pathname + '?v=' + Date.now() + (location.hash || '');
+        location.replace(url);
+      });
+    }
+  })();
 })();

@@ -71,6 +71,17 @@ ol,ul{list-style:none;}
   margin-top:5px;font-size:10.5px;line-height:1.45;font-weight:600;
   letter-spacing:.17em;color:#8A968F;
 }
+.brand-refresh{
+  margin-left:auto;width:34px;height:34px;flex:0 0 34px;border-radius:10px;
+  border:1px solid rgba(31,91,63,.16);background:#fff;color:#246A49;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:background .15s,border-color .15s,transform .2s;
+}
+.brand-refresh:hover{background:#F4F8F5;border-color:rgba(31,91,63,.35);}
+.brand-refresh:active{transform:scale(.94);}
+.brand-refresh svg{width:17px;height:17px;}
+.brand-refresh.spinning svg{animation:brandSpin .65s linear infinite;}
+@keyframes brandSpin{to{transform:rotate(360deg);}}
 .space-label{
   font-size:15px;color:#9AA6A0;font-weight:500;
   padding:0 14px;margin:34px 0 12px;
