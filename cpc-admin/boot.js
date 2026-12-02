@@ -78,6 +78,46 @@
     try { (new Function(src))(); finish(null); } catch (e2) { finish(e2 || new Error('tpl')); }
   }
 
+  /* 한 번만 하는 명단 채우기 — 이전(명단을 뺀) 배포본을 쓰던 기기의 저장분에는
+     장례 1주기·위원회·교사·세례 명단이 빈 배열로 남아 있다. 비어 있는 칸만
+     암호문에서 푼 초기값으로 채우고, 사용자가 고친 내용은 건드리지 않는다. */
+  var MIGRATE_KEY = 'cpc-admin-seedfill-20261201';
+  function fillRosters() {
+    try {
+      if (localStorage.getItem(MIGRATE_KEY) === '1') return [];
+      var S = window.CPC && window.CPC.S, seed = window.CPC_SEED;
+      if (!S || !S.data || !seed) return [];
+      var changed = [];
+      var a = S.data.admin || (S.data.admin = {});
+      var sa = seed.admin || {};
+      var pairs = [
+        [S.data, 'funeralList', seed.funeralList],
+        [a, 'committees', sa.committees],
+        [a, 'teachers', sa.teachers],
+        [a, 'events', sa.events]
+      ];
+      pairs.forEach(function (t) {
+        var obj = t[0], key = t[1], src = t[2];
+        if (!obj || !Array.isArray(src) || !src.length) return;
+        if (!Array.isArray(obj[key]) || obj[key].length === 0) {
+          obj[key] = JSON.parse(JSON.stringify(src));
+          changed.push(key);
+        }
+      });
+      var b = S.data.baptism, bSeed = seed.baptism && seed.baptism.roster;
+      if (b && Array.isArray(bSeed) && bSeed.length &&
+          (!Array.isArray(b.roster) || !b.roster.length)) {
+        b.roster = JSON.parse(JSON.stringify(bSeed));
+        changed.push('baptism.roster');
+      }
+      if (changed.length) {
+        try { window.CPC.save(true); window.CPC.rerenderAll(); } catch (e) {}
+      }
+      localStorage.setItem(MIGRATE_KEY, '1');
+      return changed;
+    } catch (e) { return []; }
+  }
+
   function loadApp(i, cb) {
     if (i >= APP.length) { cb(null); return; }
     var s = document.createElement('script');
@@ -103,6 +143,7 @@
           fail('앱 파일을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.');
           return;
         }
+        try { window.__cpcFilled = fillRosters(); } catch (e) {}
         document.body.classList.remove('locked');
         document.documentElement.classList.remove('locked');
         lockEl.classList.add('gone');
