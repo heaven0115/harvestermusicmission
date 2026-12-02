@@ -1143,7 +1143,7 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .doc-ten .tm-box{margin:0 0 26px;padding:18px 22px 20px;border:1px solid #E4D9C0;border-radius:4px;background:#FAF6EC;}
 .doc-ten .tm-box-h{margin:0 0 10px;font-size:1.02em;font-weight:800;color:#453B22;}
 .doc-ten .tm-v{display:flex;gap:.5em;margin:7px 0;}
-.doc-ten .tm-v b{flex:0 0 1.35em;font-weight:700;color:#3A2F1C;}
+.doc-ten .tm-v b{flex:0 0 2.3em;font-weight:700;color:#3A2F1C;white-space:nowrap;}
 .doc-ten .tm-v span{flex:1;min-width:0;}
 .doc-ten .tm-sec{margin:0 0 26px;}
 .doc-ten .tm-ref{white-space:nowrap;}

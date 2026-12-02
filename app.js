@@ -3808,7 +3808,7 @@
     if (c.readRef) {
       h += '<p class="tm-read">오늘 하나님께서 저희에게 주시는 말씀은</p>';
       h += '<p class="tm-read tm-read-2">' + tenEsc(c.readRef) + ' 까지의 말씀입니다.</p>';
-      h += '<p class="tm-read">' + tenEsc(c.readBook || '성경') + '<span class="tm-blank"></span>페이지에 있습니다.</p>';
+      h += '<p class="tm-read">' + tenEsc(c.readBook || '성경') + ' <span class="tm-blank">&nbsp;</span> 페이지에 있습니다.</p>';
     }
     h += '</section>';
 
