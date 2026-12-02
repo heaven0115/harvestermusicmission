@@ -5,13 +5,70 @@
   const LIB = window.CPC_HYMNS || [];
 
   const COVER = {
-    '천국환송': { ko: '천 국 환 송 예 배', en: 'Heavenly Homecoming Service' },
-    '하관': { ko: '하 관 예 배', en: 'Burial Service' },
-    '추모': { ko: '1 주 기 추 모 예 배', en: 'First Anniversary Memorial Service' }
+    '천국환송': { ko: '천국 환송 예배', en: 'Heavenly Homecoming Service' },
+    '하관': { ko: '하관 예배', en: 'Burial Service' },
+    '추모': { ko: '1주기 추모 예배', en: 'First Anniversary Memorial Service' }
+  };
+
+  const EXTRA_HYMNS = {
+    '384': {
+      no: '384', title: '나의 갈 길 다 가도록', titleEn: 'All the Way My Savior Leads Me',
+      verses: [
+        { v: '1절:', t: '나의 갈 길 다 가도록 예수 인도하시니\n내 주 안에 있는 긍휼 어찌 의심하리요\n믿음으로 사는 자는 하늘 위로 받겠네\n무슨 일을 만나든지 만사 형통하리라\n무슨 일을 만나든지 만사 형통하리라' },
+        { v: '2절:', t: '나의 갈 길 다 가도록 예수 인도하시니\n어려운 일 당한 때도 족한 은혜 주시네\n나는 심히 고단하고 영혼 매우 갈하나\n나의 앞에 반석에서 샘물 나게 하시네\n나의 앞에 반석에서 샘물 나게 하시네' },
+        { v: '3절:', t: '나의 갈 길 다 가도록 예수 인도하시니\n그의 사랑 어찌 큰지 말로 할 수 없도다\n성령 감화 받은 영혼 하늘나라 갈 때에\n영영 부를 나의 찬송 예수 인도하셨네\n영영 부를 나의 찬송 예수 인도하셨네 아멘' }
+      ]
+    },
+    '338': {
+      no: '338', title: '내 주를 가까이 하게 함은', titleEn: 'Nearer, My God, to Thee',
+      verses: [
+        { v: '1절:', t: '내 주를 가까이 하게 함은 십자가 짐 같은 고생이나\n내 일생 소원은 늘 찬송하면서 주께 더 나가기 원합니다' },
+        { v: '2절:', t: '내 고생하는 것 옛 야곱이 돌베개 베고 잠 같습니다\n꿈에도 소원이 늘 찬송하면서 주께 더 나가기 원합니다' },
+        { v: '3절:', t: '천성에 가는 길 험하여도 생명길 되나니 은혜로다\n천사 날 부르니 늘 찬송하면서 주께 더 나가기 원합니다' },
+        { v: '4절:', t: '야곱이 잠깨어 일어난 후 돌단을 쌓은 것 본 받아서\n숨질 때 되도록 늘 찬송하면서 주께 더 나가기 원합니다' }
+      ]
+    }
+  };
+
+  const REAL_SAMPLE = {
+    type: '천국환송',
+    bilingual: false,
+    when: '2026년 11월 12일(목) 오후 6시',
+    name: '故 김창수 집사',
+    birth: '',
+    death: '',
+    place: 'Sunnyside Mortuary',
+    address: '7651 Commonwealth Ave. Buena Park, CA 90621',
+    officiant: '박규성 목사',
+    social: '유효석 목사',
+    order: [
+      { k: '묵도', en: '', d: '', dEn: '', w: '다 같 이', wEn: '' },
+      { k: '신앙고백', en: '', d: '사도신경', dEn: '', w: '다 같 이', wEn: '' },
+      { k: '찬송', en: '', d: '384장', dEn: '', w: '다 같 이', wEn: '' },
+      { k: '기도', en: '', d: '', dEn: '', w: '최용진 목사', wEn: '' },
+      { k: '성경말씀', en: '', d: '요한계시록 21:1-7', dEn: '', w: '사 회 자', wEn: '' },
+      { k: '설교', en: '', d: '“새 하늘과 새 땅”', dEn: '', w: '박규성 목사', wEn: '' },
+      { k: '조가', en: '', d: '', dEn: '', w: 'Stephen Liu', wEn: '' },
+      { k: '조사', en: '', d: '', dEn: '', w: '(장녀) 김은주', wEn: '' },
+      { k: '인사및광고', en: '', d: '', dEn: '', w: '사 회 자', wEn: '' },
+      { k: '찬송', en: '', d: '338장', dEn: '', w: '다 같 이', wEn: '' },
+      { k: '축도', en: '', d: '', dEn: '', w: '박규성 목사', wEn: '' },
+      { k: '조례', en: '', d: '', dEn: '', w: '다 같 이', wEn: '' }
+    ],
+    hymns: ['384', '338'],
+    verseRef: '',
+    verse: '1. 또 내가 새 하늘과 새 땅을 보니 처음 하늘과 처음 땅이 없어졌고 바다도 다시 있지 않더라 2. 또 내가 보매 거룩한 성 새 예루살렘이 하나님께로부터 하늘에서 내려오니 그 준비한 것이 신부가 남편을 위하여 단장한 것 같더라 3. 내가 들으니 보좌에서 큰 음성이 나서 이르되 보라 하나님의 장막이 사람들과 함께 있으매 하나님이 그들과 함께 계시리니 그들은 하나님의 백성이 되고 하나님은 친히 그들과 함께 계셔서 4. 모든 눈물을 그 눈에서 닦아 주시니 다시는 사망이 없고 애통하는 것이나 곡하는 것이나 아픈 것이 다시 있지 아니하리니 처음 것들이 다 지나갔음이러라 5. 보좌에 앉으신 이가 이르시되 보라 내가 만물을 새롭게 하노라 하시고 또 이르시되 이 말은 신실하고 참되니 기록하라 하시고 6. 또 내게 말씀하시되 이루었도다 나는 알파와 오메가요 처음과 마지막이라 내가 생명수 샘물을 목마른 자에게 값없이 주리니 7. 이기는 자는 이것들을 상속으로 받으리라 나는 그의 하나님이 되고 그는 내 아들이 되리라 (계 21:1-7)',
+    bio: '',
+    family: '부인: 김귀숙 권사\n장녀: 김은주\n차녀: 김은영',
+    greeting: '사랑하는 남편이자 아버지이신 故 김창수 집사님의 천국환송예배를 은혜 가운데 마칠 수 있게 해주신 하나님 아버지께 감사드립니다.\n담임목사님과 예배를 인도해 주신 목사님들께 깊은 감사의 말씀을 드립니다.\n바쁘신 중에도 귀한 시간을 내주셔서 함께 예배 드리고 위로해 주신 모든 분들께도 진심으로 감사드립니다.',
+    meal: '예배 후 나가실 때, 북창동 순두부 식사권을 받아가 주시기 바랍니다.\n감사합니다.',
+    useLogo: true,
+    useCoverBg: true
   };
 
   function hymnById(no) {
-    const h = LIB.find(x => String(x.no) === String(no));
+    const k = String(no);
+    const h = EXTRA_HYMNS[k] || LIB.find(x => String(x.no) === k);
     return h ? JSON.parse(JSON.stringify(h)) : null;
   }
   function ensureHymns() {
@@ -35,6 +92,7 @@
   function editorA() {
     ensureHymns();
     const F = get('funeral');
+    if (F.useCoverBg === undefined) F.useCoverBg = true;
     const bi = !!F.bilingual;
     return `
     ${UI.section('예배 종류', `
@@ -74,16 +132,16 @@
           ${UI.ta('가사', `funeral.hymns.${i}.verses.${j}.t`, { rows: 3 })}
         `, { fresh: { v: '', t: '' }, addLabel: '절 추가' })}
       </div>`).join(''),
-      { aside: '↻ 는 내장 찬송가 가사로 채우기', note: '찬송가 199·305·338·428·435장 가사가 내장되어 있습니다.' })}
+      { aside: '↻ 는 내장 찬송가 가사로 채우기', note: '찬송가 199·305·338·384·428·435장 가사가 내장되어 있습니다.' })}
     ${UI.section('성경말씀 · 약력 · 유가족 · 인사말', `
       ${UI.grid(2, UI.f('본문 (한글)', 'funeral.verseRef') + UI.f('본문 (영문)', 'funeral.verseRefEn'))}
       ${UI.ta('성경말씀 본문', 'funeral.verse', { rows: 3 })}
       ${bi ? UI.ta('성경말씀 본문 (영문)', 'funeral.verseEn', { rows: 3 }) : ''}
-      ${UI.ta('고인 약력 (한 줄에 하나씩)', 'funeral.bio', { rows: 6 })}
-      ${UI.ta('유가족 (한 줄에 하나씩)', 'funeral.family', { rows: 5 })}
-      ${UI.ta('인사말', 'funeral.greeting', { rows: 6 })}
+      ${UI.ta('고인 약력 (비워두면 뒷표지에 출력되지 않음)', 'funeral.bio', { rows: 4 })}
+      ${UI.ta('유가족 (한 줄에 하나씩)', 'funeral.family', { rows: 4 })}
+      ${UI.ta('인사말', 'funeral.greeting', { rows: 5 })}
       ${UI.ta('식사 안내', 'funeral.meal', { rows: 3 })}
-      ${UI.chk('표지에 교회 로고 넣기', 'funeral.useLogo')}
+      ${UI.grid(2, UI.chk('표지에 교회 로고 넣기', 'funeral.useLogo') + UI.chk('표지 하늘·십자가 배경 넣기', 'funeral.useCoverBg'))}
     `)}`;
   }
 
@@ -95,18 +153,28 @@
     return use.map(v => (D(v, W, PT) + (v ? ' ' + v + ' ' : '') + D(v, W, PT))).join('\n');
   }
   function orderTable(F) {
-    return `<table class="doc-table fun-ord" style="width:100%">
-      ${F.order.map(r => `<tr>
-        <td style="width:27mm" class="k">${esc(r.k || '')}${F.bilingual && r.en ? '<br><span style="font-size:8pt">' + esc(r.en) + '</span>' : ''}</td>
-        <td style="text-align:center">${midText(F, r).split('\n').map(t => '<div style="white-space:nowrap;overflow:hidden;line-height:1.3">' + esc(t) + '</div>').join('')}</td>
-        <td style="width:24mm;text-align:center" class="w">${esc(r.w || '')}${F.bilingual && r.wEn ? '<br><span style="font-size:7.6pt">' + esc(r.wEn) + '</span>' : ''}</td>
-      </tr>`).join('')}
+    return `<table class="fun-ord">
+      ${F.order.map(r => {
+        const dList = [r.d, F.bilingual ? r.dEn : ''].filter(v => v && String(v).trim());
+        const midHtml = dList.length
+          ? dList.map(v => `<div class="mid-line"><span class="mid-txt">${esc(v)}</span></div>`).join('')
+          : `<div class="mid-line empty"></div>`;
+        return `<tr>
+          <td class="k">${esc(r.k || '')}${F.bilingual && r.en ? '<br><span style="font-size:8pt;text-align:left;text-align-last:left">' + esc(r.en) + '</span>' : ''}</td>
+          <td class="mid">${midHtml}</td>
+          <td class="w">${esc(r.w || '')}${F.bilingual && r.wEn ? '<br><span style="font-size:7.6pt">' + esc(r.wEn) + '</span>' : ''}</td>
+        </tr>`;
+      }).join('')}
     </table>`;
   }
   function hymnBlock(h) {
-    return `<div style="margin-bottom:4mm">
-      <div class="hymn-no" style="text-align:center">${esc(h.no)}장 ${esc(h.title || '')}${h.titleEn ? '<br><span style="font-size:9pt;font-weight:400">' + esc(h.titleEn) + '</span>' : ''}</div>
-      ${(h.verses || []).map(v => `<div class="hymn-v"><div class="v">${esc(v.v)}</div><div class="t">${nl2br(v.t)}</div></div>`).join('')}
+    return `<div style="margin-bottom:5.5mm">
+      <div class="hymn-no">${esc(h.no)}장 &nbsp;${esc(h.title || '')}${h.titleEn ? '<br><span style="font-size:9pt;font-weight:400">' + esc(h.titleEn) + '</span>' : ''}</div>
+      ${(h.verses || []).map(v => {
+        const lbl = String(v.v || '').trim();
+        const showLbl = lbl ? (lbl.endsWith(':') ? lbl : lbl + ':') : '';
+        return `<div class="hymn-v"><div class="v">${esc(showLbl)}</div><div class="t">${nl2br(v.t)}</div></div>`;
+      }).join('')}
     </div>`;
   }
   function previewA() {
@@ -114,6 +182,8 @@
     const F = get('funeral');
     const cov = COVER[F.type] || COVER['천국환송'];
     const life = (F.birth || F.death) ? `(${esc(F.birth || '')} – ${esc(F.death || '')})` : '';
+    const hasBio = !!(F.bio && String(F.bio).trim());
+    const useBg = F.useCoverBg !== false;
     return [
       {
         cls: 'pg-funeral',
@@ -121,15 +191,15 @@
           <div class="fun-col">
             <div class="fun-title doc-title">${esc(F.name)} ${F.type === '천국환송' ? '천국환송예배' : F.type === '하관' ? '하관예배' : '1주기 추모예배'}</div>
             ${F.bilingual && F.nameEn ? `<div class="fun-en">${esc(F.type === '하관' ? 'Burial Service of Late ' + F.nameEn : F.nameEn)}</div>` : ''}
-            <table class="doc-table" style="font-size:11pt;margin-bottom:2mm">
-              <tr><td style="width:66%">${esc(F.when)}${F.bilingual && F.whenEn ? '<br><span style="font-size:9pt">' + esc(F.whenEn) + '</span>' : ''}</td>
-              <td style="text-align:right">사회: ${esc(F.social || F.officiant)}</td></tr>
-            </table>
+            <div class="fun-subline">
+              <span>${esc(F.when)}${F.bilingual && F.whenEn ? '<br><span style="font-size:8.5pt">' + esc(F.whenEn) + '</span>' : ''}</span>
+              <span>사회: ${esc(F.social || F.officiant)}</span>
+            </div>
             ${orderTable(F)}
-            <div style="margin-top:4mm;font-size:9pt;line-height:1.5">
-              <div style="font-weight:700">성경말씀 ${esc(F.verseRef || '')}</div>
-              <div style="margin-top:1mm;white-space:pre-wrap">${esc(F.verse || '')}</div>
-              ${F.bilingual && F.verseEn ? `<div style="margin-top:2mm;font-size:8pt">${esc(F.verseEn)}</div>` : ''}
+            <div style="margin-top:3.5mm">
+              <div class="fun-sec-head"><span class="t">성경말씀${F.verseRef ? ' ' + esc(F.verseRef) : ''}</span><span class="line"></span></div>
+              <div class="fun-verse-body">${esc(F.verse || '')}</div>
+              ${F.bilingual && F.verseEn ? `<div class="fun-verse-body" style="margin-top:1.5mm;font-size:8pt">${esc(F.verseEn)}</div>` : ''}
             </div>
           </div>
           <div class="fun-col">
@@ -141,23 +211,30 @@
         cls: 'pg-funeral',
         html: `<div class="fun-cols">
           <div class="fun-col">
-            <div class="fun-box"><div class="h">고인의 약력</div><div style="white-space:pre-wrap;font-size:10.5pt;line-height:1.6">${esc(F.bio || '')}</div></div>
-            <div class="fun-box"><div class="h">유가족</div><div style="white-space:pre-wrap;font-size:10.5pt;line-height:1.6">${esc(F.family || '')}</div></div>
-            <div class="fun-box"><div class="h">인사말</div><div style="white-space:pre-wrap;font-size:10pt;line-height:1.6">${esc(F.greeting || '')}</div>
-              ${F.meal ? '<div style="white-space:pre-wrap;font-size:9.5pt;margin-top:2mm">' + esc(F.meal) + '</div>' : ''}
+            <div class="fun-back${hasBio ? ' has-bio' : ''}">
+              ${hasBio ? `<div class="fun-sec-box"><div class="fun-sec-head"><span class="t">고인의 약력</span><span class="line"></span></div><div class="b">${esc(F.bio)}</div></div>` : ''}
+              <div class="fun-sec-box"><div class="fun-sec-head"><span class="t">유가족</span><span class="line"></span></div><div class="b">${esc(F.family || '')}</div></div>
+              <div class="fun-sec-box"><div class="fun-sec-head"><span class="t">인사말</span><span class="line"></span></div><div class="b">${esc(F.greeting || '')}</div>
+                ${F.meal ? '<div class="b" style="margin-top:2.5mm">' + esc(F.meal) + '</div>' : ''}
+              </div>
             </div>
           </div>
           <div class="fun-col">
-            <div class="fun-cover">
-              <div class="nm">${esc(F.name)}</div>
-              ${life ? `<div class="life">${life}</div>` : '<div class="life">&nbsp;</div>'}
-              <div class="big">${esc(cov.ko)}</div>
-              ${F.bilingual ? `<div style="font-size:11pt;letter-spacing:.08em;margin-bottom:2mm">${esc(cov.en)}</div>` : ''}
-              <div class="when">${esc(F.when)}</div>
-              ${F.bilingual && F.whenEn ? `<div style="font-size:11pt">${esc(F.whenEn)}</div>` : ''}
-              <div class="where">${esc(F.place || '')}${F.bilingual && F.placeEn ? '<br>' + esc(F.placeEn) : ''}${F.address ? '<br>' + esc(F.address) : ''}</div>
-              ${F.useLogo ? '<img src="' + window.CPC_ASSETS.logo + '" style="width:62mm;margin:4mm 0">' : '<div style="height:8mm"></div>'}
-              <div class="pastor">담임목사 박규성 &nbsp; Rev. Kyusong Pak</div>
+            <div class="fun-cover${useBg ? ' with-bg' : ''}">
+              <div class="fun-cover-top">
+                <div class="nm">${esc(F.name)}</div>
+                ${life ? `<div class="life">${life}</div>` : ''}
+                <div class="big">${esc(cov.ko)}</div>
+                ${F.bilingual ? `<div style="font-size:11pt;letter-spacing:.08em">${esc(cov.en)}</div>` : ''}
+              </div>
+              <div class="fun-cover-bot">
+                <div class="fun-cover-info">
+                  <div class="row"><span class="lbl">일 시 :</span><span>${esc(F.when)}${F.bilingual && F.whenEn ? '<br>' + esc(F.whenEn) : ''}</span></div>
+                  <div class="row"><span class="lbl">장 소 :</span><span>${esc(F.place || '')}${F.bilingual && F.placeEn ? '<br>' + esc(F.placeEn) : ''}${F.address ? '<br>' + esc(F.address) : ''}</span></div>
+                </div>
+                ${F.useLogo ? '<img src="' + window.CPC_ASSETS.logo + '" style="width:54mm;margin:1mm 0">' : '<div style="height:6mm"></div>'}
+                <div class="pastor">담임목사 박규성 &nbsp; Rev. Kyusong Pak</div>
+              </div>
             </div>
           </div>
         </div>`
@@ -213,29 +290,32 @@
     });
     P.push(DX.pageBreak());
 
-    // 2쪽 왼단 — 약력·유가족·인사말
-    const boxTable = (title, text, sz) => DX.table([{ cells: [{ t: title + '\n' + (text || ''), sz: sz || 10.5, align: 'left', valign: 'top' }] }],
-      { widths: [11.5], border: 'single', borderSz: 4, sz: sz || 10.5, pad: 60 });
-    P.push(D('고인의 약력', { sz: 11, b: true, after: 40 }));
-    P.push(boxTable('', F.bio, 10.5));
-    P.push(D('유가족', { sz: 11, b: true, before: 200, after: 40 }));
-    P.push(boxTable('', F.family, 10.5));
-    P.push(D('인사말', { sz: 11, b: true, before: 200, after: 40 }));
-    P.push(boxTable('', F.greeting + (F.meal ? '\n' + F.meal : ''), 10));
+    // 2쪽 왼단 — 약력(있을 때만)·유가족·인사말 (박스 테두리 없이 밑줄 구분)
+    if (F.bio && String(F.bio).trim()) {
+      P.push(D('고인의 약력 ________________________________________', { sz: 11, b: true, after: 60 }));
+      P.push(D(F.bio, { sz: 10, line: 280, after: 180 }));
+    } else {
+      P.push(DX.empty({ line: 1200 }));
+    }
+    P.push(D('유가족 __________________________________________', { sz: 11, b: true, after: 60 }));
+    P.push(D(F.family || '', { sz: 10, line: 280, after: 200 }));
+    P.push(D('인사말 __________________________________________', { sz: 11, b: true, after: 60 }));
+    P.push(D((F.greeting || '') + (F.meal ? '\n' + F.meal : ''), { sz: 10, line: 280 }));
     P.push(DX.colBreak());
 
     // 2쪽 오른단 — 표지
     P.push(DX.empty({ line: 240 }));
     P.push(DX.empty({ line: 240 }));
-    P.push(D(F.name, { align: 'center', sz: 20, b: true, after: 40 }));
-    if (F.birth || F.death) P.push(D('(' + (F.birth || '            ') + ' – ' + (F.death || '            ') + ')', { align: 'center', sz: 9, after: 240 }));
-    P.push(D(cov.ko, { align: 'center', sz: 36, b: true, spacing: 12, before: 200, after: 120 }));
+    P.push(D(F.name, { align: 'center', sz: 18, b: true, after: 40 }));
+    if (F.birth || F.death) P.push(D('(' + (F.birth || '            ') + ' – ' + (F.death || '            ') + ')', { align: 'center', sz: 9, after: 200 }));
+    P.push(D(cov.ko, { align: 'center', sz: 32, b: true, spacing: 6, before: 160, after: 120 }));
     if (bi) P.push(D(cov.en, { align: 'center', sz: 11, after: 120 }));
-    P.push(D(F.when, { align: 'center', sz: 18, after: 40 }));
-    if (bi && F.whenEn) P.push(D(F.whenEn, { align: 'center', sz: 11, after: 60 }));
-    P.push(D((F.place || '') + (F.address ? '\n' + F.address : ''), { align: 'center', sz: 11 }));
+    P.push(DX.empty({ line: 1400 }));
+    P.push(D('일 시 : ' + F.when, { align: 'left', sz: 11, after: 40 }));
+    if (bi && F.whenEn) P.push(D('        ' + F.whenEn, { align: 'left', sz: 10, after: 40 }));
+    P.push(D('장 소 : ' + (F.place || '') + (F.address ? '\n        ' + F.address : ''), { align: 'left', sz: 11, after: 120 }));
     if (F.useLogo) {
-      P.push(DX.p([DX.img(window.CPC_ASSETS.logo, 5.6, 5.6 / 3.0598)], { align: 'center', before: 240, after: 120 }));
+      P.push(DX.p([DX.img(window.CPC_ASSETS.logo, 5.2, 5.2 / 3.0598)], { align: 'center', before: 120, after: 80 }));
     }
     P.push(D('담임목사 박규성   Rev. Kyusong Pak', { align: 'center', sz: 11 }));
 
@@ -416,15 +496,25 @@
     docxName(sub) { return this.pdfName(sub); },
     docx(sub) { return sub.id === 'b' ? docxB() : docxA(); },
     toolbar(sub) {
-      if (sub.id !== 'b') return `<span class="hint">찬송가 가사는 ‘↻’로 내장 가사(199·305·338·428·435장)를 불러올 수 있습니다.</span>`;
+      if (sub.id !== 'b') return `<button class="btn accent sm" data-act="applyRealSample">실제 순서지 채우기</button>
+        <span class="hint">찬송가 ‘↻’로 199·305·338·384·428·435장 가사를 채울 수 있습니다.</span>`;
       return `<button class="btn accent sm" data-act="csv">CSV</button>
         <button class="btn accent sm" data-act="xlsx">XLSX</button>
         <span class="hint">현재 필터 기준으로 내보냅니다.</span>`;
     },
     action(act, btn) {
+      if (act === 'applyRealSample') {
+        if (window.confirm('현재 입력된 순서지를 실제 천국환송예배 순서지 양식(故 김창수 집사 예시)으로 채울까요?')) {
+          set('funeral', JSON.parse(JSON.stringify(REAL_SAMPLE)));
+          ensureHymns();
+          window.CPC.toast('실제 순서지 양식으로 채웠습니다', 'ok');
+          return true;
+        }
+        return false;
+      }
       if (act === 'pickHymn') {
         const i = parseInt(btn.dataset.index, 10);
-        const no = window.prompt('찬송가 장수를 입력하세요 (199 / 305 / 338 / 428 / 435)', get(`funeral.hymns.${i}.no`) || '');
+        const no = window.prompt('찬송가 장수를 입력하세요 (199 / 305 / 338 / 384 / 428 / 435)', get(`funeral.hymns.${i}.no`) || '');
         if (no) { setHymn(i, String(no).replace(/[^0-9]/g, '')); window.CPC.toast('가사를 채웠습니다', 'ok'); }
         return true;
       }

@@ -3,6 +3,31 @@
   const { esc, nl2br, lines, get, set } = window.CPC;
   const UI = window.UI;
 
+  const REAL_FAMILY_SAMPLE = {
+    week: 'Nov 22 – 28, 2026',
+    title: '가정예배순서지',
+    verse: '하나님은 영이시니 예배하는 자가 영과 진리로 예배할지니라(요 4:24)',
+    intro: '온 가족이 함께 모여 거룩하게 예배를 드립니다. 단정한 복장으로 예배를 드립니다.\n성경, 찬송을 지참하여 예배 5분전 예배 준비를 완료하고, 기도합니다.\n올바른 자세로 모든 순서에 정성을 다해 참여합니다.',
+    order: [
+      { k: '찬송', w: '다 같이' },
+      { k: '기도', w: '가족 중 대표' },
+      { k: '말씀나눔', w: '매일성경 본문' },
+      { k: '통성기도', w: '다 같이' },
+      { k: '주기도문', w: '다 같이' }
+    ],
+    days: [
+      { d: '22일(주일)', b: '시 22:22-31', h: '507장' },
+      { d: '23일(월)', b: '시 23:1-6', h: '570장' },
+      { d: '24일(화)', b: '시 24:1-10', h: '102장' },
+      { d: '25일(수)', b: '시 25:1-22', h: '375장' },
+      { d: '26일(목)', b: '사 40:1-11', h: '484장' },
+      { d: '27일(금)', b: '사 40:12-31', h: '354장' },
+      { d: '28일(토)', b: '사 41:1-20', h: '68장' }
+    ],
+    howto: '예배시작은 정해진 찬송이나 가족이 원하시는 찬송을 부르시면서 시작하시면 됩니다.\n기도는 가족이 돌아가면서 대표기도합니다.\n말씀나눔은 매일성경 본문을 읽고 주신 은혜를 나눕니다.\n나눔이 끝나면 공동기도 제목과 가족기도 제목을 나누고 통성기도 후 가족 중 한 사람이 마무리 기도합니다.\n주기도문으로 예배를 마치시면 됩니다.',
+    prayers: 'CPC 와 모든 성도들의 건강과 안전 그리고 영적으로 충전될 수 있도록\n담임목사님의 영육간의 강건함과 성령충만을 위해서\n현장 예배와 온라인 예배를 위하여\n교회가 후원하고 있는 선교지와 선교사님, 멕시코 신학교를 위하여'
+  };
+
   function editor() {
     const F = get('family');
     return `
@@ -34,52 +59,59 @@
     const days = F.days || [];
     return [{
       cls: 'pg-family',
-      html: `<div style="border:.9pt solid #000;height:100%;display:flex;flex-direction:column;position:relative">
-        <div style="padding:5mm 6mm 3mm;text-align:center;position:relative;border-bottom:.9pt solid #000">
+      html: `<div class="fam-sheet">
+        <div class="fam-head">
+          <img src="${window.CPC_ASSETS.family}" alt="">
           <div class="fam-wk">${esc(F.week)}</div>
           <div class="fam-title doc-title">${esc(F.title)}</div>
           <div class="fam-verse">${esc(F.verse)}</div>
-          <img src="${window.CPC_ASSETS.family}" style="position:absolute;right:4mm;top:2mm;width:22mm">
         </div>
-        <div style="padding:3mm 6mm;text-align:center;border-bottom:.9pt solid #000">
+        <div class="fam-intro-wrap">
           ${lines(F.intro).map(t => `<div class="fam-intro">${esc(t)}</div>`).join('')}
         </div>
-        <table class="doc-table" style="border-bottom:.9pt solid #000">
-          ${(F.order || []).map(r => `<tr>
-            <td style="width:26%;text-align:center;font-size:10.5pt;padding:1.6mm;border-right:.6pt solid #000">${esc(r.k)}</td>
-            <td style="border-right:.6pt solid #000"><span class="leader"></span></td>
-            <td style="width:34%;text-align:center;font-size:10pt;padding:1.6mm">${esc(r.w)}</td>
-          </tr>`).join('')}
-        </table>
-        <div style="padding:2.6mm 6mm;text-align:center;font-weight:700;font-size:10pt;border-bottom:.9pt solid #000;background:#f2f2f2">매일성경 본문</div>
-        <table class="doc-table" style="border-bottom:.9pt solid #000">
-          <tr>
-            <td style="width:12%;text-align:center;font-weight:700;font-size:10pt;padding:1.4mm;border-right:.6pt solid #000;background:#e8e8e8">요일</td>
-            ${days.map(d => `<td style="text-align:center;font-size:9pt;padding:1.4mm;border-right:.4pt solid #000">${esc(d.d)}</td>`).join('')}
-          </tr>
-          <tr>
-            <td style="text-align:center;font-weight:700;font-size:10pt;padding:1.4mm;border-right:.6pt solid #000;border-top:.4pt solid #000;background:#e8e8e8">성경</td>
-            ${days.map(d => `<td style="text-align:center;font-size:9pt;padding:1.4mm;border-right:.4pt solid #000;border-top:.4pt solid #000">${esc(d.b)}</td>`).join('')}
-          </tr>
-          <tr>
-            <td style="text-align:center;font-weight:700;font-size:10pt;padding:1.4mm;border-right:.6pt solid #000;border-top:.4pt solid #000;background:#e8e8e8">찬송</td>
-            ${days.map(d => `<td style="text-align:center;font-size:9pt;padding:1.4mm;border-right:.4pt solid #000;border-top:.4pt solid #000">${esc(d.h)}</td>`).join('')}
-          </tr>
-        </table>
-        <div style="padding:3mm 6mm;border-bottom:.9pt solid #000">
-          <div style="text-align:center;font-weight:700;font-size:10pt;margin-bottom:1.6mm">예배 진행 방법</div>
-          <ol class="fam-bul" style="margin:0;padding-left:5mm">
-            ${lines(F.howto).map(t => `<li>${esc(t)}</li>`).join('')}
-          </ol>
+        <div class="fam-ord-wrap">
+          <table class="fam-ord-clean">
+            ${(F.order || []).map(r => `<tr>
+              <td class="k">${esc(r.k)}</td>
+              <td class="dots"><div class="dots-line"></div></td>
+              <td class="w">${esc(r.w)}</td>
+            </tr>`).join('')}
+          </table>
         </div>
-        <div style="padding:3mm 6mm 4mm">
-          <div style="text-align:center;font-weight:700;font-size:10pt;margin-bottom:1.6mm">공동기도 제목</div>
-          <ul class="fam-bul" style="margin:0;padding-left:5mm">
+        <div class="fam-sec-h">❖ &nbsp;매일성경 본문</div>
+        <table class="fam-bible-tbl">
+          <thead>
+            <tr>
+              <th class="lbl">요 일</th>
+              ${days.map(d => `<th>${esc(d.d)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="lbl">성 경</td>
+              ${days.map(d => `<td>${esc(d.b)}</td>`).join('')}
+            </tr>
+            <tr>
+              <td class="lbl">찬 송</td>
+              ${days.map(d => `<td>${esc(d.h)}</td>`).join('')}
+            </tr>
+          </tbody>
+        </table>
+        <div>
+          <div class="fam-sec-h">❖ &nbsp;예배 진행 방법</div>
+          <ul class="fam-bul-sq">
+            ${lines(F.howto).map(t => `<li>${esc(t)}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="fam-divider"></div>
+        <div>
+          <div class="fam-sec-h">❖ &nbsp;공동기도 제목</div>
+          <ul class="fam-bul-sq">
             ${lines(F.prayers).map(t => `<li>${esc(t)}</li>`).join('')}
           </ul>
         </div>
-        <div style="flex:1;min-height:6mm;position:relative">
-          <img src="${window.CPC_ASSETS.logo}" style="position:absolute;right:6mm;bottom:3mm;width:30mm">
+        <div style="flex:1;min-height:8mm;position:relative">
+          <img src="${window.CPC_ASSETS.logo}" style="position:absolute;right:0;bottom:0;width:36mm">
         </div>
       </div>`
     }];
@@ -90,28 +122,28 @@
     const F = get('family');
     const days = F.days || [];
     const P = [];
-    P.push(DX.p(F.week, { align: 'center', sz: 11, after: 40 }));
-    P.push(DX.p(F.title, { align: 'center', sz: 20, b: true, spacing: 6, after: 40 }));
-    P.push(DX.p(F.verse, { align: 'center', sz: 9, after: 160 }));
-    lines(F.intro).forEach(t => P.push(DX.p(t, { align: 'center', sz: 8.6 })));
+    P.push(DX.p(F.week, { align: 'center', sz: 11.5, after: 40 }));
+    P.push(DX.p(F.title, { align: 'center', sz: 22, b: true, spacing: 6, after: 60 }));
+    P.push(DX.p(F.verse, { align: 'center', sz: 10, b: true, after: 180 }));
+    lines(F.intro).forEach(t => P.push(DX.p(t, { align: 'left', sz: 9, indent: 400, line: 260 })));
     P.push(DX.empty({ line: 200 }));
     P.push(DX.table(F.order.map(r => ({
-      cells: [{ t: r.k, sz: 10.5, align: 'center' }, { t: '…'.repeat(30), sz: 8, align: 'center', color: '555555' }, { t: r.w, sz: 10, align: 'center' }]
-    })), { widths: [5, 9.4, 4.65], border: 'single', borderSz: 4, sz: 10, pad: 40 }));
-    P.push(DX.p('매일성경 본문', { align: 'center', sz: 10, b: true, before: 120, after: 40, border: null }));
+      cells: [{ t: r.k, sz: 10.5, align: 'left' }, { t: '…'.repeat(28), sz: 8, align: 'center', color: '444444' }, { t: r.w, sz: 10.5, align: 'right' }]
+    })), { widths: [3.6, 8.2, 4.0], border: 'none', sz: 10.5, pad: 40 }));
+    P.push(DX.p('❖ 매일성경 본문', { align: 'left', sz: 10, b: true, before: 200, after: 60 }));
     P.push(DX.table([
-      { header: true, cells: ['요일'].concat(days.map(d => d.d)).map((t, i) => ({ t, sz: 9, b: true, align: 'center', shd: 'E8E8E8' })) },
+      { header: true, cells: ['요일'].concat(days.map(d => d.d)).map((t) => ({ t, sz: 9, b: true, align: 'center', shd: 'E5E5E5' })) },
       { cells: ['성경'].concat(days.map(d => d.b)).map((t, i) => ({ t, sz: 9, b: i === 0, align: 'center' })) },
       { cells: ['찬송'].concat(days.map(d => d.h)).map((t, i) => ({ t, sz: 9, b: i === 0, align: 'center' })) }
-    ], { widths: [2.3].concat(days.map(() => 2.39)), border: 'single', borderSz: 4, sz: 9, pad: 60 }));
-    P.push(DX.p('예배 진행 방법', { align: 'center', sz: 10, b: true, before: 200, after: 60 }));
-    lines(F.howto).forEach((t, i) => P.push(DX.p((i + 1) + '. ' + t, { sz: 9, indent: 200, line: 260 })));
-    P.push(DX.p('공동기도 제목', { align: 'center', sz: 10, b: true, before: 200, after: 60 }));
-    lines(F.prayers).forEach(t => P.push(DX.p('・' + t, { sz: 9, indent: 200, line: 260 })));
-    P.push(DX.p([DX.img(window.CPC_ASSETS.logo, 3.0, 3.0 / 3.0598)], { align: 'right', before: 240 }));
+    ], { widths: [1.8].concat(days.map(() => 2.46)), border: 'single', borderSz: 4, sz: 9, pad: 60 }));
+    P.push(DX.p('❖ 예배 진행 방법', { align: 'left', sz: 10, b: true, before: 200, after: 60 }));
+    lines(F.howto).forEach(t => P.push(DX.p('▪ ' + t, { sz: 9, indent: 200, line: 260 })));
+    P.push(DX.p('❖ 공동기도 제목', { align: 'left', sz: 10, b: true, before: 220, after: 60 }));
+    lines(F.prayers).forEach(t => P.push(DX.p('▪ ' + t, { sz: 9, indent: 200, line: 260 })));
+    P.push(DX.p([DX.img(window.CPC_ASSETS.logo, 3.4, 3.4 / 3.0598)], { align: 'right', before: 240 }));
     return DX.build({
       body: P.join(''), title: '가정예배순서지', defaultSz: 9.5,
-      sect: { w: 8.5, h: 11, landscape: false, margins: [0.5, 0.5, 0.25, 0.5] }
+      sect: { w: 8.5, h: 11, landscape: false, margins: [0.5, 0.5, 0.35, 0.5] }
     });
   }
 
@@ -128,7 +160,19 @@
     editor, preview,
     previewTitle: () => '가정예배 순서지',
     pdfName: label, docxName: label, docx,
+    toolbar() {
+      return `<button class="btn accent sm" data-act="applyRealFamily">오리지날 양식 채우기</button>
+        <span class="hint">7일 본문과 찬송만 바꾸면 한 장이 완성됩니다.</span>`;
+    },
     action(act) {
+      if (act === 'applyRealFamily') {
+        if (window.confirm('현재 가정예배 순서지를 오리지날 순서지 양식(Nov 22–28 예시)으로 채울까요?')) {
+          set('family', JSON.parse(JSON.stringify(REAL_FAMILY_SAMPLE)));
+          window.CPC.toast('오리지날 순서지 양식으로 채웠습니다', 'ok');
+          return true;
+        }
+        return false;
+      }
       if (act === 'weekAuto') {
         const days = get('family.days');
         const ko = ['주일', '월', '화', '수', '목', '금', '토'];
