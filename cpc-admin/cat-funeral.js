@@ -162,6 +162,10 @@
     if (/^[가-힣]{2,4}$/.test(stripped)) {
       return `<div class="fam-jb">${splitJustify(stripped)}</div>`;
     }
+    const words = w.split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 3 && stripped.length <= 8) {
+      return `<div class="fam-jb">${words.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+    }
     return `<div class="fun-w-txt">${esc(w)}</div>`;
   }
   function orderTable(F) {
