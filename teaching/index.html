@@ -8,7 +8,7 @@
 <meta name="description" content="말씀 앞에서 설교를 살피는 코칭 워크스페이스. 설교를 10가지 항목으로 분석하고, 원문 근거와 함께 코칭 리포트를 남깁니다.">
 <meta name="theme-color" content="#1d2c47">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2c47'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f5efe2' font-family='Georgia,serif'%3E%E1%84%86%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261202e">
+<link rel="stylesheet" href="styles.css?v=20261202j">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -341,6 +341,52 @@
         <div class="study-draft-foot"><span id="redteam-count">0자</span><span id="redteam-saved">이 브라우저에 자동 저장</span></div>
       </div>
 
+      <div class="card redteam-ai-card" id="redteam-ai-card">
+        <h3>AI 자동 점검</h3>
+        <p class="study-sub">위에 붙여 넣은 원고를 네 역할이 다시 읽고, 20개 항목과 역할별 <b>고칠 점 · 메모</b>를 채워 줍니다. 채워진 결과는 참고 자료이며, 마지막 결정은 설교자가 합니다.</p>
+
+        <div class="redteam-ai-steps">
+          <div class="redteam-ai-step">
+            <h4><span class="rtai-no" aria-hidden="true">1</span>무료 모드 — 프롬프트 복사</h4>
+            <p>API 키가 없어도 됩니다. ChatGPT·Claude에 붙여 넣고, 돌아온 JSON을 아래에 붙여 넣으세요.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" id="btn-rt-prompt">레드팀 점검 프롬프트 복사</button>
+              <button class="btn btn-outline" type="button" id="btn-rt-select-prompt" hidden>프롬프트 전체 선택</button>
+              <a class="btn btn-outline" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 ↗</a>
+              <a class="btn btn-outline" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude 열기 ↗</a>
+            </div>
+            <div class="prompt-preview" id="rt-prompt-preview" hidden>
+              <div class="prompt-preview-head">
+                <strong>만들어진 프롬프트</strong>
+                <span id="rt-prompt-count"></span>
+              </div>
+              <textarea id="rt-prompt-out" rows="6" readonly spellcheck="false" aria-label="레드팀 점검 프롬프트"></textarea>
+              <p class="prompt-preview-tip">복사가 되지 않으면 이 글을 길게 눌러 <strong>전체 선택 → 복사</strong>하세요.</p>
+            </div>
+
+            <label class="field redteam-ai-paste">
+              <span class="field-label">AI 응답(JSON) 붙여넣기</span>
+              <textarea id="redteam-paste" rows="5" placeholder="코드블록·설명이 섞여 있어도 됩니다. 아이패드에서 둥근 따옴표(“ ”)로 바뀌어도 자동으로 읽습니다."></textarea>
+            </label>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" id="btn-rt-apply">점검 결과 적용</button>
+            </div>
+          </div>
+
+          <div class="redteam-ai-step">
+            <h4><span class="rtai-no" aria-hidden="true">2</span>API 키 모드 — 원클릭 점검</h4>
+            <p id="rt-api-hint">설정에 API 키를 넣으면 버튼 한 번으로 20개 항목과 메모를 채웁니다.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" id="btn-rt-api">AI로 바로 레드팀 점검</button>
+              <button class="btn btn-outline" type="button" data-open-settings>API 키 설정 열기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="status" id="rt-ai-status" role="status" aria-live="polite"></div>
+        <div class="redteam-ai-summary" id="rt-summary" hidden></div>
+      </div>
+
       <div class="study-redteam-bar">
         <p class="study-rt-score"><strong id="rt-done">0</strong> / <span id="rt-total">20</span> 항목 점검</p>
         <div class="btn-row">
@@ -499,6 +545,6 @@ window.addEventListener('error', function (e) { if (window.__mtErrors.length < 2
 window.addEventListener('unhandledrejection', function (e) { if (window.__mtErrors.length < 20) window.__mtErrors.push('promise: ' + String(e.reason)); });
 </script>
 <script src="vendor/docx-lite.js?v=20261127ae"></script>
-<script src="app.js?v=20261202e"></script>
+<script src="app.js?v=20261202j"></script>
 </body>
 </html>

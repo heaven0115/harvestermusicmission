@@ -1066,13 +1066,39 @@ mark.hl sup {
 .redteam-card textarea { width: 100%; min-height: 4.6rem; resize: vertical; font-size: .88rem; }
 .study-redteam-note { margin-top: 1rem; font-size: .84rem; color: var(--ink-mute); line-height: 1.65; }
 
+/* 레드팀 AI 자동 점검 */
+.redteam-ai-card { margin-top: 1rem; padding: 1.1rem 1.2rem; }
+.redteam-ai-card h3 { font-size: 1.15rem; margin-bottom: .2rem; }
+.redteam-ai-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .9rem; margin-top: .9rem; }
+.redteam-ai-step { border: 1px solid var(--navy-line); border-radius: var(--radius-sm); background: #fffdf7; padding: .9rem 1rem; min-width: 0; }
+.redteam-ai-step h4 { display: flex; align-items: center; gap: .5rem; font-family: var(--sans); font-size: .97rem; color: var(--navy); line-height: 1.4; }
+.redteam-ai-step h4 .rtai-no { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; flex: none; border-radius: 50%; background: var(--navy); color: #fbf7ec; font-size: .82rem; font-weight: 800; }
+.redteam-ai-step > p { font-size: .84rem; color: var(--ink-mute); margin: .35rem 0 .55rem; line-height: 1.6; }
+.redteam-ai-step .btn-row { margin-top: .55rem; }
+.redteam-ai-paste { margin-top: .7rem; }
+.redteam-ai-paste textarea { width: 100%; min-height: 5.5rem; font-size: .86rem; }
+.redteam-ai-card .prompt-preview { margin-top: .7rem; }
+.redteam-ai-card .prompt-preview textarea { min-height: 8rem; }
+.redteam-ai-summary { margin-top: .9rem; padding: .7rem .9rem; border-left: 3px solid var(--gold); background: #fffaf0; font-size: .88rem; color: var(--ink-soft); line-height: 1.7; word-break: break-word; }
+.redteam-ai-summary b { display: block; margin-bottom: .15rem; font-family: var(--sans); font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+
 @media (max-width: 640px) {
   .study-tools { grid-template-columns: 1fr 1fr; }
   .redteam-grid { grid-template-columns: 1fr; }
   .study-progress-actions { width: 100%; }
   .study-step { padding: .8rem .9rem; }
+  .redteam-ai-steps { grid-template-columns: 1fr; }
+  .redteam-ai-card { padding: .95rem 1rem; }
+  .redteam-ai-step { padding: .8rem .85rem; }
+  .redteam-ai-step .btn-row .btn { flex: 1 1 100%; }
+}
+
+@media (max-width: 400px) {
+  .redteam-ai-card { padding: .85rem .8rem; }
+  .redteam-ai-step { padding: .7rem .7rem; }
+  .redteam-ai-card .prompt-preview { padding: .6rem .65rem; }
 }
 
 @media print {
-  .study-switch, .study-progress-actions, .study-redteam-bar .btn-row, .study-redteam-note { display: none !important; }
+  .study-switch, .study-progress-actions, .study-redteam-bar .btn-row, .study-redteam-note, .redteam-ai-card { display: none !important; }
 }

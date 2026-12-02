@@ -253,7 +253,7 @@ function emptyState() {
       rememberKey: true
     },
     currentId: null,
-    study: { steps: {}, redteam: { text: '', checks: {}, memos: {} } },
+    study: { steps: {}, redteam: { text: '', checks: {}, memos: {}, summary: '' } },
     ui: {}
   };
 }
@@ -3682,6 +3682,7 @@ function saveSettings() {
   saveState();
   updateModeUI();
   renderReport();
+  if (typeof rtSyncAiUi === 'function') rtSyncAiUi();
   setStatus('#settings-status', '설정을 저장했습니다. 키는 이 브라우저에만 보관됩니다.', 'ok');
   toast('설정을 저장했습니다.');
 }
@@ -4241,6 +4242,385 @@ const REDTEAM_ROLES = [
     ] }
 ];
 
+/* =========================================================
+   레드팀 AI 자동 점검 — 무료 모드(프롬프트 복사) · API 키 모드
+   ========================================================= */
+
+const RT_ROLE_HINTS = {
+  exegete: ['주해'],
+  fact: ['사실', '검증'],
+  pastor: ['목회'],
+  gospel: ['복음']
+};
+
+function rtHasKey() { return !!apiKeyFor(activeProvider()); }
+function rtProviderLabel() { return activeProvider() === 'anthropic' ? 'Anthropic Claude' : 'OpenAI'; }
+function rtStr(v) { return v == null ? '' : String(v).trim(); }
+function rtNormText(s) { return rtStr(s).replace(/[\s"'“”‘’·:.,!?()[\]{}<>]/g, ''); }
+
+/* 레드팀 점검을 AI에 요청하는 프롬프트. 4역할 20개 항목을 그대로 싣고,
+   항목별 true/false와 역할별 고칠 점(근거·절 번호 포함)을 JSON으로 받는다. */
+function buildRedteamPrompt(text) {
+  const roleBlocks = REDTEAM_ROLES.map(function (r) {
+    return '■ ' + r.name + ' (' + r.id + ') — ' + r.sub + '\n' +
+      r.items.map(function (t, i) { return '  ' + (i + 1) + ') ' + t; }).join('\n');
+  }).join('\n\n');
+
+  return [
+    '당신은 30년 경력의 설교 편집자이며, 초안을 네 역할로 다시 읽는 레드팀입니다.',
+    '아래 설교 원고를 읽고, 역할별 점검 항목마다 "이 원고가 그 항목을 충족하는가"를 냉정하게 판정해 주십시오.',
+    '',
+    '[판정 규칙]',
+    '  - true = 원고가 그 항목을 실제로 충족한다(통과).',
+    '  - false = 충족하지 못한다. 고칠 곳이 있다.',
+    '  - 호의로 true를 주지 마십시오. 원고 안에서 근거를 찾지 못하면 false로 두고, 무엇이 없는지 note에 적으십시오.',
+    '  - 항목 순서는 아래에 적힌 순서 그대로이며, checks 배열의 길이는 역할마다 정확히 5입니다.',
+    '',
+    '[역할과 항목]',
+    roleBlocks,
+    '',
+    '[note 작성 규칙 — 매우 중요]',
+    '  - 역할마다 note 하나에 고칠 점을 모아 적으십시오.',
+    '  - 각 지적은 "문단·대지 번호 + 원고의 실제 문장(짧게 인용) + 무엇이 문제인지 + 어떻게 고칠지" 순서로 쓰십시오.',
+    '    예) "3대지 첫 문장 「...」 — 인용한 절이 15절인데 원고에는 14절로 적혀 있습니다. 14:15로 고치십시오."',
+    '  - 원고에 없는 문장이나 사건을 지어내지 마십시오. 근거를 찾지 못한 항목은 "확인 필요: …"로 적으십시오.',
+    '  - 고칠 점이 없는 역할은 note에 "고칠 점 없음"이라고만 쓰십시오.',
+    '  - note는 줄바꿈으로 나눈 2~6개의 짧은 지적으로 쓰고, 역할마다 600자 이내로 쓰십시오.',
+    '',
+    '[출력 형식]',
+    '아래 JSON 객체 하나만 출력하십시오. 인사말·설명·JSON 앞뒤의 다른 글은 쓰지 마십시오.',
+    '코드블록을 쓰더라도 JSON만 넣으십시오.',
+    '{',
+    '  "roles": [',
+    '    { "id": "exegete", "checks": [true, false, true, true, true], "note": "…" },',
+    '    { "id": "fact", "checks": [true, true, true, true, true], "note": "…" },',
+    '    { "id": "pastor", "checks": [true, true, true, true, true], "note": "…" },',
+    '    { "id": "gospel", "checks": [true, true, true, true, true], "note": "…" }',
+    '  ],',
+    '  "summary": "초안 전체를 한두 문장으로 평한 총평"',
+    '}',
+    '',
+    '[설교 원고]',
+    '"""',
+    text,
+    '"""',
+    '',
+    '이제 위 형식의 JSON만 출력하십시오.'
+  ].join('\n');
+}
+
+function rtBool(v) {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (v && typeof v === 'object') {
+    const inner = pick(v, ['checked', 'check', 'ok', 'pass', 'passed', 'result', 'value', '통과', '점검']);
+    if (inner === undefined) return null;
+    return rtBool(inner);
+  }
+  const s = rtStr(v).toLowerCase();
+  if (!s) return null;
+  if (['true', 'yes', 'y', '1', 'o', 'ok', 'pass', 'passed', 'checked', '통과', '충족', '✓', '✔'].indexOf(s) >= 0) return true;
+  if (['false', 'no', 'n', '0', 'x', 'fail', 'failed', 'unchecked', '미통과', '미충족', '없음'].indexOf(s) >= 0) return false;
+  return null;
+}
+
+/* AI 응답에서 역할 묶음을 꺼낸다. {roles:[…]} · {roles:{…}} · {exegete:{…}} 등을 모두 받는다. */
+function rtRoleEntries(parsed) {
+  const out = [];
+  const push = function (key, val) {
+    if (val && typeof val === 'object') out.push({ key: rtStr(key), val: val });
+  };
+  [parsed.roles, parsed.redteam, parsed.red_team, parsed.result, parsed['결과'], parsed['역할'], parsed.role_results]
+    .forEach(function (c) {
+      if (Array.isArray(c)) {
+        c.forEach(function (v, i) {
+          const key = (v && (v.id || v.role || v.name || v.key)) || ('#' + i);
+          push(key, v);
+        });
+      } else if (c && typeof c === 'object') {
+        Object.keys(c).forEach(function (k) { push(k, c[k]); });
+      }
+    });
+  if (!out.length && parsed && typeof parsed === 'object') {
+    Object.keys(parsed).forEach(function (k) {
+      const v = parsed[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+      if (pick(v, ['checks', 'checked', 'checklist', 'items', 'results', 'note', 'memo', '고칠 점']) === undefined) return;
+      push(k, v);
+    });
+  }
+  return out;
+}
+
+function rtEntryText(entry) {
+  const v = entry.val || {};
+  return [entry.key, v.id, v.key, v.role, v.roleId, v.name, v.title, v.label, v.badge, v['역할']]
+    .map(rtStr).filter(Boolean).join(' | ').toLowerCase();
+}
+
+function rtPickRoleEntry(entries, role, used) {
+  const idLower = role.id.toLowerCase();
+  for (let i = 0; i < entries.length; i++) {
+    if (used.indexOf(i) !== -1) continue;
+    const v = entries[i].val || {};
+    const ids = [entries[i].key, v.id, v.key, v.role, v.roleId].map(rtStr).map(function (s) { return s.toLowerCase(); });
+    if (ids.indexOf(idLower) !== -1) return i;
+  }
+  for (let i = 0; i < entries.length; i++) {
+    if (used.indexOf(i) !== -1) continue;
+    const txt = rtEntryText(entries[i]);
+    if (txt.indexOf(role.name.toLowerCase()) !== -1 || txt.indexOf(role.sub.toLowerCase()) !== -1) return i;
+  }
+  const hints = RT_ROLE_HINTS[role.id] || [];
+  for (let i = 0; i < entries.length; i++) {
+    if (used.indexOf(i) !== -1) continue;
+    const txt = rtEntryText(entries[i]);
+    if (hints.some(function (h) { return txt.indexOf(h) !== -1; })) return i;
+  }
+  return -1;
+}
+
+function rtChecksFrom(entry, role) {
+  const v = entry.val;
+  let src = Array.isArray(v) ? v : pick(v, ['checks', 'check', 'checked', 'checklist', 'items', 'results', 'judgements', '판정', '항목', '점검']);
+  if (src === undefined) return null;
+  const out = [];
+  if (Array.isArray(src)) {
+    src.forEach(function (x) { out.push(rtBool(x)); });
+    return out.length ? out : null;
+  }
+  if (src && typeof src === 'object') {
+    Object.keys(src).forEach(function (k) {
+      const idx = Number(k);
+      if (!isNaN(idx) && String(idx).trim() === String(k).trim()) { out[idx] = rtBool(src[k]); return; }
+      const at = role.items.findIndex(function (t) { return rtNormText(t) === rtNormText(k); });
+      if (at >= 0) out[at] = rtBool(src[k]);
+    });
+    return out.length ? out : null;
+  }
+  if (typeof src === 'string') {
+    const parts = src.split(/[,/\s]+/).filter(Boolean);
+    parts.forEach(function (x) { out.push(rtBool(x)); });
+    return out.length ? out : null;
+  }
+  return null;
+}
+
+function rtNoteFrom(entry) {
+  const v = entry.val;
+  let n = Array.isArray(v) ? v : pick(v, ['note', 'notes', 'memo', 'comment', 'comments', 'fixes', 'fix', '고칠 점', '고칠점', '메모', '지적', '지적사항']);
+  if (n === undefined) return '';
+  if (Array.isArray(n)) {
+    return n.map(function (x) {
+      if (typeof x === 'string') return '· ' + x.trim();
+      if (x && typeof x === 'object') {
+        const body = pick(x, ['text', 'note', 'memo', 'issue', 'fix', 'comment', '내용']);
+        const where = pick(x, ['item', 'where', 'index', 'item_index', '위치']);
+        const txt = rtStr(body);
+        if (!txt) return '';
+        return '· ' + (where !== undefined ? '[' + rtStr(where) + '] ' : '') + txt;
+      }
+      return '';
+    }).filter(Boolean).join('\n');
+  }
+  if (n && typeof n === 'object') {
+    return Object.keys(n).map(function (k) {
+      const t = rtStr(n[k]);
+      return t ? '· ' + k + ': ' + t : '';
+    }).filter(Boolean).join('\n');
+  }
+  return rtStr(n);
+}
+
+function rtItemNotesFrom(entry) {
+  const v = entry.val;
+  const items = Array.isArray(v) ? v : (v && Array.isArray(v.items) ? v.items : null);
+  if (!items) return '';
+  return items.map(function (x, i) {
+    if (!x || typeof x !== 'object') return '';
+    const t = rtStr(pick(x, ['note', 'memo', 'issue', 'fix', 'comment', 'text']));
+    if (!t) return '';
+    const where = pick(x, ['item', 'where', 'index']);
+    return '· ' + (where !== undefined ? '[' + rtStr(where) + '] ' : '') + t;
+  }).filter(Boolean).join('\n');
+}
+
+function setRtAiStatus(msg, cls) {
+  setStatus('#rt-ai-status', msg, cls);
+}
+
+/* AI가 돌려준 JSON을 20개 체크박스·역할 메모에 반영한다. */
+function applyRedteamResult(rawText, statusSel, opts) {
+  const setSt = function (msg, cls) {
+    if (statusSel && statusSel !== '#rt-ai-status') setStatus(statusSel, msg, cls);
+    else setRtAiStatus(msg, cls);
+  };
+  const parsed = extractJson(rawText);
+  if (!parsed) {
+    setSt('응답에서 JSON을 찾지 못했습니다. AI가 돌려준 응답 전체를 그대로 붙여넣었는지 확인해 주세요.', 'err');
+    return false;
+  }
+  const entries = rtRoleEntries(parsed);
+  if (!entries.length) {
+    setSt('응답에서 네 역할(주해·사실·목회·복음)을 찾지 못했습니다. 프롬프트의 출력 형식대로 다시 받아 주세요.', 'err');
+    return false;
+  }
+
+  const rt = studyState().redteam;
+  const used = [];
+  const found = {};
+  REDTEAM_ROLES.forEach(function (role) {
+    const idx = rtPickRoleEntry(entries, role, used);
+    if (idx < 0) return;
+    used.push(idx);
+    const entry = entries[idx];
+    const checks = rtChecksFrom(entry, role);
+    let note = rtNoteFrom(entry);
+    if (!note) note = rtItemNotesFrom(entry);
+    found[role.id] = { checks: checks, note: note };
+  });
+  if (!Object.keys(found).length) {
+    setSt('응답에서 네 역할(주해·사실·목회·복음)을 찾지 못했습니다. 프롬프트의 출력 형식대로 다시 받아 주세요.', 'err');
+    return false;
+  }
+
+  const hasExisting = rtDoneCount() > 0 || REDTEAM_ROLES.some(function (r) { return rtStr(rt.memos[r.id]); });
+  if (hasExisting && !(opts && opts.force)) {
+    const ok = window.confirm('이미 체크했거나 적어 둔 메모가 있습니다. AI 결과로 바꿀까요?\n(설교 원고는 그대로 두고, 체크와 메모만 바꿉니다)');
+    if (!ok) { setSt('적용을 취소했습니다. 기존 체크와 메모를 그대로 두었습니다.', ''); return false; }
+  }
+
+  let passed = 0, failed = 0, memoRoles = 0;
+  REDTEAM_ROLES.forEach(function (role) {
+    const r = found[role.id];
+    if (!r) return;
+    if (r.checks) {
+      role.items.forEach(function (_, i) {
+        if (i >= r.checks.length) return;
+        const b = r.checks[i];
+        if (b === null || b === undefined) return;
+        const key = role.id + ':' + i;
+        if (b) { rt.checks[key] = true; passed++; }
+        else { delete rt.checks[key]; failed++; }
+      });
+    }
+    if (r.note) { rt.memos[role.id] = r.note; memoRoles++; }
+  });
+
+  const summary = rtStr(pick(parsed, ['summary', '총평', 'overview', 'overall', 'comment']));
+  if (summary) rt.summary = summary;
+
+  saveState();
+  renderRedteam();
+
+  const missing = REDTEAM_ROLES.length - Object.keys(found).length;
+  const msg = 'AI 점검을 반영했습니다 — 통과 ' + passed + '개 · 고칠 항목 ' + failed + '개' +
+    (memoRoles ? ' · 메모 ' + memoRoles + '개 역할' : '') +
+    (missing ? ' (' + missing + '개 역할은 응답에서 찾지 못했습니다)' : '');
+  setSt(esc(msg), missing ? 'busy' : 'ok');
+  toast('레드팀 점검을 반영했습니다 · 통과 ' + passed + ' / ' + (passed + failed) + ' 항목');
+  scrollToEl($('#redteam-roles'), 'start');
+  return true;
+}
+
+function revealRtPrompt(prompt) {
+  const out = $('#rt-prompt-out');
+  const count = $('#rt-prompt-count');
+  const box = $('#rt-prompt-preview');
+  const selBtn = $('#btn-rt-select-prompt');
+  if (out) out.value = prompt;
+  if (count) count.textContent = prompt.length.toLocaleString('ko-KR') + '자';
+  if (box) box.hidden = false;
+  if (selBtn) selBtn.hidden = false;
+  return box;
+}
+
+async function copyRedteamPrompt() {
+  const text = rtStr(studyState().redteam.text);
+  if (text.length < 80) {
+    setRtAiStatus('점검할 설교 원고가 ' + text.length + '자입니다 — 위 「점검할 설교 원고」에 원고 전문을 먼저 붙여넣어 주세요.', 'err');
+    toast('설교 원고를 먼저 붙여넣어 주세요.', true);
+    const el = $('#redteam-text');
+    if (el) { el.focus(); scrollToEl(el, 'center'); }
+    return;
+  }
+  const prompt = buildRedteamPrompt(text);
+  revealRtPrompt(prompt);
+  setRtAiStatus('프롬프트를 만드는 중입니다…', 'busy');
+  let ok = false;
+  try {
+    ok = await copyText(prompt, '레드팀 점검 프롬프트를 복사했습니다. ChatGPT·Claude에 붙여 넣으세요.');
+  } catch (e) { ok = false; }
+  if (ok) {
+    setRtAiStatus('프롬프트를 복사했습니다. ChatGPT·Claude에 붙여 넣고, 돌아온 JSON을 아래에 붙여넣은 뒤 「점검 결과 적용」을 누르세요.', 'ok');
+  } else {
+    setRtAiStatus('복사가 막힌 브라우저입니다. 아래 「만들어진 프롬프트」를 길게 눌러 전체 선택 → 복사하세요.', 'err');
+  }
+  scrollToEl($('#rt-prompt-preview'), 'center');
+}
+
+function applyRedteamFromPaste() {
+  const el = $('#redteam-paste');
+  const raw = el ? (el.value || '').trim() : '';
+  if (!raw) {
+    setRtAiStatus('AI 응답(JSON)을 먼저 아래에 붙여넣어 주세요.', 'err');
+    toast('붙여넣은 응답이 없습니다.', true);
+    if (el) { el.focus(); scrollToEl(el, 'center'); }
+    return;
+  }
+  const ok = applyRedteamResult(raw, '#rt-ai-status');
+  if (ok && el) el.value = '';
+}
+
+let rtAiBusy = false;
+
+async function runRedteamAI() {
+  if (rtAiBusy) return;
+  const rt = studyState().redteam;
+  const text = rtStr(rt.text);
+  if (text.length < 80) {
+    setRtAiStatus('점검할 설교 원고가 ' + text.length + '자입니다 — 위 「점검할 설교 원고」에 원고 전문을 먼저 붙여넣어 주세요.', 'err');
+    toast('설교 원고를 먼저 붙여넣어 주세요.', true);
+    const el = $('#redteam-text');
+    if (el) { el.focus(); scrollToEl(el, 'center'); }
+    return;
+  }
+  if (!rtHasKey()) {
+    setRtAiStatus('API 키가 없습니다 — 설정에서 키를 넣거나, 위 <b>무료 모드</b>로 프롬프트를 복사해 ChatGPT·Claude에 붙여 넣으세요.', 'err');
+    toast('API 키가 없어 무료 모드로 안내합니다.', true);
+    scrollToEl($('#btn-rt-prompt'), 'center');
+    return;
+  }
+
+  rtAiBusy = true;
+  const btn = $('#btn-rt-api');
+  const btnText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '점검하는 중…'; }
+  setRtAiStatus('<span class="spinner"></span>' + rtProviderLabel() + '가 초안을 네 역할로 읽는 중입니다. 원고가 길면 30초쯤 걸립니다.', 'busy');
+  try {
+    const out = await callAI(buildRedteamPrompt(text), { json: true, maxTokens: 3000 });
+    applyRedteamResult(out, '#rt-ai-status');
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : 'AI 점검에 실패했습니다.';
+    setRtAiStatus(esc('AI 점검에 실패했습니다 — ' + msg) + ' 무료 모드로 진행하시려면 「레드팀 점검 프롬프트 복사」를 누르세요.', 'err');
+    toast('AI 점검에 실패했습니다.', true);
+  } finally {
+    rtAiBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = btnText || 'AI로 바로 레드팀 점검'; }
+  }
+}
+
+/* 키가 있는지에 따라 API 모드 안내 문구를 바꾼다. */
+function rtSyncAiUi() {
+  const hint = $('#rt-api-hint');
+  if (!hint) return;
+  if (rtHasKey()) {
+    hint.innerHTML = rtProviderLabel() + ' API 키가 저장되어 있습니다. 버튼 한 번으로 20개 항목과 역할별 메모를 채웁니다.';
+  } else {
+    hint.innerHTML = 'API 키가 없습니다 — 위 <b>무료 모드</b>로 프롬프트를 복사해 ChatGPT·Claude에 붙여 넣으세요. 키를 넣으려면 「API 키 설정 열기」.';
+  }
+}
+
 function studyState() {
   if (!state.study || typeof state.study !== 'object') state.study = {};
   const st = state.study;
@@ -4250,6 +4630,7 @@ function studyState() {
   if (typeof rt.text !== 'string') rt.text = '';
   if (!rt.checks || typeof rt.checks !== 'object') rt.checks = {};
   if (!rt.memos || typeof rt.memos !== 'object') rt.memos = {};
+  if (typeof rt.summary !== 'string') rt.summary = '';
   return st;
 }
 
@@ -4339,6 +4720,14 @@ function renderRedteam() {
   if (textEl && textEl.value !== rt.text && document.activeElement !== textEl) textEl.value = rt.text;
   const cnt = $('#redteam-count');
   if (cnt) cnt.textContent = (rt.text || '').length.toLocaleString('ko-KR') + '자';
+
+  const sumEl = $('#rt-summary');
+  if (sumEl) {
+    const s = rtStr(rt.summary);
+    sumEl.hidden = !s;
+    sumEl.innerHTML = s ? '<b>AI 총평</b>' + esc(s) : '';
+  }
+  rtSyncAiUi();
 
   const host = $('#redteam-roles');
   if (!host) return;
@@ -4430,7 +4819,7 @@ function resetStudySteps() {
 function resetRedteam() {
   if (!window.confirm('레드팀 체크와 메모를 모두 지울까요? 설교 원고는 그대로 둡니다.')) return;
   const rt = studyState().redteam;
-  rt.checks = {}; rt.memos = {};
+  rt.checks = {}; rt.memos = {}; rt.summary = '';
   saveState();
   renderRedteam();
   toast('레드팀 체크를 지웠습니다');
@@ -4458,6 +4847,17 @@ function bindEvents() {
     if (t.closest('#btn-study-reset')) { resetStudySteps(); return; }
     if (t.closest('#btn-redteam-reset')) { resetRedteam(); return; }
     if (t.closest('#btn-redteam-copy')) { copyText(studySheetText(), '점검표를 복사했습니다.'); return; }
+    if (t.closest('#btn-rt-prompt')) { copyRedteamPrompt(); return; }
+    if (t.closest('#btn-rt-apply')) { applyRedteamFromPaste(); return; }
+    if (t.closest('#btn-rt-api')) { runRedteamAI(); return; }
+    if (t.closest('#btn-rt-select-prompt')) {
+      const out = $('#rt-prompt-out');
+      if (out) {
+        try { out.focus(); out.select(); out.setSelectionRange(0, out.value.length); } catch (e) { /* 무시 */ }
+        setRtAiStatus('프롬프트를 전체 선택했습니다. 길게 눌러 「복사」를 누르세요.', 'ok');
+      }
+      return;
+    }
 
     const mark = t.closest('mark.hl');
     if (mark) { showComment(mark.dataset.kind, Number(mark.dataset.index)); return; }
