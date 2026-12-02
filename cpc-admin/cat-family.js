@@ -54,6 +54,12 @@
     `)}`;
   }
 
+  function splitJustify(s) {
+    const t = String(s || '').replace(/\s+/g, '');
+    if (t.length <= 1) return `<span>${esc(t)}</span>`;
+    return t.split('').map(c => `<span>${esc(c)}</span>`).join('');
+  }
+
   function preview() {
     const F = get('family');
     const days = F.days || [];
@@ -63,7 +69,7 @@
         <div class="fam-head">
           <img src="${window.CPC_ASSETS.family}" alt="">
           <div class="fam-wk">${esc(F.week)}</div>
-          <div class="fam-title doc-title">${esc(F.title)}</div>
+          <div class="fam-title">${esc(F.title)}</div>
           <div class="fam-verse">${esc(F.verse)}</div>
         </div>
         <div class="fam-intro-wrap">
@@ -71,47 +77,54 @@
         </div>
         <div class="fam-ord-wrap">
           <table class="fam-ord-clean">
-            ${(F.order || []).map(r => `<tr>
-              <td class="k">${esc(r.k)}</td>
-              <td class="dots"><div class="dots-line"></div></td>
-              <td class="w">${esc(r.w)}</td>
-            </tr>`).join('')}
+            ${(F.order || []).map(r => {
+              const wRaw = String(r.w || '').trim();
+              const isMultiWord = wRaw.includes(' ') && wRaw.replace(/\s+/g, '').length > 5;
+              const wHtml = isMultiWord
+                ? `<div class="fam-jb-words">${wRaw.split(/\s+/).map(p => `<span>${esc(p)}</span>`).join('')}</div>`
+                : `<div class="fam-jb">${splitJustify(wRaw)}</div>`;
+              return `<tr>
+                <td class="k"><div class="fam-jb">${splitJustify(r.k)}</div></td>
+                <td class="dots"><div class="dots-line"></div></td>
+                <td class="w">${wHtml}</td>
+              </tr>`;
+            }).join('')}
           </table>
         </div>
         <div class="fam-sec-h">❖ &nbsp;매일성경 본문</div>
         <table class="fam-bible-tbl">
           <thead>
             <tr>
-              <th class="lbl">요 일</th>
+              <th class="lbl"><div class="fam-jb">${splitJustify('요일')}</div></th>
               ${days.map(d => `<th>${esc(d.d)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="lbl">성 경</td>
+              <td class="lbl"><div class="fam-jb">${splitJustify('성경')}</div></td>
               ${days.map(d => `<td>${esc(d.b)}</td>`).join('')}
             </tr>
             <tr>
-              <td class="lbl">찬 송</td>
+              <td class="lbl"><div class="fam-jb">${splitJustify('찬송')}</div></td>
               ${days.map(d => `<td>${esc(d.h)}</td>`).join('')}
             </tr>
           </tbody>
         </table>
-        <div>
+        <div class="fam-howto-sec">
           <div class="fam-sec-h">❖ &nbsp;예배 진행 방법</div>
           <ul class="fam-bul-sq">
             ${lines(F.howto).map(t => `<li>${esc(t)}</li>`).join('')}
           </ul>
         </div>
         <div class="fam-divider"></div>
-        <div>
+        <div class="fam-prayer-sec">
           <div class="fam-sec-h">❖ &nbsp;공동기도 제목</div>
           <ul class="fam-bul-sq">
             ${lines(F.prayers).map(t => `<li>${esc(t)}</li>`).join('')}
           </ul>
         </div>
-        <div style="flex:1;min-height:8mm;position:relative">
-          <img src="${window.CPC_ASSETS.logo}" style="position:absolute;right:0;bottom:0;width:36mm">
+        <div class="fam-logo-row">
+          <img src="${window.CPC_ASSETS.logo}" alt="세리토스장로교회">
         </div>
       </div>`
     }];

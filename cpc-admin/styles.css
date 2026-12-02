@@ -359,30 +359,36 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-cover .pastor{font-size:10.5pt;margin-top:1.5mm;color:#111;font-weight:600}
 
 /* 가정예배 */
-.fam-sheet{border:.75pt solid #000;height:100%;display:flex;flex-direction:column;position:relative;padding:6mm 8mm 5mm;box-sizing:border-box}
-.fam-head{text-align:center;position:relative;padding:1mm 0 3.5mm}
-.fam-head img{position:absolute;left:0;top:-1mm;width:24mm}
-.fam-wk{font-size:11.5pt;text-align:center;margin-bottom:1.5mm}
-.fam-title{font-family:var(--font-title);font-size:23pt;text-align:center;letter-spacing:.26em;font-weight:700;margin:0 0 2mm}
-.fam-verse{font-size:10.5pt;text-align:center;font-weight:600}
-.fam-intro-wrap{padding:2.5mm 10mm 5mm}
-.fam-intro{font-size:9.2pt;line-height:1.55;text-align:left}
-.fam-ord-wrap{padding:1mm 20mm 6mm}
-.fam-ord-clean{width:100%;border-collapse:collapse}
-.fam-ord-clean td{padding:1.4mm 1mm;font-size:10.5pt;vertical-align:middle}
-.fam-ord-clean .k{width:24mm;text-align:justify;text-align-last:justify;white-space:nowrap}
-.fam-ord-clean .dots{padding:1.4mm 2mm}
-.fam-ord-clean .dots-line{border-bottom:1.6pt dotted #222;height:1px}
-.fam-ord-clean .w{width:28mm;text-align:justify;text-align-last:justify;white-space:nowrap;font-size:10.5pt}
-.fam-sec-h{font-weight:700;font-size:10pt;margin:0 0 2mm;text-align:left}
-.fam-bible-tbl{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:4.5mm}
-.fam-bible-tbl td,.fam-bible-tbl th{border:.6pt solid #000;text-align:center;padding:1.8mm 1mm;font-size:9.5pt}
-.fam-bible-tbl th{background:#e5e5e5;font-weight:700;font-size:9.5pt}
-.fam-bible-tbl .lbl{width:9%;font-weight:700;font-size:9pt}
-.fam-bul-sq{list-style:none;margin:0;padding:0 0 0 3mm;font-size:9.2pt;line-height:1.62}
-.fam-bul-sq li{position:relative;padding-left:3.5mm;margin-bottom:.6mm}
+.fam-sheet{border:.75pt solid #000;height:100%;display:flex;flex-direction:column;position:relative;padding:5mm 7mm 4.5mm;box-sizing:border-box;font-family:var(--font-doc)}
+.fam-head{text-align:center;position:relative;padding:1mm 0 2.5mm}
+.fam-head img{position:absolute;left:0;top:0;width:23mm}
+.fam-wk{font-size:11.5pt;text-align:center;margin-bottom:1.2mm}
+.fam-title{font-family:var(--font-doc);font-size:23pt;text-align:center;letter-spacing:.26em;font-weight:800;margin:0 0 1.8mm}
+.fam-verse{font-size:10.5pt;text-align:center;font-weight:700}
+.fam-intro-wrap{padding:1.5mm 8mm 4mm 15mm}
+.fam-intro{font-size:9pt;line-height:1.52;text-align:left}
+.fam-ord-wrap{padding:1mm 24mm 5mm}
+.fam-ord-clean{width:100%;border-collapse:collapse;table-layout:fixed}
+.fam-ord-clean td{padding:1.35mm 0;font-size:10.5pt;vertical-align:middle}
+.fam-ord-clean .k{width:24mm}
+.fam-ord-clean .dots{padding:1.35mm 3mm}
+.fam-ord-clean .dots-line{border-bottom:1.8pt dotted #222;height:1px}
+.fam-ord-clean .w{width:27mm}
+.fam-jb{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+.fam-jb-words{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+.fam-sec-h{font-weight:700;font-size:9.8pt;margin:0 0 1.8mm 5mm;text-align:left}
+.fam-bible-tbl{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:4mm}
+.fam-bible-tbl td,.fam-bible-tbl th{border:.7pt solid #000;text-align:center;padding:1.9mm 1mm;font-size:9.4pt}
+.fam-bible-tbl th{background:#efefef;font-weight:700;font-size:9.4pt}
+.fam-bible-tbl .lbl{width:8.5%;font-weight:700;font-size:9pt;padding:1.9mm 1.5mm}
+.fam-howto-sec{padding-bottom:1mm}
+.fam-prayer-sec{padding-top:.5mm}
+.fam-bul-sq{list-style:none;margin:0;padding:0 0 0 8mm;font-size:9pt;line-height:1.6}
+.fam-bul-sq li{position:relative;padding-left:3.5mm;margin-bottom:.4mm}
 .fam-bul-sq li::before{content:"▪";position:absolute;left:0;top:0;font-size:8.5pt}
-.fam-divider{border-top:.7pt solid #444;margin:4mm 0}
+.fam-divider{border-top:.7pt solid #444;margin:3.5mm -7mm}
+.fam-logo-row{margin-top:auto;padding-top:3mm;text-align:right}
+.fam-logo-row img{width:38mm;display:inline-block}
 
 /* 심방·기타 세로 문서 */
 .vs-h{text-align:center;font-family:var(--font-title);font-size:20pt;font-weight:700;margin:0 0 6mm;letter-spacing:.2em}
