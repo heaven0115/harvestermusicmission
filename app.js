@@ -3348,11 +3348,19 @@
     }
     return vs[1] || vs[0] || null;
   }
+  function followVerseIn(m, ref) {
+    var nums = String(ref || '').match(/\d+/g) || [];
+    var vs = m.verses || [];
+    for (var i = 0; i < nums.length; i++) {
+      for (var j = 0; j < vs.length; j++) if (String(vs[j].n) === nums[i]) return vs[j];
+    }
+    return null;
+  }
   function followVerseRef(m) {
     var v = followCentral(m);
     var short = String(m.passageShort || m.passage || '').replace(/\s+/g, ' ').trim();
     if (!v) return short;
-    return short + ' ' + v.n + '절';
+    return short + ' · ' + v.n + '절';
   }
   function followDateAfter(iso, wd) {
     var base = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? parseISO(iso) : new Date();
@@ -3456,23 +3464,23 @@
     sec(3, 'shorts', '60초 쇼츠 · 릴스 대본', '도입 훅 · 핵심 · 마무리 기도', sBody);
 
     /* 4. 단체방 묵상 3편 (월·수·금) */
-    var dd = [];
     var monday = followDateAfter(m.date, 1);
     var dayPlan = [
-      { iso: monday, label: '월요일', pick: 'verse', line: cv ? cut(cv.t, 70) : '' },
-      { iso: followDateAfter(monday, 3), label: '수요일', pick: 'point', line: pts[1] ? stripEnd(pts[1].text) : stripEnd(pts[0] ? pts[0].text : '') },
-      { iso: followDateAfter(monday, 5), label: '금요일', pick: 'apply', line: a1 || '' }
+      { iso: monday, label: '월요일', title: '본문에 머물기', quote: cv, mid: core },
+      { iso: followDateAfter(monday, 3), label: '수요일', title: '말씀에 비추어 보기',
+        quote: followVerseIn(m, pts[1] && pts[1].ref) || cv,
+        mid: pts[1] ? (stripEnd(pts[1].text) + (pts[1].apply ? ' — ' + stripEnd(pts[1].apply) : '')) : core },
+      { iso: followDateAfter(monday, 5), label: '금요일', title: '한 걸음 내딛기', quote: null,
+        mid: a1 ? ('이번 주에는 ' + stripEnd(a1) + '. 오늘 이것 하나를 정해 실제로 해 봅시다.') : '이번 주에 붙들 한 가지를 정해 오늘부터 해 봅시다.' }
     ];
-    dayPlan.forEach(function (p, i) {
+    var dd = [];
+    dayPlan.forEach(function (p) {
       var iso = p.iso;
       var head = (iso.slice(5, 7) === '12' ? '12.' : (+iso.slice(5, 7)) + '.') + (+iso.slice(8, 10));
-      var title = ['본문에 머물기', '말씀에 비추어 보기', '한 걸음 내딛기'][i];
-      var mid = i === 0 ? (core || (m.title || '')) : (i === 1 ? (pts[1] ? stripEnd(pts[1].text) + ' — ' + (pts[1].apply ? stripEnd(pts[1].apply) : '오늘 이 자리에서 이 말씀을 붙들어 봅시다.') : core)
-        : (a1 || '이번 주 한 가지 결단을 정해 두고, 오늘 그것을 실제로 해 봅시다.'));
-      dd.push('<h3>' + p.label + ' · ' + esc(head) + ' 단체방 묵상 — ' + esc(title) + '</h3>' +
+      dd.push('<h3>' + p.label + ' · ' + esc(head) + ' 단체방 묵상 — ' + esc(p.title) + '</h3>' +
         '<p>' + esc(followVerseRef(m)) + '</p>' +
-        (p.line ? '<p class="doc-quote">“' + esc(p.line) + '”</p>' : '') +
-        '<p>' + esc(cut(mid || '', 160)) + '</p>' +
+        (p.quote ? '<p class="doc-quote">“' + esc(cut(p.quote.t, 100) + (p.quote !== cv ? ' (' + p.quote.n + '절)' : '')) + '”</p>' : '') +
+        '<p>' + esc(cut(p.mid || '', 160)) + '</p>' +
         '<p>🙏 주님, 오늘 이 말씀을 제 자리에서 살아 내게 하시고, 하루의 걸음을 인도하여 주시옵소서. 아멘.</p>' +
         '<p class="doc-note">카톡 단체방에 그대로 붙여 넣을 수 있는 길이입니다.</p>');
     });
