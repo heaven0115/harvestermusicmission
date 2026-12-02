@@ -353,10 +353,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-ord .mid-line.no-txt .mid-txt{width:0;overflow:hidden;display:inline-block}
 .fun-ord .mid-txt{white-space:nowrap;font-size:11pt}
 .fun-ord.bi .mid-txt{font-size:9.8pt}
-.fun-ord .w{width:21.5mm;box-sizing:border-box;padding-left:2.2mm;font-size:11pt;white-space:nowrap}
+.fun-ord .w{width:22.5mm;box-sizing:border-box;padding-left:2.2mm;font-size:11pt;white-space:nowrap}
 .fun-ord.bi .w{font-size:9.8pt}
-/* 담당 칸 5자 이름(최용진 목사 등)은 11pt 그대로 칸 안에 들어가고,
-   6자만 글자를 한 단계 줄여 칸을 넘지 않게 한다. */
+/* 담당 칸: 11pt 한글 5자(최용진 목사 등)가 양끝에 맞닿지 않고 고르게 펼쳐지도록
+   칸을 1mm 넓혔다. 6자는 글자를 한 단계 줄여 칸을 넘지 않게 한다. */
 .fun-ord .fam-jb-n6{font-size:9.5pt}
 .fun-ord .fun-w-txt{text-align:center}
 .fun-ord .fun-en-w{font-size:7.6pt;text-align:center;line-height:1.15;margin-top:.3mm}
