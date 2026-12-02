@@ -5151,6 +5151,25 @@ function bindEvents() {
   const btnRun = $('#btn-run-api');
   if (btnRun) btnRun.addEventListener('click', runApiAnalysis);
 
+  /* 레드팀 점검 결과 JSON 파일 — 아이패드에서 ChatGPT 응답을 파일로 저장해 열 때 */
+  const rtFile = $('#rt-file-json');
+  if (rtFile) {
+    rtFile.addEventListener('change', function () {
+      const f = rtFile.files && rtFile.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const el = $('#redteam-paste');
+        if (el) el.value = String(reader.result || '');
+        setRtAiStatus('파일을 불러왔습니다. 「점검 결과 적용」을 누르세요.', 'ok');
+        toast('파일을 불러왔습니다.');
+      };
+      reader.onerror = function () { setRtAiStatus('파일을 읽지 못했습니다.', 'err'); };
+      reader.readAsText(f);
+      rtFile.value = '';
+    });
+  }
+
   const btnClear = $('#btn-clear-form');
   if (btnClear) {
     btnClear.addEventListener('click', function () {
