@@ -2350,7 +2350,7 @@
   }
 
   function pdfFileName(docEl) {
-    var h = docEl.querySelector('.doc-title') || docEl.querySelector('.tm-title') || docEl.querySelector('.arc-doc-title');
+    var h = docEl.querySelector('.tm-title-line b') || docEl.querySelector('.doc-title') || docEl.querySelector('.tm-title') || docEl.querySelector('.tm-heading') || docEl.querySelector('.arc-doc-title');
     var t = h ? String(h.textContent || '') : '';
     t = t.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
     if (!t) t = '설교원고';
@@ -2544,7 +2544,7 @@
   }
 
   function docxFileName(docEl, ext, suffix) {
-    var h = docEl.querySelector('.doc-title') || docEl.querySelector('.tm-title') || docEl.querySelector('.arc-doc-title');
+    var h = docEl.querySelector('.tm-title-line b') || docEl.querySelector('.doc-title') || docEl.querySelector('.tm-title') || docEl.querySelector('.tm-heading') || docEl.querySelector('.arc-doc-title');
     var t = h ? String(h.textContent || '') : '';
     t = t.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
     if (!t) t = '설교원고';
@@ -2838,7 +2838,7 @@
       return collectDocxImages(root).then(function (pic) {
         var blocks = (kind === 'ten') ? tenDocxBlocks(root) : docDocxBlocks(root, pic.bySrc);
         if (!blocks.length) throw new Error('문서 내용을 읽지 못했습니다');
-        var h = root.querySelector('.tm-title') || root.querySelector('.arc-doc-title') || root.querySelector('.doc-title');
+        var h = root.querySelector('.tm-title-line b') || root.querySelector('.tm-title') || root.querySelector('.tm-heading') || root.querySelector('.arc-doc-title') || root.querySelector('.doc-title');
         var title = h ? String(h.textContent || '').trim() : '설교 원고';
         var bytes = window.DocxLite.makeDocx({
           title: title,
