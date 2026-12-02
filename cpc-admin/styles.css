@@ -574,3 +574,13 @@ body.locked .print-root,body.locked .capture-root{visibility:hidden}
 /* 편집하는 동안에는 글자를 한 덩어리로 펴서 커서·타이핑이 자연스럽게 */
 [data-jb][data-flat]{display:block !important}
 .doc-page b,.doc-page strong{font-weight:700}
+
+/* 좁은 화면: 로고·제목·새로고침이 한 줄에 들어가도록 */
+@media (max-width:430px){
+  .brand{gap:7px}
+  .brand-title{font-size:15px}
+  .brand-sub{font-size:10px}
+  .brand-reload{width:30px;height:30px;font-size:15px;margin-left:0}
+  .fb-label{display:none}
+  .fb-btn{min-width:36px;min-height:32px;padding:0 8px}
+}

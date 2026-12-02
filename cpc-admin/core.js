@@ -297,6 +297,14 @@ window.CPC = (function () {
     const el = node && (node.nodeType === 1 ? node : node.parentElement);
     return el && el.closest ? el.closest('.doc-page') : null;
   }
+  function anchorJB() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const n = sel.anchorNode;
+    if (!n) return null;
+    const el = n.nodeType === 1 ? n : n.parentElement;
+    return el && el.closest ? el.closest('[data-jb]') : null;
+  }
   function trackSelection() {
     const stage = $('#previewStage');
     const sel = window.getSelection();
@@ -709,11 +717,9 @@ window.CPC = (function () {
     const stage = $('#previewStage');
     if (stage) {
       document.addEventListener('selectionchange', trackSelection);
-      stage.addEventListener('pointerdown', e => {
-        const hit = document.elementFromPoint(e.clientX, e.clientY);
-        const jb = hit && hit.closest ? hit.closest('[data-jb]') : null;
-        $$('[data-jb][data-flat]', stage).forEach(x => { if (!jb || !jb.contains(x)) expandJB(x); });
-        if (jb) flattenJB(jb);
+      /* 글자를 고르게 편 칸([data-jb])에서 Enter를 치면 칸이 쪼개지므로 막는다 */
+      stage.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && anchorJB()) e.preventDefault();
       });
       stage.addEventListener('input', edCommitSoon);
     }
@@ -824,6 +830,13 @@ window.CPC = (function () {
     });
 
     window.addEventListener('resize', () => { clearTimeout(window.__cpcFit); window.__cpcFit = setTimeout(fitPreview, 120); });
+    /* 새로고침·탭 닫기 직전에 아직 저장 안 된 직접 편집본을 마저 저장 */
+    window.addEventListener('beforeunload', () => {
+      if (!edTimer) return;
+      clearTimeout(edTimer); edTimer = null;
+      const st = $('#previewStage');
+      if (st) edSave(st.innerHTML);
+    });
     window.addEventListener('beforeunload', () => save(true));
   }
 
