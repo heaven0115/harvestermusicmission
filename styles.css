@@ -986,6 +986,17 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .pdf-sheet .doc.doc-ten .tm-box-h{font-size:14pt;}
 .pdf-sheet .doc.doc-ten .tm-q cite{font-size:12pt;}
 .pdf-sheet .doc.doc-ten .tm-foot{position:static;margin-top:14pt;padding-top:6pt;border-top:1px solid #E2EAE5;font-size:8.5pt;color:#8A968F;text-align:center;}
+.pdf-sheet .doc.doc-ten .tm-heading{font-size:18pt;margin:0 0 10pt;line-height:1.5;}
+.pdf-sheet .doc.doc-ten .tm-hymn{font-size:18pt;line-height:1.65;margin:0 0 3pt;}
+.pdf-sheet .doc.doc-ten .tm-read{font-size:18pt;line-height:1.65;margin:0;}
+.pdf-sheet .doc.doc-ten .tm-passage{border-top:1.5pt solid #24332B;border-bottom:.5pt solid #C9D6CE;padding:7pt 0 9pt;margin:0 0 14pt;}
+.pdf-sheet .doc.doc-ten .tm-chap{font-size:18pt;margin:10pt 0 2pt;}
+.pdf-sheet .doc.doc-ten .tm-title-line,.pdf-sheet .doc.doc-ten .tm-sub-label,.pdf-sheet .doc.doc-ten .tm-label{font-size:18pt;margin:8pt 0 3pt;}
+.pdf-sheet .doc.doc-ten .tm-point-h,.pdf-sheet .doc.doc-ten .tm-concl{font-size:18pt;margin:14pt 0 6pt;line-height:1.5;}
+.pdf-sheet .doc.doc-ten .tm-question,.pdf-sheet .doc.doc-ten .tm-hold{font-size:18pt;margin:0 0 9pt;}
+.pdf-sheet .doc.doc-ten .tm-quote{font-size:18pt;padding-left:10pt;margin:4pt 0 1pt;}
+.pdf-sheet .doc.doc-ten .tm-cite{font-size:9pt;padding-left:10pt;margin:0 0 10pt;}
+.pdf-sheet .doc.doc-ten .tm-blank{min-width:4em;}
 .pdf-sheet .arc-doc{width:680px;max-width:none;margin:0;padding:0;background:#fff;}
 .pdf-sheet .arc-doc-title{font-size:17pt;}
 .pdf-sheet .arc-kicker{font-size:9.5pt;}
@@ -1145,6 +1156,31 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
 .doc-ten .tm-key{margin:16px 0 0;font-weight:800;}
 .doc-ten .tm-bless{margin:14px 0 0;}
 .doc-ten .tm-foot{margin-top:26px;padding-top:10px;border-top:1px solid #E2EAE5;font-size:.76em;color:#7C8A83;text-align:center;}
+
+/* ---- 10분 설교 원고 · 목사님 확정 새 패턴 (tenCustom) ---- */
+.doc-ten .tm-heading{margin:2px 0 16px;font-size:1.08em;font-weight:800;line-height:1.5;letter-spacing:-.01em;color:#12251A;}
+.doc-ten .tm-worship{margin:0 0 20px;}
+.doc-ten .tm-hymn{margin:0 0 4px;font-weight:600;line-height:1.7;}
+.doc-ten .tm-hymn b,.doc-ten .tm-read b{font-weight:800;color:#12251A;}
+.doc-ten .tm-read{margin:0;line-height:1.75;}
+.doc-ten .tm-read-2{font-weight:800;color:#12251A;}
+.doc-ten .tm-blank{display:inline-block;min-width:4.5em;margin:0 .3em;border-bottom:1px solid #B9C6BF;vertical-align:-.1em;}
+.doc-ten .tm-passage{margin:0 0 26px;padding:14px 0 16px;border-top:2px solid #24332B;border-bottom:1px solid #DDE8E1;}
+.doc-ten .tm-passage .tm-box-h{margin:0 0 10px;color:#453B22;}
+.doc-ten .tm-chap{margin:14px 0 4px;font-weight:800;color:#3A2F1C;}
+.doc-ten .tm-v-alt b,.doc-ten .tm-v-alt span{color:#B83B1D;}
+.doc-ten .tm-title-line{margin:24px 0 12px;font-size:1.04em;}
+.doc-ten .tm-title-line b{font-weight:800;}
+.doc-ten .tm-sub-label{margin:14px 0 6px;font-weight:700;color:#12251A;}
+.doc-ten .tm-label{margin:16px 0 6px;font-weight:800;color:#B83B1D;}
+.doc-ten .tm-point-h{margin:24px 0 10px;font-size:1.02em;font-weight:800;line-height:1.55;color:#B83B1D;}
+.doc-ten .tm-concl{margin:24px 0 10px;font-size:1.06em;font-weight:800;color:#B83B1D;}
+.doc-ten .tm-red{color:#B83B1D;font-weight:600;}
+.doc-ten .tm-question,.doc-ten .tm-hold{margin:0 0 1em;}
+.doc-ten .tm-quote{margin:.3em 0 .1em;padding-left:.9em;border-left:3px solid #E4D9C0;font-weight:600;color:#2A2418;}
+.doc-ten .tm-cite{margin:0 0 1.1em;padding-left:.95em;font-size:.8em;color:#7C8A83;}
+.doc-ten .tm-bless{margin:16px 0 0;}
+.doc-ten .tm-heading,.doc-ten .tm-title-line,.doc-ten .tm-label,.doc-ten .tm-sub-label,.doc-ten .tm-point-h,.doc-ten .tm-concl,.doc-ten .tm-box-h{break-after:avoid;page-break-after:avoid;}
 @media (max-width:760px){
   .doc-ten{padding:22px 18px 34px;}
   .doc-ten .tm-title{font-size:1.42em;}
@@ -1171,6 +1207,26 @@ select.status-select:focus{outline:none;border-color:#A9C7B5;box-shadow:0 0 0 3p
   body.printing .doc.doc-ten p,body.printing .doc.doc-ten .tm-v{break-inside:avoid;page-break-inside:avoid;orphans:2;widows:2;}
   body.printing .doc.doc-ten hr{break-after:avoid;page-break-after:avoid;}
   @page{size:A4;margin:16mm 15mm 18mm;}
+}
+
+/* 인쇄·PDF: 목사님 기준본(참고 원고)과 같은 흘림 배치 — 본문 18pt, 붉은 강조 유지 */
+@media print{
+  body.printing .doc.doc-ten .tm-heading{font-size:18pt;margin:0 0 10pt;line-height:1.5;}
+  body.printing .doc.doc-ten .tm-hymn{
+    font-size:18pt;line-height:1.65;margin:0 0 3pt;}
+  body.printing .doc.doc-ten .tm-read{font-size:18pt;line-height:1.65;margin:0;}
+  body.printing .doc.doc-ten .tm-passage{border-top:1.5pt solid #24332B;border-bottom:.5pt solid #C9D6CE;padding:7pt 0 9pt;margin:0 0 14pt;break-after:page;page-break-after:always;}
+  body.printing .doc.doc-ten .tm-passage .tm-box-h{font-size:13pt;margin:0 0 7pt;}
+  body.printing .doc.doc-ten .tm-chap{font-size:18pt;margin:10pt 0 2pt;}
+  body.printing .doc.doc-ten .tm-title-line{font-size:18pt;margin:12pt 0 8pt;}
+  body.printing .doc.doc-ten .tm-sub-label,body.printing .doc.doc-ten .tm-label{font-size:18pt;margin:8pt 0 3pt;}
+  body.printing .doc.doc-ten .tm-point-h{font-size:18pt;margin:14pt 0 6pt;line-height:1.5;}
+  body.printing .doc.doc-ten .tm-concl{font-size:18pt;margin:14pt 0 6pt;}
+  body.printing .doc.doc-ten .tm-question,body.printing .doc.doc-ten .tm-hold{font-size:18pt;margin:0 0 9pt;}
+  body.printing .doc.doc-ten .tm-quote{font-size:18pt;padding-left:10pt;margin:4pt 0 1pt;}
+  body.printing .doc.doc-ten .tm-cite{font-size:9pt;padding-left:10pt;margin:0 0 10pt;}
+  body.printing .doc.doc-ten .tm-bless{font-size:18pt;margin:10pt 0 0;}
+  body.printing .doc.doc-ten .tm-blank{min-width:4em;}
 }
 
 /* ================= 추수감사절 설교 10편 (thanksgiving) ================= */

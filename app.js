@@ -2433,6 +2433,51 @@
     return DOCX_LIB;
   }
 
+  /* 화면 문단 안의 붉은 강조(.tm-red)·굵은 글씨를 워드 run 으로 옮긴다.
+     붉은색은 목사님 확정 새 패턴의 교독·대지 강조색(#B83B1D)이다. */
+  function tenRunsIn(el) {
+    var runs = [];
+    var add = function (t, bold, red) {
+      if (!t) return;
+      t = String(t).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ');
+      if (!t) return;
+      var last = runs[runs.length - 1];
+      if (last && !!last.bold === !!bold && !!last.red === !!red) { last.text += t; return; }
+      runs.push({ text: t, bold: !!bold, red: !!red });
+    };
+    var walk = function (node, bold, red) {
+      var kids = node.childNodes || [];
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k.nodeType === 3) { add(k.nodeValue, bold, red); continue; }
+        if (k.nodeType !== 1) continue;
+        var tag = k.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+        if (tag === 'BR') { add(' ', bold, red); continue; }
+        var cls = (typeof k.className === 'string' ? k.className : '').split(/\s+/);
+        walk(k,
+          bold || tag === 'B' || tag === 'STRONG' || cls.indexOf('tm-strong') > -1,
+          red || cls.indexOf('tm-red') > -1);
+      }
+    };
+    walk(el, false, false);
+    if (runs.length) {
+      runs[0].text = runs[0].text.replace(/^\s+/, '');
+      runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
+    }
+    return runs.filter(function (r) { return r.text; }).map(function (r) {
+      var o = { text: r.text };
+      if (r.bold) o.bold = true;
+      if (r.red) o.color = 'B83B1D';
+      return o;
+    });
+  }
+  function tenDocxBlk(runs, extra) {
+    var o = { text: '', runs: runs };
+    for (var k in (extra || {})) o[k] = extra[k];
+    return o;
+  }
+
   function tenDocxBlocks(root) {
     var out = [];
     var T = function (el) { return String(el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim(); };
@@ -2442,7 +2487,18 @@
       var kids = el.children;
       for (var i = 0; i < kids.length; i++) {
         var n = kids[i];
-        if (n.tagName === 'SECTION') { walk(n); continue; }
+        if (n.tagName === 'SECTION' || has(n, 'tm-worship')) { walk(n); continue; }
+        if (has(n, 'tm-heading')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, color: '12251A', line: 300, after: 200, keepNext: true })); continue; }
+        if (has(n, 'tm-hymn')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, line: 320, after: 100 })); continue; }
+        if (has(n, 'tm-read')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, line: 320, after: 100, bold: has(n, 'tm-read-2') })); continue; }
+        if (has(n, 'tm-chap')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, before: 200, after: 80, keepNext: true })); continue; }
+        if (has(n, 'tm-title-line')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 36, before: 120, after: 160, keepNext: true })); continue; }
+        if (has(n, 'tm-label')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, color: 'B83B1D', before: 220, after: 60, keepNext: true })); continue; }
+        if (has(n, 'tm-sub-label')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, before: 220, after: 60, keepNext: true })); continue; }
+        if (has(n, 'tm-point-h')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, color: 'B83B1D', before: 260, after: 100, keepNext: true })); continue; }
+        if (has(n, 'tm-concl')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 36, bold: true, color: 'B83B1D', before: 260, after: 80, keepNext: true })); continue; }
+        if (has(n, 'tm-quote')) { out.push(tenDocxBlk(tenRunsIn(n), { size: 34, bold: true, indent: 240, after: 60 })); continue; }
+        if (has(n, 'tm-cite')) { out.push({ text: T(n), size: 22, color: '7C8A83', indent: 240, after: 160 }); continue; }
         if (has(n, 'tm-q') || n.tagName === 'BLOCKQUOTE') {
           var q = n.querySelector('p'), c = n.querySelector('cite');
           if (q) out.push({ text: T(q), size: 36, bold: true, color: '2A2418', shade: 'FAF6EC', indent: 240, before: 120, after: 60 });
@@ -2464,19 +2520,22 @@
         if (has(n, 'tm-h')) { out.push({ text: T(n), size: 34, bold: true, color: '12251A', before: 240, after: 100, keepNext: true, borderBottom: true }); continue; }
         if (has(n, 'tm-v')) {
           var num = n.querySelector('b'), body = n.querySelector('span');
+          var alt = has(n, 'tm-v-alt');
+          var vruns = [
+            { text: (num ? T(num) : '') + ' ', bold: true, color: alt ? 'B83B1D' : '3A2F1C' }
+          ];
+          var vtxt = body ? T(body) : T(n);
+          if (vtxt) vruns.push(alt ? { text: vtxt, color: 'B83B1D' } : { text: vtxt });
           out.push({
-            text: '', shade: 'FAF6EC', size: 36, line: 340, after: 80,
-            runs: [
-              { text: (num ? T(num) : '') + '  ', bold: true, color: '3A2F1C' },
-              { text: body ? T(body) : T(n) }
-            ]
+            text: '', shade: alt ? '' : 'FAF6EC', size: 34, line: 330, after: 80,
+            runs: vruns
           });
           continue;
         }
         if (has(n, 'tm-key') || has(n, 'tm-trans')) { out.push({ text: T(n), size: 36, bold: true, before: 120, after: 120, keepNext: true }); continue; }
         if (has(n, 'tm-bless')) { out.push({ text: T(n), size: 36, bold: true, before: 120, after: 120 }); continue; }
         if (has(n, 'tm-foot')) { out.push({ text: T(n), size: 17, align: 'center', color: '8A968F', before: 240 }); continue; }
-        if (n.tagName === 'P') { out.push({ text: T(n), size: 36, after: 140 }); continue; }
+        if (n.tagName === 'P') { out.push(tenDocxBlk(tenRunsIn(n), { size: 36, after: 140 })); continue; }
         if (n.children && n.children.length) walk(n);
       }
     };
@@ -3720,14 +3779,102 @@
   }
 
 
+  /* ================= 10분 설교 원고 · 목사님 확정 새 패턴 =================
+     12/2 수요새벽 기준본(찬송가 → 봉독 멘트 → 교독 본문 → 제목/서론/중심 주제/
+     핵심 메시지 → 첫째·둘째·셋째 → 결론)을 그대로 문서로 그립니다.
+     s.tenCustom 이 있으면 기계적인 잘라붙이기(tenModel) 대신 이 문서를 씁니다. */
+  function tenRich(t) {
+    return tenEsc(String(t == null ? '' : t)).replace(/\[\[([\s\S]+?)\]\]/g, '<span class="tm-red">$1</span>');
+  }
+  function tenHasCustom(s) {
+    return !!(s && s.tenCustom && (s.tenCustom.title || (s.tenCustom.verses && s.tenCustom.verses.length)));
+  }
+  var TEN_ORD_KO = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
+
+  function tenCustomDoc(s) {
+    var c = s.tenCustom || {};
+    var P = function (t, cls) { return '<p' + (cls ? ' class="' + cls + '"' : '') + '>' + tenRich(t) + '</p>'; };
+    var h = '<article class="doc doc-ten doc-lg doc-ten-c">';
+    h += '<p class="tm-kicker">10분 설교 원고 · 강단 낭독용 18pt</p>';
+    if (c.heading) h += '<h1 class="tm-heading">' + tenEsc(c.heading) + '</h1>';
+
+    h += '<section class="tm-worship">';
+    if (c.hymn) {
+      var line = '찬송가 <b>' + tenEsc(c.hymn.new) + '장</b>';
+      if (c.hymn.old) line += ' · 구찬송가는 <b>' + tenEsc(c.hymn.old) + '장</b>';
+      h += '<p class="tm-hymn">' + line + '</p>';
+      if (c.hymn.title) h += '<p class="tm-hymn">“' + tenEsc(c.hymn.title) + '”</p>';
+    }
+    if (c.readRef) {
+      h += '<p class="tm-read">오늘 하나님께서 저희에게 주시는 말씀은</p>';
+      h += '<p class="tm-read tm-read-2">' + tenEsc(c.readRef) + ' 까지의 말씀입니다.</p>';
+      h += '<p class="tm-read">' + tenEsc(c.readBook || '성경') + '<span class="tm-blank"></span>페이지에 있습니다.</p>';
+    }
+    h += '</section>';
+
+    var vs = c.verses || [];
+    if (vs.length) {
+      h += '<section class="tm-passage">';
+      h += '<h2 class="tm-box-h">본문 읽기 · ' + tenEsc(c.passageLabel || s.passage || '') + '</h2>';
+      vs.forEach(function (v, i) {
+        if (v.ch) h += '<p class="tm-chap">' + tenEsc(v.ch) + '</p>';
+        var red = (v.r === undefined) ? (i % 2 === 0) : !!v.r;
+        h += '<p class="tm-v' + (red ? ' tm-v-alt' : '') + '"><b>' + tenEsc(v.n) + ' .</b><span>' + tenEsc(v.t) + '</span></p>';
+      });
+      h += '</section>';
+    }
+
+    if (c.title) h += '<p class="tm-title-line">제목: <b>' + tenEsc(c.title) + '</b></p>';
+
+    h += '<section class="tm-sec">';
+    h += '<p class="tm-sub-label">서론:</p>';
+    if (c.topic && c.topic.length) {
+      h += '<p class="tm-label">중심 주제:</p>';
+      c.topic.forEach(function (t) { h += P(t); });
+    }
+    if (c.message && c.message.length) {
+      h += '<p class="tm-label">핵심 메시지</p>';
+      c.message.forEach(function (t) { h += P(t); });
+    }
+    (c.intro || []).forEach(function (t) { h += P(t); });
+    h += '</section>';
+
+    (c.points || []).forEach(function (p, i) {
+      h += '<section class="tm-sec">';
+      h += '<h2 class="tm-point-h">' + tenEsc(TEN_ORD_KO[i] || ((i + 1) + '째')) + ', ' + tenRich(p.title || '') + '</h2>';
+      (p.paras || []).forEach(function (t) { h += P(t); });
+      h += '</section>';
+    });
+
+    var co = c.conclusion || {};
+    h += '<section class="tm-sec tm-last">';
+    h += '<h2 class="tm-concl">결론</h2>';
+    (co.questions || []).forEach(function (t) { h += P(t, 'tm-question'); });
+    (co.hold || []).forEach(function (t) { h += P(t, 'tm-hold'); });
+    if (co.verse && co.verse.text) {
+      h += '<p class="tm-quote">' + tenRich(co.verse.text) + '</p>';
+      if (co.verse.ref) h += '<p class="tm-cite">' + tenEsc(co.verse.ref) + '</p>';
+    }
+    (co.purpose || []).forEach(function (t) { h += P(t); });
+    if (co.blessing) h += '<p class="tm-bless">' + tenRich(co.blessing) + '</p>';
+    h += '</section>';
+
+    h += '<div class="tm-foot">' + tenEsc((s.passage || '') + ' · ' + (c.heading || '설교 원고') + ' · 세리토스장로교회') + '</div>';
+    h += '</article>';
+    return h;
+  }
+
   function tenOpenDoc() {
     var s = sermonById(ui.selectedId);
     if (!s) return;
     stashEditor(s);
+    var custom = tenHasCustom(s);
     openDocModal({
       title: '10분 설교 원고 미리보기',
-      sub: (s.passage || '본문') + ' · 강단 낭독용 10분 압축 원고 · 인쇄하거나 PDF·워드로 저장할 수 있습니다',
-      html: tenDoc(tenModel(s)),
+      sub: (s.passage || '본문') + (custom
+        ? ' · 목사님 확정 새 패턴 · 인쇄하거나 PDF·워드로 저장할 수 있습니다'
+        : ' · 강단 낭독용 10분 압축 원고 · 인쇄하거나 PDF·워드로 저장할 수 있습니다'),
+      html: custom ? tenCustomDoc(s) : tenDoc(tenModel(s)),
       copyLabel: '10분 설교 원고',
       word: { kind: 'ten', subject: '10분 설교 원고' }
     });
