@@ -23,13 +23,21 @@
 
   /* ── 편집기 ─────────────────────────────── */
   function editor() {
+    ensureSermonLink();
+    bindSermonLink();
     const B = get('bulletin');
-    const orderRows = (list) => UI.rep(list, get(list), (r, i) => `
+    const orderRows = (list, opts) => UI.rep(list, get(list), (r, i) => {
+      const sermon = isSermonKey(r.k);
+      const contentLabel = sermon
+        ? (opts && opts.linked ? '내용(설교 제목 · 주일예배와 함께 기입)' : '내용(설교 제목 · 1부와 함께 기입)')
+        : '내용(찬송 장수·곡명·성경 본문)';
+      return `
       ${UI.grid(2, UI.f('순서 항목', `${list}.${i}.k`) + UI.f('담당', `${list}.${i}.w`))}
-      ${UI.f('내용(찬송 장수·곡명·성경 본문)', `${list}.${i}.d`)}
+      ${UI.f(contentLabel, `${list}.${i}.d`)}
       ${UI.grid(2, UI.f('내용 2 (2부/3부일 때)', `${list}.${i}.d2`) + UI.f('담당 2', `${list}.${i}.w2`))}
       ${UI.chk('일어서서 (*표시)', `${list}.${i}.s`)}
-    `, { fresh: { k: '', d: '', w: '' }, addLabel: '순서 추가' });
+    `;
+    }, { fresh: { k: '', d: '', w: '' }, addLabel: '순서 추가' });
 
     const meetingRows = UI.rep('bulletin.meetings', B.meetings, (r, i) => `
       ${UI.grid(3, UI.f('예배', `bulletin.meetings.${i}.0`) + UI.f('시간', `bulletin.meetings.${i}.1`) + UI.f('장소', `bulletin.meetings.${i}.2`))}
@@ -53,8 +61,8 @@
       ${UI.grid(2, UI.f('1부 시간', 'bulletin.s1') + UI.f('1부 표제', 'bulletin.title1'))}
       ${UI.f('1부 사회', 'bulletin.s1social')}
     `)}
-    ${UI.section('2·3부 예배순서', orderRows('bulletin.order23'), { aside: '‘*’는 일어서서' })}
-    ${UI.section('1부 예배순서', orderRows('bulletin.order1'))}
+    ${UI.section('2·3부 예배순서', orderRows('bulletin.order23'), { aside: '‘*’는 일어서서', note: '‘말 씀’ 설교 제목은 여기에 한 번만 넣으면 1부 예배에도 함께 들어갑니다.' })}
+    ${UI.section('1부 예배순서', orderRows('bulletin.order1', { linked: true }), { note: '‘말 씀’ 설교 제목은 2·3부와 연동됩니다(어느 쪽에 넣어도 양쪽에 함께 기입).' })}
     ${UI.section('예배 및 모임 안내', meetingRows, { note: '왼쪽 세 칸은 예배, 오른쪽 세 칸은 교회학교입니다.' })}
     ${UI.section('예배위원 및 봉사위원', UI.rep('bulletin.workers', B.workers, (r, i) => `
       ${UI.f('항목', `bulletin.workers.${i}.k`)}
@@ -87,6 +95,11 @@
     if (!chars.length) return '';
     const even = chars.length <= 5;
     return `<span class="${cls} ${even ? 'jb' : 'tl'}">${chars.map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
+  }
+
+  /* ‘말 씀’처럼 설교 제목이 들어가는 행인지 (글자 사이 공백은 무시) */
+  function isSermonKey(k) {
+    return /^(말씀|설교)$/.test(String(k == null ? '' : k).replace(/\s+/g, ''));
   }
 
   /* ── 좌·우 단 수평 기준선 ─────────────────
@@ -123,10 +136,74 @@
     return hs;
   }
 
+  /* ── 주일예배(2·3부)·1부 ‘말 씀’ 연동 ────────
+     같은 주일 같은 설교이므로 제목은 한 번만 넣어도 양쪽에 함께 들어간다. */
+  function rowsOf(gi) {
+    const v = get('bulletin.order' + gi);
+    return Array.isArray(v) ? v : [];
+  }
+  function sermonIndex(rows) {
+    return rows.findIndex(r => isSermonKey(r && r.k));
+  }
+  const twinOf = gi => (String(gi) === '23' ? '1' : '23');
+
+  /* 저장된 자료에 한쪽만 제목이 있으면 다른 쪽을 채운다(기존 저장분 보충) */
+  function ensureSermonLink() {
+    const a = rowsOf('23'), b = rowsOf('1');
+    const ai = sermonIndex(a), bi = sermonIndex(b);
+    if (ai < 0 || bi < 0) return;
+    let changed = false;
+    const at = String(a[ai].d || '').trim(), bt = String(b[bi].d || '').trim();
+    if (!bt && at) { set('bulletin.order1.' + bi + '.d', a[ai].d); changed = true; }
+    else if (!at && bt) { set('bulletin.order23.' + ai + '.d', b[bi].d); changed = true; }
+    const aw = String(a[ai].w || '').trim(), bw = String(b[bi].w || '').trim();
+    if (!bw && aw) { set('bulletin.order1.' + bi + '.w', a[ai].w); changed = true; }
+    if (changed) window.CPC.save();
+  }
+
+  /* 한쪽에 입력하면 다른 쪽 값도 함께 바꾸고, 화면 칸도 따라 바뀌게 한다 */
+  function syncSermonFields(fromGi) {
+    const from = rowsOf(fromGi), to = rowsOf(twinOf(fromGi));
+    const fi = sermonIndex(from), ti = sermonIndex(to);
+    if (fi < 0 || ti < 0) return;
+    const src = from[fi];
+    const base = 'bulletin.order' + twinOf(fromGi) + '.' + ti;
+    set(base + '.d', src.d || '');
+    const withW = String(fromGi) === '23' && String(src.w || '').trim();
+    if (withW) set(base + '.w', src.w);
+    document.querySelectorAll('[data-path="' + base + '.d"], [data-path="' + base + '.w"]').forEach(el => {
+      if (el === document.activeElement) return;
+      el.value = String(el.dataset.path).slice(-1) === 'd' ? (src.d || '') : (withW ? src.w : el.value);
+    });
+  }
+
+  let sermonBound = false;
+  function bindSermonLink() {
+    if (sermonBound) return;
+    sermonBound = true;
+    document.addEventListener('input', e => {
+      const el = e.target.closest('[data-path]');
+      if (!el) return;
+      const m = String(el.dataset.path || '').match(/^bulletin\.order(23|1)\.(\d+)\.(d|w)$/);
+      if (!m) return;
+      if (sermonIndex(rowsOf(m[1])) !== parseInt(m[2], 10)) return;
+      syncSermonFields(m[1]);
+      window.CPC.refreshPreview(140);
+    });
+  }
+
   /* ── 미리보기 ───────────────────────────── */
-  function dotRow(v) {
-    const t = v && String(v).trim() ? esc(v) : '';
-    return `<div class="ml"><span class="dg"></span>${t ? `<span class="mv">${t}</span><span class="dg"></span>` : ''}</div>`;
+  /* 가운데 칸 — 한 줄은 좌우 점선 사이에, 두 줄(찬 양)은 한 덩어리로 세로 가운데 */
+  function midCell(ds, bold) {
+    const list = ds.length ? ds : [''];
+    if (list.length > 1) {
+      return `<div class="ml ml2"><span class="dg"></span>` +
+        `<div class="mv2${bold ? ' b' : ''}">${list.map(v => `<div>${esc(v)}</div>`).join('')}</div>` +
+        `<span class="dg"></span></div>`;
+    }
+    const v = list[0];
+    const t = v && String(v).trim() ? `<span class="mv${bold ? ' b' : ''}">${esc(v)}</span>` : '';
+    return `<div class="ml"><span class="dg"></span>${t ? t + '<span class="dg"></span>' : ''}</div>`;
   }
   function orderTable(rows, hs) {
     const H = hs || rows.map(() => ORD_ROW_MM);
@@ -138,7 +215,7 @@
         const cls = [i === 0 ? 'fr' : '', i === rows.length - 1 ? 'lr' : ''].filter(Boolean).join(' ');
         return `<tr${cls ? ` class="${cls}"` : ''} style="height:${H[i]}mm">
         <td class="k"><div class="kw"><span class="star">${r.s ? '*' : ''}</span>${spread(r.k, 'ks')}</div></td>
-        <td class="m">${(ds.length ? ds : ['']).map(v => dotRow(v)).join('')}</td>
+        <td class="m">${midCell(ds, isSermonKey(r.k))}</td>
         <td class="w">${ws.map(v => `<div class="wl">${spread(v, 'ws')}</div>`).join('')}</td>
       </tr>`;
       }).join('')}
@@ -213,6 +290,7 @@
   }
 
   function preview() {
+    ensureSermonLink();
     const B = get('bulletin');
     const cols = splitAds(B);
     const pages = [];
@@ -234,8 +312,8 @@
           <div class="bul-title doc-title">${esc(B.title23)}</div>
           <table class="doc-table bul-hd-tbl">
             <colgroup><col style="width:56%"><col></colgroup>
-            <tr class="hdrow"><td>${esc(B.s2)}</td><td class="r">${esc(B.s23social)}</td></tr>
-            <tr class="hdrow"><td>${esc(B.s3)}</td><td></td></tr>
+            <tr class="hdrow"><td>${esc(B.s2)}</td><td></td></tr>
+            <tr class="hdrow"><td>${esc(B.s3)}</td><td class="r">${esc(B.s23social)}</td></tr>
           </table>
           ${orderTable(B.order23, hsL)}
           <div class="bul-sub doc-title" style="margin-top:3.4mm">예 배 및 모 임 안 내</div>
@@ -293,11 +371,11 @@
 
   /* ── DOCX ───────────────────────────────── */
   /* 가운데 칸: 탭 리더(점선)로 글자 양쪽을 채운다 */
-  function midParas(vals, cellW) {
+  function midParas(vals, cellW, bold) {
     const list = vals.filter(v => v && String(v).trim());
     const use = list.length ? list : [''];
     return use.map(v => DX.p(v ? '\t' + v + '\t' : '\t', {
-      sz: 9, align: 'left', line: 240, before: 0, after: 0,
+      sz: 9, b: !!bold, align: 'left', line: 240, before: 0, after: 0,
       tabs: v
         ? [{ pos: cellW / 2, align: 'center', leader: 'dot' }, { pos: cellW - 0.12, align: 'right', leader: 'dot' }]
         : [{ pos: cellW - 0.12, align: 'left', leader: 'dot' }]
@@ -342,7 +420,7 @@
         cells: [
           { t: r.s ? '*' : '', sz: 9, align: 'left' },
           { t: String(r.k || '').replace(/\s+/g, ''), sz: 9, align: 'distribute', b: true },
-          { paras: midParas(ds, ORD_W[2]) },
+          { paras: midParas(ds, ORD_W[2], isSermonKey(r.k)) },
           { paras: (ws.length ? ws : ['']).map(v => DX.p(v, { sz: 8, align: 'distribute', line: 240, before: 0, after: 0 })) }
         ]
       };
@@ -350,6 +428,7 @@
   }
   function docx() {
     DX.reset();
+    ensureSermonLink();
     const B = get('bulletin');
     const P = [];
     const D = (t, o) => DX.p(t, Object.assign({ sz: 9 }, o || {}));
@@ -362,8 +441,10 @@
     // ── 1쪽 왼단
     P.push(headLine());
     P.push(D(B.title23, { align: 'center', sz: 15, b: true, spacing: 5, before: 100, after: 60, line: 400, lineRule: 'exact' }));
-    P.push(DX.p([DX.runs(B.s2 || '', { sz: 9 }), DX.runs('\t' + (B.s23social || ''), { sz: 9 })], { line: 240, tabs: [{ pos: 11.3, align: 'right' }] }));
-    P.push(D(B.s3 || '', { align: 'left', sz: 9, line: 240, border: { sz: 6, val: 'single' } }));
+    P.push(D(B.s2 || '', { align: 'left', sz: 9, line: 240 }));
+    /* 실제 주보처럼 사회자 이름은 둘째 줄(3부 시간과 같은 줄)에 두고 그 아래에 구분 실선 */
+    P.push(DX.p([DX.runs(B.s3 || '', { sz: 9 }), DX.runs('\t' + (B.s23social || ''), { sz: 9 })],
+      { line: 240, tabs: [{ pos: 11.3, align: 'right' }], border: { sz: 6, val: 'single' } }));
     P.push(orderTableDocx(B.order23, ordH.L));
     P.push(DX.p([DX.runs('* 표는 일어서서', { sz: 7 })], { line: 240, after: 120 }));
     P.push(D('예 배 및 모 임 안 내', { align: 'center', sz: 10, b: true, spacing: 3, before: 180, after: 60 }));
