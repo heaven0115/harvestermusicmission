@@ -216,7 +216,7 @@
             </div>
           </div>
           <div class="fun-col">
-            ${F.hymns.map(hymnBlock).join('')}
+            <div class="hymns-stack">${F.hymns.map(hymnBlock).join('')}</div>
           </div>
         </div>`
       },

@@ -363,8 +363,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(22,50,79,.22);bor
 .fun-verse-body{font-size:9.2pt;line-height:1.48;text-align:justify;white-space:pre-wrap;word-break:keep-all}
 .hymn-h{text-align:center;font-family:var(--font-title);font-size:18pt;font-weight:700;margin:0 0 2mm}
 .hymn-no{font-weight:700;font-size:14.5pt;margin:0 0 2.5mm;text-align:center;letter-spacing:.03em}
-.hymn-blk{margin:0 auto 5.5mm;text-align:center}
-.hymn-verses{display:inline-block;text-align:left;max-width:100%}
+.hymns-stack{width:fit-content;max-width:100%;margin:0 auto}
+.hymn-blk{margin:0 0 6mm}
+.hymn-verses{display:block;text-align:left;max-width:100%}
 .hymn-v{display:flex;gap:2.4mm;margin-bottom:2.4mm;align-items:flex-start}
 .hymn-v .v{width:9mm;flex:0 0 9mm;font-size:10pt;font-weight:600;white-space:nowrap}
 .hymn-v .t{font-size:10pt;line-height:1.38;text-align:left}
