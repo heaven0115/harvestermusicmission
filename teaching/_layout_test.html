@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>임시 배치 점검</title>
+<style>
+  body { margin: 0; padding: 10px; font: 13px/1.4 system-ui, sans-serif; background: #ddd; }
+  .row { display: flex; gap: 14px; align-items: flex-start; }
+  .col { background: #fff; }
+  h2 { font-size: 13px; margin: 0 0 6px; padding: 6px; background: #222; color: #fff; }
+  iframe { display: block; border: 1px solid #333; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<script>
+var sizes = [{ w: 375, h: 812, n: 'iPhone' }, { w: 768, h: 1024, n: 'iPad' }];
+sizes.forEach(function (s) {
+  var col = document.createElement('div');
+  col.className = 'col';
+  var head = document.createElement('h2');
+  head.textContent = s.n + ' ' + s.w + 'px — 읽는 중';
+  var f = document.createElement('iframe');
+  f.width = s.w; f.height = s.h; f.src = './index.html?v=20261202k';
+  col.appendChild(head); col.appendChild(f);
+  document.getElementById('row').appendChild(col);
+  f.addEventListener('load', function () {
+    var d = f.contentDocument;
+    setTimeout(function () {
+      var st = d.querySelector('[data-tab="study"]'); if (st) st.click();
+      var rt = d.querySelector('[data-study-tab="redteam"]'); if (rt) rt.click();
+      setTimeout(function () {
+        var de = d.documentElement;
+        var over = de.scrollWidth - de.clientWidth;
+        var bad = Array.prototype.slice.call(d.querySelectorAll('.redteam-ai-card, .redteam-ai-step, .redteam-card, .study-draft-card, .study-redteam-bar, .redteam-ai-steps'))
+          .filter(function (e) { return e.scrollWidth > e.clientWidth + 1; })
+          .map(function (e) { return e.className.split(' ')[0] + '(' + e.scrollWidth + '>' + e.clientWidth + ')'; });
+        head.textContent = s.n + ' ' + s.w + 'px · vw=' + de.clientWidth + ' · 넘침=' + over + 'px · 문제=' + (bad.join(' ') || '없음');
+      }, 800);
+    }, 500);
+  });
+});
+</script>
+</body>
+</html>
