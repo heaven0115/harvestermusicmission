@@ -77,15 +77,15 @@ a { color: var(--green-700); }
   gap: 9px;
   min-width: 0;
 }
-.brand-mark {
+.brand-logo {
   width: 34px;
   height: 34px;
   flex: 0 0 34px;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
-  background: var(--green-800);
-  font-size: 17px;
+  object-fit: cover;
+  background: #f5c518;
+  box-shadow: 0 1px 4px rgba(15, 61, 46, .18);
+  display: block;
 }
 .brand-name {
   font-weight: 800;
@@ -479,7 +479,7 @@ a { color: var(--green-700); }
 @media (max-width: 560px) {
   html { font-size: 17px; }
   .topbar-inner { padding: 9px 14px; gap: 8px; }
-  .brand-mark { width: 30px; height: 30px; flex-basis: 30px; font-size: 15px; }
+  .brand-logo { width: 30px; height: 30px; flex-basis: 30px; }
   .brand-name { font-size: .98rem; }
   .btn-sm { padding: 7px 11px; font-size: .84rem; min-height: 42px; gap: 5px; }
   .hero { padding: 26px 16px 34px; }
@@ -505,4 +505,366 @@ a { color: var(--green-700); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* ── 방문자 수 배지 ────────────────────────────────────── */
+[hidden] { display: none !important; }
+
+.visit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff7e8;
+  color: #7a5200;
+  border: 1px solid #f2dfb2;
+  font-weight: 700;
+  font-size: .88rem;
+  padding: 8px 14px;
+  border-radius: 999px;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.visit-badge strong { color: #6b4400; font-weight: 800; }
+
+/* ── 나에게 연락하기 버튼 ──────────────────────────────── */
+.btn-contact {
+  background: linear-gradient(180deg, #fffaf0 0%, #fdf2d9 100%);
+  color: #6b4a05;
+  border-color: #ecd39a;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 11px 16px;
+}
+.btn-contact:hover { background: #fbeccd; border-color: #dfbd72; }
+.bc-icon { font-size: 1.18rem; line-height: 1; flex: 0 0 auto; }
+.bc-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bc-text strong { font-size: .98rem; font-weight: 800; letter-spacing: -.01em; }
+.bc-text small { font-size: .76rem; font-weight: 600; color: #8a6a22; word-break: break-all; }
+
+/* ── SNS 링크 줄 ───────────────────────────────────────── */
+.sns-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sns-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2ece6;
+  background: #fff;
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 700;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease, border-color .15s ease;
+}
+.sns-link:hover { background: #f6faf7; border-color: #c9ddd2; }
+.sns-ico { font-size: .95rem; line-height: 1; }
+.sns-name { color: var(--green-800); }
+.sns-handle { font-weight: 600; color: var(--ink-mute); }
+.sns-ig { border-color: #f0d8e6; background: #fff8fc; }
+.sns-ig:hover { background: #fdeef6; border-color: #e7bcd6; }
+.sns-ig .sns-name { color: #a5276d; }
+
+/* ── 푸터 링크·방문자 수 ───────────────────────────────── */
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--green-800);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.foot-btn:hover { background: #f4f9f6; border-color: #c9ddd2; }
+.foot-btn-contact { background: #fffaf0; border-color: #ecd39a; color: #6b4a05; }
+.foot-btn-contact:hover { background: #fbeccd; }
+
+.foot-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 14px 0 4px;
+  font-size: .84rem;
+}
+.foot-visits { color: var(--ink-mute); font-weight: 600; }
+.foot-visits strong { color: var(--green-700); font-weight: 800; }
+.foot-inbox {
+  border: 1px dashed #c6d8cc;
+  background: transparent;
+  color: var(--ink-mute);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 38px;
+  -webkit-tap-highlight-color: transparent;
+}
+.foot-inbox:hover { background: #eef5f0; color: var(--green-800); }
+
+/* ── 모달 ──────────────────────────────────────────────── */
+body.modal-open { overflow: hidden; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 28, 21, .52);
+  backdrop-filter: blur(2px);
+}
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(9, 28, 21, .34);
+  padding: 22px 22px 20px;
+}
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.16rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--green-900);
+  line-height: 1.35;
+}
+.modal-x {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f2f6f3;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.modal-x:hover { background: #e6ede8; }
+.modal-lead {
+  margin: 0 0 16px;
+  font-size: .92rem;
+  color: var(--ink-mute);
+  line-height: 1.6;
+}
+
+/* ── 폼 ────────────────────────────────────────────────── */
+.contact-form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field-label {
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.req { color: var(--yt); }
+.opt { font-weight: 600; color: var(--ink-mute); font-size: .82rem; }
+.field input,
+.field textarea,
+.pin-form input {
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: #fbfdfb;
+  border: 1px solid #d6e3da;
+  border-radius: 11px;
+  padding: 12px 13px;
+  line-height: 1.5;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.field textarea { resize: vertical; min-height: 106px; }
+.field input:focus,
+.field textarea:focus,
+.pin-form input:focus {
+  outline: none;
+  border-color: var(--green-600);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(28, 107, 77, .14);
+}
+
+.btn-block { width: 100%; }
+.btn-mail {
+  background: #fff;
+  color: var(--green-800);
+  border-color: #cfe0d6;
+}
+.btn-mail:hover { background: #f1f7f3; }
+
+.form-error {
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--yt);
+  min-height: 0;
+  display: none;
+}
+.form-error.show { display: block; }
+.form-note {
+  margin: 8px 0 0;
+  font-size: .78rem;
+  color: var(--ink-mute);
+  line-height: 1.55;
+  text-align: center;
+  word-break: break-all;
+}
+.or-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  color: var(--ink-mute);
+  font-size: .8rem;
+}
+.or-line::before,
+.or-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* ── 목사님 연락함 ─────────────────────────────────────── */
+.pin-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.pin-form input { flex: 1 1 auto; min-width: 0; }
+.pin-form .btn { flex: 0 0 auto; min-height: 48px; padding: 10px 18px; }
+
+.inbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.inbox-count { font-size: .86rem; font-weight: 700; color: var(--ink-mute); }
+
+.msg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.msg-item {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fbfdfb;
+  padding: 12px 13px;
+  min-width: 0;
+}
+.msg-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.msg-name { font-size: .96rem; font-weight: 800; color: var(--green-900); }
+.msg-when { font-size: .74rem; color: var(--ink-mute); font-weight: 600; }
+.msg-contact {
+  margin: 3px 0 0;
+  font-size: .78rem;
+  color: var(--ink-mute);
+  word-break: break-all;
+}
+.msg-body {
+  margin: 8px 0 10px;
+  font-size: .94rem;
+  line-height: 1.62;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.msg-del {
+  border: 1px solid #f0d2d0;
+  background: #fff6f5;
+  color: #a32e28;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 9px;
+  min-height: 38px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.msg-del:hover { background: #fbe6e4; }
+.msg-del[data-armed="1"] { background: var(--yt); border-color: var(--yt); color: #fff; }
+.msg-empty {
+  padding: 26px 10px;
+  text-align: center;
+  font-size: .9rem;
+  color: var(--ink-mute);
+  border: 1px dashed var(--line);
+  border-radius: 13px;
+}
+
+@media (max-width: 560px) {
+  .modal { padding: 0; align-items: flex-end; }
+  .modal-card {
+    max-width: none;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .visit-badge { font-size: .82rem; padding: 7px 12px; }
+  .sns-link { flex: 1 1 100%; justify-content: center; }
+  .foot-btn { font-size: .8rem; padding: 8px 11px; }
+  .btn-contact { width: 100%; }
 }

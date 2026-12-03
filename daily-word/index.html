@@ -9,7 +9,9 @@
 <meta property="og:description" content="하루를 여는 말씀, 삶에 머무는 묵상">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0f3d2e">
-<link rel="stylesheet" href="styles.css?v=20261203d">
+<link rel="icon" href="logo.jpg">
+<link rel="apple-touch-icon" href="logo.jpg">
+<link rel="stylesheet" href="styles.css?v=20261203e">
 </head>
 <body>
 <a class="skip" href="#main-card">본문으로 건너뛰기</a>
@@ -17,7 +19,7 @@
 <div class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">🌾</span>
+      <img class="brand-logo" src="logo.jpg" alt="하베스터뮤직 로고" width="34" height="34">
       <span class="brand-name">하베스터뮤직</span>
     </div>
     <div class="topbar-actions">
@@ -47,6 +49,10 @@
     <section class="card main-card" id="main-card" aria-live="polite">
       <div class="badge-row">
         <span class="date-badge" id="dateBadge">불러오는 중…</span>
+        <span class="visit-badge" id="visitBadge" hidden>
+          <span aria-hidden="true">👥</span>
+          <span>오늘 <strong id="visitToday">–</strong>명 · 누적 <strong id="visitTotal">–</strong>명</span>
+        </span>
       </div>
       <h2 class="passage" id="passage">말씀을 준비하고 있습니다</h2>
       <p class="meditation" id="meditation"></p>
@@ -64,6 +70,28 @@
         </button>
         <a class="btn btn-shorts" id="shortsBtn" href="#" target="_blank" rel="noopener" hidden>
           <span aria-hidden="true">📱</span> 1분 쇼츠 보기
+        </a>
+        <button type="button" class="btn btn-contact" id="contactBtn" aria-haspopup="dialog">
+          <span class="bc-icon" aria-hidden="true">✉️</span>
+          <span class="bc-text">
+            <strong>유효석 목사 · 나에게 연락하기</strong>
+            <small>heaven0115@gmail.com</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="sns-row">
+        <a class="sns-link" href="https://www.youtube.com/@heaven0115?sub_confirmation=1"
+           target="_blank" rel="noopener">
+          <span class="sns-ico" aria-hidden="true">▶</span>
+          <span class="sns-name">유튜브</span>
+          <span class="sns-handle">@heaven0115</span>
+        </a>
+        <a class="sns-link sns-ig" href="https://www.instagram.com/hyosoek_ryu/"
+           target="_blank" rel="noopener">
+          <span class="sns-ico" aria-hidden="true">📸</span>
+          <span class="sns-name">인스타그램</span>
+          <span class="sns-handle">@hyosoek_ryu</span>
         </a>
       </div>
 
@@ -91,11 +119,99 @@
 
   <footer class="site-foot">
     <p><strong>하베스터뮤직</strong> · 세리토스 장로교회 유효석 목사</p>
+
+    <div class="foot-links">
+      <button type="button" class="foot-btn foot-btn-contact" id="contactFootBtn" aria-haspopup="dialog">
+        ✉️ 유효석 목사 · 나에게 연락하기
+      </button>
+      <a class="foot-btn" href="https://www.instagram.com/hyosoek_ryu/" target="_blank" rel="noopener">
+        📸 인스타그램 (@hyosoek_ryu)
+      </a>
+      <a class="foot-btn" href="https://www.youtube.com/@heaven0115" target="_blank" rel="noopener">
+        ▶ 유튜브 (@heaven0115)
+      </a>
+      <a class="foot-btn" href="https://www.youtube.com/playlist?list=PLXTOlkpdZXk4" target="_blank" rel="noopener">
+        🎧 전체 재생목록
+      </a>
+    </div>
+
     <p class="foot-sub">본문과 영상은 유튜브 채널 <a href="https://www.youtube.com/@heaven0115" target="_blank" rel="noopener">@heaven0115</a> 에서 매일 아침 올라옵니다.</p>
-    <p class="foot-sub"><a href="https://www.youtube.com/playlist?list=PLXTOlkpdZXk4" target="_blank" rel="noopener">전체 매일성경 재생목록 보기</a></p>
+
+    <div class="foot-stats">
+      <span class="foot-visits" id="footVisits">오늘 방문 <strong id="footToday">–</strong>명 · 누적 <strong id="footTotal">–</strong>명</span>
+      <button type="button" class="foot-inbox" id="inboxBtn" aria-haspopup="dialog">📩 연락 온 내역 확인 (목사님용)</button>
+    </div>
     <p class="foot-sub" id="updatedLine"></p>
   </footer>
 </main>
+
+<!-- 나에게 연락하기 -->
+<div class="modal" id="contactModal" hidden role="dialog" aria-modal="true" aria-labelledby="contactTitle">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="document">
+    <div class="modal-head">
+      <h2 id="contactTitle">유효석 목사에게 연락하기</h2>
+      <button type="button" class="modal-x" data-close="1" aria-label="닫기">✕</button>
+    </div>
+    <p class="modal-lead">말씀 나눔·기도 요청·앱에 대한 의견, 무엇이든 좋습니다.</p>
+
+    <form id="contactForm" class="contact-form" novalidate>
+      <label class="field">
+        <span class="field-label">이름 <span class="req">*</span></span>
+        <input id="cName" type="text" name="name" maxlength="60" autocomplete="name" required>
+      </label>
+      <label class="field">
+        <span class="field-label">연락처 또는 이메일 <span class="opt">(선택)</span></span>
+        <input id="cContact" type="text" name="contact" maxlength="120" autocomplete="email" placeholder="답장받으실 연락처">
+      </label>
+      <label class="field">
+        <span class="field-label">메시지 <span class="req">*</span></span>
+        <textarea id="cMessage" name="message" rows="5" maxlength="2000" required></textarea>
+      </label>
+      <p class="form-error" id="contactError" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-block" id="contactSubmit">메시지 남기기</button>
+      <p class="form-note">보내신 메시지는 목사님만 확인합니다.</p>
+    </form>
+
+    <div class="or-line"><span>또는</span></div>
+
+    <a class="btn btn-mail btn-block" id="mailBtn" href="mailto:heaven0115@gmail.com">
+      ✉️ 이메일 앱으로 보내기
+    </a>
+    <p class="form-note">메일 앱이 열리지 않으면 <b>heaven0115@gmail.com</b> 으로 보내 주세요.</p>
+  </div>
+</div>
+
+<!-- 목사님용 연락함 -->
+<div class="modal" id="inboxModal" hidden role="dialog" aria-modal="true" aria-labelledby="inboxTitle">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="document">
+    <div class="modal-head">
+      <h2 id="inboxTitle">📩 연락 온 내역 (목사님용)</h2>
+      <button type="button" class="modal-x" data-close="1" aria-label="닫기">✕</button>
+    </div>
+
+    <div id="inboxLock">
+      <p class="modal-lead">목사님 비밀번호를 입력해 주세요.</p>
+      <form id="inboxForm" class="pin-form">
+        <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12"
+               placeholder="비밀번호" aria-label="목사님 비밀번호">
+        <button type="submit" class="btn btn-primary" id="pinSubmit">확인</button>
+      </form>
+      <p class="form-error" id="pinError" role="alert"></p>
+    </div>
+
+    <div id="inboxView" hidden>
+      <div class="inbox-bar">
+        <span class="inbox-count" id="inboxCount"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="inboxReload">↻ 새로고침</button>
+      </div>
+      <p class="form-error" id="inboxError" role="alert"></p>
+      <ul class="msg-list" id="msgList"></ul>
+      <p class="form-note">필요 없는 메시지는 삭제할 수 있습니다.</p>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -104,6 +220,6 @@
   <a href="https://www.youtube.com/@heaven0115">@heaven0115</a> 에서 직접 보실 수 있습니다.</p>
 </noscript>
 
-<script src="app.js?v=20261203d"></script>
+<script src="app.js?v=20261203e"></script>
 </body>
 </html>
