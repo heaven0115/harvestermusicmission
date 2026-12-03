@@ -293,6 +293,39 @@ a { color: var(--green-700); }
   line-height: 1.6;
 }
 
+/* 전체 재생목록 */
+.playlist-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid #d6e5db;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f7fbf8 0%, #eef6f1 100%);
+  text-decoration: none;
+  color: var(--ink);
+  min-width: 0;
+  transition: background .15s ease, border-color .15s ease;
+}
+.playlist-link:hover { background: #eaf4ee; border-color: #b9d5c5; }
+.pl-icon { font-size: 1.3rem; line-height: 1; flex: 0 0 auto; }
+.pl-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pl-text strong {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--green-800);
+  letter-spacing: -.01em;
+}
+.pl-sub { font-size: .84rem; color: var(--ink-mute); }
+.pl-go {
+  margin-left: auto;
+  color: var(--green-600);
+  font-size: 1.5rem;
+  line-height: 1;
+  font-weight: 700;
+}
+
 /* ── 묵상 목록 ─────────────────────────────────────────── */
 .list-card {
   padding: 20px 16px 18px;

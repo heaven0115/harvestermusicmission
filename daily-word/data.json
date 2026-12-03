@@ -1,12 +1,15 @@
 {
-  "updated": "2026-12-03T08:58:38-08:00",
+  "updated": "2026-12-03T09:04:22-08:00",
   "timezone": "America/Los_Angeles",
   "pageUrl": "https://heaven0115.github.io/harvestermusicmission/daily-word/",
   "channel": {
     "name": "하베스터뮤직",
     "handle": "@heaven0115",
     "url": "https://www.youtube.com/@heaven0115",
-    "subscribeUrl": "https://www.youtube.com/@heaven0115?sub_confirmation=1"
+    "subscribeUrl": "https://www.youtube.com/@heaven0115?sub_confirmation=1",
+    "playlistId": "PLXTOlkpdZXk4",
+    "playlistTitle": "매일성경 팟캐스트 | 하베스터뮤직",
+    "playlistUrl": "https://www.youtube.com/playlist?list=PLXTOlkpdZXk4"
   },
   "days": [
     {

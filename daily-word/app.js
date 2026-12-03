@@ -235,12 +235,18 @@
     el.updatedLine.textContent = '목록 업데이트: ' + fmt + ' (세리토스 시간)';
   }
 
+  function applyChannelLinks(data) {
+    var pl = document.getElementById('playlistLink');
+    if (pl && data.channel && data.channel.playlistUrl) pl.href = data.channel.playlistUrl;
+  }
+
   function start() {
     state.today = todayInLA();
     loadData(false).then(function (data) {
       state.data = data;
       state.selected = pickInitialDate();
       if (!state.selected) throw new Error('empty');
+      applyChannelLinks(data);
       renderList();
       renderMain(dayByDate(state.selected));
       showUpdated();
