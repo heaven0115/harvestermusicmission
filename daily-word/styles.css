@@ -879,6 +879,10 @@ body.modal-open { overflow: hidden; }
     padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
   }
   .visit-badge { font-size: .82rem; padding: 7px 12px; }
+  .foot-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .foot-links .foot-btn { justify-content: center; width: 100%; }
+  .foot-links .foot-btn:nth-child(1),
+  .foot-links .foot-btn:nth-child(2) { grid-column: 1 / -1; }
   .sns-link { flex: 1 1 100%; justify-content: center; }
   .foot-btn { font-size: .8rem; padding: 8px 11px; }
   .btn-contact { width: 100%; }
