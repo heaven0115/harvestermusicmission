@@ -270,6 +270,7 @@
         '<form class="att-form" data-att="' + esc(s.id) + '">' +
         '<input name="name" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
         '<button type="submit">출석</button></form>' +
+        '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' +
         '</article>';
     }).join('');
   }
@@ -604,6 +605,12 @@
       if (act === 'del-notice') {
         if (!confirm('이 공지를 삭제할까요? 되돌릴 수 없습니다.')) return;
         rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id })
+          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        return;
+      }
+      if (act === 'del-session') {
+        if (!confirm('이 출석 명단을 삭제할까요? 되돌릴 수 없습니다.')) return;
+        rpc('delete_attendance_session', { p_room: ROOM, p_code: state.code, p_session_id: id })
           .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
         return;
       }
