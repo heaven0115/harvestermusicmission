@@ -1,9 +1,9 @@
 /* 오늘의 매일성경 — 하베스터뮤직
-   데이터: data.json (최근 매일성경 본편·쇼츠)  ·  날짜 기준: America/Los_Angeles */
+   데이터: data.json (최근 매일성경 본편·쇼츠)  ·  날짜 기준: Asia/Seoul */
 (function () {
   'use strict';
 
-  var TZ = 'America/Los_Angeles';
+  var TZ = 'Asia/Seoul';
   var FALLBACK_PAGE = 'https://heaven0115.github.io/harvestermusicmission/daily-word/';
 
   var el = {
@@ -232,7 +232,7 @@
     var fmt = new Intl.DateTimeFormat('ko-KR', {
       timeZone: TZ, month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
     }).format(d);
-    el.updatedLine.textContent = '목록 업데이트: ' + fmt + ' (세리토스 시간)';
+    el.updatedLine.textContent = '목록 업데이트: ' + fmt + ' (한국 시간)';
   }
 
   function applyChannelLinks(data) {
