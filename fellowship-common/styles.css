@@ -230,6 +230,7 @@ button{cursor:pointer}
 
 /* 시트 */
 .sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet.is-top{z-index:95}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(14,22,44,.45);backdrop-filter:blur(2px)}
 .sheet-card{
   position:relative;width:100%;max-width:560px;background:#fff;

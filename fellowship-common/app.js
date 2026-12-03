@@ -145,6 +145,57 @@
     toast((e && e.message) ? e.message : (fallback || '문제가 생겼습니다.'), true);
   }
 
+  /* ---------- 삭제 (목사님 비밀번호 0420) ---------- */
+  function isBadPassword(e) {
+    return !!e && (e.code === '42501' || /invalid_password/.test(String(e.message || '')));
+  }
+
+  // 공지·기도·일정·출석·사진·목사님께(비밀 메시지) 여섯 곳의 삭제는 모두 0420이 있어야 합니다.
+  // 「목사님께」 탭에서 이미 0420 잠금을 풀어 두었다면 그 비밀번호를 그대로 씁니다.
+  function deleteWithPass(name, params, okMsg, opts) {
+    opts = opts || {};
+
+    function run(pass, onFail) {
+      var args = {};
+      Object.keys(params).forEach(function (k) { args[k] = params[k]; });
+      args.p_pass = pass;
+      rpc(name, args).then(function () {
+        closeSheet();
+        if (!opts.keepLightbox) closeLightbox();
+        toast(okMsg || '삭제했습니다.');
+        if (opts.after) opts.after(); else loadData(false);
+      }, function (e) {
+        if (onFail) { onFail(isBadPassword(e) ? '비밀번호가 맞지 않습니다.' : ((e && e.message) || '삭제하지 못했습니다.')); return; }
+        if (isBadPassword(e)) { toast('비밀번호가 맞지 않습니다.', true); return; }
+        handleError(e, '삭제하지 못했습니다.');
+      });
+    }
+
+    if (state.secretPass) { run(state.secretPass); return; }
+
+    openSheet('목사님 비밀번호 확인',
+      '<form id="del-pass-form">' +
+      '<p class="hint" style="margin:0 0 12px">삭제는 목사님만 할 수 있습니다. 비밀번호를 입력해 주세요.</p>' +
+      '<div class="field"><input name="pass" type="tel" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off" required></div>' +
+      '<p class="hint" id="del-pass-msg" role="alert" style="margin:0 0 8px;min-height:18px;color:#c0342b"></p>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">삭제</button></div></form>', opts.above);
+
+    var form = $('#del-pass-form');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var pass = (form.pass.value || '').trim();
+      var msg = $('#del-pass-msg');
+      if (!pass) { form.pass.focus(); return; }
+      var btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      run(pass, function (errMsg) {
+        btn.disabled = false; btn.textContent = '삭제';
+        if (msg) msg.textContent = errMsg;
+      });
+    });
+  }
+
   /* ---------- 데이터 ---------- */
   function loadData(showSpinner) {
     if (state.loading) return Promise.resolve();
@@ -215,7 +266,8 @@
     return list.map(function (p) {
       return '<article class="card" data-prayer="' + esc(p.id) + '">' +
         '<p class="prayer-body">' + esc(p.body) + '</p>' +
-        '<div class="card-meta"><span>' + esc(p.author || '이름 없음') + '</span><span class="dot"></span><span>' + fmtDate(p.created_at) + '</span></div>' +
+        '<div class="card-meta"><span>' + esc(p.author || '이름 없음') + '</span><span class="dot"></span><span>' + fmtDate(p.created_at) + '</span>' +
+        '<button class="link-btn" data-act="del-prayer" data-id="' + esc(p.id) + '">삭제</button></div>' +
         '<div class="prayer-actions">' +
         '<button class="pill" data-act="amen" data-id="' + esc(p.id) + '">🙏 아멘 <b data-amen>' + (p.amen_count || 0) + '</b></button>' +
         '<button class="pill" data-act="praying" data-id="' + esc(p.id) + '">🤝 함께 기도 <b data-praying>' + (p.praying_count || 0) + '</b></button>' +
@@ -325,6 +377,7 @@
             '<textarea data-reply-input placeholder="답변 메모 (성도님께는 보이지 않습니다)">' + esc(m.reply || '') + '</textarea>' +
             '<button class="btn btn-primary" data-act="save-reply" data-id="' + esc(m.id) + '">답변 저장</button>' +
             (m.is_read ? '' : '<button class="btn btn-ghost" data-act="mark-read" data-id="' + esc(m.id) + '">읽음 처리</button>') +
+            '<button class="btn btn-ghost" data-act="del-secret" data-id="' + esc(m.id) + '">삭제</button>' +
             '</div></div>';
         }).join('');
       }
@@ -333,7 +386,8 @@
   }
 
   /* ---------- 시트 ---------- */
-  function openSheet(title, inner) {
+  function openSheet(title, inner, above) {
+    el.sheet.classList.toggle('is-top', !!above);
     el.sheetCard.innerHTML = '<div class="sheet-head"><h2>' + esc(title) + '</h2>' +
       '<button type="button" class="sheet-close" aria-label="닫기" data-close>✕</button></div>' + inner;
     el.sheet.hidden = false;
@@ -343,8 +397,9 @@
   }
   function closeSheet() {
     el.sheet.hidden = true;
+    el.sheet.classList.remove('is-top');
     el.sheetCard.innerHTML = '';
-    document.body.style.overflow = '';
+    document.body.style.overflow = (el.lightbox && !el.lightbox.hidden) ? 'hidden' : '';
   }
 
   function authorField() {
@@ -604,20 +659,27 @@
 
       if (act === 'del-notice') {
         if (!confirm('이 공지를 삭제할까요? 되돌릴 수 없습니다.')) return;
-        rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id })
-          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        deleteWithPass('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id }, '공지를 삭제했습니다.');
+        return;
+      }
+      if (act === 'del-prayer') {
+        if (!confirm('이 기도제목을 삭제할까요? 되돌릴 수 없습니다.')) return;
+        deleteWithPass('delete_prayer', { p_room: ROOM, p_code: state.code, p_id: id }, '기도제목을 삭제했습니다.');
         return;
       }
       if (act === 'del-session') {
         if (!confirm('이 출석 명단을 삭제할까요? 되돌릴 수 없습니다.')) return;
-        rpc('delete_attendance_session', { p_room: ROOM, p_code: state.code, p_session_id: id })
-          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        deleteWithPass('delete_attendance_session', { p_room: ROOM, p_code: state.code, p_session_id: id }, '출석 명단을 삭제했습니다.');
         return;
       }
       if (act === 'del-event') {
         if (!confirm('이 일정을 삭제할까요?')) return;
-        rpc('delete_event', { p_room: ROOM, p_code: state.code, p_id: id })
-          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        deleteWithPass('delete_event', { p_room: ROOM, p_code: state.code, p_id: id }, '일정을 삭제했습니다.');
+        return;
+      }
+      if (act === 'del-secret') {
+        if (!confirm('이 메시지를 삭제할까요? 되돌릴 수 없습니다.')) return;
+        deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '메시지를 삭제했습니다.', { after: loadSecrets });
         return;
       }
       if (act === 'rm-att') {
@@ -855,8 +917,7 @@
       var del = ev.target.closest('[data-del-photo]');
       if (del) {
         if (!confirm('이 사진을 삭제할까요?')) return;
-        rpc('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') })
-          .then(function () { closeLightbox(); toast('사진을 삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        deleteWithPass('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') }, '사진을 삭제했습니다.', { above: true });
       }
     });
     document.addEventListener('keydown', function (ev) {
