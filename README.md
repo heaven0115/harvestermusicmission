@@ -42,3 +42,15 @@
 | 과거 설교 | 2020~2026년 지난 설교 원고 421편 읽기 전용 아카이브. 연도·예배 구분 필터, 제목·본문·날짜 검색, 읽기 화면에서 내용 복사·인쇄/PDF 저장(큰 글씨 18pt). 주간 보드·진행률 계산과는 완전히 분리 |
 | 진행률 | 주차별 · 설교별 진행률과 원고·교재·PPT·기도문 상태 통계 |
 | 연결 및 검토 | 정기 사역 루틴 확인, JSON 백업·불러오기·초기화, 휴지통 |
+
+## 전도회 소통방 (fellowship-4 · fellowship-9)
+
+4전도회·9전도회 성도가 카카오톡 링크로 바로 들어오는 모바일 소통방입니다.
+
+- 4전도회: https://heaven0115.github.io/harvestermusicmission/fellowship-4/
+- 9전도회: https://heaven0115.github.io/harvestermusicmission/fellowship-9/
+- 공통 모듈: `fellowship-common/app.js` · `styles.css` (방 구분은 각 `index.html`의 `window.CPC_ROOM`)
+- 기능: 공지 · 기도제목(아멘/함께 기도) · 일정 · 출석 체크 · 사진(업로드 시 1600px·JPEG 압축) · 목사님께 비밀 메시지
+- 백엔드: Supabase 프로젝트 `cpc-fellowship` (`ucjatlhehtxsynvjvrwb`). 테이블은 모두 RLS로 `anon` 직접 접근을 막고, 입장 코드를 검증하는 `SECURITY DEFINER` RPC로만 읽고 씁니다. 비밀 메시지 열람은 별도 비밀번호 RPC만 허용합니다.
+- 사진은 Storage `fellowship-photos`(공개 버킷)에 올리고 공개 URL로 읽습니다.
+- 검색 노출 방지를 위해 두 페이지 모두 `noindex, nofollow`.
