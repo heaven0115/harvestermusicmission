@@ -1,0 +1,881 @@
+/* CPC 전도회 소통방 — 4·9전도회 공통 앱 */
+(function () {
+  'use strict';
+
+  var ROOM = window.CPC_ROOM || 'cpc4';
+  var ROOM_NAME = window.CPC_ROOM_NAME || '4전도회';
+  var ROOM_TITLE = window.CPC_ROOM_TITLE || ('CPC ' + ROOM_NAME);
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var BUCKET = 'fellowship-photos';
+  var LS = 'cpc_fellowship_' + ROOM;
+  var AUTHOR_KEY = 'cpc_fellowship_author';
+
+  var TABS = [
+    { id: 'notice', label: '공지' },
+    { id: 'prayer', label: '기도' },
+    { id: 'event', label: '일정' },
+    { id: 'attend', label: '출석' },
+    { id: 'photo', label: '사진' },
+    { id: 'secret', label: '목사님께' }
+  ];
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+  var state = {
+    code: '',
+    tab: 'notice',
+    data: null,
+    loading: false,
+    secretPass: '',
+    secrets: null,
+    author: '',
+    fetchedAt: 0
+  };
+
+  var el = {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+
+  /* ---------- 유틸 ---------- */
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function sessGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sessSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function sessDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WD[d.getDay()] + ')';
+  }
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h < 12 ? '오전' : '오후';
+    var hh = h % 12; if (hh === 0) hh = 12;
+    return ap + ' ' + hh + ':' + pad(m);
+  }
+  function fmtFull(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function fmtDateOnly(s) {
+    var p = String(s || '').split('-');
+    if (p.length !== 3) return esc(s || '');
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return (+p[1]) + '월 ' + (+p[2]) + '일 (' + WD[d.getDay()] + ')';
+  }
+  function photoUrl(path) {
+    return SB_URL + '/storage/v1/object/public/' + BUCKET + '/' +
+      String(path || '').split('/').map(encodeURIComponent).join('/');
+  }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function localInputNow() {
+    var d = new Date();
+    d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  var toastTimer = null;
+  function toast(msg, isError) {
+    if (!el.toast) return;
+    el.toast.textContent = msg;
+    el.toast.className = 'toast' + (isError ? ' is-error' : '');
+    el.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.hidden = true; }, 2600);
+  }
+
+  /* ---------- Supabase ---------- */
+  function rpc(name, params) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(params || {})
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+
+    return fetch(SB_URL + '/rest/v1/rpc/' + name, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (e) { data = txt; } }
+        if (!res.ok) {
+          var code = data && data.code ? String(data.code) : '';
+          var msg = data && data.message ? String(data.message) : ('요청을 처리하지 못했습니다. (' + res.status + ')');
+          var err = new Error(msg);
+          err.status = res.status;
+          err.code = code;
+          throw err;
+        }
+        return data;
+      });
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      var err = new Error(e && e.name === 'AbortError' ? '시간이 오래 걸립니다. 네트워크를 확인해 주세요.' : '네트워크에 연결하지 못했습니다.');
+      err.code = 'network';
+      throw err;
+    });
+  }
+
+  function handleError(e, fallback) {
+    if (e && (e.code === '28000')) {
+      toast('입장 코드가 맞지 않아 다시 잠급니다.', true);
+      setTimeout(lockApp, 900);
+      return;
+    }
+    toast((e && e.message) ? e.message : (fallback || '문제가 생겼습니다.'), true);
+  }
+
+  /* ---------- 데이터 ---------- */
+  function loadData(showSpinner) {
+    if (state.loading) return Promise.resolve();
+    state.loading = true;
+    if (showSpinner) el.view.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    return rpc('get_room_data', { p_room: ROOM, p_code: state.code }).then(function (data) {
+      state.data = data || {};
+      state.fetchedAt = Date.now();
+      state.loading = false;
+      render();
+    }, function (e) {
+      state.loading = false;
+      handleError(e, '자료를 불러오지 못했습니다.');
+      if (!state.data) {
+        el.view.innerHTML = '<div class="empty"><strong>자료를 불러오지 못했습니다</strong>네트워크를 확인한 뒤 위의 ↻ 버튼을 눌러 주세요.</div>';
+      }
+    });
+  }
+
+  /* ---------- 화면 ---------- */
+  function render() {
+    var meta = TABS.filter(function (t) { return t.id === state.tab; })[0] || TABS[0];
+    var head = '<div class="section-head"><h1>' + esc(meta.label) + '</h1><span class="hint">' + esc(ROOM_NAME) + '</span></div>';
+    var body = '';
+    switch (state.tab) {
+      case 'notice': body = renderNotices(); break;
+      case 'prayer': body = renderPrayers(); break;
+      case 'event': body = renderEvents(); break;
+      case 'attend': body = renderAttendance(); break;
+      case 'photo': body = renderPhotos(); break;
+      case 'secret': body = renderSecret(); break;
+    }
+    el.view.innerHTML = head + body;
+    el.fab.hidden = (state.tab === 'secret');
+    markTabs();
+  }
+
+  function markTabs() {
+    Array.prototype.forEach.call(el.tabs.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-tab') === state.tab);
+    });
+  }
+
+  function emptyBox(title, sub) {
+    return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(sub || '') + '</div>';
+  }
+
+  /* 공지 */
+  function renderNotices() {
+    var list = (state.data && state.data.notices) || [];
+    if (!list.length) return emptyBox('아직 공지가 없습니다', '오른쪽 아래 + 버튼으로 첫 공지를 남겨 보세요.');
+    return list.map(function (n) {
+      return '<article class="card">' +
+        (n.pinned ? '<span class="badge">📌 고정</span>' : '') +
+        '<h2 class="card-title">' + esc(n.title) + '</h2>' +
+        (n.body ? '<p class="card-body">' + esc(n.body) + '</p>' : '') +
+        '<div class="card-meta"><span>' + esc(n.author || '이름 없음') + '</span><span class="dot"></span>' +
+        '<span>' + fmtFull(n.created_at) + '</span>' +
+        '<button class="link-btn" data-act="del-notice" data-id="' + esc(n.id) + '">삭제</button></div>' +
+        '</article>';
+    }).join('');
+  }
+
+  /* 기도 */
+  function renderPrayers() {
+    var list = (state.data && state.data.prayers) || [];
+    if (!list.length) return emptyBox('아직 기도제목이 없습니다', '서로의 기도제목을 나누고 함께 기도해 주세요.');
+    return list.map(function (p) {
+      return '<article class="card" data-prayer="' + esc(p.id) + '">' +
+        '<p class="prayer-body">' + esc(p.body) + '</p>' +
+        '<div class="card-meta"><span>' + esc(p.author || '이름 없음') + '</span><span class="dot"></span><span>' + fmtDate(p.created_at) + '</span></div>' +
+        '<div class="prayer-actions">' +
+        '<button class="pill" data-act="amen" data-id="' + esc(p.id) + '">🙏 아멘 <b data-amen>' + (p.amen_count || 0) + '</b></button>' +
+        '<button class="pill" data-act="praying" data-id="' + esc(p.id) + '">🤝 함께 기도 <b data-praying>' + (p.praying_count || 0) + '</b></button>' +
+        '</div></article>';
+    }).join('');
+  }
+
+  /* 일정 */
+  function renderEvents() {
+    var list = (state.data && state.data.events) || [];
+    if (!list.length) return emptyBox('등록된 일정이 없습니다', '+ 버튼으로 모임·행사 일정을 등록해 보세요.');
+    var start = new Date(); start.setHours(0, 0, 0, 0);
+    var upcoming = [], past = [];
+    list.forEach(function (e) {
+      var d = new Date(e.event_at);
+      if (isNaN(d.getTime())) return;
+      (d >= start ? upcoming : past).push(e);
+    });
+    past = past.reverse();
+
+    function card(e, isPast) {
+      var d = new Date(e.event_at);
+      return '<article class="card event' + (isPast ? ' past' : '') + '">' +
+        '<div class="event-date"><span class="m">' + (d.getMonth() + 1) + '월</span><span class="d">' + d.getDate() + '</span><span class="m">' + WD[d.getDay()] + '</span></div>' +
+        '<div class="event-main"><h2>' + esc(e.title) + '</h2>' +
+        '<div class="event-line">🕘 ' + fmtTime(e.event_at) + '</div>' +
+        (e.place ? '<div class="event-line">📍 ' + esc(e.place) + '</div>' : '') +
+        (e.memo ? '<p class="event-memo">' + esc(e.memo) + '</p>' : '') +
+        '<div class="card-meta"><span>' + esc(e.author || '이름 없음') + '</span>' +
+        '<button class="link-btn" data-act="del-event" data-id="' + esc(e.id) + '">삭제</button></div>' +
+        '</div></article>';
+    }
+
+    var out = '';
+    if (upcoming.length) out += '<div class="group-label">다가오는 일정</div>' + upcoming.map(function (e) { return card(e, false); }).join('');
+    if (past.length) out += '<div class="group-label">지난 일정</div>' + past.slice(0, 12).map(function (e) { return card(e, true); }).join('');
+    return out;
+  }
+
+  /* 출석 */
+  function renderAttendance() {
+    var list = (state.data && state.data.sessions) || [];
+    if (!list.length) return emptyBox('출석 명단이 없습니다', '+ 버튼으로 오늘 모임을 만들고 이름을 눌러 출석하세요.');
+    return list.map(function (s) {
+      var names = s.names || [];
+      return '<article class="card session" data-session="' + esc(s.id) + '">' +
+        '<div class="session-head"><div><strong>' + esc(s.meeting_name) + '</strong><div class="date">' + fmtDateOnly(s.meeting_date) + '</div></div>' +
+        '<span class="count" data-count>' + names.length + '명</span></div>' +
+        '<div class="chips" data-chips>' + (names.length ? names.map(function (n) {
+          return '<button class="chip" data-act="rm-att" data-sid="' + esc(s.id) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
+        }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>') + '</div>' +
+        '<form class="att-form" data-att="' + esc(s.id) + '">' +
+        '<input name="name" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
+        '<button type="submit">출석</button></form>' +
+        '</article>';
+    }).join('');
+  }
+
+  /* 사진 */
+  function renderPhotos() {
+    var list = (state.data && state.data.photos) || [];
+    if (!list.length) return emptyBox('아직 사진이 없습니다', '+ 버튼으로 모임 사진을 올려 함께 나눠 보세요.');
+    return '<div class="photo-grid">' + list.map(function (p) {
+      return '<figure class="photo" data-act="open-photo" data-id="' + esc(p.id) + '">' +
+        '<img src="' + photoUrl(p.storage_path) + '" alt="' + esc(p.caption || '전도회 사진') + '" loading="lazy" decoding="async">' +
+        (p.caption ? '<figcaption>' + esc(p.caption) + '</figcaption>' : '') +
+        '</figure>';
+    }).join('') + '</div>';
+  }
+
+  /* 목사님께 */
+  function renderSecret() {
+    var html = '<section class="card compose">' +
+      '<h2>목사님께 보내기</h2>' +
+      '<p class="hint">이름을 밝히지 않아도 됩니다. 보낸 글은 목사님만 열람할 수 있습니다.</p>' +
+      '<form id="secret-form">' +
+      '<div class="field"><input name="name" placeholder="이름 (익명이면 비워 두세요)" maxlength="30" autocomplete="name" value="' + esc(state.author) + '"></div>' +
+      '<label class="check" style="margin-top:0"><input type="checkbox" name="anonymous"> 익명으로 보내기</label>' +
+      '<div class="field"><textarea name="body" placeholder="전하고 싶은 내용을 적어 주세요." maxlength="3000" required></textarea></div>' +
+      '<button type="submit" class="btn btn-primary btn-block">보내기</button>' +
+      '</form></section>' +
+      '<section class="card panel">' +
+      '<h2>목사님 전용 열람</h2>' +
+      '<p class="hint">비밀번호를 아는 분만 볼 수 있습니다.</p>';
+
+    if (!state.secretPass) {
+      html += '<form id="secret-unlock" class="secret-lock">' +
+        '<input name="pass" type="tel" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off">' +
+        '<button type="submit" class="btn btn-primary">열람</button></form>' +
+        '<p class="hint" id="secret-msg" style="margin:10px 0 0;min-height:18px"></p>';
+    } else {
+      html += '<div style="display:flex;justify-content:flex-end;margin-bottom:4px">' +
+        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>';
+      var list = state.secrets || [];
+      if (!list.length) {
+        html += emptyBox('도착한 비밀 메시지가 없습니다', '성도님이 보낸 글은 여기에만 표시됩니다.');
+      } else {
+        html += list.map(function (m) {
+          return '<div class="secret-item' + (m.is_read ? '' : ' is-unread') + '" data-secret="' + esc(m.id) + '">' +
+            '<div class="meta"><strong>' + esc(m.anonymous || !m.sender_name ? '익명' : m.sender_name) + '</strong>' +
+            '<span>' + fmtFull(m.created_at) + '</span>' +
+            (m.is_read ? '<span class="badge ok" style="margin:0">읽음</span>' : '<span class="badge new" style="margin:0">새 글</span>') + '</div>' +
+            '<p class="body">' + esc(m.body) + '</p>' +
+            (m.reply ? '<div class="reply"><strong>목사님 답변</strong><p>' + esc(m.reply) + '</p></div>' : '') +
+            '<div class="secret-actions">' +
+            '<textarea data-reply-input placeholder="답변 메모 (성도님께는 보이지 않습니다)">' + esc(m.reply || '') + '</textarea>' +
+            '<button class="btn btn-primary" data-act="save-reply" data-id="' + esc(m.id) + '">답변 저장</button>' +
+            (m.is_read ? '' : '<button class="btn btn-ghost" data-act="mark-read" data-id="' + esc(m.id) + '">읽음 처리</button>') +
+            '</div></div>';
+        }).join('');
+      }
+    }
+    return html + '</section>';
+  }
+
+  /* ---------- 시트 ---------- */
+  function openSheet(title, inner) {
+    el.sheetCard.innerHTML = '<div class="sheet-head"><h2>' + esc(title) + '</h2>' +
+      '<button type="button" class="sheet-close" aria-label="닫기" data-close>✕</button></div>' + inner;
+    el.sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var first = el.sheetCard.querySelector('input,textarea');
+    if (first && window.innerWidth > 640) setTimeout(function () { first.focus(); }, 60);
+  }
+  function closeSheet() {
+    el.sheet.hidden = true;
+    el.sheetCard.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  function authorField() {
+    return '<div class="field"><input name="author" placeholder="작성자 이름" maxlength="30" value="' + esc(state.author) + '"></div>';
+  }
+  function rememberAuthor(v) {
+    state.author = (v || '').trim();
+    if (state.author) storeSet(AUTHOR_KEY, state.author);
+  }
+
+  function openNoticeForm() {
+    openSheet('공지 쓰기',
+      '<form id="notice-form">' +
+      '<div class="field"><input name="title" placeholder="제목" maxlength="120" required></div>' +
+      '<div class="field"><textarea name="body" placeholder="내용을 적어 주세요." maxlength="6000"></textarea></div>' +
+      authorField() +
+      '<label class="check"><input type="checkbox" name="pinned"> 위에 고정하기</label>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">올리기</button></div></form>');
+
+    $('#notice-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '올리는 중…';
+      rememberAuthor(f.author.value);
+      rpc('add_notice', {
+        p_room: ROOM, p_code: state.code,
+        p_title: f.title.value.trim(), p_body: f.body.value,
+        p_author: f.author.value.trim(), p_pinned: f.pinned.checked
+      }).then(function () {
+        closeSheet(); toast('공지를 올렸습니다.'); loadData(false);
+      }, function (e) {
+        btn.disabled = false; btn.textContent = '올리기';
+        handleError(e, '공지를 올리지 못했습니다.');
+      });
+    });
+  }
+
+  function openPrayerForm() {
+    openSheet('기도제목 나누기',
+      '<form id="prayer-form">' +
+      '<div class="field"><textarea name="body" placeholder="기도제목을 적어 주세요." maxlength="2000" required></textarea></div>' +
+      authorField() +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">올리기</button></div></form>');
+
+    $('#prayer-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '올리는 중…';
+      rememberAuthor(f.author.value);
+      rpc('add_prayer', { p_room: ROOM, p_code: state.code, p_author: f.author.value.trim(), p_body: f.body.value.trim() })
+        .then(function () { closeSheet(); toast('기도제목을 나눴습니다.'); loadData(false); },
+          function (e) { btn.disabled = false; btn.textContent = '올리기'; handleError(e, '기도제목을 올리지 못했습니다.'); });
+    });
+  }
+
+  function openEventForm() {
+    openSheet('일정 등록',
+      '<form id="event-form">' +
+      '<div class="field"><input name="title" placeholder="일정 이름 (예: 12월 전도회 모임)" maxlength="120" required></div>' +
+      '<div class="field"><input name="when" type="datetime-local" value="' + localInputNow() + '" required></div>' +
+      '<div class="field"><input name="place" placeholder="장소" maxlength="120"></div>' +
+      '<div class="field"><textarea name="memo" placeholder="메모 (준비물·안내 등)" maxlength="1500" style="min-height:70px"></textarea></div>' +
+      authorField() +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">등록</button></div></form>');
+
+    $('#event-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      var btn = f.querySelector('button[type=submit]');
+      if (!f.when.value) { toast('날짜와 시간을 골라 주세요.', true); return; }
+      btn.disabled = true; btn.textContent = '등록 중…';
+      rememberAuthor(f.author.value);
+      var iso = new Date(f.when.value).toISOString();
+      rpc('add_event', {
+        p_room: ROOM, p_code: state.code, p_title: f.title.value.trim(), p_event_at: iso,
+        p_place: f.place.value.trim(), p_memo: f.memo.value, p_author: f.author.value.trim()
+      }).then(function () { closeSheet(); toast('일정을 등록했습니다.'); loadData(false); },
+        function (e) { btn.disabled = false; btn.textContent = '등록'; handleError(e, '일정을 등록하지 못했습니다.'); });
+    });
+  }
+
+  function openSessionForm() {
+    openSheet('출석 명단 만들기',
+      '<form id="session-form">' +
+      '<div class="field"><input name="name" placeholder="모임 이름 (예: 전도회 월례회)" maxlength="60" required></div>' +
+      '<div class="field"><input name="date" type="date" value="' + todayISO() + '" required></div>' +
+      '<p class="hint" style="font-size:13px;color:#6b7488;margin:0 0 12px">만든 뒤 이름을 눌러 한 분씩 출석 체크하세요.</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">만들기</button></div></form>');
+
+    $('#session-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '만드는 중…';
+      rpc('create_attendance_session', {
+        p_room: ROOM, p_code: state.code, p_meeting_name: f.name.value.trim(), p_meeting_date: f.date.value
+      }).then(function () { closeSheet(); toast('출석 명단을 만들었습니다.'); loadData(false); },
+        function (e) { btn.disabled = false; btn.textContent = '만들기'; handleError(e, '명단을 만들지 못했습니다.'); });
+    });
+  }
+
+  function openPhotoForm() {
+    openSheet('사진 올리기',
+      '<form id="photo-form">' +
+      '<button type="button" class="file-pick" id="file-pick"><strong id="pick-title">사진 선택</strong>아이폰·아이패드는 사진 앨범에서 고르실 수 있습니다.</button>' +
+      '<input type="file" accept="image/*" multiple hidden id="photo-input">' +
+      '<div class="field"><input name="caption" placeholder="사진 설명 (선택)" maxlength="200"></div>' +
+      authorField() +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">올리기</button></div></form>');
+
+    var pick = $('#file-pick');
+    var input = $('#photo-input');
+    pick.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var n = input.files ? input.files.length : 0;
+      pick.classList.toggle('has-file', n > 0);
+      $('#pick-title').textContent = n ? (n + '장 선택됨') : '사진 선택';
+    });
+
+    $('#photo-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = ev.target;
+      var files = input.files ? Array.prototype.slice.call(input.files) : [];
+      if (!files.length) { toast('올릴 사진을 먼저 선택해 주세요.', true); return; }
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true;
+      rememberAuthor(f.author.value);
+      var caption = f.caption.value.trim();
+      var author = f.author.value.trim();
+      var idx = 0;
+      var failed = 0;
+
+      function next() {
+        if (idx >= files.length) {
+          closeSheet();
+          if (failed) toast(failed + '장은 올리지 못했습니다.', true);
+          else toast(files.length + '장의 사진을 올렸습니다.');
+          loadData(false);
+          return;
+        }
+        var i = idx++;
+        btn.textContent = '올리는 중… (' + (i + 1) + '/' + files.length + ')';
+        uploadPhoto(files[i], caption, author).then(next, function (e) {
+          failed++;
+          next();
+        });
+      }
+      next();
+    });
+  }
+
+  function compressImage(file, maxSide, quality) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function fallback() {
+        if (done) return; done = true;
+        var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase();
+        resolve({ blob: file, type: file.type || 'image/jpeg', ext: ext === 'jpeg' ? 'jpg' : ext });
+      }
+      try {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (!w || !h) { URL.revokeObjectURL(url); return fallback(); }
+            var scale = Math.min(1, maxSide / Math.max(w, h));
+            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+            var cv = document.createElement('canvas');
+            cv.width = cw; cv.height = ch;
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            cv.toBlob(function (blob) {
+              URL.revokeObjectURL(url);
+              if (!blob) return fallback();
+              if (blob.size >= file.size && file.type && /^image\//.test(file.type)) return fallback();
+              done = true;
+              resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
+            }, 'image/jpeg', quality);
+          } catch (e) { URL.revokeObjectURL(url); fallback(); }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); fallback(); };
+        img.src = url;
+      } catch (e) { fallback(); }
+    });
+  }
+
+  function uploadPhoto(file, caption, author) {
+    return compressImage(file, 1600, 0.82).then(function (out) {
+      var path = ROOM + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + out.ext;
+      return fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + path, {
+        method: 'POST',
+        headers: {
+          'apikey': SB_KEY,
+          'Authorization': 'Bearer ' + SB_KEY,
+          'Content-Type': out.type,
+          'cache-control': '3600',
+          'x-upsert': 'false'
+        },
+        body: out.blob
+      }).then(function (res) {
+        if (!res.ok) throw new Error('사진을 올리지 못했습니다. (' + res.status + ')');
+        return rpc('add_photo', { p_room: ROOM, p_code: state.code, p_path: path, p_caption: caption, p_author: author });
+      });
+    });
+  }
+
+  /* ---------- 라이트박스 ---------- */
+  function openPhoto(id) {
+    var p = ((state.data && state.data.photos) || []).filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    el.lightbox.innerHTML =
+      '<div class="lightbox-bar"><div class="cap">' + esc(p.caption || '사진') +
+      '<small>' + esc(p.author || '') + (p.author ? ' · ' : '') + fmtFull(p.created_at) + '</small></div>' +
+      '<button data-close>닫기</button>' +
+      '<button data-del-photo="' + esc(p.id) + '">삭제</button></div>' +
+      '<img src="' + photoUrl(p.storage_path) + '" alt="' + esc(p.caption || '사진') + '">';
+    el.lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function closeLightbox() {
+    el.lightbox.hidden = true;
+    el.lightbox.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  /* ---------- 이벤트 처리 ---------- */
+  function bindView() {
+    el.view.addEventListener('click', function (ev) {
+      var t = ev.target.closest('[data-act]');
+      if (!t) return;
+      var act = t.getAttribute('data-act');
+      var id = t.getAttribute('data-id');
+
+      if (act === 'amen' || act === 'praying') {
+        t.disabled = true;
+        rpc('bump_prayer', { p_room: ROOM, p_code: state.code, p_id: id, p_kind: act }).then(function (r) {
+          var card = t.closest('[data-prayer]');
+          if (card) {
+            card.querySelector('[data-amen]').textContent = r.amen_count;
+            card.querySelector('[data-praying]').textContent = r.praying_count;
+          }
+          var p = (state.data.prayers || []).filter(function (x) { return x.id === id; })[0];
+          if (p) { p.amen_count = r.amen_count; p.praying_count = r.praying_count; }
+          t.disabled = false;
+        }, function (e) { t.disabled = false; handleError(e); });
+        return;
+      }
+
+      if (act === 'del-notice') {
+        if (!confirm('이 공지를 삭제할까요? 되돌릴 수 없습니다.')) return;
+        rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id })
+          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        return;
+      }
+      if (act === 'del-event') {
+        if (!confirm('이 일정을 삭제할까요?')) return;
+        rpc('delete_event', { p_room: ROOM, p_code: state.code, p_id: id })
+          .then(function () { toast('삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+        return;
+      }
+      if (act === 'rm-att') {
+        var sid = t.getAttribute('data-sid');
+        var name = t.getAttribute('data-name');
+        rpc('remove_attendance', { p_room: ROOM, p_code: state.code, p_session_id: sid, p_name: name })
+          .then(function (r) { updateSession(sid, r.names); }, function (e) { handleError(e); });
+        return;
+      }
+      if (act === 'open-photo') { openPhoto(id); return; }
+      if (act === 'secret-lock') {
+        state.secretPass = ''; state.secrets = null; render(); return;
+      }
+      if (act === 'mark-read') {
+        rpc('mark_secret_read', { p_room: ROOM, p_pass: state.secretPass, p_id: id }).then(function () {
+          var m = (state.secrets || []).filter(function (x) { return x.id === id; })[0];
+          if (m) m.is_read = true;
+          render();
+        }, function (e) { handleError(e); });
+        return;
+      }
+      if (act === 'save-reply') {
+        var wrap = t.closest('[data-secret]');
+        var ta = wrap ? wrap.querySelector('[data-reply-input]') : null;
+        var reply = ta ? ta.value : '';
+        t.disabled = true;
+        rpc('reply_secret_message', { p_room: ROOM, p_pass: state.secretPass, p_id: id, p_reply: reply })
+          .then(function () {
+            t.disabled = false; toast('답변을 저장했습니다.');
+            var m = (state.secrets || []).filter(function (x) { return x.id === id; })[0];
+            if (m) { m.reply = reply; m.is_read = true; }
+            render();
+          }, function (e) { t.disabled = false; handleError(e); });
+        return;
+      }
+    });
+
+    el.view.addEventListener('submit', function (ev) {
+      var form = ev.target;
+      if (form.id === 'secret-form') { ev.preventDefault(); sendSecret(form); return; }
+      if (form.id === 'secret-unlock') { ev.preventDefault(); unlockSecret(form); return; }
+      var sid = form.getAttribute('data-att');
+      if (sid) {
+        ev.preventDefault();
+        var input = form.querySelector('input[name=name]');
+        var name = (input.value || '').trim();
+        if (!name) { input.focus(); return; }
+        var btn = form.querySelector('button');
+        btn.disabled = true;
+        rpc('add_attendance', { p_room: ROOM, p_code: state.code, p_session_id: sid, p_name: name }).then(function (r) {
+          input.value = '';
+          btn.disabled = false;
+          updateSession(sid, r.names);
+        }, function (e) { btn.disabled = false; handleError(e); });
+      }
+    });
+  }
+
+  function updateSession(sid, names) {
+    var card = el.view.querySelector('[data-session="' + sid + '"]');
+    var s = (state.data.sessions || []).filter(function (x) { return x.id === sid; })[0];
+    if (s) s.names = names || [];
+    if (!card) return;
+    card.querySelector('[data-count]').textContent = (names || []).length + '명';
+    var chips = card.querySelector('[data-chips]');
+    chips.innerHTML = (names && names.length) ? names.map(function (n) {
+      return '<button class="chip" data-act="rm-att" data-sid="' + esc(sid) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
+    }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>';
+  }
+
+  function sendSecret(form) {
+    var btn = form.querySelector('button[type=submit]');
+    var anon = form.anonymous.checked;
+    var name = (form.name.value || '').trim();
+    var body = (form.body.value || '').trim();
+    if (!body) { form.body.focus(); return; }
+    if (!anon) rememberAuthor(name);
+    btn.disabled = true; btn.textContent = '보내는 중…';
+    rpc('send_secret_message', {
+      p_room: ROOM, p_code: state.code,
+      p_sender_name: anon ? '' : name, p_anonymous: anon, p_body: body
+    }).then(function () {
+      form.body.value = '';
+      btn.disabled = false; btn.textContent = '보내기';
+      toast('목사님께 전했습니다.');
+      if (state.secretPass) loadSecrets();
+    }, function (e) {
+      btn.disabled = false; btn.textContent = '보내기';
+      handleError(e, '보내지 못했습니다.');
+    });
+  }
+
+  function unlockSecret(form) {
+    var pass = (form.pass.value || '').trim();
+    var msg = $('#secret-msg');
+    if (!pass) { form.pass.focus(); return; }
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = '확인 중…';
+    rpc('get_secret_messages', { p_room: ROOM, p_pass: pass }).then(function (list) {
+      state.secretPass = pass;
+      state.secrets = list || [];
+      render();
+    }, function (e) {
+      btn.disabled = false; btn.textContent = '열람';
+      if (msg) msg.textContent = (e.code === '28000') ? '비밀번호가 맞지 않습니다.' : (e.message || '열람하지 못했습니다.');
+    });
+  }
+
+  function loadSecrets() {
+    if (!state.secretPass) return;
+    rpc('get_secret_messages', { p_room: ROOM, p_pass: state.secretPass }).then(function (list) {
+      state.secrets = list || [];
+      if (state.tab === 'secret') render();
+    }, function () {});
+  }
+
+  /* ---------- 잠금/입장 ---------- */
+  function showLock(msg) {
+    el.screenApp.hidden = true;
+    el.screenLock.hidden = false;
+    el.lockMsg.textContent = msg || '';
+    setTimeout(function () {
+      if (window.innerWidth > 640) el.codeInput.focus();
+    }, 200);
+  }
+
+  function lockApp() {
+    sessDel(LS + '_code');
+    storeDel(LS + '_code');
+    state.code = ''; state.data = null; state.secretPass = ''; state.secrets = null;
+    showLock('');
+    el.codeInput.value = '';
+    document.title = ROOM_TITLE;
+  }
+
+  function enterApp() {
+    el.screenLock.hidden = true;
+    el.screenApp.hidden = false;
+    loadData(true);
+  }
+
+  function tryCode(code, remember, onFail) {
+    return rpc('verify_room_code', { p_room: ROOM, p_code: code }).then(function (ok) {
+      if (!ok) { onFail('입장 코드가 맞지 않습니다.'); return false; }
+      state.code = code;
+      if (remember) { storeSet(LS + '_code', code); sessDel(LS + '_code'); }
+      else { sessSet(LS + '_code', code); storeDel(LS + '_code'); }
+      return true;
+    }, function (e) {
+      onFail(e && e.message ? e.message : '확인하지 못했습니다. 네트워크를 확인해 주세요.');
+      return false;
+    });
+  }
+
+  /* ---------- 초기화 ---------- */
+  function init() {
+    el.screenLock = $('#screen-lock');
+    el.screenApp = $('#screen-app');
+    el.codeInput = $('#code-input');
+    el.lockMsg = $('#lock-msg');
+    el.lockForm = $('#lock-form');
+    el.view = $('#view');
+    el.tabs = $('#tabs');
+    el.fab = $('#fab');
+    el.sheet = $('#sheet');
+    el.sheetCard = $('#sheet-card');
+    el.lightbox = $('#lightbox');
+    el.toast = $('#toast');
+
+    state.author = storeGet(AUTHOR_KEY) || '';
+    document.title = ROOM_TITLE;
+    var t = $('#topbar-title');
+    if (t) t.textContent = ROOM_NAME;
+
+    // 탭 구성
+    el.tabs.innerHTML = TABS.map(function (tab) {
+      return '<button type="button" class="tab' + (tab.id === state.tab ? ' is-active' : '') + '" data-tab="' + tab.id + '">' + esc(tab.label) + '</button>';
+    }).join('');
+    el.tabs.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-tab]');
+      if (!b) return;
+      state.tab = b.getAttribute('data-tab');
+      if (state.tab === 'secret' && state.secretPass) loadSecrets();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    el.lockForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var code = (el.codeInput.value || '').trim();
+      if (!/^\d{3,8}$/.test(code)) { el.lockMsg.textContent = '숫자 4자리 코드를 입력해 주세요.'; el.codeInput.focus(); return; }
+      var btn = $('#lock-submit');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      el.lockMsg.textContent = '';
+      tryCode(code, $('#remember-input').checked, function (msg) {
+        el.lockMsg.textContent = msg;
+        btn.disabled = false; btn.textContent = '입장하기';
+        el.codeInput.select();
+      }).then(function (ok) {
+        btn.disabled = false; btn.textContent = '입장하기';
+        if (ok) { el.codeInput.value = ''; enterApp(); }
+      });
+    });
+
+    $('#refresh-btn').addEventListener('click', function () { loadData(true); toast('새로 불러오는 중…'); });
+    var shareBtn = $('#share-btn');
+    if (shareBtn) shareBtn.addEventListener('click', function () {
+      var url = location.href.split('#')[0].split('?')[0];
+      var data = { title: ROOM_TITLE + ' 소통방', text: ROOM_TITLE + ' 소통방', url: url };
+      if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+      var done = function () { toast('링크를 복사했습니다.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () { window.prompt('링크를 복사해 주세요', url); });
+      } else { window.prompt('링크를 복사해 주세요', url); }
+    });
+    $('#lock-btn').addEventListener('click', function () {
+      if (confirm('잠그고 나갈까요? 다시 들어오려면 입장 코드가 필요합니다.')) lockApp();
+    });
+
+    el.fab.addEventListener('click', function () {
+      switch (state.tab) {
+        case 'notice': openNoticeForm(); break;
+        case 'prayer': openPrayerForm(); break;
+        case 'event': openEventForm(); break;
+        case 'attend': openSessionForm(); break;
+        case 'photo': openPhotoForm(); break;
+      }
+    });
+
+    el.sheet.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-close]')) closeSheet();
+    });
+    el.lightbox.addEventListener('click', function (ev) {
+      if (ev.target === el.lightbox || ev.target.closest('[data-close]')) { closeLightbox(); return; }
+      var del = ev.target.closest('[data-del-photo]');
+      if (del) {
+        if (!confirm('이 사진을 삭제할까요?')) return;
+        rpc('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') })
+          .then(function () { closeLightbox(); toast('사진을 삭제했습니다.'); loadData(false); }, function (e) { handleError(e); });
+      }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { if (!el.sheet.hidden) closeSheet(); if (!el.lightbox.hidden) closeLightbox(); }
+    });
+
+    bindView();
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && state.code && Date.now() - state.fetchedAt > 120000) {
+        loadData(false);
+      }
+    });
+
+    // 저장된 코드로 자동 입장
+    var saved = storeGet(LS + '_code') || sessGet(LS + '_code');
+    if (saved) {
+      tryCode(saved, !!storeGet(LS + '_code'), function () {
+        showLock('');
+        storeDel(LS + '_code'); sessDel(LS + '_code');
+      }).then(function (ok) { if (ok) { el.screenLock.hidden = true; enterApp(); } else { showLock(''); } });
+    } else {
+      showLock('');
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

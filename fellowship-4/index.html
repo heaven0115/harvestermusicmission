@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>CPC 4전도회 · 소통방</title>
+<meta name="description" content="세리토스장로교회 4전도회 소통방 — 공지·기도제목·일정·출석·사진·목사님께 비밀 메시지">
+<meta name="theme-color" content="#1c3a6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CPC 4전도회">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../fellowship-common/icon-180.png">
+<link rel="icon" href="../fellowship-common/icon-180.png">
+<link rel="stylesheet" href="../fellowship-common/styles.css?v=20261203a">
+</head>
+<body>
+
+<!-- 잠금 화면 -->
+<div id="screen-lock" class="lock">
+  <div class="lock-card">
+    <div class="lock-mark">CPC</div>
+    <h1>4전도회 소통방</h1>
+    <p class="lock-sub">세리토스장로교회 · 4전도회</p>
+    <form id="lock-form" autocomplete="off">
+      <label class="field-label" for="code-input">입장 코드</label>
+      <input id="code-input" class="code-input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="숫자 4자리" autocomplete="one-time-code" enterkeyhint="go">
+      <label class="check"><input type="checkbox" id="remember-input" checked> 이 기기에서 기억하기</label>
+      <button type="submit" class="btn btn-primary btn-block" id="lock-submit">입장하기</button>
+      <p class="lock-msg" id="lock-msg" role="alert"></p>
+    </form>
+    <p class="lock-foot">전도회원만 이용할 수 있습니다.<br>코드를 모르시면 전도회 임원에게 문의해 주세요.</p>
+  </div>
+</div>
+
+<!-- 앱 -->
+<div id="screen-app" class="app" hidden>
+  <header class="topbar">
+    <div class="topbar-main">
+      <span class="topbar-mark">CPC</span>
+      <div class="topbar-text">
+        <strong id="topbar-title">4전도회</strong>
+        <span>소통방</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="share-btn" aria-label="링크 공유" title="링크 공유">↗</button>
+      <button type="button" class="icon-btn" id="refresh-btn" aria-label="새로고침" title="새로고침">↻</button>
+      <button type="button" class="icon-btn" id="lock-btn" aria-label="잠금" title="잠금">🔒</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="메뉴"></nav>
+  <main class="view" id="view" aria-live="polite"></main>
+</div>
+
+<button type="button" class="fab" id="fab" hidden aria-label="새로 쓰기">+</button>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-card" id="sheet-card" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="lightbox" class="lightbox" hidden></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+  window.CPC_ROOM = 'cpc4';
+  window.CPC_ROOM_NAME = '4전도회';
+  window.CPC_ROOM_TITLE = 'CPC 4전도회';
+</script>
+<script src="../fellowship-common/app.js?v=20261203a"></script>
+</body>
+</html>
