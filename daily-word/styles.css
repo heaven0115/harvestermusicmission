@@ -127,6 +127,7 @@ a { color: var(--green-700); }
   font-size: .92rem;
   border-radius: 12px;
 }
+.lbl-short { display: none; }
 .btn-ghost {
   background: #fff;
   color: var(--green-800);
@@ -457,8 +458,15 @@ a { color: var(--green-700); }
   .day-item .d-passage { font-size: .8rem; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .brand-name { display: none; }
+  .lbl-full { display: none; }
+  .lbl-short { display: inline; }
+  .topbar-inner { padding: 8px 12px; }
+  .btn-sm { padding: 7px 12px; font-size: .88rem; }
+}
+
+@media (max-width: 380px) {
   .day-item .d-passage { display: none; }
 }
 
