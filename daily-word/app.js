@@ -275,23 +275,42 @@
     body.className = 'msg-body';
     body.textContent = m.message || '';
 
+    var actions = document.createElement('div');
+    actions.className = 'msg-actions';
+
     var del = document.createElement('button');
     del.type = 'button';
     del.className = 'msg-del';
     del.textContent = '삭제';
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'msg-cancel';
+    cancel.textContent = '취소';
+    cancel.hidden = true;
+
+    var armTimer = null;
+    function resetArmed() {
+      if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+      del.dataset.armed = '';
+      del.classList.remove('is-armed');
+      del.textContent = '삭제';
+      del.disabled = false;
+      cancel.hidden = true;
+    }
+
     del.addEventListener('click', function () {
       if (del.dataset.armed !== '1') {
         del.dataset.armed = '1';
-        del.textContent = '한 번 더 누르면 삭제';
-        setTimeout(function () {
-          if (document.body.contains(del) && del.dataset.armed === '1') {
-            del.dataset.armed = '';
-            del.textContent = '삭제';
-          }
-        }, 4000);
+        del.classList.add('is-armed');
+        del.textContent = '정말 삭제할까요?';
+        cancel.hidden = false;
+        armTimer = setTimeout(resetArmed, 12000);
         return;
       }
+      if (armTimer) { clearTimeout(armTimer); armTimer = null; }
       del.disabled = true;
+      cancel.hidden = true;
       del.textContent = '삭제 중…';
       rpc('delete_daily_word_message', { p_pin: state.inboxPin, p_id: m.id }).then(function () {
         if (li.parentNode) li.parentNode.removeChild(li);
@@ -299,17 +318,20 @@
         renderEmptyIfNeeded();
         toast('메시지를 삭제했습니다.');
       }).catch(function () {
-        del.disabled = false;
-        del.dataset.armed = '';
-        del.textContent = '삭제';
+        resetArmed();
         setFormError(el.inboxError, '삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
       });
     });
 
+    cancel.addEventListener('click', resetArmed);
+
+    actions.appendChild(del);
+    actions.appendChild(cancel);
+
     li.appendChild(top);
     li.appendChild(contact);
     li.appendChild(body);
-    li.appendChild(del);
+    li.appendChild(actions);
     return li;
   }
 

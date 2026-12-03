@@ -844,7 +844,22 @@ body.modal-open { overflow: hidden; }
   -webkit-tap-highlight-color: transparent;
 }
 .msg-del:hover { background: #fbe6e4; }
-.msg-del[data-armed="1"] { background: var(--yt); border-color: var(--yt); color: #fff; }
+.msg-del.is-armed { background: var(--yt); border-color: var(--yt); color: #fff; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.msg-cancel {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 9px;
+  min-height: 38px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.msg-cancel:hover { background: #f1f6f3; }
 .msg-empty {
   padding: 26px 10px;
   text-align: center;
