@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘의 매일성경 · 하베스터뮤직</title>
+<meta name="description" content="하베스터뮤직 매일성경 팟캐스트 — 오늘의 본문과 묵상, 유튜브 영상을 한 곳에서 봅니다.">
+<meta property="og:title" content="오늘의 매일성경 · 하베스터뮤직">
+<meta property="og:description" content="하루를 여는 말씀, 삶에 머무는 묵상">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="stylesheet" href="styles.css?v=20261203a">
+</head>
+<body>
+<a class="skip" href="#main-card">본문으로 건너뛰기</a>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🌾</span>
+      <span class="brand-name">하베스터뮤직</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn" title="캐시를 비우고 최신 목록을 다시 불러옵니다">
+        <span aria-hidden="true">↻</span> 새로고침
+      </button>
+      <a class="btn btn-yt btn-sm" href="https://www.youtube.com/@heaven0115?sub_confirmation=1"
+         target="_blank" rel="noopener">
+        <span class="yt-dot" aria-hidden="true">▶</span> 유튜브 구독하기
+      </a>
+    </div>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">DAILY SCRIPTURE PODCAST</p>
+    <h1>오늘의 매일성경</h1>
+    <p class="hero-sub">하루를 여는 말씀, 삶에 머무는 묵상</p>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="grid">
+    <section class="card main-card" id="main-card" aria-live="polite">
+      <div class="badge-row">
+        <span class="date-badge" id="dateBadge">불러오는 중…</span>
+      </div>
+      <h2 class="passage" id="passage">말씀을 준비하고 있습니다</h2>
+      <p class="meditation" id="meditation"></p>
+
+      <div class="player" id="player">
+        <div class="player-loading" id="playerLoading">영상을 불러오는 중…</div>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-primary" id="watchBtn" href="#" target="_blank" rel="noopener">
+          <span aria-hidden="true">▶</span> 유튜브에서 보기
+        </a>
+        <button type="button" class="btn btn-copy" id="copyBtn">
+          <span aria-hidden="true">📋</span> 카톡 문구 복사
+        </button>
+        <a class="btn btn-shorts" id="shortsBtn" href="#" target="_blank" rel="noopener" hidden>
+          <span aria-hidden="true">📱</span> 1분 쇼츠 보기
+        </a>
+      </div>
+
+      <p class="hint">말씀을 듣고 마음에 남는 한 줄을 적어 보세요. 복사한 문구는 단톡방에 그대로 붙여 넣으면 됩니다.</p>
+    </section>
+
+    <aside class="card list-card" aria-labelledby="listTitle">
+      <div class="list-head">
+        <h3 id="listTitle">묵상 목록</h3>
+        <span class="list-count" id="listCount"></span>
+      </div>
+      <ol class="day-list" id="dayList"></ol>
+    </aside>
+  </div>
+
+  <footer class="site-foot">
+    <p><strong>하베스터뮤직</strong> · 세리토스 장로교회 유효석 목사</p>
+    <p class="foot-sub">본문과 영상은 유튜브 채널 <a href="https://www.youtube.com/@heaven0115" target="_blank" rel="noopener">@heaven0115</a> 에서 매일 아침 올라옵니다.</p>
+    <p class="foot-sub" id="updatedLine"></p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript>
+  <p class="noscript">이 페이지는 오늘의 말씀을 보여 주기 위해 자바스크립트를 사용합니다. 유튜브 채널
+  <a href="https://www.youtube.com/@heaven0115">@heaven0115</a> 에서 직접 보실 수 있습니다.</p>
+</noscript>
+
+<script src="app.js?v=20261203a"></script>
+</body>
+</html>
