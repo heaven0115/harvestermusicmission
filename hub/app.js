@@ -1142,7 +1142,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261203a&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261203b&r=' + Date.now());
   }
 
   /* ---------- events ---------- */
@@ -1290,6 +1290,10 @@
 
   /* ---------- init ---------- */
   load();
+  try {
+    var deep = new URLSearchParams(location.search).get('tab');
+    if (deep && ['dashboard', 'groups', 'serving', 'newcomers', 'bible'].indexOf(deep) >= 0) state.ui.tab = deep;
+  } catch (e) {}
   restoreTab();
   save();
 
