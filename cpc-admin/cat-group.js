@@ -324,7 +324,7 @@
       const i = k + 1;
       return `<div class="item">
         ${UI.itemHead(i, 'group.appointment.people', p, { label: p.name || '이름 없음' })}
-        ${UI.grid(2, UI.sel('구분', 'group.appointment.people.' + i + '.kind', [['', '기본(' + (A.kind === 'gyogujang' ? '교구장' : '순장') + ')'], ['soonjang', '순장'], ['gyogujang', '교구장']]) +
+        ${UI.grid(2, UI.sel('구분', 'group.appointment.people.' + i + '.kind', [['', '자동 (교구/순 표기 따름)'], ['soonjang', '순장'], ['gyogujang', '교구장']]) +
         UI.f('교구 / 순', 'group.appointment.people.' + i + '.campus', { ph: 'Cypress 2교구 3순장' }))}
         ${UI.f('성명', 'group.appointment.people.' + i + '.name', { ph: '홍길동' })}
       </div>`;
