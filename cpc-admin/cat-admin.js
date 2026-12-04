@@ -134,9 +134,15 @@
   function parseMemberText(rest) {
     const out = [];
     String(rest == null ? '' : rest).split(/\t+/).forEach(seg => {
+      /* 쉼표로 이름을 나누되, ‘제5,6전도회’처럼 숫자로 이어지는 토막은 앞말에 붙인다 */
+      const pieces = [];
       seg.split(/[,、]/).forEach(piece0 => {
-        let piece = piece0.replace(/\s+$/, '').replace(/^\s+/, '');
+        const piece = piece0.replace(/\s+$/, '').replace(/^\s+/, '');
         if (!piece) return;
+        if (pieces.length && /^[0-9]/.test(piece)) pieces[pieces.length - 1] += ',' + piece;
+        else pieces.push(piece);
+      });
+      pieces.forEach(piece => {
         const parts = piece.split(/\s{2,}/).filter(Boolean);
         const merged = [];
         parts.forEach(p => {
