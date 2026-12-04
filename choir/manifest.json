@@ -1,7 +1,7 @@
 {
   "name": "CPC 찬양대 — 세리토스장로교회",
   "short_name": "CPC 찬양대",
-  "description": "세리토스장로교회 CPC 찬양대 — 팀별 명단·연락처, 주일 결석 신고, 연습 음원·영상",
+  "description": "세리토스장로교회 CPC 찬양대 — 팀별 명단·연락처, 주일 결석 체크, 연습 음원·영상",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",
