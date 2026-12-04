@@ -471,20 +471,23 @@
     });
   }
 
-  function renderBibleWord() {
-    var box = $('#bible-word');
-    if (!box) return;
+  function bibleWordHtml() {
     var today = kstToday();
     var w = state.bible.word || null;
     var label = w && w.label ? w.label : fmtDateOnly(today);
     var passage = w && w.passage ? w.passage : '';
     var target = w && w.date ? w.date : today;
-    box.innerHTML =
-      '<span class="badge">오늘의 매일성경</span>' +
+    return '<span class="badge">오늘의 매일성경</span>' +
       '<h2 class="word-title">' + esc(label) + '</h2>' +
       (passage ? '<p class="word-passage">' + esc(passage) + '</p>' : '') +
       '<p class="word-hint">본문 낭독과 묵상 팟캐스트를 바로 열 수 있습니다.</p>' +
       '<a class="btn btn-block word-btn" href="' + WORD_PATH + '#' + esc(target) + '" target="_blank" rel="noopener">📖 오늘의 매일성경 열기</a>';
+  }
+
+  function renderBibleWord() {
+    var box = $('#bible-word');
+    if (!box) return;
+    box.innerHTML = bibleWordHtml();
   }
 
   function loadBibleBoard(spin) {
@@ -591,7 +594,7 @@
         '" data-act="bible-since" data-since="' + f.id + '">' + f.label + '</button>';
     }).join('');
 
-    return '<section class="card word-card" id="bible-word"></section>' +
+    return '<section class="card word-card" id="bible-word">' + bibleWordHtml() + '</section>' +
 
       '<section class="card checkin">' +
       '<h2>오늘 말씀 들었어요</h2>' +
