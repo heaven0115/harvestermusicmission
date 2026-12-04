@@ -2,7 +2,7 @@
   'use strict';
 
   var DEFAULT = window.MINISTRY_DATA;
-  var FULL_VER = '20261201g';
+  var FULL_VER = '20261204a';
   var DB_KEY = 'ministry-weekly-v1';
   var UI_KEY = 'ministry-weekly-ui-v1';
   var SECTIONS = DEFAULT.sections;
