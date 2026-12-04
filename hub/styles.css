@@ -39,6 +39,8 @@ button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
 a{color:inherit}
 h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{word-break:keep-all}
+.sub,.kpi-label,.urgent-title,.urgent-sub,.qt-text,.nc-meta{word-break:keep-all}
 [hidden]{display:none !important}
 
 /* ---------- app bar ---------- */

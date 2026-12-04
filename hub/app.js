@@ -876,6 +876,7 @@
     }
     try {
       formCtx.onSubmit(vals);
+      closeModals();
     } catch (err) {
       toast('저장 중 문제가 생겼습니다: ' + (err && err.message ? err.message : err));
     }
@@ -1147,7 +1148,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261203d&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261203e&r=' + Date.now());
   }
 
   /* ---------- events ---------- */
