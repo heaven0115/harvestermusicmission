@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css?v=20261204c">
-<script src="app.js?v=20261204c" defer></script>
+<script src="app.js?v=20261204d" defer></script>
 </head>
 <body class="locked">
 
@@ -182,6 +182,7 @@
         <select id="attWeek" aria-label="출석 주일"></select>
       </div>
       <div class="filter-actions">
+        <button class="btn-ghost sm" type="button" data-act="att-sync" title="클라우드에 저장된 최신 출석 상태를 불러옵니다">☁️ 출석 새로고침</button>
         <button class="btn-ghost sm" type="button" data-act="add-prayer">+ 기도제목</button>
         <button class="btn-ghost" type="button" data-act="add-visit">🙏 심방 기록</button>
       </div>
@@ -292,7 +293,7 @@
   </section>
 
   <footer class="foot">
-    <p>세리토스 장로교회 사역 허브 · 출석·기도·심방 기록은 이 기기 브라우저에만 저장되며 서버로 전송되지 않습니다.</p>
+    <p>세리토스 장로교회 사역 허브 · 출석 상태는 실명 없이 익명 번호만 클라우드에 동기화되며, 기도·심방 등 나머지 기록은 이 기기 브라우저에만 저장됩니다.</p>
     <p class="foot-sub">교인 명부는 암호화된 교적부·결석자 체크 자료를 잠금을 푼 이 기기에서만 읽습니다. 저장소에는 암호문만 있습니다.</p>
   </footer>
 </main>
@@ -336,7 +337,7 @@
       <h3 id="backupTitle">💾 백업 / 복원</h3>
       <button class="icon-close" type="button" data-act="close-modal" aria-label="닫기">✕</button>
     </header>
-    <p class="modal-desc">출석·기도제목·심방·봉사·새가족 양육·통독 기록은 이 기기 브라우저에만 저장됩니다. 기기를 바꾸거나 저장소를 지우기 전에 백업해 두세요. 백업 파일에는 순원 이름 대신 익명 번호만 담깁니다.</p>
+    <p class="modal-desc">출석 상태는 실명 없이 익명 번호만 클라우드에 동기화되어 다른 기기에서도 같은 상태가 보입니다. 기도제목·심방·봉사·새가족 양육·통독 기록은 이 기기 브라우저에만 저장되므로, 기기를 바꾸거나 저장소를 지우기 전에 백업해 두세요. 백업 파일에는 순원 이름 대신 익명 번호만 담깁니다.</p>
     <div class="modal-actions">
       <button class="btn-primary" type="button" id="btnExport">⬇ JSON 파일로 내려받기</button>
       <button class="btn-ghost" type="button" id="btnCopy">📋 JSON 복사</button>

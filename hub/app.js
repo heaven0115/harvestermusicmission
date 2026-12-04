@@ -2,7 +2,9 @@
    · 교인 명부는 공개 저장소에 두지 않습니다. 잠금을 풀면 이 브라우저가
      ../absence-data.enc.json(결석자 체크), ../directory/data.enc.json(교적부),
      ../cpc-admin/data.enc.json(행정 도우미)을 AES-256-GCM 으로 풀어 메모리에만 올립니다.
-   · 출석·기도·심방·봉사·새가족 양육 기록은 이 기기 localStorage(cpc_ministry_hub_v2)에만 저장됩니다.
+   · 주일 출석 상태(출석·온라인·결석)는 실명 없이 익명 가구 번호(hid)만 Supabase(cpc-fellowship)에
+     동기화되어, 아이패드·맥미니 어디서 열어도 같은 상태가 보입니다. 기도·심방·봉사·새가족 양육·통독
+     기록은 이 기기 localStorage(cpc_ministry_hub_v2)에만 저장됩니다.
      (명단은 익명 번호(hid)로만 저장되어 백업 파일에도 실명이 담기지 않습니다.) */
 (function () {
   'use strict';
@@ -24,6 +26,9 @@
   /* ---------- 상수 ---------- */
   var KEY = 'cpc_ministry_hub_v2';
   var PASS_KEY = 'cpc_hub_session_pass';
+  /* 주일 출석 동기화 — cpc-fellowship 프로젝트의 익명 출석 테이블(RPC 전용) */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
   var ATT_ST = ['출석', '온라인', '결석'];
   var SERVE_ST = ['확정', '대기', '대타요청'];
   var DEPTS = ['예배위원', '찬양팀', '방송실', '주차안내', '새가족환영', '헌금위원', '대표기도', '만나 당번', '영상광고'];
@@ -526,7 +531,92 @@
     if (!state.att[wk]) state.att[wk] = baseAttMap();
     state.att[wk][hid] = st;
     save();
+    cloudPush(wk, hid, st);
   }
+
+  /* ---------- 출석 클라우드 동기화 ----------
+     저장되는 것은 week(주일)·hid(익명 가구 번호)·status 뿐입니다. 실명은 오르지 않습니다.
+     버튼을 누르면 이 기기 화면은 바로 바뀌고, 클라우드 저장은 뒤에서 조용히 따라갑니다. */
+  var _cloud = { seq: 0, week: '', pending: {}, timer: null, failAt: 0 };
+
+  function cloudRpc(name, params) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(params || {})
+    }).then(function (res) {
+      if (!res.ok) throw new Error('http:' + res.status);
+      return res.json();
+    });
+  }
+
+  function attViews() {
+    renderKPI(); renderGroupChart(); renderUrgent(); renderMembers();
+  }
+
+  function cloudLoad(week) {
+    week = week || attWeek();
+    if (!week) return Promise.resolve({ ok: false, changed: false });
+    var seq = ++_cloud.seq;
+    return cloudRpc('get_hub_attendance', { p_week: week }).then(function (rows) {
+      if (seq !== _cloud.seq || attWeek() !== week) return { ok: true, changed: false };  /* 더 최근 요청이 있으면 버림 */
+      if (!Array.isArray(rows)) return { ok: true, changed: false };
+      var m = state.att[week], changed = false;
+      if (!m) { if (!rows.length) return { ok: true, changed: false }; m = state.att[week] = {}; }
+      rows.forEach(function (r) {
+        if (!r || !r.hid || ATT_ST.indexOf(r.status) < 0) return;
+        if (_cloud.pending[week + '|' + r.hid]) return;   /* 방금 누른 값이 저장 중이면 덮어쓰지 않음 */
+        if (m[r.hid] !== r.status) { m[r.hid] = r.status; changed = true; }
+      });
+      if (changed) { save(); attViews(); }
+      _cloud.week = week;
+      return { ok: true, changed: changed };
+    }).catch(function (err) {
+      window.__hubErrors.push('cloud-load: ' + String(err && err.message || err));
+      return { ok: false, changed: false };
+    });
+  }
+
+  function cloudPush(wk, hid, st) {
+    var k = wk + '|' + hid;
+    _cloud.pending[k] = (_cloud.pending[k] || 0) + 1;
+    function done() {
+      var n = (_cloud.pending[k] || 1) - 1;
+      if (n > 0) _cloud.pending[k] = n; else delete _cloud.pending[k];
+    }
+    cloudRpc('set_hub_attendance', { p_week: wk, p_hid: hid, p_status: st }).then(function (ok) {
+      done();
+      if (ok === false) window.__hubErrors.push('cloud-save: rejected');
+    }).catch(function (err) {
+      done();
+      window.__hubErrors.push('cloud-save: ' + String(err && err.message || err));
+      if (Date.now() - _cloud.failAt > 20000) {
+        _cloud.failAt = Date.now();
+        toast('출석 상태를 클라우드에 저장하지 못했습니다. 이 기기에는 저장되었습니다.');
+      }
+    });
+  }
+
+  /* 다른 기기에서 바꾼 출석도 곧 보이게 — 화면을 보고 있을 때만 주기적으로 확인합니다. */
+  function cloudWatch() {
+    if (_cloud.timer) return;
+    _cloud.timer = setInterval(function () {
+      if (!document.hidden && window.__hubReady) cloudLoad(attWeek());
+    }, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && window.__hubReady) cloudLoad(attWeek());
+    });
+    window.addEventListener('focus', function () {
+      if (window.__hubReady) cloudLoad(attWeek());
+    });
+  }
+
+  /* 잠금을 푼 뒤 콘솔에서 가구별 익명 번호를 확인할 때 (실명은 이미 이 화면 안에 있는 값) */
+  window.__hubHidDump = function () {
+    return BASE.households.map(function (h) {
+      return { hid: h.hid, name: h.name, comm: h.comm, dist: h.dist, sun: h.sun, base: h.base || '' };
+    });
+  };
 
   /* ---------- metrics ---------- */
   function counts(list, week) {
@@ -1735,7 +1825,7 @@
     window.print();
   }
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204c&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204d&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -1772,6 +1862,8 @@
     if (state.ui.comm !== '전체' && BASE.comms.indexOf(state.ui.comm) < 0) state.ui.comm = '전체';
     restoreTab();
     showApp();
+    cloudWatch();
+    cloudLoad(attWeek());
   }
 
   async function unlock(pass) {
@@ -1833,7 +1925,7 @@
     var pw = $('pw');
     if (pw) pw.value = '';
     /* 주소에 판 번호를 붙여 다시 열어, 브라우저가 예전 잠금 없는 판을 캐시에서 꺼내지 않게 합니다. */
-    location.replace(location.pathname + '?v=20261204c&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204d&r=' + Date.now());
   }
 
   function openPwModal() {
@@ -1972,6 +2064,16 @@
       case 'close-modal': closeModals(); break;
       case 'open-backup': openBackup(); break;
       case 'retry-pw': openPwModal(); break;
+      case 'att-sync':
+        (function () {
+          el.disabled = true;
+          cloudLoad(attWeek()).then(function (r) {
+            el.disabled = false;
+            if (!r.ok) toast('클라우드에 연결하지 못했습니다. 이 기기 기록을 그대로 둡니다.');
+            else toast(r.changed ? '클라우드에서 최신 출석 상태를 불러왔습니다.' : '이미 최신 출석 상태입니다.');
+          });
+        })();
+        break;
       case 'reset': resetInputs(); break;
       case 'lock': lockNow(); break;
       case 'print': doPrint(); break;
@@ -1983,7 +2085,7 @@
     var el = e.target;
     if (el.id === 'distSelect') { state.ui.dist = el.value; state.ui.sun = '전체'; save(); renderSunSelect(); renderMembers(); renderPrayers(); }
     if (el.id === 'sunSelect') { state.ui.sun = el.value; save(); renderMembers(); }
-    if (el.id === 'attWeek') { state.ui.attWeek = el.value; save(); renderKPI(); renderGroupChart(); renderUrgent(); renderMembers(); }
+    if (el.id === 'attWeek') { state.ui.attWeek = el.value; save(); renderKPI(); renderGroupChart(); renderUrgent(); renderMembers(); cloudLoad(el.value); }
     if (el.id === 'serveWeek') { state.ui.serveWeek = el.value; save(); renderServing(); }
     if (el.id === 'serveDept') { state.ui.serveDept = el.value; save(); renderServing(); }
   });

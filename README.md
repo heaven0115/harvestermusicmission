@@ -54,3 +54,18 @@
 - 백엔드: Supabase 프로젝트 `cpc-fellowship` (`ucjatlhehtxsynvjvrwb`). 테이블은 모두 RLS로 `anon` 직접 접근을 막고, 입장 코드를 검증하는 `SECURITY DEFINER` RPC로만 읽고 씁니다. 비밀 메시지 열람은 별도 비밀번호 RPC만 허용합니다.
 - 사진은 Storage `fellowship-photos`(공개 버킷)에 올리고 공개 URL로 읽습니다.
 - 검색 노출 방지를 위해 두 페이지 모두 `noindex, nofollow`.
+
+## 사역 허브 (hub)
+
+교인 명부를 AES-256-GCM 암호문으로만 두고, 잠금을 푼 기기에서 읽는 사역 관리 화면입니다.
+
+- 주소: https://heaven0115.github.io/harvestermusicmission/hub/
+- 잠금: `../absence-data.enc.json`(결석자 체크) · `../directory/data.enc.json`(교적부) · `../cpc-admin/data.enc.json`(행정 도우미)을 같은 비밀번호로 풉니다. 저장소에는 암호문만 있습니다.
+- **주일 출석은 클라우드 동기화**: 출석·온라인·결석 상태만 Supabase `cpc-fellowship`(`ucjatlhehtxsynvjvrwb`)의 `public.hub_attendance`에 익명 가구 번호(`hid`)로 저장됩니다(실명·연락처 없음).
+  - 테이블: `week`(주일, `2026-12-06`) · `hid` · `status`(`출석`/`온라인`/`결석`) · `updated_at`, PK `(week, hid)`. RLS 켜고 `anon` 직접 접근은 회수, 아래 RPC만 허용.
+  - RPC: `get_hub_attendance(p_week)` / `set_hub_attendance(p_week, p_hid, p_status)` / `bulk_set_hub_attendance(p_week, p_items jsonb)` — 모두 `SECURITY DEFINER`.
+  - 앱은 잠금 해제 직후·주일 선택 변경·30초 주기·화면 복귀 시 `get_hub_attendance`로 최신 상태를 받아 `localStorage` 캐시에 합치고, 버튼을 누르면 화면을 먼저 바꾼 뒤 `set_hub_attendance`를 백그라운드로 보냅니다. 「☁️ 출석 새로고침」으로 즉시 당겨올 수 있습니다.
+  - 비서가 PDF 출석부·결석자 명단을 일괄 반영할 때는 `bulk_set_hub_attendance`를 씁니다(응답은 저장 건수). `hid`는 잠금을 푼 화면의 콘솔에서 `__hubHidDump()`로 이름과 함께 확인해 그대로 쓰세요 — 화면의 가구 번호와 다르면 아무 데도 표시되지 않습니다.
+- 기도·심방·봉사·새가족 양육·통독 기록은 여전히 그 기기 `localStorage`에만 저장됩니다.
+- SQL 전문: `handoffs/☁️-사역-허브-출석-클라우드-연동/hub-attendance.sql`(워크스페이스, 저장소에는 없음).
+- 검색 노출 방지 `noindex, nofollow`.
