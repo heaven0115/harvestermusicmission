@@ -697,14 +697,15 @@ body.locked .appbar,body.locked main,body.locked .modal,body.locked .toast,body.
 
 /* 보고서 지면 (A4) */
 .report-page{
-  width:210mm;height:297mm;padding:12mm 12mm 6mm;background:#fff;color:#111827;
+  position:relative;width:210mm;height:297mm;background:#fff;color:#111827;
   font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  font-size:9.4pt;line-height:1.45;display:flex;flex-direction:column;overflow:hidden;
+  font-size:9.4pt;line-height:1.45;overflow:hidden;
   box-sizing:border-box;box-shadow:none;
 }
-.rp-body{flex:1 1 auto;min-height:0;overflow:hidden}
-.rp-foot{flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;
-  font-size:7.8pt;color:#8a94a3;padding-top:2.2mm;margin-top:2mm;border-top:.4pt solid #e5e9ef}
+.rp-body{position:absolute;left:12mm;right:12mm;top:12mm;height:271mm;overflow:hidden}
+.rp-foot{position:absolute;left:12mm;right:12mm;bottom:5mm;height:6mm;box-sizing:border-box;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;line-height:1.25;
+  font-size:7.8pt;color:#8a94a3;padding-top:1.6mm;border-top:.4pt solid #e5e9ef}
 .rp-foot span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-head{padding-bottom:3mm;border-bottom:1.6pt solid #14532d;margin-bottom:5mm}
 .rp-title{font-size:16pt;font-weight:800;letter-spacing:-.4pt;margin:0 0 2mm;word-break:keep-all;line-height:1.32}
