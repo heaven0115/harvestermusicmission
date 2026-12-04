@@ -19,7 +19,7 @@ try { localStorage.removeItem("handover2027.v1"); } catch (e) {}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F5B3F'/%3E%3Cpath d='M16 7v4M14 9h4M8 25v-9l8-6 8 6v9z' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20261203c">
+<link rel="stylesheet" href="styles.css?v=20261203d">
 </head>
 <body>
 
@@ -99,8 +99,8 @@ try { localStorage.removeItem("handover2027.v1"); } catch (e) {}
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
 <script>window.__HANDOVER_TEST__=true;</script>
-<script src="wage.js?v=20261203c"></script>
-<script src="app.js?v=20261203c"></script>
+<script src="wage.js?v=20261203d"></script>
+<script src="app.js?v=20261203d"></script>
 <div id="testLog" style="position:fixed;inset:0;z-index:9999;overflow:auto;background:#fff;padding:14px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap"></div>
 <script>
 (function () {
@@ -177,6 +177,7 @@ try { localStorage.removeItem("handover2027.v1"); } catch (e) {}
     ok(!!g('sec_hours') && !!g('sec_amount'), '근무 시간·청구 금액 칸 유지');
     ok(g(rateId) && g(rateId).value === '$18.00', '시급 기본값 $18.00');
     ok(g('sec_amount').value === '$360.00', '처음 그릴 때 20시간 × $18.00 = $360.00 (현재 ' + g('sec_amount').value + ')');
+    ok(true, '초기 문구: ' + JSON.stringify(firstOut.textContent));
     ok(firstOut.textContent.indexOf('· 시간당 페이: $18.00') !== -1, '미리보기에 시간당 페이 줄');
     ok(firstOut.textContent.indexOf('청구 금액: $360.00') !== -1, '미리보기 청구 금액 $360.00');
     ok(!!first.querySelector('.auto-badge') && first.querySelector('.auto-badge').textContent === '자동 계산', '청구 금액에 「자동 계산」 표시');
@@ -265,7 +266,7 @@ try { localStorage.removeItem("handover2027.v1"); } catch (e) {}
       cap.textContent = w + 'px 화면';
       box.appendChild(cap);
       var f = document.createElement('iframe');
-      f.src = 'wage-test.html?frame=1';
+      f.src = 'wage-test.html?frame=1&t=' + Date.now();
       f.style.cssText = 'width:' + w + 'px;height:420px;border:1px solid #E3E9E5;border-radius:6px;background:#fff';
       box.appendChild(f);
       log.appendChild(box);
