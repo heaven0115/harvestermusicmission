@@ -703,7 +703,7 @@ body.locked .appbar,body.locked main,body.locked .modal,body.locked .toast,body.
   box-sizing:border-box;box-shadow:none;
 }
 .rp-body{position:absolute;left:12mm;right:12mm;top:12mm;height:271mm;overflow:hidden}
-.rp-foot{position:absolute;left:12mm;right:12mm;bottom:5mm;height:6mm;box-sizing:border-box;
+.rp-foot{position:absolute;left:12mm;right:12mm;top:285mm;height:7mm;box-sizing:border-box;
   display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;line-height:1.25;
   font-size:7.8pt;color:#8a94a3;padding-top:1.6mm;border-top:.4pt solid #e5e9ef}
 .rp-foot span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

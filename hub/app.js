@@ -2254,7 +2254,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204k&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204m&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -2354,7 +2354,7 @@
     var pw = $('pw');
     if (pw) pw.value = '';
     /* 주소에 판 번호를 붙여 다시 열어, 브라우저가 예전 잠금 없는 판을 캐시에서 꺼내지 않게 합니다. */
-    location.replace(location.pathname + '?v=20261204k&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204m&r=' + Date.now());
   }
 
   function openPwModal() {
