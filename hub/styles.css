@@ -706,7 +706,7 @@ body.locked .appbar,body.locked main,body.locked .modal,body.locked .toast,body.
 .rp-foot{position:absolute;left:12mm;right:12mm;top:285mm;height:7mm;box-sizing:border-box;
   display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;line-height:1.25;
   font-size:7.8pt;color:#8a94a3;padding-top:1.6mm;border-top:.4pt solid #e5e9ef}
-.rp-foot span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-foot span:first-child{white-space:nowrap}
 .rp-head{padding-bottom:3mm;border-bottom:1.6pt solid #14532d;margin-bottom:5mm}
 .rp-title{font-size:16pt;font-weight:800;letter-spacing:-.4pt;margin:0 0 2mm;word-break:keep-all;line-height:1.32}
 .rp-meta{font-size:8.6pt;color:#5b6573;margin:0 0 .8mm;word-break:keep-all}
