@@ -503,14 +503,42 @@
       '<b>문구 만들기</b> — 빈칸을 채우면 아래에 문구가 완성됩니다. [복사]를 눌러 문자·카톡·메일에 그대로 붙여넣으세요.'));
 
     var card = el('div', 'card');
+    var W = window.HandoverWage || null;
     (DATA.templates || []).forEach(function (t) {
       var wrap = el('div', 'tpl');
       wrap.appendChild(el('h3', null, esc(t.name)));
-      var f = el('div', 'fields');
-      (t.fields || []).forEach(function (fd) {
+      var f = el('div', spec ? 'fields wage-5' : 'fields');
+      /* 「시간수당 청구」 템플릿이면 시급 칸을 끼워 넣고 청구 금액을 자동 계산합니다 */
+      var spec = W ? W.findSpec(t) : null;
+      var list = spec ? W.withRateField(t.fields, spec) : (t.fields || []);
+      var hoursInput = null, amountInput = null, rateInput = null;
+
+      function saveField(key, val) {
+        STORE.tpl[t.id] = STORE.tpl[t.id] || {};
+        STORE.tpl[t.id][key] = val;
+        saveStore();
+      }
+
+      function recalc() {
+        if (!spec || !hoursInput || !rateInput || !amountInput) return;
+        var h = W.parseNum(hoursInput.value);
+        var r = W.parseNum(rateInput.value);
+        if (!isFinite(h) || !isFinite(r)) return;
+        var total = W.money(h * r);
+        amountInput.value = total;
+        saveField(spec.amountKey, total);
+        saveField('__auto', 1);
+        updateOut(wrap, t);
+      }
+
+      list.forEach(function (fd) {
         var id = t.id + '_' + fd[0];
-        var cell = el('div', 'field');
-        cell.appendChild(el('label', null, esc(fd[1])));
+        var isRate = !!spec && fd[0] === spec.rateKey;
+        var isAmount = !!spec && fd[0] === spec.amountKey;
+        var cell = el('div', isAmount ? 'field field-amount' : 'field');
+        var label = el('label', null, esc(fd[1]));
+        if (isAmount) label.innerHTML = esc(fd[1]) + '<span class="auto-badge">자동 계산</span>';
+        cell.appendChild(label);
         var input;
         if (fd[2] === 'select') {
           input = el('select');
@@ -523,24 +551,45 @@
           input = el('input');
           input.type = 'text';
           input.placeholder = fd[3] || '';
+          if (isRate || isAmount) input.setAttribute('inputmode', 'decimal');
         }
         input.id = id;
         var saved = (STORE.tpl[t.id] || {})[fd[0]];
         if (saved != null && saved !== '') input.value = saved;
         else input.value = (fd[2] === 'select') ? fd[3][0] : (fd[3] || '');
         input.addEventListener('input', function () {
-          STORE.tpl[t.id] = STORE.tpl[t.id] || {};
-          STORE.tpl[t.id][fd[0]] = input.value;
-          saveStore();
+          saveField(fd[0], input.value);
           updateOut(wrap, t);
         });
         input.addEventListener('change', function () {
-          STORE.tpl[t.id] = STORE.tpl[t.id] || {};
-          STORE.tpl[t.id][fd[0]] = input.value;
-          saveStore();
+          saveField(fd[0], input.value);
           updateOut(wrap, t);
         });
+        if (spec) {
+          if (fd[0] === spec.hoursKey) {
+            hoursInput = input;
+            input.addEventListener('input', recalc);
+            input.addEventListener('change', recalc);
+          } else if (fd[0] === spec.rateKey) {
+            rateInput = input;
+            input.addEventListener('input', recalc);
+            input.addEventListener('change', recalc);
+          } else if (isAmount) {
+            amountInput = input;
+            /* 청구 금액을 직접 고치면 그 값을 그대로 둡니다(시급·시간을 바꾸면 다시 계산) */
+            input.addEventListener('input', function () { saveField('__auto', 0); });
+            input.addEventListener('change', function () {
+              var n = W.parseNum(input.value);
+              if (!isFinite(n)) return;
+              input.value = W.money(n);
+              saveField(spec.amountKey, input.value);
+              saveField('__auto', 0);
+              updateOut(wrap, t);
+            });
+          }
+        }
         cell.appendChild(input);
+        if (isRate) cell.appendChild(el('span', 'calc-note', '총 근무 시간 × 시급'));
         f.appendChild(cell);
       });
       wrap.appendChild(f);
@@ -555,6 +604,8 @@
       wrap.appendChild(row);
       card.appendChild(wrap);
       updateOut(wrap, t);
+      /* 저장된 값이 자동 계산값이면 처음 열 때도 다시 계산해 채웁니다 */
+      if (spec && (!STORE.tpl[t.id] || STORE.tpl[t.id].__auto !== 0)) recalc();
     });
     v.appendChild(card);
 
@@ -599,6 +650,13 @@
       var val = input ? String(input.value || '') : '';
       txt = txt.split('{' + fd[0] + '}').join(val || '—');
     });
+    if (window.HandoverWage) {
+      var spec = window.HandoverWage.findSpec(t);
+      if (spec) {
+        var ri = document.getElementById(t.id + '_' + spec.rateKey);
+        txt = window.HandoverWage.insertRateLine(txt, ri ? ri.value : '');
+      }
+    }
     out.textContent = txt;
   }
 
@@ -755,4 +813,14 @@
     render();
     setTimeout(function () { window.print(); }, 60);
   });
+
+  /* 시험용 페이지(wage-test.html)에서만 열리는 통로 — 실제 앱에서는 만들어지지 않습니다 */
+  if (window.__HANDOVER_TEST__) {
+    window.__handoverTest = {
+      start: start,
+      setTab: setTab,
+      render: render,
+      getStore: function () { return STORE; }
+    };
+  }
 })();

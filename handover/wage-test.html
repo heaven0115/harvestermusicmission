@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="googlebot" content="noindex, nofollow">
+<title>담당사역 인수인계 · 2027 세리토스장로교회</title>
+<meta name="description" content="유연일 목사 담당사역 인수인계 체크리스트·주기별 루틴·자동화 문구·연락처·연간 캘린더">
+<meta name="theme-color" content="#1F5B3F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="사역 인수인계">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F5B3F'/%3E%3Cpath d='M16 7v4M14 9h4M8 25v-9l8-6 8 6v9z' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css?v=20261203c">
+</head>
+<body>
+
+<!-- 잠금 화면: 공개 저장소에 전화번호·개인 메모를 평문으로 두지 않습니다 -->
+<section class="lock" id="lockScreen" aria-label="잠금">
+  <div class="lock-card">
+    <div class="lock-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 6.5v4.2M13.9 8.6h4.2"/>
+        <path d="M7.5 25.5V15.2L16 9.3l8.5 5.9v10.3"/>
+        <path d="M13.2 25.5v-4.6a2.8 2.8 0 0 1 5.6 0v4.6"/>
+      </svg>
+    </div>
+    <p class="lock-church">CERRITOS PRESBYTERIAN CHURCH</p>
+    <h1>담당사역 인수인계</h1>
+    <p class="lock-sub">유연일 목사 · 2027 인수인계 자료<br>전화번호와 개인 메모가 들어 있어 <strong>비밀번호</strong>로 엽니다.</p>
+    <form class="lock-form" id="lockForm" autocomplete="off">
+      <label class="sr-only" for="pwInput">비밀번호</label>
+      <div class="lock-row">
+        <input type="password" id="pwInput" placeholder="비밀번호 입력" autocomplete="current-password" required>
+        <button type="submit" id="unlockBtn">열기</button>
+      </div>
+      <p class="lock-msg" id="lockMsg" role="alert"></p>
+    </form>
+    <p class="lock-foot">체크한 내용은 이 기기 브라우저에만 저장되고,<br>JSON 백업·인쇄·PDF로 언제든 내보낼 수 있습니다.</p>
+  </div>
+</section>
+
+<!-- 본문 -->
+<div class="app" id="appRoot" hidden>
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 6.5v4.2M13.9 8.6h4.2"/>
+            <path d="M7.5 25.5V15.2L16 9.3l8.5 5.9v10.3"/>
+            <path d="M13.2 25.5v-4.6a2.8 2.8 0 0 1 5.6 0v4.6"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>담당사역 인수인계 <span class="year">2027</span></h1>
+          <p>유연일 목사 · 세리토스장로교회</p>
+        </div>
+      </div>
+      <div class="tools">
+        <button type="button" class="tool" id="btnBackup" title="JSON 백업">백업</button>
+        <button type="button" class="tool" id="btnRestore" title="JSON 복원">복원</button>
+        <button type="button" class="tool" id="btnPrint" title="인쇄 · PDF">인쇄</button>
+      </div>
+    </div>
+    <div class="wrap tabs-wrap">
+      <nav class="tabs" id="tabBar" role="tablist" aria-label="화면 선택"></nav>
+    </div>
+  </header>
+
+  <div class="print-head">
+    <p class="ph-church">세리토스장로교회 · 2027 유연일 목사 담당사역 인수인계</p>
+    <p class="ph-date" id="printDate"></p>
+  </div>
+
+  <main class="wrap main" id="main">
+    <section class="view" id="view-routine" role="tabpanel" aria-label="주간·월간 루틴"></section>
+    <section class="view" id="view-all" role="tabpanel" aria-label="전체 사역과 인수" hidden></section>
+    <section class="view" id="view-tpl" role="tabpanel" aria-label="자동화 템플릿" hidden></section>
+    <section class="view" id="view-contacts" role="tabpanel" aria-label="업체·연락처" hidden></section>
+    <section class="view" id="view-cal" role="tabpanel" aria-label="연간 캘린더" hidden></section>
+  </main>
+
+  <footer class="foot wrap">
+    <p>인수인계 원본: 유연일 목사 「담당사역 현황」 (2026. 12. 3.) · ★는 원본에서 동그라미로 강조된 항목입니다.</p>
+    <p class="foot-small">체크·메모는 이 기기 브라우저(localStorage)에 저장됩니다. 기기를 바꿀 때는 <b>백업</b>으로 내보내 <b>복원</b>하세요.</p>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>window.__HANDOVER_TEST__=true;</script>
+<script src="wage.js?v=20261203c"></script>
+<script src="app.js?v=20261203c"></script>
+<div id="testLog" style="position:fixed;inset:0;z-index:9999;overflow:auto;background:#fff;padding:14px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var frame = params.get('frame') === '1';
+  var out = [];
+  function ok(cond, msg) { out.push((cond ? 'PASS' : 'FAIL') + ' · ' + msg); }
+  function show() {
+    if (frame) { window.__results = out; return; }
+    var log = document.getElementById('testLog');
+    var fail = out.filter(function (s) { return s.indexOf('FAIL') === 0; }).length;
+    log.innerHTML = '';
+    var sum = document.createElement('div');
+    sum.style.cssText = 'font-weight:800;margin-bottom:10px;font-size:15px;color:' + (fail ? '#B3261E' : '#1F5B3F');
+    sum.textContent = fail ? (fail + '건 실패 / 전체 ' + out.length + '건 검사') : ('전체 ' + out.length + '건 통과');
+    log.appendChild(sum);
+    out.forEach(function (s) {
+      var d = document.createElement('div');
+      d.style.color = s.indexOf('FAIL') === 0 ? '#B3261E' : '#255B41';
+      d.textContent = s;
+      log.appendChild(d);
+    });
+  }
+  window.addEventListener('error', function (e) { out.push('FAIL · JS 오류: ' + e.message); });
+
+  function fire(el, v) {
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function g(id) { return document.getElementById(id); }
+
+  function run() {
+    var H = window.HandoverWage;
+    ok(!!H, 'HandoverWage 로드');
+    if (!H) { show(); return; }
+
+    /* ── 숫자 파싱·금액 표기 ── */
+    ok(H.parseNum('20시간') === 20, 'parseNum("20시간") = 20');
+    ok(H.parseNum('15.5시간') === 15.5, 'parseNum("15.5시간") = 15.5');
+    ok(H.parseNum('1,234.5시간') === 1234.5, 'parseNum("1,234.5시간") = 1234.5');
+    ok(H.parseNum('$18.00') === 18, 'parseNum("$18.00") = 18');
+    ok(H.parseNum('18.50') === 18.5, 'parseNum("18.50") = 18.5');
+    ok(H.parseNum('') !== H.parseNum(''), 'parseNum("") = NaN');
+    ok(H.money(360) === '$360.00', 'money(360) = $360.00');
+    ok(H.money(310) === '$310.00', 'money(310) = $310.00');
+    ok(H.money(1234.5) === '$1,234.50', 'money(1234.5) = $1,234.50');
+    ok(H.money(15.5 * 18) === '$279.00', '15.5 × 18 = $279.00');
+    ok(H.insertRateLine('· 총 근무 시간: 20시간\n· 청구 금액: $360.00', '$18.00') ===
+      '· 총 근무 시간: 20시간\n· 시간당 페이: $18.00\n· 청구 금액: $360.00', '완성 문구에 시간당 페이 줄 삽입');
+
+    /* ── 앱 렌더 ── */
+    var payload = {
+      items: [], routine: [], calendar: [], contacts: [], pickle: [],
+      templates: [
+        { id: 'sec', name: 'Security Guard 시간수당 청구',
+          fields: [['month', '청구 월', 'text', '2026년 12월'], ['period', '근무 기간', 'text', '12/1 ~ 12/7'],
+                   ['hours', '총 근무 시간', 'text', '20시간'], ['amount', '청구 금액', 'text', '$18.00']],
+          body: '{month} Security Guard 시간수당 청구\n· 근무 기간: {period}\n· 총 근무 시간: {hours}\n· 청구 금액: {amount}' },
+        { id: 'sec2', name: 'Security Guard 시간수당 청구 (변형)',
+          fields: [['amount', '청구 금액', 'text', '$18.00'], ['hours', '총 근무 시간', 'text', '20시간']],
+          body: '변형\n· 청구 금액: {amount}\n· 총 근무 시간: {hours}' },
+        { id: 'other', name: '주보 광고 신청',
+          fields: [['week', '주일', 'text', '12/6']],
+          body: '주보 광고 {week}' }
+      ]
+    };
+    try { window.__handoverTest.start(payload); } catch (e) { ok(false, 'start 실패: ' + e.message); }
+    window.__handoverTest.setTab('tpl');
+
+    var rateId = 'sec___rate';
+    var first = document.querySelectorAll('#view-tpl .tpl')[0];
+    var firstOut = first.querySelector('.out');
+    ok(!!g(rateId), '시급 칸 생성 (id=' + rateId + ')');
+    ok(!!g('sec_hours') && !!g('sec_amount'), '근무 시간·청구 금액 칸 유지');
+    ok(g(rateId) && g(rateId).value === '$18.00', '시급 기본값 $18.00');
+    ok(g('sec_amount').value === '$360.00', '처음 그릴 때 20시간 × $18.00 = $360.00 (현재 ' + g('sec_amount').value + ')');
+    ok(firstOut.textContent.indexOf('· 시간당 페이: $18.00') !== -1, '미리보기에 시간당 페이 줄');
+    ok(firstOut.textContent.indexOf('청구 금액: $360.00') !== -1, '미리보기 청구 금액 $360.00');
+    ok(!!first.querySelector('.auto-badge') && first.querySelector('.auto-badge').textContent === '자동 계산', '청구 금액에 「자동 계산」 표시');
+
+    var labels = Array.prototype.map.call(first.querySelectorAll('.field label'), function (n) { return n.textContent; });
+    ok(labels.length === 5, '칸 5개 (현재 ' + labels.length + ')');
+    ok(labels[3].indexOf('시간당 페이') === 0 && labels[4].indexOf('청구 금액') === 0,
+      '시급 칸이 청구 금액 바로 앞 (' + labels.join(' | ') + ')');
+
+    /* ── 실시간 계산 ── */
+    fire(g('sec_hours'), '15.5시간');
+    ok(g('sec_amount').value === '$279.00', '15.5시간 × $18.00 = $279.00 (현재 ' + g('sec_amount').value + ')');
+    fire(g(rateId), '20');
+    ok(g('sec_amount').value === '$310.00', '15.5시간 × 20 = $310.00 (현재 ' + g('sec_amount').value + ')');
+    fire(g('sec_hours'), '20시간');
+    fire(g(rateId), '$18.50');
+    ok(g('sec_amount').value === '$370.00', '20시간 × $18.50 = $370.00 (현재 ' + g('sec_amount').value + ')');
+    ok(firstOut.textContent.indexOf('· 시간당 페이: $18.50') !== -1, '미리보기 시급 $18.50 반영');
+    fire(g(rateId), '1,000');
+    ok(g('sec_amount').value === '$20,000.00', '쉼표 섞인 시급 1,000 → $20,000.00 (현재 ' + g('sec_amount').value + ')');
+    fire(g(rateId), '$18.50');
+
+    /* ── 청구 금액 직접 수정 ── */
+    fire(g('sec_amount'), '$500.00');
+    ok(g('sec_amount').value === '$500.00', '청구 금액 직접 수정 유지');
+    ok(firstOut.textContent.indexOf('청구 금액: $500.00') !== -1, '수동 금액이 미리보기에 반영');
+    fire(g('sec_hours'), '10시간');
+    ok(g('sec_amount').value === '$185.00', '직접 고친 뒤 시간을 바꾸면 재계산 10 × $18.50 = $185.00 (현재 ' + g('sec_amount').value + ')');
+
+    /* ── 변형 템플릿(청구 금액이 앞) ── */
+    ok(!!g('sec2___rate'), '변형 템플릿에도 시급 칸');
+    ok(g('sec2_amount').value === '$360.00', '변형 템플릿 자동 계산 $360.00 (현재 ' + g('sec2_amount').value + ')');
+
+    /* ── 다른 템플릿은 그대로 ── */
+    ok(!g('other___rate'), '다른 템플릿에는 시급 칸 없음');
+    ok(document.querySelectorAll('#view-tpl .tpl')[2].querySelector('.out').textContent === '주보 광고 12/6', '다른 템플릿 문구 그대로');
+
+    /* ── 저장 ── */
+    var st = window.__handoverTest.getStore();
+    ok(!!(st.tpl.sec && st.tpl.sec.__rate === '$18.50' && st.tpl.sec.__auto === 1), '저장소에 시급·자동표시 저장');
+    ok(st.tpl.sec.amount === '$185.00', '계산값 저장');
+    st.tpl.sec.amount = '$1.00';
+    window.__handoverTest.setTab('tpl');
+    ok(g('sec_amount').value === '$185.00', '다시 그려도 자동 재계산 (현재 ' + g('sec_amount').value + ')');
+    st.tpl.sec.__auto = 0;
+    st.tpl.sec.amount = '$777.00';
+    window.__handoverTest.setTab('tpl');
+    ok(g('sec_amount').value === '$777.00', '직접 넣은 금액(__auto=0)은 다시 그려도 그대로');
+
+    /* ── 레이아웃 ── */
+    var fields = document.querySelectorAll('#view-tpl .tpl')[0].querySelector('.fields');
+    var cells = fields.children;
+    ok(cells.length === 5, '그리드 칸 5개');
+    var over = 0;
+    for (var i = 0; i < cells.length; i++) {
+      var inp = cells[i].querySelector('input');
+      if (inp && inp.scrollWidth > inp.clientWidth + 1) over++;
+      var r = cells[i].getBoundingClientRect();
+      var fr = fields.getBoundingClientRect();
+      if (r.right > fr.right + 1) over++;
+    }
+    ok(over === 0, '칸 안에서 입력값이 잘리지 않음 (넘친 곳 ' + over + ', 폭 ' + window.innerWidth + 'px)');
+    ok(document.documentElement.scrollWidth <= window.innerWidth + 1, '가로 스크롤 없음 (' + document.documentElement.scrollWidth + ' ≤ ' + window.innerWidth + ')');
+    show();
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(run, 0);
+  else window.addEventListener('DOMContentLoaded', function () { setTimeout(run, 0); });
+})();
+</script>
+<script>
+/* 바깥 페이지: 375px · 768px iframe에서 같은 검사를 돌려 반응형까지 확인 */
+(function () {
+  if (new URLSearchParams(location.search).get('frame') === '1') return;
+  window.addEventListener('load', function () {
+    var log = document.getElementById('testLog');
+    var head = document.createElement('div');
+    head.style.cssText = 'font-weight:800;margin:14px 0 6px;font-size:15px;color:#1F5B3F';
+    head.textContent = '반응형 폭 검사';
+    log.appendChild(head);
+    [375, 768].forEach(function (w) {
+      var box = document.createElement('div');
+      box.style.cssText = 'margin:8px 0;padding:8px;border:1px solid #C9D8CF;border-radius:8px;max-width:' + w + 'px';
+      var cap = document.createElement('div');
+      cap.style.cssText = 'font-weight:700;margin-bottom:4px';
+      cap.textContent = w + 'px 화면';
+      box.appendChild(cap);
+      var f = document.createElement('iframe');
+      f.src = 'wage-test.html?frame=1';
+      f.style.cssText = 'width:' + w + 'px;height:420px;border:1px solid #E3E9E5;border-radius:6px;background:#fff';
+      box.appendChild(f);
+      log.appendChild(box);
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        var res = null;
+        try { res = f.contentWindow.__results; } catch (e) {}
+        if (res || tries > 40) {
+          clearInterval(timer);
+          var lines = res || ['FAIL · 결과 없음'];
+          var fail = lines.filter(function (s) { return s.indexOf('FAIL') === 0; });
+          var d = document.createElement('div');
+          d.style.cssText = 'color:' + (fail.length ? '#B3261E' : '#1F5B3F') + ';font-weight:700';
+          d.textContent = fail.length ? (fail.length + '건 실패 / ' + lines.length + '건') : (lines.length + '건 통과');
+          box.insertBefore(d, f);
+          if (fail.length) {
+            fail.forEach(function (s) {
+              var e = document.createElement('div');
+              e.style.color = '#B3261E';
+              e.textContent = s;
+              box.insertBefore(e, f);
+            });
+          }
+        }
+      }, 250);
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
