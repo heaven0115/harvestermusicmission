@@ -114,6 +114,14 @@
   /* ── DOM ───────────────────────────────── */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  /* 아직 화면에 붙기 전에도 찾을 수 있도록 칸을 data-f(키)로 찾습니다 */
+  function fieldEl(wrap, key) {
+    var list = wrap.querySelectorAll('[data-f]');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].getAttribute('data-f') === key) return list[i];
+    }
+    return null;
+  }
   function el(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -537,7 +545,7 @@
         var isAmount = !!spec && fd[0] === spec.amountKey;
         var cell = el('div', isAmount ? 'field field-amount' : 'field');
         var label = el('label', null, esc(fd[1]));
-        if (isAmount) label.innerHTML = esc(fd[1]) + '<span class="auto-badge">자동 계산</span>';
+        if (isAmount) label.innerHTML = esc(fd[1]) + ' <span class="auto-badge">자동 계산</span>';
         cell.appendChild(label);
         var input;
         if (fd[2] === 'select') {
@@ -554,6 +562,7 @@
           if (isRate || isAmount) input.setAttribute('inputmode', 'decimal');
         }
         input.id = id;
+        input.setAttribute('data-f', fd[0]);
         var saved = (STORE.tpl[t.id] || {})[fd[0]];
         if (saved != null && saved !== '') input.value = saved;
         else input.value = (fd[2] === 'select') ? fd[3][0] : (fd[3] || '');
@@ -646,14 +655,14 @@
     if (!out) return;
     var txt = t.body || '';
     (t.fields || []).forEach(function (fd) {
-      var input = wrap.querySelector('#' + t.id + '_' + fd[0]);
+      var input = fieldEl(wrap, fd[0]);
       var val = input ? String(input.value || '') : '';
       txt = txt.split('{' + fd[0] + '}').join(val || '—');
     });
     if (window.HandoverWage) {
       var spec = window.HandoverWage.findSpec(t);
       if (spec) {
-        var ri = document.getElementById(t.id + '_' + spec.rateKey);
+        var ri = fieldEl(wrap, spec.rateKey);
         txt = window.HandoverWage.insertRateLine(txt, ri ? ri.value : '');
       }
     }
