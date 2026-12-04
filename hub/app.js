@@ -1924,30 +1924,37 @@
     }
     return node;
   };
+  ReportFlow.prototype.breakTable = function (t, titleEl, contFactory) {
+    this.body.removeChild(t);
+    var movedTitle = false;
+    if (titleEl && titleEl.parentNode === this.body && this.body.lastElementChild === titleEl) {
+      this.body.removeChild(titleEl);
+      this.newPage();
+      this.body.appendChild(titleEl);
+      movedTitle = true;
+    } else {
+      this.newPage();
+    }
+    if (!movedTitle && contFactory) this.body.appendChild(contFactory());
+    this.body.appendChild(t);
+    return movedTitle;
+  };
   ReportFlow.prototype.table = function (headHTML, colHTML, rows, contFactory, titleEl) {
     var self = this;
-    var t = makeTable();
-    this.body.appendChild(t);
-    if (this.over()) {
-      this.body.removeChild(t);
-      var movedTitle = false;
-      if (titleEl && titleEl.parentNode === this.body && this.body.lastElementChild === titleEl) {
-        this.body.removeChild(titleEl);
-        this.newPage();
-        this.body.appendChild(titleEl);
-        movedTitle = true;
-      } else {
-        this.newPage();
-      }
-      if (!movedTitle && contFactory) this.body.appendChild(contFactory());
-      this.body.appendChild(t);
-    }
     function makeTable() {
       var el = rpNode('table', 'rp-table');
       el.innerHTML = colHTML + '<thead><tr>' + headHTML + '</tr></thead>';
       el.appendChild(rpNode('tbody'));
       return el;
     }
+    function roomLeft(t) {
+      var head = t.tHead ? t.tHead.offsetHeight : 0;
+      return self.body.clientHeight - (t.offsetTop + head);
+    }
+    var t = makeTable();
+    this.body.appendChild(t);
+    /* 머리글만 남기고 쪽이 바뀌거나, 남은 자리가 두 줄도 안 되면 표째 다음 쪽으로 넘깁니다 */
+    if (this.over() || (rows.length > 1 && roomLeft(t) < 60)) this.breakTable(t, titleEl, contFactory);
     var tb = t.querySelector('tbody');
     rows.forEach(function (row) {
       var tr = rpNode('tr', row.cls || '');
@@ -1956,11 +1963,7 @@
       if (!self.over()) return;
       tb.removeChild(tr);
       if (!tb.children.length) {
-        /* 머리글만 남은 채 넘쳤으면 표 머리글도 다음 쪽으로 옮깁니다 */
-        self.body.removeChild(t);
-        self.newPage();
-        if (contFactory) self.body.appendChild(contFactory());
-        self.body.appendChild(t);
+        self.breakTable(t, titleEl, contFactory);
         tb.appendChild(tr);
         return;
       }
@@ -2254,7 +2257,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204n&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204p&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -2354,7 +2357,7 @@
     var pw = $('pw');
     if (pw) pw.value = '';
     /* 주소에 판 번호를 붙여 다시 열어, 브라우저가 예전 잠금 없는 판을 캐시에서 꺼내지 않게 합니다. */
-    location.replace(location.pathname + '?v=20261204n&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204p&r=' + Date.now());
   }
 
   function openPwModal() {
