@@ -2192,7 +2192,7 @@
     a.href = url; a.download = name; a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 6000);
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 15000);
   }
   function isStandaloneApp() {
     return !!(window.navigator.standalone ||
@@ -2253,7 +2253,7 @@
     root.innerHTML = '';
     Array.prototype.forEach.call(stage.children, function (pg) { root.appendChild(pg.cloneNode(true)); });
     setTimeout(function () { window.print(); }, 150);
-    setTimeout(function () { root.innerHTML = ''; }, 6000);
+    setTimeout(function () { root.innerHTML = ''; }, 15000);
   }
 
   function reloadApp() {
