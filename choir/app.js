@@ -156,7 +156,7 @@
     buildTabs();
     $('sundaySelect').value = state.sunday;
     render();
-    loadRemote();
+    loadRemote(true);
   }
 
   function lockApp() {

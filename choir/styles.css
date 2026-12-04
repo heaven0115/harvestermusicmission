@@ -280,8 +280,15 @@ a{color:inherit;text-decoration:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.bad{background:#8f3029}
 
+@media (max-width:430px){
+  .hide-sm{display:none}
+  .sun-wrap{flex:1 1 auto;min-width:0}
+  .sun-select{max-width:none;flex:1 1 auto;min-width:0;font-size:14px}
+  .toolbar{gap:8px}
+  .tb-actions{margin-left:0}
+}
+
 @media (max-width:400px){
   .mgrid{grid-template-columns:1fr 1fr}
   .tab{padding:8px 12px;font-size:13px}
-  .sun-select{max-width:150px}
 }
