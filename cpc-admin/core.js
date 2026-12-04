@@ -437,6 +437,7 @@ window.CPC = (function () {
     'pg-bulletin': [279.4, 215.9],
     'pg-funeral': [279.4, 215.9],
     'pg-landscape': [279.4, 215.9],
+    'pg-appoint': [279.4, 215.9],
     'pg-family': [215.9, 279.4],
     'pg-portrait': [215.9, 279.4]
   };
@@ -516,6 +517,13 @@ window.CPC = (function () {
     return { wmm: w, hmm: h };
   }
 
+  /* 웹 글꼴(Noto Serif KR 등)이 아직 내려받는 중이면 PDF에 대체 글꼴이 찍히므로 기다린다 */
+  async function fontsReady() {
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    } catch (e) { }
+  }
+
   async function capturePages(scale) {
     const stage = $('#previewStage');
     const pages = $$('.doc-page', stage);
@@ -563,6 +571,7 @@ window.CPC = (function () {
     btn.textContent = '만드는 중…';
     try {
       flushEdits();
+      await fontsReady();
       const caps = await capturePages(2);
       const imgs = caps.map(({ el, canvas }) => {
         const d = pageDims(el);
@@ -585,6 +594,7 @@ window.CPC = (function () {
     const name = (c.pdfName ? c.pdfName(subData()) : 'CPC문서');
     try {
       flushEdits();
+      await fontsReady();
       const caps = await capturePages(2);
       caps.forEach(({ canvas }, i) => {
         canvas.toBlob(b => download(b, (caps.length > 1 ? name + '-' + (i + 1) : name) + '.png'), 'image/png');

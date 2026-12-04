@@ -12,8 +12,8 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js',
     'app.js'
   ];
-  var V = '?v=20261202r';
-  var BUILT = '2026-12-02';
+  var V = '?v=20261203a';
+  var BUILT = '2026-12-03';
 
   var $ = function (id) { return document.getElementById(id); };
   var lockEl = $('lockScreen'), form = $('lockForm'), pwEl = $('pw'), msgEl = $('lockMsg'),
