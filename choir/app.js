@@ -283,7 +283,7 @@
         var href = telHref(o.phone);
         html += '<div class="off"><div class="off-role">' + esc(o.role) + '</div>' +
           '<div class="off-name">' + esc(o.name) + '</div>' +
-          '<div class="off-meta">' + esc(o.jikbun || team.name) + '</div>' +
+          (o.jikbun ? '<div class="off-meta">' + esc(o.jikbun) + '</div>' : '') +
           (href ? '<a class="off-tel" href="' + href + '">' + esc(o.phone) + '</a>' : '<div class="off-tel" style="color:#8c96a3">연락처 없음</div>') +
           '</div>';
       });
