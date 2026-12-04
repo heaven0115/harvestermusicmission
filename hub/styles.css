@@ -481,6 +481,8 @@ h1,h2,h3,h4,p{margin:0}
 .print-only{display:none}
 
 /* ---------- responsive ---------- */
+.week-chip .wc-short{display:none}
+
 @media (max-width:1080px){
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .link-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -492,12 +494,17 @@ h1,h2,h3,h4,p{margin:0}
 }
 
 @media (max-width:760px){
-  .topbar{padding:9px 12px;gap:8px}
-  .brand-logo{width:34px;height:34px;border-radius:10px}
+  .topbar{flex-wrap:wrap;row-gap:6px;padding:8px 12px;gap:8px}
+  .brand{flex:1 1 100%}
+  .brand-logo{width:32px;height:32px;border-radius:9px}
   .brand-text h1{font-size:15.5px}
   .brand-text p{font-size:11px}
-  .week-chip{padding:7px 9px;font-size:11.5px}
-  .week-chip .wc-ico{display:none}
+  .head-actions{width:100%;justify-content:flex-end;gap:5px}
+  .head-btn{width:36px;min-height:36px;font-size:15px}
+  .head-btn-icon{width:36px}
+  .week-chip{padding:6px 10px;font-size:11.5px;margin-right:auto}
+  .wc-full{display:none}
+  .week-chip .wc-short{display:inline}
   .tab{padding:12px 11px 10px;font-size:13.5px}
   .wrap{padding:12px 12px 44px}
   .kpi{padding:12px 12px 8px}

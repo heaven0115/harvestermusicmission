@@ -287,6 +287,11 @@
   function renderWeekChip() {
     var t = document.getElementById('weekText');
     if (t) t.textContent = currentWeekLabel();
+    var s = document.getElementById('weekTextShort');
+    if (s) {
+      var d = new Date();
+      s.textContent = (d.getMonth() + 1) + '월 ' + Math.ceil(d.getDate() / 7) + '주차';
+    }
   }
 
   /* ---------- render: KPI ---------- */
@@ -1142,7 +1147,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261203b&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261203c&r=' + Date.now());
   }
 
   /* ---------- events ---------- */
