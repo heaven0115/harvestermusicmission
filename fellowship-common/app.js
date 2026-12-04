@@ -10,9 +10,21 @@
   var BUCKET = 'fellowship-photos';
   var LS = 'cpc_fellowship_' + ROOM;
   var AUTHOR_KEY = 'cpc_fellowship_author';
+  var LISTEN_NAME_KEY = 'cpc_fellowship_listen_name';
+
+  // 매일성경 청취 체크 — 이 방에 대응하는 Supabase room 값
+  var BIBLE_ROOM = (ROOM === 'cpc9') ? 'fellowship-9' : 'fellowship-4';
+  var WORD_PATH = '../daily-word/';
+  var BIBLE_FILTERS = [
+    { id: 'month', label: '이번 달' },
+    { id: 'half', label: '최근 6개월' },
+    { id: 'year', label: '최근 1년' },
+    { id: 'all', label: '전체 누적' }
+  ];
 
   var TABS = [
     { id: 'notice', label: '공지' },
+    { id: 'bible', label: '📖 매일성경' },
     { id: 'prayer', label: '기도' },
     { id: 'event', label: '일정' },
     { id: 'attend', label: '출석' },
@@ -29,7 +41,8 @@
     secretPass: '',
     secrets: null,
     author: '',
-    fetchedAt: 0
+    fetchedAt: 0,
+    bible: { since: 'month', board: null, names: null, word: null, loading: false }
   };
 
   var el = {};
@@ -154,11 +167,12 @@
   // 「목사님께」 탭에서 이미 0420 잠금을 풀어 두었다면 그 비밀번호를 그대로 씁니다.
   function deleteWithPass(name, params, okMsg, opts) {
     opts = opts || {};
+    var passKey = opts.passKey || 'p_pass';
 
     function run(pass, onFail) {
       var args = {};
       Object.keys(params).forEach(function (k) { args[k] = params[k]; });
-      args.p_pass = pass;
+      args[passKey] = pass;
       rpc(name, args).then(function () {
         closeSheet();
         if (!opts.keepLightbox) closeLightbox();
@@ -222,6 +236,7 @@
     var body = '';
     switch (state.tab) {
       case 'notice': body = renderNotices(); break;
+      case 'bible': body = renderBible(); break;
       case 'prayer': body = renderPrayers(); break;
       case 'event': body = renderEvents(); break;
       case 'attend': body = renderAttendance(); break;
@@ -229,8 +244,13 @@
       case 'secret': body = renderSecret(); break;
     }
     el.view.innerHTML = head + body;
-    el.fab.hidden = (state.tab === 'secret');
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible');
     markTabs();
+    if (state.tab === 'bible') {
+      loadBibleWord();
+      loadBibleBoard(false);
+      loadBibleNames();
+    }
   }
 
   function markTabs() {
@@ -383,6 +403,270 @@
       }
     }
     return html + '</section>';
+  }
+
+  /* ---------- 📖 매일성경 ---------- */
+  function kstToday() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      var p = {};
+      parts.forEach(function (x) { p[x.type] = x.value; });
+      if (p.year && p.month && p.day) return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) {}
+    return todayISO();
+  }
+
+  function normName(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  }
+
+  function shiftISO(iso, months) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return iso;
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    d.setUTCMonth(d.getUTCMonth() + months);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function bibleSince() {
+    var t = kstToday();
+    if (state.bible.since === 'month') return t.slice(0, 8) + '01';
+    if (state.bible.since === 'half') return shiftISO(t, -6);
+    if (state.bible.since === 'year') return shiftISO(t, -12);
+    return null;
+  }
+
+  function bibleFilterLabel() {
+    var f = BIBLE_FILTERS.filter(function (x) { return x.id === state.bible.since; })[0];
+    return f ? f.label : '이번 달';
+  }
+
+  function loadBibleWord() {
+    if (state.bible.word !== null) return;
+    state.bible.word = false;
+    fetch(WORD_PATH + 'data.json', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('no data');
+      return r.json();
+    }).then(function (d) {
+      var days = (d && d.days) || [];
+      var today = kstToday();
+      var pick = null;
+      days.forEach(function (x) {
+        if (!x || !x.date) return;
+        if (x.date === today) pick = x;
+      });
+      if (!pick) {
+        days.forEach(function (x) {
+          if (!x || !x.date) return;
+          if (x.date <= today && (!pick || x.date > pick.date)) pick = x;
+        });
+      }
+      state.bible.word = pick || false;
+      renderBibleWord();
+    }, function () {
+      state.bible.word = false;
+      renderBibleWord();
+    });
+  }
+
+  function renderBibleWord() {
+    var box = $('#bible-word');
+    if (!box) return;
+    var today = kstToday();
+    var w = state.bible.word || null;
+    var label = w && w.label ? w.label : fmtDateOnly(today);
+    var passage = w && w.passage ? w.passage : '';
+    var target = w && w.date ? w.date : today;
+    box.innerHTML =
+      '<span class="badge">오늘의 매일성경</span>' +
+      '<h2 class="word-title">' + esc(label) + '</h2>' +
+      (passage ? '<p class="word-passage">' + esc(passage) + '</p>' : '') +
+      '<p class="word-hint">본문 낭독과 묵상 팟캐스트를 바로 열 수 있습니다.</p>' +
+      '<a class="btn btn-block word-btn" href="' + WORD_PATH + '#' + esc(target) + '" target="_blank" rel="noopener">📖 오늘의 매일성경 열기</a>';
+  }
+
+  function loadBibleBoard(spin) {
+    var body = $('#bible-board-body');
+    if (body && spin) body.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    return rpc('get_fellowship_bible_board', { p_room: BIBLE_ROOM, p_since_date: bibleSince() })
+      .then(function (rows) {
+        state.bible.board = rows || [];
+        renderBibleBoard();
+        updateBibleStatus();
+      }, function (e) {
+        state.bible.board = null;
+        var b = $('#bible-board-body');
+        if (b) b.innerHTML = '<p class="hint">순위를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>';
+        handleError(e, '순위를 불러오지 못했습니다.');
+      });
+  }
+
+  function loadBibleNames() {
+    if (state.bible.names !== null) return;
+    state.bible.names = [];
+    rpc('get_fellowship_bible_board', { p_room: BIBLE_ROOM, p_since_date: null }).then(function (rows) {
+      state.bible.names = (rows || []).map(function (r) { return r.member_name; });
+      var dl = $('#bible-names');
+      if (dl) dl.innerHTML = state.bible.names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    }, function () {});
+  }
+
+  function myBibleRow() {
+    var me = normName(state.author);
+    if (!me) return null;
+    var rows = state.bible.board || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (normName(rows[i].member_name) === me) return rows[i];
+    }
+    return null;
+  }
+
+  function bibleCheckedToday(row) {
+    return !!row && String(row.last_date || '') >= kstToday();
+  }
+
+  function renderBibleBoard() {
+    var body = $('#bible-board-body');
+    if (!body) return;
+    var rows = state.bible.board;
+    if (!rows) return;
+    if (!rows.length) {
+      body.innerHTML = '<div class="empty"><strong>아직 기록이 없습니다</strong>오늘 말씀을 들은 뒤 첫 번째로 체크해 보세요.</div>';
+      return;
+    }
+
+    var today = kstToday();
+    var todayCount = 0;
+    var rank = 0, prev = -1;
+    var html = '<table class="rank"><thead><tr><th class="rk">순위</th><th class="nm">이름</th>' +
+      '<th class="ct">횟수</th><th class="dt">최근</th>' +
+      (state.secretPass ? '<th class="dl"></th>' : '') + '</tr></thead><tbody>';
+
+    rows.forEach(function (r, i) {
+      var n = Number(r.listen_count || 0);
+      if (n !== prev) { rank = i + 1; prev = n; }
+      if (String(r.last_date || '') >= today) todayCount++;
+      var medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+      var mine = normName(r.member_name) === normName(state.author) && normName(state.author);
+      html += '<tr' + (mine ? ' class="is-me"' : '') + '>' +
+        '<td class="rk">' + (medal || rank) + '</td>' +
+        '<td class="nm">' + esc(r.member_name) + '</td>' +
+        '<td class="ct"><b>' + n + '</b>회</td>' +
+        '<td class="dt">' + fmtDateOnly(r.last_date) + '</td>' +
+        (state.secretPass ? '<td class="dl"><button type="button" class="rank-del" data-act="del-bible" data-name="' + esc(r.member_name) + '" title="목사님 기록 삭제">✕</button></td>' : '') +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+
+    var top = rows[0];
+    var summary = (state.bible.since === 'all' ? '전체 누적' : bibleFilterLabel()) +
+      ' 1위 <b>' + esc(top.member_name) + '</b> · ' + Number(top.listen_count || 0) + '회';
+    body.innerHTML = '<p class="prize">🏆 ' + summary + '</p>' + html +
+      '<p class="today-line">오늘 <b>' + todayCount + '</b>명이 함께 말씀을 들었습니다.</p>';
+  }
+
+  function updateBibleStatus() {
+    var box = $('#bible-status');
+    if (!box) return;
+    var me = normName(state.author);
+    if (!me) {
+      box.innerHTML = '<span class="hint">이름을 적으면 오늘 체크 여부가 표시됩니다.</span>';
+      return;
+    }
+    var row = myBibleRow();
+    if (bibleCheckedToday(row)) {
+      box.innerHTML = '<span class="ok-line">✅ 오늘 완료! <b>' + esc(me) + '</b>님 · ' +
+        bibleFilterLabel() + ' <b>' + Number(row.listen_count || 0) + '</b>회</span>';
+    } else {
+      box.innerHTML = '<span class="hint">' + esc(me) + '님은 아직 오늘 기록이 없습니다. 아래 버튼을 눌러 주세요.</span>';
+    }
+  }
+
+  function renderBible() {
+    var nameVal = state.author || storeGet(LISTEN_NAME_KEY) || '';
+    var filters = BIBLE_FILTERS.map(function (f) {
+      return '<button type="button" class="filter' + (f.id === state.bible.since ? ' is-on' : '') +
+        '" data-act="bible-since" data-since="' + f.id + '">' + f.label + '</button>';
+    }).join('');
+
+    return '<section class="card word-card" id="bible-word"></section>' +
+
+      '<section class="card checkin">' +
+      '<h2>오늘 말씀 들었어요</h2>' +
+      '<p class="hint">매일성경 팟캐스트를 들은 뒤 눌러 주세요. 하루에 한 번 기록됩니다.</p>' +
+      '<form id="bible-form">' +
+      '<input class="bible-name" name="name" list="bible-names" placeholder="이름" maxlength="20" autocomplete="name" value="' + esc(nameVal) + '">' +
+      '<datalist id="bible-names">' + ((state.bible.names || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('')) + '</datalist>' +
+      '<button type="submit" class="btn btn-primary btn-block">오늘 말씀 들었어요 ✅</button>' +
+      '</form>' +
+      '<p class="status-line" id="bible-status"></p>' +
+      '<p class="hint kst-note">체크 날짜는 한국 시간(서울) 기준입니다.</p>' +
+      '</section>' +
+
+      '<section class="card board">' +
+      '<div class="board-head"><h2>누적 청취 순위</h2><span class="hint">서로 격려하는 공개 순위</span></div>' +
+      '<p class="hint">기간을 골라 순위를 볼 수 있습니다. 1·2·3등에게는 메달이 붙습니다.</p>' +
+      '<div class="filters">' + filters + '</div>' +
+      '<div id="bible-board-body"><div class="loading"><div class="spinner"></div></div></div>' +
+      (state.secretPass
+        ? '<div class="admin-line"><span class="badge ok">목사님 관리 중</span><button type="button" class="link-btn" data-act="bible-lock">관리 닫기</button></div>'
+        : '<div class="admin-line"><button type="button" class="admin-open" data-act="bible-admin">목사님 기록 정리 (비밀번호 0420)</button></div>') +
+      '</section>';
+  }
+
+  function openBibleAdmin() {
+    openSheet('목사님 기록 정리',
+      '<form id="bible-admin-form">' +
+      '<p class="hint" style="margin:0 0 12px">잘못 올라간 이름이나 시험 삼아 남긴 기록을 지울 수 있습니다. 목사님 비밀번호를 입력해 주세요.</p>' +
+      '<div class="field"><input name="pass" type="tel" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off" required></div>' +
+      '<p class="hint" id="bible-admin-msg" role="alert" style="margin:0 0 8px;min-height:18px;color:#c0342b"></p>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">확인</button></div></form>');
+
+    var form = $('#bible-admin-form');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var pass = (form.pass.value || '').trim();
+      if (!pass) { form.pass.focus(); return; }
+      var btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      rpc('get_secret_messages', { p_room: ROOM, p_pass: pass }).then(function () {
+        state.secretPass = pass;
+        closeSheet();
+        render();
+        toast('목사님 관리가 열렸습니다.');
+      }, function (e) {
+        btn.disabled = false; btn.textContent = '확인';
+        var m = $('#bible-admin-msg');
+        if (m) m.textContent = (e && e.code === '28000') ? '비밀번호가 맞지 않습니다.' : ((e && e.message) || '확인하지 못했습니다.');
+      });
+    });
+  }
+
+  function submitBibleCheck(form) {
+    var name = normName(form.name.value);
+    if (!name) { form.name.focus(); toast('이름을 먼저 적어 주세요.', true); return; }
+    var btn = form.querySelector('button[type=submit]');
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = '기록하는 중…';
+    rpc('checkin_fellowship_bible', {
+      p_room: BIBLE_ROOM, p_member_name: name, p_listen_date: kstToday()
+    }).then(function (r) {
+      btn.disabled = false; btn.textContent = label;
+      form.name.value = (r && r.member_name) || name;
+      if (r && r.already) toast('오늘은 이미 체크되어 있습니다. 내일 또 들려 주세요!');
+      else toast('오늘 말씀 들은 것 기록했습니다. 감사합니다!');
+      state.author = (r && r.member_name) || name;
+      storeSet(AUTHOR_KEY, state.author);
+      storeSet(LISTEN_NAME_KEY, state.author);
+      loadBibleBoard(false);
+      loadBibleNames();
+    }, function (e) {
+      btn.disabled = false; btn.textContent = label;
+      handleError(e, '기록하지 못했습니다.');
+    });
   }
 
   /* ---------- 시트 ---------- */
@@ -690,6 +974,30 @@
         return;
       }
       if (act === 'open-photo') { openPhoto(id); return; }
+      if (act === 'bible-since') {
+        var since = t.getAttribute('data-since');
+        if (since === state.bible.since) return;
+        state.bible.since = since;
+        Array.prototype.forEach.call(el.view.querySelectorAll('[data-act="bible-since"]'), function (b) {
+          b.classList.toggle('is-on', b.getAttribute('data-since') === since);
+        });
+        state.bible.board = null;
+        loadBibleBoard(true);
+        return;
+      }
+      if (act === 'bible-admin') { openBibleAdmin(); return; }
+      if (act === 'bible-lock') { state.secretPass = ''; state.secrets = null; render(); return; }
+      if (act === 'del-bible') {
+        var who = t.getAttribute('data-name');
+        if (!confirm(who + '님의 매일성경 청취 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return;
+        deleteWithPass('delete_fellowship_bible_member_admin', {
+          p_room: BIBLE_ROOM, p_member_name: who, p_listen_date: null
+        }, '기록을 삭제했습니다.', {
+          passKey: 'p_admin_pin',
+          after: function () { state.bible.names = null; loadBibleBoard(false); loadBibleNames(); }
+        });
+        return;
+      }
       if (act === 'secret-lock') {
         state.secretPass = ''; state.secrets = null; render(); return;
       }
@@ -721,6 +1029,7 @@
       var form = ev.target;
       if (form.id === 'secret-form') { ev.preventDefault(); sendSecret(form); return; }
       if (form.id === 'secret-unlock') { ev.preventDefault(); unlockSecret(form); return; }
+      if (form.id === 'bible-form') { ev.preventDefault(); submitBibleCheck(form); return; }
       var sid = form.getAttribute('data-att');
       if (sid) {
         ev.preventDefault();
