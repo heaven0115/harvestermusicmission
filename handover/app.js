@@ -515,9 +515,10 @@
     (DATA.templates || []).forEach(function (t) {
       var wrap = el('div', 'tpl');
       wrap.appendChild(el('h3', null, esc(t.name)));
-      var f = el('div', spec ? 'fields wage-5' : 'fields');
+      var f = el('div', 'fields');
       /* 「시간수당 청구」 템플릿이면 시급 칸을 끼워 넣고 청구 금액을 자동 계산합니다 */
       var spec = W ? W.findSpec(t) : null;
+      if (spec) f.className = 'fields wage-5';
       var list = spec ? W.withRateField(t.fields, spec) : (t.fields || []);
       var hoursInput = null, amountInput = null, rateInput = null;
 
