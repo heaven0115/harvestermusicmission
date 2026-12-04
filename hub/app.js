@@ -1147,7 +1147,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261203c&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261203d&r=' + Date.now());
   }
 
   /* ---------- events ---------- */

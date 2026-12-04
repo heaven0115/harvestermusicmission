@@ -13,7 +13,8 @@
   var tab = p.get('tab') || 'dashboard';
   var f = document.getElementById('frame');
   if (size === 'phone') { f.width = 390; f.height = 844; } else { f.width = 1440; f.height = 900; }
-  f.src = '../index.html?tab=' + encodeURIComponent(tab) + '&v=20261203c&r=' + Date.now();
+  if (p.get('h')) { f.height = Number(p.get('h')); }
+  f.src = '../index.html?tab=' + encodeURIComponent(tab) + '&v=20261203d&r=' + Date.now();
   f.addEventListener('load', function () {
     setTimeout(function () {
       var d = f.contentDocument;

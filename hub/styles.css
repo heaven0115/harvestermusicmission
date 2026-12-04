@@ -532,6 +532,11 @@ h1,h2,h3,h4,p{margin:0}
   .modal-card{padding:16px;border-radius:18px}
 }
 
+@media (max-width:430px){
+  .tab-x{display:none}
+  .tab{font-size:13px;padding:12px 9px 10px;gap:4px}
+}
+
 @media (max-width:380px){
   .brand-text h1{font-size:14.5px}
   .kpi-label{font-size:11.5px}
