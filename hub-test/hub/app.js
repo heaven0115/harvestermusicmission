@@ -1794,14 +1794,15 @@
   }
 
   function resetInputs() {
-    if (!confirm('이 기기에 입력한 출석·기도제목·심방·봉사·새가족 양육·통독 기록이 모두 지워집니다.\n교인 명단과 암호화 자료는 그대로입니다. 계속할까요?\n(필요하면 먼저 백업/복원에서 JSON을 내려받아 두세요.)')) return;
-    var ui = state.ui;
+    if (!confirm('이 기기에 입력한 기도제목·심방·봉사·새가족 양육·통독 기록이 모두 지워집니다.\n주일 출석 상태는 클라우드에 함께 저장되어 이 초기화로는 지워지지 않습니다(각 주일에서 버튼으로 바꿔 주세요).\n교인 명단과 암호화 자료는 그대로입니다. 계속할까요?\n(필요하면 먼저 백업/복원에서 JSON을 내려받아 두세요.)')) return;
+    var ui = state.ui, att = state.att;
     state = blankState();
     state.ui = ui;
+    state.att = att;          /* 출석은 클라우드와 함께 쓰는 값이라 이 기기 초기화로 지우지 않습니다 */
     state.ui.attWeek = thisSunday();
     save();
     restoreTab();
-    toast('입력한 기록을 지웠습니다. 명단은 그대로입니다.');
+    toast('입력한 기록을 지웠습니다. 명단과 출석 상태는 그대로입니다.');
   }
 
   function restoreTab() {
@@ -1825,7 +1826,7 @@
     window.print();
   }
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204d&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204e&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -1925,7 +1926,7 @@
     var pw = $('pw');
     if (pw) pw.value = '';
     /* 주소에 판 번호를 붙여 다시 열어, 브라우저가 예전 잠금 없는 판을 캐시에서 꺼내지 않게 합니다. */
-    location.replace(location.pathname + '?v=20261204d&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204e&r=' + Date.now());
   }
 
   function openPwModal() {
