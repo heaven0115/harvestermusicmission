@@ -3,26 +3,50 @@
 <head>
 <meta charset="utf-8">
 <title>세리토스 장로교회 사역 허브 | 통합 사역 관리</title>
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CPC 사역 허브">
 <meta name="theme-color" content="#ffffff">
-<meta name="format-detection" content="telephone=no">
-<meta name="description" content="세리토스 장로교회(CPC) 통합 사역 관리 — 소그룹 출석, 주일 봉사, 새가족 정착, 성경통독과 QT 묵상">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="description" content="세리토스 장로교회(CPC) 통합 사역 관리 — 공동체·교구·순 출석, 주일 봉사, 새가족 정착, 성경통독과 QT 묵상">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="../hm-logo.jpg">
 <link rel="icon" href="../hm-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261203g">
-<script src="app.js?v=20261203g" defer></script>
+<link rel="stylesheet" href="styles.css?v=20261204a">
+<script src="app.js?v=20261204a" defer></script>
 </head>
-<body>
+<body class="locked">
+
+<!-- 잠금 화면 — 교적부(directory/data.enc.json) 비밀번호로 엽니다 -->
+<div class="lock" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.4v2.4"/>
+      </svg>
+    </div>
+    <h1>세리토스 장로교회<br>사역 허브</h1>
+    <p class="lock-sub">교적부 비밀번호로 열어 주세요</p>
+    <form class="lock-form" id="lockForm" autocomplete="off">
+      <div class="lock-field">
+        <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="비밀번호">
+        <button class="pw-toggle" id="pwToggle" type="button" aria-label="비밀번호 보기" aria-pressed="false"></button>
+      </div>
+      <label class="lock-remember"><input type="checkbox" id="lockRemember" checked><span>이 탭을 닫을 때까지 다시 묻지 않기</span></label>
+      <button class="lock-btn" id="lockSubmit" type="submit">열기</button>
+      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+    </form>
+    <p class="lock-foot">교적부·행정 도우미와 같은 비밀번호를 쓰면 한 번에 열립니다.<br>비밀번호는 어디에도 저장되지 않고 이 기기에서만 풀어 읽습니다.</p>
+  </div>
+</div>
 
 <div class="appbar">
   <header class="topbar">
@@ -30,13 +54,14 @@
       <img src="../hm-logo.jpg" alt="" class="brand-logo">
       <div class="brand-text">
         <h1>세리토스 장로교회 사역 허브</h1>
-        <p>소그룹 · 봉사 · 새가족 · 성경통독 통합 관리</p>
+        <p id="brandSub">공동체 · 교구 · 순 · 봉사 · 새가족 통합 관리</p>
       </div>
     </div>
     <div class="head-actions">
       <span class="week-chip" id="weekChip" title="오늘 기준 주차"><span class="wc-ico">📅</span><span class="wc-full" id="weekText">2026년 12월 1주차</span><span class="wc-short" id="weekTextShort">12월 1주차</span></span>
-      <button class="head-btn" type="button" data-act="reset" title="샘플 데이터로 초기화" aria-label="샘플 초기화">🔄<span>샘플 초기화</span></button>
-      <button class="head-btn" type="button" data-act="open-backup" title="JSON 백업 / 복원" aria-label="백업 및 복원">💾<span>백업/복원</span></button>
+      <button class="head-btn" type="button" data-act="lock" title="잠그기" aria-label="잠그기">🔒<span>잠그기</span></button>
+      <button class="head-btn" type="button" data-act="reset" title="이 기기에 입력한 출석·기도·심방 기록 지우기" aria-label="입력 초기화">🔄<span>입력 초기화</span></button>
+      <button class="head-btn" type="button" data-act="open-backup" title="기록 JSON 백업 / 복원" aria-label="백업 및 복원">💾<span>백업/복원</span></button>
       <button class="head-btn" type="button" data-act="print" title="현재 화면 인쇄" aria-label="인쇄">🖨️<span>인쇄</span></button>
       <button class="head-btn head-btn-icon" type="button" data-act="reload" aria-label="새로고침" title="최신 판 새로 불러오기">↻</button>
     </div>
@@ -44,7 +69,7 @@
 
   <nav class="tabnav" id="tabnav" role="tablist" aria-label="사역 허브 메뉴">
     <button class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-dashboard" id="tab-dashboard" data-act="tab" data-tab="dashboard">📊 대시보드</button>
-    <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-groups" id="tab-groups" data-act="tab" data-tab="groups">👥 소그룹<span class="tab-x">·목장</span></button>
+    <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-groups" id="tab-groups" data-act="tab" data-tab="groups">👥 공동체<span class="tab-x">·교구·순</span></button>
     <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-serving" id="tab-serving" data-act="tab" data-tab="serving">📅 사역<span class="tab-x">·봉사</span></button>
     <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-newcomers" id="tab-newcomers" data-act="tab" data-tab="newcomers">🌱 새가족<span class="tab-x"> 정착</span></button>
     <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-bible" id="tab-bible" data-act="tab" data-tab="bible">📖 성경통독<span class="tab-x">·묵상</span></button>
@@ -52,6 +77,8 @@
 </div>
 
 <main class="wrap">
+
+  <div class="src-banner" id="srcBanner" hidden></div>
 
   <!-- 1. 대시보드 -->
   <section class="panel is-active" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
@@ -61,8 +88,13 @@
       <article class="card">
         <header class="card-head">
           <div>
-            <h2>목장별 출석 현황</h2>
-            <p class="sub">소그룹 탭에서 출석을 변경하면 실시간으로 반영됩니다.</p>
+            <h2 id="chartTitle">공동체별 출석 현황</h2>
+            <p class="sub" id="chartSub">순원 출석을 바꾸면 바로 반영됩니다.</p>
+          </div>
+          <div class="seg" id="chartMode" role="group" aria-label="차트 기준">
+            <button class="seg-btn is-on" type="button" data-act="cmode" data-mode="comm">공동체</button>
+            <button class="seg-btn" type="button" data-act="cmode" data-mode="dist">교구</button>
+            <button class="seg-btn" type="button" data-act="cmode" data-mode="sun">순</button>
           </div>
         </header>
         <div class="chart-wrap" id="chartGroups"></div>
@@ -82,7 +114,7 @@
       <header class="card-head">
         <div>
           <h2>🔗 CPC 사역 앱 바로가기</h2>
-          <p class="sub">같은 저장소에 배포된 앱을 새 창 없이 바로 엽니다.</p>
+          <p class="sub">같은 저장소에 배포된 앱을 바로 엽니다.</p>
         </div>
       </header>
       <div class="link-grid">
@@ -101,33 +133,57 @@
           <span class="link-title">CPC 행정 도우미</span>
           <span class="link-desc">주보 · 심방 · 행정 8종</span>
         </a>
+        <a class="link-card" href="../directory/">
+          <span class="link-ico">👥</span>
+          <span class="link-title">하베스터 교적부</span>
+          <span class="link-desc">교인 명부 · 전도회</span>
+        </a>
+        <a class="link-card" href="../jeondo/">
+          <span class="link-ico">🏷️</span>
+          <span class="link-title">CPC 전도회</span>
+          <span class="link-desc">2027 전도회 관리</span>
+        </a>
+        <a class="link-card" href="../handover/">
+          <span class="link-ico">🤝</span>
+          <span class="link-title">담당사역 인수인계</span>
+          <span class="link-desc">2027 인수인계 자료</span>
+        </a>
         <a class="link-card" href="../report/">
           <span class="link-ico">📝</span>
           <span class="link-title">사역보고서</span>
           <span class="link-desc">주간 보고 · 워드 원본</span>
-        </a>
-        <a class="link-card" href="../directory/">
-          <span class="link-ico">👥</span>
-          <span class="link-title">하베스터 교적부</span>
-          <span class="link-desc">전도회 · 교인 명부</span>
         </a>
         <a class="link-card" href="../conti/">
           <span class="link-ico">🎵</span>
           <span class="link-title">찬양콘티</span>
           <span class="link-desc">악보 · 송폼 편집</span>
         </a>
+        <a class="link-card" href="../teaching/">
+          <span class="link-ico">🎓</span>
+          <span class="link-title">므두셀라 티칭</span>
+          <span class="link-desc">설교 코칭 워크스페이스</span>
+        </a>
+        <a class="link-card" href="../games/">
+          <span class="link-ico">🎲</span>
+          <span class="link-title">레크레이션 게임</span>
+          <span class="link-desc">교회 행사 게임 9종</span>
+        </a>
       </div>
     </article>
   </section>
 
-  <!-- 2. 소그룹·목장 -->
+  <!-- 2. 공동체·교구·순 -->
   <section class="panel" id="panel-groups" role="tabpanel" aria-labelledby="tab-groups" hidden>
     <div class="filterbar card">
-      <div class="chips" id="groupChips" role="group" aria-label="목장 필터"></div>
+      <div class="chips" id="commChips" role="group" aria-label="공동체 필터"></div>
+      <div class="selects">
+        <select id="distSelect" aria-label="교구 필터"></select>
+        <select id="sunSelect" aria-label="순 필터"></select>
+        <select id="attWeek" aria-label="출석 주일"></select>
+      </div>
       <div class="filter-actions">
-        <button class="btn-ghost sm" type="button" data-act="add-member">+ 목원 추가</button>
-        <button class="btn-ghost" type="button" data-act="add-prayer">+ 기도제목 추가</button>
-        <button class="btn-primary" type="button" data-act="add-visit">🙏 심방 기록</button>
+        <button class="btn-ghost sm" type="button" data-act="add-prayer">+ 기도제목</button>
+        <button class="btn-ghost" type="button" data-act="add-visit">🙏 심방 기록</button>
       </div>
     </div>
 
@@ -135,7 +191,7 @@
       <article class="card">
         <header class="card-head">
           <div>
-            <h2>목원 출석 체크</h2>
+            <h2>순원 출석 체크</h2>
             <p class="sub" id="groupSummary">이번 주 출석을 눌러 바꿀 수 있습니다.</p>
           </div>
         </header>
@@ -193,6 +249,7 @@
   <section class="panel" id="panel-newcomers" role="tabpanel" aria-labelledby="tab-newcomers" hidden>
     <div class="filterbar card">
       <div class="chips" id="ncChips" role="group" aria-label="새가족 필터"></div>
+      <span class="sub" id="ncSummary"></span>
       <button class="btn-primary" type="button" data-act="add-nc">+ 새가족 등록</button>
     </div>
     <div class="nc-grid" id="ncList"></div>
@@ -235,8 +292,8 @@
   </section>
 
   <footer class="foot">
-    <p>세리토스 장로교회 사역 허브 · 입력한 내용은 이 기기 브라우저에만 저장되며 서버로 전송되지 않습니다.</p>
-    <p class="foot-sub">샘플 이름·연락처는 실제 교인이 아닌 가상 정보입니다.</p>
+    <p>세리토스 장로교회 사역 허브 · 출석·기도·심방 기록은 이 기기 브라우저에만 저장되며 서버로 전송되지 않습니다.</p>
+    <p class="foot-sub">교인 명부는 암호화된 교적부·결석자 체크 자료를 잠금을 푼 이 기기에서만 읽습니다. 저장소에는 암호문만 있습니다.</p>
   </footer>
 </main>
 
@@ -245,9 +302,31 @@
   <div class="print-sub" id="printSub"></div>
 </div>
 
+<datalist id="rosterNames"></datalist>
+
 <div class="modal" id="formModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="formTitle">
     <div id="formBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="pwModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+    <header class="modal-head">
+      <h3 id="pwTitle">🔑 다른 비밀번호로 열기</h3>
+      <button class="icon-close" type="button" data-act="close-modal" aria-label="닫기">✕</button>
+    </header>
+    <p class="modal-desc" id="pwDesc"></p>
+    <form id="pwForm" class="modal-form" autocomplete="off">
+      <label>비밀번호
+        <input type="password" id="pw2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="해당 파일의 비밀번호">
+      </label>
+      <p class="lock-msg" id="pwMsg" style="min-height:18px"></p>
+      <div class="modal-actions">
+        <button class="btn-primary" type="submit" id="pwSubmit">열기</button>
+        <button class="btn-ghost" type="button" data-act="close-modal">닫기</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -257,7 +336,7 @@
       <h3 id="backupTitle">💾 백업 / 복원</h3>
       <button class="icon-close" type="button" data-act="close-modal" aria-label="닫기">✕</button>
     </header>
-    <p class="modal-desc">입력한 내용은 이 기기 브라우저에만 저장됩니다. 기기를 바꾸거나 저장소를 지우기 전에 백업해 두세요.</p>
+    <p class="modal-desc">출석·기도제목·심방·봉사·새가족 양육·통독 기록은 이 기기 브라우저에만 저장됩니다. 기기를 바꾸거나 저장소를 지우기 전에 백업해 두세요. 백업 파일에는 순원 이름 대신 익명 번호만 담깁니다.</p>
     <div class="modal-actions">
       <button class="btn-primary" type="button" id="btnExport">⬇ JSON 파일로 내려받기</button>
       <button class="btn-ghost" type="button" id="btnCopy">📋 JSON 복사</button>
@@ -266,7 +345,7 @@
       <input type="file" id="importFile" accept=".json,application/json,text/plain">
     </label>
     <label class="field">또는 아래에 백업 JSON을 붙여넣으세요
-      <textarea id="importText" rows="5" placeholder='{"members":[],"serving":[]}'></textarea>
+      <textarea id="importText" rows="5" placeholder='{"att":{},"prayers":[]}'></textarea>
     </label>
     <div class="modal-actions">
       <button class="btn-primary" type="button" id="btnImport">복원하기</button>

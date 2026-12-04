@@ -1,5 +1,9 @@
 /* 세리토스 장로교회 사역 허브 — app.js
-   데이터는 이 기기 localStorage(cpc_ministry_hub_v1)에만 저장됩니다. */
+   · 교인 명부는 공개 저장소에 두지 않습니다. 잠금을 풀면 이 브라우저가
+     ../absence-data.enc.json(결석자 체크), ../directory/data.enc.json(교적부),
+     ../cpc-admin/data.enc.json(행정 도우미)을 AES-256-GCM 으로 풀어 메모리에만 올립니다.
+   · 출석·기도·심방·봉사·새가족 양육 기록은 이 기기 localStorage(cpc_ministry_hub_v2)에만 저장됩니다.
+     (명단은 익명 번호(hid)로만 저장되어 백업 파일에도 실명이 담기지 않습니다.) */
 (function () {
   'use strict';
 
@@ -18,19 +22,27 @@
   });
 
   /* ---------- 상수 ---------- */
-  var KEY = 'cpc_ministry_hub_v1';
+  var KEY = 'cpc_ministry_hub_v2';
+  var PASS_KEY = 'cpc_hub_session_pass';
   var ATT_ST = ['출석', '온라인', '결석'];
   var SERVE_ST = ['확정', '대기', '대타요청'];
-  var DEPTS = ['예배위원', '찬양팀', '방송실', '주차안내', '새가족환영'];
+  var DEPTS = ['예배위원', '찬양팀', '방송실', '주차안내', '새가족환영', '헌금위원', '대표기도', '만나 당번', '영상광고'];
+  var COMM_ORDER = ['생명', '믿음', '소망', '사랑', '순미정자'];
+  var COMM_LABEL = { '생명': '생명공동체', '믿음': '믿음공동체', '소망': '소망공동체', '사랑': '사랑공동체', '순미정자': '순 미정' };
   var NC_FILTERS = ['전체', '양육 진행중', '정착 수료'];
-  var WEEKS = [
+  var NC_WEEKS = [
     '1주: 환영 및 교회 소개',
     '2주: 복음과 구원의 확신',
-    '3주: 예배와 소그룹 안내',
-    '4주: 은사 발견 및 목장 연결',
+    '3주: 예배와 공동체 안내',
+    '4주: 은사 발견 및 순 연결',
     '5주: 정착 수료식'
   ];
   var CORE = ['마태복음', '마가복음', '누가복음', '요한복음', '사도행전', '로마서', '고린도전서', '갈라디아서', '에베소서', '빌립보서', '시편', '잠언'];
+  var SRC_DEF = [
+    { id: 'roster', url: '../absence-data.enc.json', name: '결석자 체크 자료' },
+    { id: 'directory', url: '../directory/data.enc.json', name: '하베스터 교적부' },
+    { id: 'admin', url: '../cpc-admin/data.enc.json', name: 'CPC 행정 도우미' }
+  ];
 
   function B(n, s, c, t) { return { n: n, s: s, c: c, t: t }; }
   var BOOKS = [
@@ -61,12 +73,14 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) {
     var p = String(s || '').split('-');
     return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
   }
+  function validISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
   function todayISO() { return isoOf(new Date()); }
   function todayKorean() {
     var d = new Date();
@@ -74,7 +88,13 @@
   }
   function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
-
+  function numOf(s) { var n = parseInt(String(s || '').replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; }
+  /* 이름 대신 저장하는 익명 번호 — 같은 명단이면 언제나 같은 값이 나옵니다. */
+  function hashOf(s) {
+    var h = 5381, i, str = String(s || '');
+    for (i = 0; i < str.length; i++) h = (((h * 33) >>> 0) + str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
   function weekNo(iso) { return Math.ceil(parseISO(iso).getDate() / 7); }
   function weekLabel(iso) {
     var d = parseISO(iso);
@@ -95,107 +115,331 @@
     for (var i = 0; i < n; i++) { out.push(isoOf(d)); d.setDate(d.getDate() + 7); }
     return out;
   }
+  function thisSunday() { return upcomingSundays(1)[0]; }
+  function sundayOptions() {
+    var base = parseISO(thisSunday()), out = [], i, d;
+    for (i = -5; i <= 2; i++) { d = new Date(base.getTime()); d.setDate(d.getDate() + i * 7); out.push(isoOf(d)); }
+    return out;
+  }
 
-  /* ---------- sample data ---------- */
-  function seedState() {
-    return {
-      v: 1,
-      groups: ['사랑목장', '소망목장', '믿음목장', '청년1목장'],
-      members: [
-        { id: 'm1', name: '김민수 집사', g: '사랑목장', st: '출석', role: '목자' },
-        { id: 'm2', name: '이수진 권사', g: '사랑목장', st: '출석', role: '' },
-        { id: 'm3', name: '박준호 성도', g: '사랑목장', st: '온라인', role: '' },
-        { id: 'm4', name: '최영희 집사', g: '사랑목장', st: '결석', role: '' },
-        { id: 'm5', name: '정태양 집사', g: '소망목장', st: '출석', role: '목자' },
-        { id: 'm6', name: '한지민 성도', g: '소망목장', st: '출석', role: '' },
-        { id: 'm7', name: '강현우 성도', g: '소망목장', st: '출석', role: '' },
-        { id: 'm8', name: '오세훈 집사', g: '믿음목장', st: '출석', role: '목자' },
-        { id: 'm9', name: '윤서연 집사', g: '믿음목장', st: '온라인', role: '' },
-        { id: 'm10', name: '임재범 성도', g: '믿음목장', st: '결석', role: '' },
-        { id: 'm11', name: '송하은 청년', g: '청년1목장', st: '출석', role: '목자' },
-        { id: 'm12', name: '배도현 청년', g: '청년1목장', st: '출석', role: '' },
-        { id: 'm13', name: '서유진 청년', g: '청년1목장', st: '출석', role: '' }
-      ],
-      prayers: [
-        { id: 'p1', member: '이수진 권사', group: '사랑목장', text: '어머니 무릎 수술 후 빠른 회복을 위해', done: false },
-        { id: 'p2', member: '강현우 성도', group: '소망목장', text: '연말 직장 프로젝트와 가정의 평안을 위해', done: true },
-        { id: 'p3', member: '송하은 청년', group: '청년1목장', text: '겨울 수련회 준비팀의 지혜와 하나됨을 위해', done: false }
-      ],
-      visits: [
-        { id: 'v1', member: '최영희 집사', group: '사랑목장', date: '2026-12-01', note: '감기 몸살로 결석하여 전화 심방 및 죽 전달 완료' },
-        { id: 'v2', member: '임재범 성도', group: '믿음목장', date: '2026-11-29', note: '이직 준비 중, 커피 티타임 및 기도' }
-      ],
-      serving: [
-        { id: 's1', date: '2026-12-06', dept: '예배위원', role: '본당 안내 1팀', name: '김민수 집사', st: '확정' },
-        { id: 's2', date: '2026-12-06', dept: '찬양팀', role: '인도 및 보컬', name: '송하은 청년', st: '확정' },
-        { id: 's3', date: '2026-12-06', dept: '방송실', role: '자막/PPT 송출', name: '배도현 청년', st: '대기' },
-        { id: 's4', date: '2026-12-06', dept: '주차안내', role: '정문 차량 유도', name: '오세훈 집사', st: '대타요청' },
-        { id: 's5', date: '2026-12-13', dept: '예배위원', role: '헌금 위원', name: '정태양 집사', st: '확정' },
-        { id: 's6', date: '2026-12-13', dept: '찬양팀', role: '건반 반주', name: '서유진 청년', st: '대기' },
-        { id: 's7', date: '2026-12-13', dept: '새가족환영', role: '환영 데스크', name: '이수진 권사', st: '확정' }
-      ],
-      newcomers: [
-        { id: 'n1', name: '김도윤 성도', date: '2026-11-15', barnabas: '이수진 권사', phone: '010-0000-1102', weeks: [true, true, true, false, false] },
-        { id: 'n2', name: '박서아 성도', date: '2026-11-29', barnabas: '송하은 청년', phone: '010-0000-5582', weeks: [true, false, false, false, false] },
-        { id: 'n3', name: '이하준 집사', date: '2026-10-25', barnabas: '김민수 집사', phone: '010-0000-8741', weeks: [true, true, true, true, true] }
-      ],
-      bible: { done: ['마태복음', '마가복음', '누가복음', '요한복음', '로마서', '갈라디아서', '시편'] },
-      qt: [
-        { id: 'q1', author: '김믿음 집사', date: '2026-12-03', passage: '빌립보서 4:6-7', text: '아무것도 염려하지 말고 감사함으로 아뢰라는 말씀을 붙잡고, 이번 주 목장 모임을 기도로 준비합니다.', amen: 5 },
-        { id: 'q2', author: '이은혜 권사', date: '2026-12-02', passage: '시편 23:1', text: '부족함이 없다는 고백이 환경이 아니라 목자 되신 주님께 있음을 다시 깨닫습니다.', amen: 8 }
-      ],
-      ui: { tab: 'dashboard', group: '전체', serveWeek: 'all', serveDept: 'all', ncFilter: '전체', bibleMode: 'core' }
+  /* ---------- crypto ---------- */
+  function b64bytes(s) {
+    var bin = atob(s), n = bin.length, out = new Uint8Array(n), i;
+    for (i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function decryptPayload(payload, pass) {
+    if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.importKey)) throw new Error('nocrypto');
+    if (!payload || !payload.ct) throw new Error('format');
+    var enc = new TextEncoder();
+    var km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64bytes(payload.salt), iterations: payload.iter || 310000, hash: 'SHA-256' },
+      km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: b64bytes(payload.iv), tagLength: 128 }, key, b64bytes(payload.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  /* ---------- 데이터 원본 ---------- */
+  var blobs = {};        // 받아 둔 암호문
+  var srcData = {};      // 푼 자료
+  var srcStatus = {};    // 'ok' | 'locked' | 'error'
+  var srcErr = {};
+  var passInUse = '';
+
+  async function getBlob(id) {
+    if (blobs[id]) return blobs[id];
+    var def = SRC_DEF.filter(function (s) { return s.id === id; })[0];
+    var res = await fetch(def.url, { cache: 'no-store', credentials: 'omit' });
+    if (!res.ok) throw new Error('http:' + res.status);
+    blobs[id] = await res.json();
+    return blobs[id];
+  }
+
+  async function trySources(pass, ids) {
+    var out = { ok: 0, locked: 0, error: 0 };
+    await Promise.all(ids.map(async function (id) {
+      try {
+        var blob = await getBlob(id);
+        try {
+          srcData[id] = await decryptPayload(blob, pass);
+          srcStatus[id] = 'ok'; out.ok++;
+        } catch (e) {
+          if (String(e && e.message) === 'nocrypto') { srcStatus[id] = 'error'; srcErr[id] = '이 브라우저에서는 AES 복호화를 쓸 수 없습니다.'; out.error++; }
+          else { srcStatus[id] = 'locked'; out.locked++; }
+        }
+      } catch (e) {
+        srcStatus[id] = 'error';
+        srcErr[id] = String((e && e.message) || e);
+        out.error++;
+      }
+    }));
+    return out;
+  }
+
+  /* ---------- 명단 구성 ---------- */
+  var BASE = { households: [], suns: [], comms: [], dists: [], newcomers: [], week: null, dirTotal: 0, personTotal: 0 };
+
+  var ROLE_SUFFIX = ['안수집사', '협동안수집사', '은퇴안수집사', '명예권사', '협동장로', '시무장로', '은퇴장로', '전도사', '집사', '권사', '장로', '목사', '사모', '선교사', '성도'];
+  function splitPersons(name) {
+    return String(name || '').split('/').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function personBase(p) {
+    var s = String(p || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    var role = '';
+    for (var i = 0; i < ROLE_SUFFIX.length; i++) {
+      var r = ROLE_SUFFIX[i];
+      if (s.length > r.length && s.slice(-r.length) === r) {
+        role = r; s = s.slice(0, -r.length).trim(); break;
+      }
+    }
+    return { name: s, role: role };
+  }
+  function normComm(c) {
+    var s = String(c || '').trim();
+    if (!s) return '';
+    if (s === '미배정' || s === '미분류' || s === '미분류 공동체') return '순미정자';
+    if (s.length > 3 && s.slice(-3) === '공동체') return s.slice(0, -3).trim();
+    return s;
+  }
+  function commRank(c) { var i = COMM_ORDER.indexOf(c); return i < 0 ? 90 : i; }
+  function baseStatusOf(status) {
+    var s = String(status || '');
+    if (!s) return '';
+    if (s.indexOf('출석') === 0) return '출석';
+    return '결석';
+  }
+
+  function buildBase() {
+    BASE = { households: [], suns: [], comms: [], dists: [], newcomers: [], week: null, dirTotal: 0, personTotal: 0 };
+    var dirRows = Array.isArray(srcData.directory) ? srcData.directory : null;
+    var byName = {};
+    if (dirRows) {
+      BASE.dirTotal = dirRows.length;
+      dirRows.forEach(function (r) {
+        if (!r || !r.n) return;
+        (byName[r.n] = byName[r.n] || []).push(r);
+      });
+    }
+    function matchDir(nm, comm, dist, sun) {
+      var cand = byName[nm] || byName[nm.replace(/\d+$/, '')] || null;
+      if (!cand || !cand.length) return null;
+      if (cand.length === 1) return cand[0];
+      var hit = cand.filter(function (r) {
+        return normComm(r.c) === comm && (r.d || '') === dist && (r.g || '') === sun;
+      });
+      return hit.length === 1 ? hit[0] : null;
+    }
+
+    var items = null;
+    if (srcData.roster && Array.isArray(srcData.roster.weeks) && srcData.roster.weeks.length) {
+      var w = srcData.roster.weeks[srcData.roster.weeks.length - 1];
+      if (w && Array.isArray(w.items) && w.items.length) {
+        items = w.items;
+        BASE.week = { date: w.date || '', label: w.label || '', source: w.source || '' };
+      }
+    }
+
+    var houses = [];
+    if (items) {
+      items.forEach(function (it) {
+        var comm = normComm(it.community) || '순미정자';
+        var dist = String(it.district || '');
+        var sun = String(it.sun || '');
+        var name = String(it.name || '').trim();
+        if (!name) return;
+        var persons = splitPersons(name).map(function (p) {
+          var pb = personBase(p);
+          var hit = matchDir(pb.name, comm, dist, sun);
+          return {
+            raw: p,
+            name: pb.name,
+            role: pb.role,
+            dirRole: hit ? String(hit.rs || hit.rc || '') : '',
+            birth: hit && validISO(hit.b) ? hit.b : '',
+            phone: hit && hit.p1 ? String(hit.p1) : ''
+          };
+        });
+        var lead = persons.filter(function (p) { return p.dirRole; })[0];
+        houses.push({
+          hid: 'h' + hashOf(comm + '|' + dist + '|' + sun + '|' + name),
+          sid: comm + '|' + dist + '|' + sun,
+          comm: comm, dist: dist, sun: sun, name: name,
+          role: String(it.role || ''),
+          phone: String(it.phone || ''),
+          base: baseStatusOf(it.status),
+          note: String(it.note || ''),
+          reason: String(it.reason || ''),
+          persons: persons,
+          dirRole: lead ? lead.dirRole : (persons[0] ? persons[0].dirRole : '')
+        });
+      });
+    } else if (dirRows) {
+      /* 결석자 체크 자료를 못 열었을 때: 교적부의 공동체·교구·순 배정만으로 구성 */
+      dirRows.forEach(function (r) {
+        if (!r || !r.n) return;
+        var comm = normComm(r.c);
+        var dist = String(r.d || '');
+        var sun = String(r.g || '');
+        if (!sun && !dist) return;
+        var nm = String(r.n) + (r.rs ? ' ' + r.rs : '');
+        houses.push({
+          hid: 'h' + hashOf(comm + '|' + dist + '|' + sun + '|' + nm),
+          sid: (comm || '순미정자') + '|' + dist + '|' + sun,
+          comm: comm || '순미정자', dist: dist, sun: sun, name: nm,
+          role: '', phone: String(r.p1 || ''), base: '', note: '', reason: '',
+          persons: [{ raw: nm, name: String(r.n), role: String(r.rs || ''), dirRole: String(r.rs || r.rc || ''), birth: validISO(r.b) ? r.b : '', phone: String(r.p1 || '') }],
+          dirRole: String(r.rs || r.rc || '')
+        });
+      });
+    }
+
+    houses.sort(function (a, b) {
+      return (commRank(a.comm) - commRank(b.comm)) ||
+        (numOf(a.dist) - numOf(b.dist)) ||
+        String(a.dist).localeCompare(String(b.dist), 'ko') ||
+        (numOf(a.sun) - numOf(b.sun)) ||
+        String(a.sun).localeCompare(String(b.sun), 'ko') ||
+        String(a.name).localeCompare(String(b.name), 'ko');
+    });
+    BASE.households = houses;
+    BASE.personTotal = houses.reduce(function (s, h) { return s + Math.max(1, h.persons.length); }, 0);
+
+    /* 순 조직 */
+    var sunMap = {}, suns = [];
+    houses.forEach(function (h) {
+      var k = h.comm + '|' + h.dist + '|' + h.sun;
+      var s = sunMap[k];
+      if (!s) {
+        s = sunMap[k] = { sid: k, comm: h.comm, dist: h.dist, sun: h.sun, leader: '', leaderRole: '', n: 0 };
+        suns.push(s);
+      }
+      s.n++;
+      if (h.role && h.comm !== '순미정자') { s.leader = h.name; s.leaderRole = h.role; }
+    });
+    suns.sort(function (a, b) {
+      return (commRank(a.comm) - commRank(b.comm)) || (numOf(a.dist) - numOf(b.dist)) || (numOf(a.sun) - numOf(b.sun));
+    });
+    BASE.suns = suns;
+
+    var cset = {}, dset = {};
+    houses.forEach(function (h) { cset[h.comm] = true; if (h.dist) dset[h.dist] = true; });
+    BASE.comms = COMM_ORDER.filter(function (c) { return cset[c]; });
+    Object.keys(cset).forEach(function (c) { if (BASE.comms.indexOf(c) < 0) BASE.comms.push(c); });
+    BASE.dists = Object.keys(dset).sort(function (a, b) {
+      return ((/\d/.test(a) ? numOf(a) : 999) - (/\d/.test(b) ? numOf(b) : 999)) || String(a).localeCompare(String(b), 'ko');
+    });
+
+    /* 새가족 — 교적 등록일 기준 최근 6개월 */
+    if (dirRows) {
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      var cut = new Date(today.getTime()); cut.setDate(cut.getDate() - 183);
+      var cutISO = isoOf(cut), todayI = isoOf(today);
+      BASE.newcomers = dirRows.filter(function (r) {
+        return r && r.n && validISO(r.rd) && r.rd >= cutISO && r.rd <= todayI;
+      }).map(function (r) {
+        var nm = String(r.n) + (r.rs ? ' ' + r.rs : '');
+        return {
+          key: 'rd|' + r.n + '|' + r.rd,
+          name: nm,
+          date: r.rd,
+          birth: validISO(r.b) ? r.b : '',
+          phone: String(r.p1 || ''),
+          rel: [normComm(r.c) ? (COMM_LABEL[normComm(r.c)] || r.c) : '', r.d || '', r.g || ''].filter(Boolean).join(' · ')
+        };
+      }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    }
+
+    window.__hubInfo = {
+      households: BASE.households.length,
+      suns: BASE.suns.length,
+      communities: BASE.comms.length,
+      dirTotal: BASE.dirTotal,
+      newcomers: BASE.newcomers.length,
+      rosterWeek: BASE.week ? BASE.week.date : ''
     };
+    _attCache = { week: null, map: null };
+  }
+
+  function findHouse(hid) {
+    for (var i = 0; i < BASE.households.length; i++) if (BASE.households[i].hid === hid) return BASE.households[i];
+    return null;
   }
 
   /* ---------- state ---------- */
-  var state = seedState();
+  function blankState() {
+    return {
+      v: 2,
+      att: {},
+      prayers: [],
+      visits: [],
+      serving: [],
+      nc: {},
+      ncExtra: [],
+      bible: { done: [] },
+      qt: [],
+      ui: {
+        tab: 'dashboard', comm: '전체', dist: '전체', sun: '전체', chartMode: 'comm',
+        attWeek: '', serveWeek: 'all', serveDept: 'all', ncFilter: '전체', bibleMode: 'core'
+      }
+    };
+  }
+  var state = blankState();
 
   function normalizeState(raw) {
-    var s = seedState();
+    var s = blankState();
     if (!raw || typeof raw !== 'object') return s;
-
-    if (Array.isArray(raw.groups)) {
-      var gs = raw.groups.filter(function (g) { return typeof g === 'string' && g; });
-      if (gs.length) s.groups = gs;
-    }
-    if (Array.isArray(raw.members)) {
-      s.members = raw.members.map(function (m) {
-        if (!m || typeof m !== 'object' || !m.name) return null;
-        return {
-          id: m.id || uid(), name: String(m.name), g: s.groups.indexOf(m.g) >= 0 ? m.g : (m.g || s.groups[0]),
-          st: ATT_ST.indexOf(m.st) >= 0 ? m.st : '출석', role: m.role === '목자' ? '목자' : ''
-        };
-      }).filter(Boolean);
+    if (raw.att && typeof raw.att === 'object' && !Array.isArray(raw.att)) {
+      Object.keys(raw.att).forEach(function (wk) {
+        if (!validISO(wk)) return;
+        var m = raw.att[wk];
+        if (!m || typeof m !== 'object') return;
+        var out = {};
+        Object.keys(m).forEach(function (k) { if (ATT_ST.indexOf(m[k]) >= 0) out[k] = m[k]; });
+        if (Object.keys(out).length) s.att[wk] = out;
+      });
     }
     if (Array.isArray(raw.prayers)) {
       s.prayers = raw.prayers.map(function (p) {
         if (!p || !p.text) return null;
-        return { id: p.id || uid(), member: String(p.member || ''), group: String(p.group || ''), text: String(p.text), done: !!p.done };
+        return { id: p.id || uid(), hid: String(p.hid || ''), name: String(p.name || ''), group: String(p.group || ''), text: String(p.text), done: !!p.done };
       }).filter(Boolean);
     }
     if (Array.isArray(raw.visits)) {
       s.visits = raw.visits.map(function (v) {
         if (!v || !v.note) return null;
-        return { id: v.id || uid(), member: String(v.member || ''), group: String(v.group || ''), date: String(v.date || todayISO()), note: String(v.note) };
+        return { id: v.id || uid(), hid: String(v.hid || ''), name: String(v.name || ''), group: String(v.group || ''), date: validISO(v.date) ? v.date : todayISO(), note: String(v.note) };
       }).filter(Boolean);
     }
     if (Array.isArray(raw.serving)) {
       s.serving = raw.serving.map(function (x) {
         if (!x || !x.name) return null;
         return {
-          id: x.id || uid(), date: String(x.date || upcomingSundays(1)[0]), dept: String(x.dept || DEPTS[0]),
-          role: String(x.role || ''), name: String(x.name), st: SERVE_ST.indexOf(x.st) >= 0 ? x.st : '대기'
+          id: x.id || uid(), date: validISO(x.date) ? x.date : upcomingSundays(1)[0],
+          dept: String(x.dept || DEPTS[0]), role: String(x.role || ''),
+          name: String(x.name), st: SERVE_ST.indexOf(x.st) >= 0 ? x.st : '대기'
         };
       }).filter(Boolean);
     }
-    if (Array.isArray(raw.newcomers)) {
-      s.newcomers = raw.newcomers.map(function (n) {
-        if (!n || !n.name) return null;
-        var w = Array.isArray(n.weeks) ? n.weeks : [];
-        var weeks = [];
+    if (raw.nc && typeof raw.nc === 'object' && !Array.isArray(raw.nc)) {
+      Object.keys(raw.nc).forEach(function (k) {
+        var v = raw.nc[k]; if (!v || typeof v !== 'object') return;
+        var w = Array.isArray(v.weeks) ? v.weeks : [], weeks = [];
         for (var i = 0; i < 5; i++) weeks.push(!!w[i]);
-        return { id: n.id || uid(), name: String(n.name), date: String(n.date || todayISO()), barnabas: String(n.barnabas || ''), phone: String(n.phone || ''), weeks: weeks };
+        s.nc[k] = { weeks: weeks, barnabas: String(v.barnabas || '') };
+      });
+    }
+    if (Array.isArray(raw.ncExtra)) {
+      s.ncExtra = raw.ncExtra.map(function (n) {
+        if (!n || !n.name) return null;
+        var w = Array.isArray(n.weeks) ? n.weeks : [], weeks = [];
+        for (var i = 0; i < 5; i++) weeks.push(!!w[i]);
+        return {
+          id: n.id || uid(), key: String(n.key || n.id || uid()), name: String(n.name),
+          date: validISO(n.date) ? n.date : todayISO(), barnabas: String(n.barnabas || ''),
+          phone: String(n.phone || ''), rel: String(n.rel || ''), weeks: weeks
+        };
       }).filter(Boolean);
     }
     if (raw.bible && Array.isArray(raw.bible.done)) {
@@ -205,7 +449,7 @@
       s.qt = raw.qt.map(function (q) {
         if (!q || !q.text) return null;
         return {
-          id: q.id || uid(), author: String(q.author || ''), date: String(q.date || todayISO()),
+          id: q.id || uid(), author: String(q.author || ''), date: validISO(q.date) ? q.date : todayISO(),
           passage: String(q.passage || ''), text: String(q.text), amen: Number(q.amen) || 0
         };
       }).filter(Boolean);
@@ -213,8 +457,12 @@
     if (raw.ui && typeof raw.ui === 'object') {
       var u = raw.ui;
       if (['dashboard', 'groups', 'serving', 'newcomers', 'bible'].indexOf(u.tab) >= 0) s.ui.tab = u.tab;
-      if (typeof u.group === 'string' && (u.group === '전체' || s.groups.indexOf(u.group) >= 0)) s.ui.group = u.group;
-      if (u.serveWeek === 'all' || /^\d{4}-\d{2}-\d{2}$/.test(u.serveWeek || '')) s.ui.serveWeek = u.serveWeek;
+      if (typeof u.comm === 'string') s.ui.comm = u.comm;
+      if (typeof u.dist === 'string') s.ui.dist = u.dist;
+      if (typeof u.sun === 'string') s.ui.sun = u.sun;
+      if (['comm', 'dist', 'sun'].indexOf(u.chartMode) >= 0) s.ui.chartMode = u.chartMode;
+      if (validISO(u.attWeek)) s.ui.attWeek = u.attWeek;
+      if (u.serveWeek === 'all' || validISO(u.serveWeek)) s.ui.serveWeek = u.serveWeek;
       if (u.serveDept === 'all' || DEPTS.indexOf(u.serveDept) >= 0) s.ui.serveDept = u.serveDept;
       if (NC_FILTERS.indexOf(u.ncFilter) >= 0) s.ui.ncFilter = u.ncFilter;
       if (u.bibleMode === 'all' || u.bibleMode === 'core') s.ui.bibleMode = u.bibleMode;
@@ -231,101 +479,188 @@
       window.__hubErrors.push('load: ' + String(err && err.message || err));
     }
   }
-
-  var saveTimer = null;
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (err) {
-      toast('저장 공간이 부족합니다. 백업 후 오래된 데이터를 정리해 주세요.');
+      toast('저장 공간이 부족합니다. 백업 후 오래된 기록을 정리해 주세요.');
     }
   }
 
   /* ---------- toast ---------- */
   var toastTimer = null;
   function toast(msg) {
-    var el = document.getElementById('toast');
+    var el = $('toast');
     if (!el) return;
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, 2400);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
+  }
+
+  /* ---------- 출석 (주일별) ---------- */
+  function attWeek() {
+    var list = sundayOptions();
+    if (state.ui.attWeek && list.indexOf(state.ui.attWeek) >= 0) return state.ui.attWeek;
+    return thisSunday();
+  }
+  function baseAttMap() {
+    var m = {};
+    BASE.households.forEach(function (h) { m[h.hid] = h.base || '출석'; });
+    return m;
+  }
+  var _attCache = { week: null, map: null };
+  function attMap(week) {
+    if (state.att[week]) return state.att[week];
+    if (_attCache.week === week && _attCache.map) return _attCache.map;
+    _attCache = { week: week, map: baseAttMap() };
+    return _attCache.map;
+  }
+  function attOf(h, week) {
+    var m = attMap(week || attWeek());
+    return m[h.hid] || h.base || '출석';
+  }
+  function setAtt(hid, st) {
+    if (ATT_ST.indexOf(st) < 0) return;
+    var wk = attWeek();
+    if (!state.att[wk]) state.att[wk] = baseAttMap();
+    state.att[wk][hid] = st;
+    save();
   }
 
   /* ---------- metrics ---------- */
-  function doneWeeks(n) { return n.weeks.filter(Boolean).length; }
+  function counts(list, week) {
+    var o = { onsite: 0, online: 0, absent: 0, total: list.length };
+    list.forEach(function (h) {
+      var st = attOf(h, week);
+      if (st === '출석') o.onsite++;
+      else if (st === '온라인') o.online++;
+      else o.absent++;
+    });
+    o.attend = o.onsite + o.online;
+    o.rate = pct(o.attend, o.total);
+    return o;
+  }
 
-  function metrics() {
-    var ms = state.members;
-    var onsite = ms.filter(function (m) { return m.st === '출석'; }).length;
-    var online = ms.filter(function (m) { return m.st === '온라인'; }).length;
-    var absent = ms.filter(function (m) { return m.st === '결석'; }).length;
-    var total = ms.length;
-    var attend = onsite + online;
-
-    var sv = { '확정': 0, '대기': 0, '대타요청': 0 };
-    state.serving.forEach(function (s) { if (sv[s.st] != null) sv[s.st]++; });
-
-    var ncProg = state.newcomers.filter(function (n) { var c = doneWeeks(n); return c > 0 && c < 5; }).length;
-    var ncDone = state.newcomers.filter(function (n) { return doneWeeks(n) >= 5; }).length;
-
-    var doneSet = {};
-    state.bible.done.forEach(function (n) { doneSet[n] = true; });
-    var coreDone = CORE.filter(function (n) { return doneSet[n]; }).length;
-    var allDone = BOOKS.filter(function (b) { return doneSet[b.n]; }).length;
-
-    return {
-      onsite: onsite, online: online, absent: absent, total: total, attend: attend,
-      rate: pct(attend, total), sv: sv, serveTotal: state.serving.length,
-      ncProg: ncProg, ncDone: ncDone, ncTotal: state.newcomers.length,
-      coreDone: coreDone, allDone: allDone,
-      corePct: pct(coreDone, CORE.length), allPct: pct(allDone, 66)
-    };
+  /* ---------- charter ---------- */
+  function ncs() {
+    var base = BASE.newcomers.map(function (n) {
+      var loc = state.nc[n.key];
+      return {
+        key: n.key, name: n.name, date: n.date, birth: n.birth, phone: n.phone, rel: n.rel,
+        barnabas: loc ? loc.barnabas : '',
+        weeks: loc ? loc.weeks.slice() : [false, false, false, false, false],
+        manual: false
+      };
+    });
+    var extra = state.ncExtra.map(function (n) {
+      var loc = state.nc[n.key];
+      return {
+        key: n.key, name: n.name, date: n.date, birth: n.birth, phone: n.phone, rel: n.rel,
+        barnabas: loc ? loc.barnabas : n.barnabas,
+        weeks: loc ? loc.weeks.slice() : (n.weeks || [false, false, false, false, false]),
+        manual: true
+      };
+    });
+    return base.concat(extra).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  }
+  function doneWeeks(n) { return (n.weeks || []).filter(Boolean).length; }
+  function ensureNc(key) {
+    if (!state.nc[key]) state.nc[key] = { weeks: [false, false, false, false, false], barnabas: '' };
+    return state.nc[key];
   }
 
   /* ---------- render: header ---------- */
   function renderWeekChip() {
-    var t = document.getElementById('weekText');
+    var t = $('weekText');
     if (t) t.textContent = currentWeekLabel();
-    var s = document.getElementById('weekTextShort');
+    var s = $('weekTextShort');
     if (s) {
       var d = new Date();
       s.textContent = (d.getMonth() + 1) + '월 ' + Math.ceil(d.getDate() / 7) + '주차';
     }
   }
 
+  /* ---------- render: 자료 배너 ---------- */
+  function renderBanner() {
+    var host = $('srcBanner');
+    if (!host) return;
+    var locked = SRC_DEF.filter(function (s) { return srcStatus[s.id] === 'locked'; });
+    var errs = SRC_DEF.filter(function (s) { return srcStatus[s.id] === 'error'; });
+    var lines = [], tone = '', canRetry = false;
+
+    if (locked.length) {
+      tone = 'warn';
+      lines.push('<b>' + locked.map(function (s) { return esc(s.name); }).join(', ') + '</b>이(가) 다른 비밀번호로 잠겨 있습니다. 나머지 자료는 지금 열려 있습니다.');
+      canRetry = true;
+    }
+    if (errs.length) {
+      tone = tone || 'tone-err';
+      lines.push(errs.map(function (s) {
+        return esc(s.name) + '을(를) 불러오지 못했습니다' + (srcErr[s.id] ? ' (' + esc(srcErr[s.id]) + ')' : '');
+      }).join(' · '));
+      canRetry = true;
+    }
+    if (!srcData.roster && srcData.directory) lines.push('순 조직·순장 정보가 없어 교적부의 공동체·교구·순 배정으로 표시합니다.');
+    if (!srcData.directory) lines.push('교적부를 열지 못해 직분·생일·새가족 등록일 정보가 비어 있습니다.');
+    if (!BASE.households.length) {
+      tone = 'tone-err';
+      lines.push('표시할 명단이 없습니다. 잠금을 풀면 교적부·결석자 체크 자료에서 순원 명단을 읽어 옵니다.');
+    }
+
+    if (!lines.length) { host.hidden = true; host.innerHTML = ''; return; }
+    host.className = 'src-banner ' + (tone === 'warn' ? '' : tone);
+    host.innerHTML = '<span class="sb-text">' + lines.join('<br>') + '</span>' +
+      (canRetry ? '<button class="sb-btn" type="button" data-act="retry-pw">🔑 다른 비밀번호로 열기</button>' : '');
+    host.hidden = false;
+  }
+
   /* ---------- render: KPI ---------- */
   function renderKPI() {
-    var host = document.getElementById('kpiGrid');
+    var host = $('kpiGrid');
     if (!host) return;
-    var m = metrics();
-    var biblePct = state.ui.bibleMode === 'core' ? m.corePct : m.allPct;
-    var bibleDone = state.ui.bibleMode === 'core' ? m.coreDone : m.allDone;
-    var bibleTotal = state.ui.bibleMode === 'core' ? 12 : 66;
+    var wk = attWeek();
+    var c = counts(BASE.households, wk);
+    var sv = { '확정': 0, '대기': 0, '대타요청': 0 };
+    state.serving.forEach(function (s) { if (sv[s.st] != null) sv[s.st]++; });
+    var suns = BASE.suns.filter(function (s) { return s.comm !== '순미정자'; });
+    var leaders = suns.filter(function (s) { return s.leader; }).length;
+    var list = ncs();
+    var prog = list.filter(function (n) { var c2 = doneWeeks(n); return c2 > 0 && c2 < 5; }).length;
+    var done = list.filter(function (n) { return doneWeeks(n) >= 5; }).length;
+    var biblePct = state.ui.bibleMode === 'core' ? pct(CORE.filter(function (n) { return state.bible.done.indexOf(n) >= 0; }).length, CORE.length)
+      : pct(state.bible.done.length, 66);
+    var bibleDone = state.ui.bibleMode === 'core' ? CORE.filter(function (n) { return state.bible.done.indexOf(n) >= 0; }).length : state.bible.done.length;
 
     host.innerHTML = [
       kpiHTML({
-        label: '이번 주 목장 출석률', ico: '👥', icoClass: '',
-        value: m.rate + '%', small: ' ' + m.attend + '/' + m.total + '명',
-        sub: '현장 ' + m.onsite + ' · 온라인 ' + m.online + ' · 결석 ' + m.absent,
+        label: '이번 주 공동체 출석률', ico: '👥', icoClass: '',
+        value: c.rate + '%', small: ' ' + c.attend + '/' + c.total + '가구',
+        sub: '현장 ' + c.onsite + ' · 온라인 ' + c.online + ' · 결석 ' + c.absent,
         link: '출석 체크하러 가기', tab: 'groups'
       }),
       kpiHTML({
-        label: '주일 봉사 배정 현황', ico: '📅', icoClass: 'green',
-        value: m.sv['확정'] + '건', small: ' 확정',
-        sub: '대기·대타 <b>' + (m.sv['대기'] + m.sv['대타요청']) + '건</b>',
+        label: '순 조직', ico: '🧭', icoClass: 'green',
+        value: suns.length + '개', small: ' 순',
+        sub: '순장 <b>' + leaders + '명</b> · ' + BASE.households.length + '가구 · 교적 ' + (BASE.dirTotal || 0).toLocaleString('ko-KR') + '명',
+        link: '공동체 · 교구 · 순 보기', tab: 'groups'
+      }),
+      kpiHTML({
+        label: '주일 봉사 배정', ico: '📅', icoClass: 'blue',
+        value: sv['확정'] + '건', small: ' 확정',
+        sub: '대기·대타 <b>' + (sv['대기'] + sv['대타요청']) + '건</b>',
         link: '봉사 스케줄 관리', tab: 'serving'
       }),
       kpiHTML({
         label: '새가족 양육 진행', ico: '💗', icoClass: 'rose',
-        value: m.ncProg + '명', small: ' 진행',
-        sub: '정착 수료 <b>' + m.ncDone + '명</b>',
+        value: prog + '명', small: ' 진행',
+        sub: '정착 수료 <b>' + done + '명</b> · 등록 ' + list.length + '명',
         link: '새가족 트래커 보기', tab: 'newcomers'
       }),
       kpiHTML({
         label: '성경 통독 진행률', ico: '📖', icoClass: 'blue',
         value: biblePct + '%', small: '',
-        sub: bibleDone + '/' + bibleTotal + '권 완료',
+        sub: bibleDone + '/' + (state.ui.bibleMode === 'core' ? 12 : 66) + '권 완료',
         link: '통독표 & 묵상 기록', tab: 'bible'
       })
     ].join('');
@@ -342,23 +677,88 @@
   }
 
   /* ---------- render: charts ---------- */
+  function chartGroups(mode) {
+    var wk = attWeek(), rows = [];
+    if (mode === 'comm') {
+      BASE.comms.forEach(function (c) {
+        var list = BASE.households.filter(function (h) { return h.comm === c; });
+        var o = counts(list, wk);
+        o.label = c === '순미정자' ? '순 미정' : c;
+        o.sub = COMM_LABEL[c] || c;
+        rows.push(o);
+      });
+    } else if (mode === 'dist') {
+      var ds = BASE.dists.slice();
+      if (BASE.households.some(function (h) { return !h.dist; })) ds.push('');
+      ds.forEach(function (d) {
+        var list = BASE.households.filter(function (h) { return (h.dist || '') === d; });
+        if (!list.length) return;
+        var o = counts(list, wk);
+        o.label = (!d || d === '미배정') ? '교구 미정' : d;
+        o.sub = '가구';
+        rows.push(o);
+      });
+    } else {
+      BASE.suns.forEach(function (s) {
+        var list = BASE.households.filter(function (h) {
+          return h.comm === s.comm && h.dist === s.dist && h.sun === s.sun;
+        });
+        var o = counts(list, wk);
+        o.label = (s.dist ? s.dist + ' ' : '') + (s.sun && s.sun !== '-' ? s.sun : '순 미정');
+        o.sub = s.comm === '순미정자' ? '순 미정' : s.comm;
+        o.leader = s.leader;
+        rows.push(o);
+      });
+    }
+    return rows;
+  }
+
   function renderGroupChart() {
-    var host = document.getElementById('chartGroups');
+    var host = $('chartGroups');
     if (!host) return;
+    var mode = state.ui.chartMode;
+    var rows = chartGroups(mode);
+    var title = $('chartTitle'), sub = $('chartSub');
+    if (title) title.textContent = mode === 'comm' ? '공동체별 출석 현황' : (mode === 'dist' ? '교구별 출석 현황' : '순별 출석 현황');
+    if (sub) {
+      sub.textContent = (BASE.week && BASE.week.date)
+        ? '지난 주일(' + weekShort(BASE.week.date) + ') 결석자 체크를 기준으로 채웠습니다 · ' + weekLabel(attWeek()) + ' 주일'
+        : '이번 주 출석을 바꾸면 바로 반영됩니다.';
+    }
+
+    var legend = $('chartLegend');
+    if (legend) {
+      legend.innerHTML = [['현장 출석', '#4f46e5'], ['온라인', '#06b6d4'], ['결석', '#d5dbe4']].map(function (p) {
+        return '<span class="legend-item"><i class="legend-dot" style="background:' + p[1] + '"></i>' + p[0] + '</span>';
+      }).join('');
+    }
+
+    if (!rows.length) {
+      host.innerHTML = '<div class="empty">표시할 명단이 없습니다. 잠금을 풀면 순원 명단을 읽어 옵니다.</div>';
+      return;
+    }
+
+    if (mode === 'sun') {
+      host.innerHTML = '<div class="chart-rows">' + rows.map(function (r) {
+        var w1 = r.total ? (r.onsite / r.total * 100) : 0;
+        var w2 = r.total ? (r.online / r.total * 100) : 0;
+        var w3 = r.total ? (r.absent / r.total * 100) : 0;
+        return '<div class="crow" title="' + esc(r.sub + ' ' + r.label + ' · 순장 ' + (r.leader || '미지정')) + '">' +
+          '<span class="crow-label">' + esc(r.label) + '</span>' +
+          '<span class="crow-bar">' +
+          '<span style="width:' + w1.toFixed(1) + '%;background:#4f46e5"></span>' +
+          '<span style="width:' + w2.toFixed(1) + '%;background:#06b6d4"></span>' +
+          '<span style="width:' + w3.toFixed(1) + '%;background:#d5dbe4"></span>' +
+          '</span>' +
+          '<span class="crow-val">' + r.attend + '/' + r.total + ' · ' + r.rate + '%</span>' +
+          '</div>';
+      }).join('') + '</div>';
+      return;
+    }
+
     var w = Math.max(260, Math.floor(host.clientWidth || 320));
-    var rows = state.groups.map(function (g) {
-      var ms = state.members.filter(function (m) { return m.g === g; });
-      return {
-        label: g,
-        onsite: ms.filter(function (m) { return m.st === '출석'; }).length,
-        online: ms.filter(function (m) { return m.st === '온라인'; }).length,
-        absent: ms.filter(function (m) { return m.st === '결석'; }).length,
-        total: ms.length
-      };
-    });
     var max = 1;
     rows.forEach(function (r) { if (r.total > max) max = r.total; });
-
     var padL = 26, padR = 8, padT = 10, padB = 38, h = 224;
     var plotW = Math.max(40, w - padL - padR);
     var base = h - padB;
@@ -368,7 +768,7 @@
     var yOf = function (v) { return base - (v / max) * plotH; };
     var steps = Math.min(max, 5);
 
-    var svg = '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="목장별 출석 현황 막대 차트" xmlns="http://www.w3.org/2000/svg">';
+    var svg = '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(mode === 'comm' ? '공동체별' : '교구별') + ' 출석 현황 막대 차트" xmlns="http://www.w3.org/2000/svg">';
     for (var i = 0; i <= steps; i++) {
       var val = Math.round(max * i / steps);
       var yy = yOf(val);
@@ -387,44 +787,37 @@
         acc += v;
       });
       svg += '<text x="' + cx.toFixed(1) + '" y="' + (base + 17) + '" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5b6675">' + esc(r.label) + '</text>';
-      svg += '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" font-size="10.5" fill="#93a0ae">' + pct(r.onsite + r.online, r.total) + '%</text>';
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (base + 31) + '" text-anchor="middle" font-size="10.5" fill="#93a0ae">' + r.rate + '%</text>';
     });
     svg += '<line x1="' + padL + '" y1="' + (base + 0.5) + '" x2="' + (w - padR) + '" y2="' + (base + 0.5) + '" stroke="#dfe4ec" stroke-width="1"/>';
     svg += '</svg>';
     host.innerHTML = svg;
-
-    var legend = document.getElementById('chartLegend');
-    if (legend) {
-      legend.innerHTML = [['현장 출석', '#4f46e5'], ['온라인', '#06b6d4'], ['결석', '#d5dbe4']].map(function (p) {
-        return '<span class="legend-item"><i class="legend-dot" style="background:' + p[1] + '"></i>' + p[0] + '</span>';
-      }).join('');
-    }
   }
 
   function renderServeChart(list) {
-    var host = document.getElementById('serveChart');
+    var host = $('serveChart');
     if (!host) return;
     var colors = { '확정': '#059669', '대기': '#f59e0b', '대타요청': '#ef4444' };
-    var counts = { '확정': 0, '대기': 0, '대타요청': 0 };
-    list.forEach(function (s) { if (counts[s.st] != null) counts[s.st]++; });
+    var c = { '확정': 0, '대기': 0, '대타요청': 0 };
+    list.forEach(function (s) { if (c[s.st] != null) c[s.st]++; });
     var total = list.length;
     var html = '';
     if (total) {
       html += '<div class="serve-bar" role="img" aria-label="봉사 상태 분포">' +
         SERVE_ST.map(function (k) {
-          return counts[k] ? '<span style="width:' + (counts[k] / total * 100).toFixed(2) + '%;background:' + colors[k] + '"></span>' : '';
+          return c[k] ? '<span style="width:' + (c[k] / total * 100).toFixed(2) + '%;background:' + colors[k] + '"></span>' : '';
         }).join('') + '</div>';
     } else {
       html += '<div class="empty">표시할 봉사 배정이 없습니다.</div>';
     }
     html += '<div class="serve-legend">' + SERVE_ST.map(function (k) {
-      return '<span class="legend-item"><i class="legend-dot" style="background:' + colors[k] + '"></i>' + k + ' <b>' + counts[k] + '</b>건</span>';
+      return '<span class="legend-item"><i class="legend-dot" style="background:' + colors[k] + '"></i>' + k + ' <b>' + c[k] + '</b>건</span>';
     }).join('') + '</div>';
     host.innerHTML = html;
   }
 
   function renderBibleChart() {
-    var host = document.getElementById('bibleChart');
+    var host = $('bibleChart');
     if (!host) return;
     var doneSet = {};
     state.bible.done.forEach(function (n) { doneSet[n] = true; });
@@ -433,7 +826,6 @@
       var d = list.filter(function (b) { return doneSet[b.n]; }).length;
       return { label: t, done: d, total: list.length };
     });
-
     var w = Math.max(240, Math.floor(host.clientWidth || 300));
     var rowH = 34, h = rows.length * rowH + 6;
     var labelW = 36, valueW = 96;
@@ -453,9 +845,10 @@
 
   /* ---------- render: urgent ---------- */
   function renderUrgent() {
-    var host = document.getElementById('urgentList');
+    var host = $('urgentList');
     if (!host) return;
     var items = [];
+    var wk = attWeek();
 
     state.serving.filter(function (s) { return s.st === '대타요청'; }).forEach(function (s) {
       items.push({
@@ -465,18 +858,29 @@
         attrs: 'data-tab="serving" data-week="' + esc(s.date) + '" data-dept="' + esc(s.dept) + '"'
       });
     });
-    state.members.filter(function (m) { return m.st === '결석'; }).forEach(function (m) {
+
+    BASE.households.filter(function (h) { return attOf(h, wk) === '결석'; }).slice(0, 4).forEach(function (h) {
+      var sun = BASE.suns.filter(function (s) { return s.comm === h.comm && s.dist === h.dist && s.sun === h.sun; })[0];
       items.push({
-        title: m.name + ' (' + m.g + ')',
-        sub: '이번 주 모임 결석 — 안부 연락 권장',
-        badge: '결석 심방', tone: 'amber',
-        attrs: 'data-tab="groups" data-group="' + esc(m.g) + '"'
+        title: h.name,
+        sub: (h.comm === '순미정자' ? '순 미정' : h.comm + ' ' + h.dist + ' ' + h.sun) + (h.note ? ' · ' + h.reason : '') + ' — 안부 연락',
+        badge: '결석', tone: 'amber',
+        attrs: 'data-tab="groups" data-hid="' + esc(h.hid) + '"'
       });
     });
-    state.newcomers.filter(function (n) { var c = doneWeeks(n); return c > 0 && c < 5; }).forEach(function (n) {
+    var absentTotal = BASE.households.filter(function (h) { return attOf(h, wk) === '결석'; }).length;
+    if (absentTotal > 4) {
+      items.push({
+        title: '결석 ' + absentTotal + '가구 중 4가구만 표시',
+        sub: '공동체 탭에서 전체 결석 명단을 볼 수 있습니다.',
+        badge: '결석', tone: 'amber', attrs: 'data-tab="groups"'
+      });
+    }
+
+    ncs().filter(function (n) { var c = doneWeeks(n); return c > 0 && c < 5; }).forEach(function (n) {
       items.push({
         title: n.name + ' (' + doneWeeks(n) + '/5주 완료)',
-        sub: '바나바: ' + (n.barnabas || '미정'),
+        sub: '바나바: ' + (n.barnabas || '미정') + (n.date ? ' · 등록 ' + n.date : ''),
         badge: '새가족', tone: 'indigo',
         attrs: 'data-tab="newcomers"'
       });
@@ -495,67 +899,180 @@
     }).join('');
   }
 
-  /* ---------- render: groups ---------- */
-  function renderGroupChips() {
-    var host = document.getElementById('groupChips');
+  /* ---------- render: 공동체·교구·순 ---------- */
+  function matchesFilter(h) {
+    return (state.ui.comm === '전체' || h.comm === state.ui.comm) &&
+      (state.ui.dist === '전체' || (h.dist || '') === state.ui.dist) &&
+      (state.ui.sun === '전체' || h.sid === state.ui.sun);
+  }
+  function filteredHouses() { return BASE.households.filter(matchesFilter); }
+
+  function renderCommChips() {
+    var host = $('commChips');
     if (!host) return;
-    var cur = state.ui.group;
-    var html = ['전체'].concat(state.groups).map(function (g) {
-      return '<button class="chip' + (cur === g ? ' is-on' : '') + '" type="button" data-act="gfilter" data-group="' + esc(g) + '">' + esc(g) + '</button>';
+    var cur = state.ui.comm;
+    var list = ['전체'].concat(BASE.comms);
+    if (state.ui.comm !== '전체' && BASE.comms.indexOf(state.ui.comm) < 0) state.ui.comm = '전체';
+    host.innerHTML = list.map(function (c) {
+      var label = c === '전체' ? '전체' : (c === '순미정자' ? '순 미정' : COMM_LABEL[c] || c);
+      var n = c === '전체' ? BASE.households.length : BASE.households.filter(function (h) { return h.comm === c; }).length;
+      return '<button class="chip' + (cur === c ? ' is-on' : '') + '" type="button" data-act="comm" data-comm="' + esc(c) + '">' + esc(label) + ' <span class="chip-n">' + n + '</span></button>';
     }).join('');
-    html += '<button class="chip chip-add" type="button" data-act="add-group">+ 목장 추가</button>';
-    host.innerHTML = html;
+  }
+
+  function renderDistSelect() {
+    var sel = $('distSelect');
+    if (!sel) return;
+    var ds = {};
+    BASE.households.forEach(function (h) {
+      if (state.ui.comm !== '전체' && h.comm !== state.ui.comm) return;
+      ds[h.dist || ''] = true;
+    });
+    var opts = Object.keys(ds).sort(function (a, b) {
+      var an = /\d/.test(a) ? numOf(a) : 999, bn = /\d/.test(b) ? numOf(b) : 999;
+      return (an - bn) || String(a).localeCompare(String(b), 'ko');
+    });
+    if (state.ui.dist !== '전체' && !ds[state.ui.dist]) state.ui.dist = '전체';
+    sel.innerHTML = '<option value="전체">전체 교구</option>' + opts.map(function (d) {
+      var n = BASE.households.filter(function (h) {
+        return (h.dist || '') === d && (state.ui.comm === '전체' || h.comm === state.ui.comm);
+      }).length;
+      return '<option value="' + esc(d) + '"' + (state.ui.dist === d ? ' selected' : '') + '>' + esc((!d || d === '미배정') ? '교구 미정' : d) + ' (' + n + ')</option>';
+    }).join('');
+    sel.value = state.ui.dist;
+  }
+
+  function sunLabel(s) {
+    if (s.comm === '순미정자') return '순 미정 · ' + s.n + '가구';
+    return (COMM_LABEL[s.comm] || s.comm) + ' ' + s.dist + ' ' + (s.sun && s.sun !== '-' ? s.sun : '순 미정') +
+      ' (' + s.n + '가구' + (s.leader ? ' · 순장 ' + s.leader : '') + ')';
+  }
+
+  function renderSunSelect() {
+    var sel = $('sunSelect');
+    if (!sel) return;
+    var list = BASE.suns.filter(function (s) {
+      if (state.ui.comm !== '전체' && s.comm !== state.ui.comm) return false;
+      if (state.ui.dist !== '전체' && (s.dist || '') !== state.ui.dist) return false;
+      return true;
+    });
+    if (state.ui.sun !== '전체' && !list.some(function (s) { return s.sid === state.ui.sun; })) state.ui.sun = '전체';
+    sel.innerHTML = '<option value="전체">전체 순</option>' + list.map(function (s) {
+      return '<option value="' + esc(s.sid) + '"' + (state.ui.sun === s.sid ? ' selected' : '') + '>' + esc(sunLabel(s)) + '</option>';
+    }).join('');
+    sel.value = state.ui.sun;
+  }
+
+  function renderWeekSelect() {
+    var sel = $('attWeek');
+    if (!sel) return;
+    var opts = sundayOptions();
+    var cur = attWeek();
+    sel.innerHTML = opts.map(function (d) {
+      return '<option value="' + d + '"' + (cur === d ? ' selected' : '') + '>' + weekLabel(d) + (d === thisSunday() ? ' · 이번 주일' : '') + '</option>';
+    }).join('');
+    sel.value = cur;
+  }
+
+  function updateGroupSummary() {
+    var list = filteredHouses();
+    var wk = attWeek();
+    var c = counts(list, wk);
+    var sum = $('groupSummary');
+    if (!sum) return;
+    var note = (BASE.week && BASE.week.date) ? '지난 주일(' + weekShort(BASE.week.date) + ') 결석자 체크 기준' : '출석 미입력분은 출석으로 표시';
+    sum.textContent = list.length
+      ? '총 ' + list.length + '가구 · 현장 ' + c.onsite + ' · 온라인 ' + c.online + ' · 결석 ' + c.absent + ' (출석률 ' + c.rate + '%) · ' + note
+      : '조건에 맞는 순원이 없습니다.';
   }
 
   function renderMembers() {
-    var cur = state.ui.group;
-    var list = state.members.filter(function (m) { return cur === '전체' || m.g === cur; });
-    var onsite = list.filter(function (m) { return m.st === '출석'; }).length;
-    var online = list.filter(function (m) { return m.st === '온라인'; }).length;
-    var absent = list.filter(function (m) { return m.st === '결석'; }).length;
-
-    var sum = document.getElementById('groupSummary');
-    if (sum) {
-      sum.textContent = list.length
-        ? '총 ' + list.length + '명 중 현장 ' + onsite + '명 · 온라인 ' + online + '명 출석 · 결석 ' + absent + '명'
-        : '아직 등록된 목원이 없습니다.';
-    }
-
-    var host = document.getElementById('memberList');
+    var list = filteredHouses();
+    var wk = attWeek();
+    updateGroupSummary();
+    var host = $('memberList');
     if (!host) return;
     if (!list.length) {
-      host.innerHTML = '<div class="empty">이 목장에 등록된 목원이 없습니다.<br>“+ 목원 추가”로 목원을 등록해 주세요.</div>';
+      host.innerHTML = '<div class="empty">표시할 순원이 없습니다.<br>공동체·교구·순 필터를 바꾸거나 잠금을 풀어 명단을 불러와 주세요.</div>';
       return;
     }
-    host.innerHTML = list.map(function (m) {
+
+    function rowHTML(h) {
+      var st = attOf(h, wk);
+      var sun = BASE.suns.filter(function (s) { return s.comm === h.comm && s.dist === h.dist && s.sun === h.sun; })[0];
+      var isLeader = !!(sun && sun.leader && sun.leader === h.name);
+      var meta = [];
+      if (h.comm === '순미정자') meta.push('순 미정');
+      else meta.push(h.dist + (h.sun && h.sun !== '-' ? ' · ' + h.sun : ''));
+      if (h.note) meta.push(h.note);
       return '<div class="m-row">' +
-        '<div class="m-name">' + esc(m.name) +
-        (m.role === '목자' ? ' <span class="m-tag leader">목자</span>' : '') +
-        ' <span class="m-tag">' + esc(m.g) + '</span></div>' +
-        '<div class="status-group" role="group" aria-label="' + esc(m.name) + ' 출석 상태">' +
-        ATT_ST.map(function (st) {
-          var on = m.st === st;
-          return '<button class="sbtn' + (on ? ' on' : '') + '" type="button" data-act="mstatus" data-id="' + esc(m.id) + '" data-st="' + st + '" aria-pressed="' + on + '">' + st + '</button>';
+        '<div class="m-main">' +
+        '<div class="m-name"><button type="button" data-act="mdetail" data-hid="' + esc(h.hid) + '">' + esc(h.name) + '</button>' +
+        (isLeader ? ' <span class="m-tag leader">순장</span>' : '') +
+        (h.dirRole ? ' <span class="role-badge">' + esc(h.dirRole) + '</span>' : '') +
+        '</div>' +
+        '<div class="m-sub">' + meta.map(esc).join(' · ') + '</div>' +
+        '</div>' +
+        '<div class="status-group" role="group" aria-label="' + esc(h.name) + ' 출석 상태">' +
+        ATT_ST.map(function (s) {
+          var on = st === s;
+          return '<button class="sbtn' + (on ? ' on' : '') + '" type="button" data-act="mstatus" data-hid="' + esc(h.hid) + '" data-st="' + s + '" aria-pressed="' + on + '">' + s + '</button>';
         }).join('') +
         '</div></div>';
+    }
+
+    if (state.ui.sun !== '전체') {
+      var s0 = list[0];
+      var sun0 = BASE.suns.filter(function (s) { return s.comm === s0.comm && s.dist === s0.dist && s.sun === s0.sun; })[0];
+      host.innerHTML = (sun0 ? sunHeadHTML(sun0, list.length) : '') + list.map(rowHTML).join('');
+      return;
+    }
+
+    var groups = {}, order = [];
+    list.forEach(function (h) {
+      var k = h.comm + '|' + h.dist + '|' + h.sun;
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(h);
+    });
+    order.sort(function (a, b) {
+      var pa = a.split('|'), pb = b.split('|');
+      return (commRank(pa[0]) - commRank(pb[0])) || (numOf(pa[1]) - numOf(pb[1])) || (numOf(pa[2]) - numOf(pb[2]));
+    });
+    host.innerHTML = order.map(function (k) {
+      var g = groups[k];
+      var p = k.split('|');
+      var sun = BASE.suns.filter(function (s) { return s.comm === p[0] && s.dist === p[1] && s.sun === p[2]; })[0];
+      return (sun ? sunHeadHTML(sun, g.length) : '') + g.map(rowHTML).join('');
     }).join('');
   }
 
+  function sunHeadHTML(sun, n) {
+    var label = sun.comm === '순미정자'
+      ? '순 미정'
+      : (COMM_LABEL[sun.comm] || sun.comm) + ' · ' + sun.dist + ' ' + (sun.sun && sun.sun !== '-' ? sun.sun : '순 미정');
+    return '<div class="sun-head">' +
+      '<span class="sh-name">' + esc(label) + '</span>' +
+      (sun.leader ? '<span class="sh-lead">순장 ' + esc(sun.leader) + '</span>' : '') +
+      '<span class="sh-n">' + n + '가구</span>' +
+      '</div>';
+  }
+
   function renderPrayers() {
-    var cur = state.ui.group;
-    var list = state.prayers.filter(function (p) { return cur === '전체' || p.group === cur; });
-    var host = document.getElementById('prayerList');
-    var cnt = document.getElementById('prayerCount');
+    var host = $('prayerList');
+    var cnt = $('prayerCount');
+    var list = state.prayers.filter(function (p) {
+      return state.ui.comm === '전체' || p.group.indexOf(state.ui.comm) === 0;
+    });
     if (cnt) cnt.textContent = list.filter(function (p) { return !p.done; }).length + '건 기도 중';
     if (!host) return;
     if (!list.length) {
-      host.innerHTML = '<div class="empty">이번 주 기도제목이 없습니다.<br>“+ 기도제목 추가”로 기록해 주세요.</div>';
+      host.innerHTML = '<div class="empty">이번 주 기도제목이 없습니다.<br>“+ 기도제목”으로 기록해 주세요.</div>';
       return;
     }
     host.innerHTML = list.map(function (p) {
       return '<div class="prayer' + (p.done ? ' done' : '') + '">' +
         '<input class="prayer-check" type="checkbox" data-act="prayer-toggle" data-id="' + esc(p.id) + '"' + (p.done ? ' checked' : '') + ' aria-label="' + esc(p.text) + ' 완료">' +
-        '<div class="prayer-body"><div class="prayer-meta">' + esc(p.member) + ' · ' + esc(p.group) + '</div>' +
+        '<div class="prayer-body"><div class="prayer-meta">' + esc(p.name || '') + (p.group ? ' · ' + esc(p.group) : '') + '</div>' +
         '<div class="prayer-text">' + esc(p.text) + '</div></div>' +
         '<button class="icon-del" type="button" data-act="prayer-del" data-id="' + esc(p.id) + '" aria-label="삭제">🗑</button>' +
         '</div>';
@@ -563,18 +1080,16 @@
   }
 
   function renderVisits() {
-    var cur = state.ui.group;
-    var list = state.visits.filter(function (v) { return cur === '전체' || v.group === cur; })
-      .slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
-    var host = document.getElementById('visitList');
+    var host = $('visitList');
     if (!host) return;
+    var list = state.visits.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     if (!list.length) {
       host.innerHTML = '<div class="empty">최근 심방 기록이 없습니다.</div>';
       return;
     }
     host.innerHTML = list.slice(0, 6).map(function (v) {
       return '<div class="visit"><div class="visit-top">' +
-        '<span class="visit-name">' + esc(v.member) + ' (' + esc(v.group) + ')</span>' +
+        '<span class="visit-name">' + esc(v.name || '') + (v.group ? ' (' + esc(v.group) + ')' : '') + '</span>' +
         '<span class="visit-date">' + esc(v.date) + '</span></div>' +
         '<div class="visit-note">' + esc(v.note) + '</div></div>';
     }).join('');
@@ -590,21 +1105,19 @@
 
   function renderServing() {
     var weeks = serveWeeks();
-    if (weeks.indexOf(state.ui.serveWeek) < 0) state.ui.serveWeek = 'all';
-
-    var wSel = document.getElementById('serveWeek');
+    if (state.ui.serveWeek !== 'all' && weeks.indexOf(state.ui.serveWeek) < 0) state.ui.serveWeek = 'all';
+    var wSel = $('serveWeek');
     if (wSel) {
       wSel.innerHTML = '<option value="all">전체 주차</option>' + weeks.map(function (d) {
         return '<option value="' + d + '"' + (state.ui.serveWeek === d ? ' selected' : '') + '>' + weekLabel(d) + '</option>';
       }).join('');
     }
-    var dSel = document.getElementById('serveDept');
+    var dSel = $('serveDept');
     if (dSel) {
       dSel.innerHTML = '<option value="all">전체 부서</option>' + DEPTS.map(function (d) {
         return '<option value="' + esc(d) + '"' + (state.ui.serveDept === d ? ' selected' : '') + '>' + esc(d) + '</option>';
       }).join('');
     }
-
     var list = state.serving.filter(function (s) {
       return (state.ui.serveWeek === 'all' || s.date === state.ui.serveWeek) &&
         (state.ui.serveDept === 'all' || s.dept === state.ui.serveDept);
@@ -613,16 +1126,12 @@
     });
 
     renderServeChart(list);
-
     var sub = list.filter(function (s) { return s.st === '대타요청'; }).length;
-    var badge = document.getElementById('serveSubCount');
-    if (badge) {
-      badge.hidden = sub === 0;
-      badge.textContent = '대타요청 ' + sub + '건';
-    }
+    var badge = $('serveSubCount');
+    if (badge) { badge.hidden = sub === 0; badge.textContent = '대타요청 ' + sub + '건'; }
 
-    var body = document.getElementById('serveBody');
-    var cards = document.getElementById('serveCards');
+    var body = $('serveBody');
+    var cards = $('serveCards');
     if (!list.length) {
       var empty = '<div class="empty">조건에 맞는 봉사 배정이 없습니다.<br>“+ 새 봉사 배정”으로 추가해 주세요.</div>';
       if (body) body.innerHTML = '<tr><td colspan="6">' + empty + '</td></tr>';
@@ -660,43 +1169,56 @@
 
   /* ---------- render: newcomers ---------- */
   function renderNewcomers() {
-    var host = document.getElementById('ncChips');
+    var list = ncs();
+    var host = $('ncChips');
     if (host) {
       host.innerHTML = NC_FILTERS.map(function (f) {
         return '<button class="chip' + (state.ui.ncFilter === f ? ' is-on' : '') + '" type="button" data-act="ncfilter" data-filter="' + f + '">' + f + '</button>';
       }).join('');
     }
+    var done = list.filter(function (n) { return doneWeeks(n) >= 5; }).length;
+    var prog = list.filter(function (n) { var c = doneWeeks(n); return c > 0 && c < 5; }).length;
+    var sum = $('ncSummary');
+    if (sum) {
+      sum.textContent = '교적 등록일 기준 최근 6개월 ' + list.length + '명 · 진행 ' + prog + ' · 수료 ' + done;
+    }
 
-    var list = state.newcomers.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
-    list = list.filter(function (n) {
-      if (state.ui.ncFilter === '정착 수료') return doneWeeks(n) >= 5;
-      if (state.ui.ncFilter === '양육 진행중') return doneWeeks(n) < 5;
+    var shown = list.filter(function (n) {
+      var c = doneWeeks(n);
+      if (state.ui.ncFilter === '정착 수료') return c >= 5;
+      if (state.ui.ncFilter === '양육 진행중') return c < 5;
       return true;
     });
 
-    var box = document.getElementById('ncList');
+    var box = $('ncList');
     if (!box) return;
-    if (!list.length) {
-      box.innerHTML = '<div class="empty" style="grid-column:1/-1">조건에 맞는 새가족이 없습니다.<br>“+ 새가족 등록”으로 등록해 주세요.</div>';
+    if (!shown.length) {
+      box.innerHTML = '<div class="empty" style="grid-column:1/-1">조건에 맞는 새가족이 없습니다.<br>교적부 등록일에서 찾지 못하면 “+ 새가족 등록”으로 추가해 주세요.</div>';
       return;
     }
-    box.innerHTML = list.map(function (n) {
+    box.innerHTML = shown.map(function (n) {
       var c = doneWeeks(n), p = pct(c, 5), complete = c >= 5;
       return '<article class="nc-card">' +
         '<div class="nc-top"><div style="min-width:0">' +
         '<div class="nc-name">' + esc(n.name) +
         (complete ? ' <span class="badge badge-green">정착 수료</span>' : ' <span class="badge badge-indigo">' + c + '/5주 진행</span>') +
-        '</div><div class="nc-meta">등록일 ' + esc(n.date) + ' · 바나바: ' + esc(n.barnabas || '미정') + '</div></div>' +
-        '<span class="nc-phone">' + esc(n.phone) + '</span></div>' +
+        '</div><div class="nc-meta">등록일 ' + esc(n.date) + ' · 바나바: ' + esc(n.barnabas || '미정') + (n.rel ? ' · ' + esc(n.rel) : '') + '</div></div>' +
+        '<span class="nc-phone">' + esc(n.phone || '') + '</span></div>' +
         '<div class="nc-rate-row"><span>양육 진도율</span><b>' + p + '%</b></div>' +
         '<div class="bar"><span style="width:' + p + '%"></span></div>' +
-        '<div class="nc-weeks">' + WEEKS.map(function (label, i) {
+        '<div class="nc-weeks">' + NC_WEEKS.map(function (label, i) {
           var on = !!n.weeks[i];
-          return '<label class="week-row' + (on ? ' on' : '') + '"><input type="checkbox" data-act="nc-week" data-id="' + esc(n.id) + '" data-i="' + i + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>';
+          return '<label class="week-row' + (on ? ' on' : '') + '"><input type="checkbox" data-act="nc-week" data-key="' + esc(n.key) + '" data-i="' + i + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>';
         }).join('') + '</div>' +
-        '<div class="nc-foot"><button class="icon-del" type="button" data-act="nc-del" data-id="' + esc(n.id) + '" aria-label="삭제">🗑</button></div>' +
+        '<div class="nc-foot">' +
+        '<button class="btn-ghost sm" type="button" data-act="nc-barnabas" data-key="' + esc(n.key) + '"> 바나바 지정</button> ' +
+        (n.manual ? '<button class="icon-del" type="button" data-act="nc-del" data-key="' + esc(n.key) + '" aria-label="삭제">🗑</button>' : '') +
+        '</div>' +
         '</article>';
     }).join('');
+  }
+  function ncByKey(key) {
+    return ncs().filter(function (n) { return n.key === key; })[0] || null;
   }
 
   /* ---------- render: bible ---------- */
@@ -704,24 +1226,18 @@
     var mode = state.ui.bibleMode;
     var doneSet = {};
     state.bible.done.forEach(function (n) { doneSet[n] = true; });
-
-    var books;
-    if (mode === 'core') {
-      books = CORE.map(function (n) { return BOOK_MAP[n]; }).filter(Boolean);
-    } else {
-      books = BOOKS;
-    }
+    var books = mode === 'core' ? CORE.map(function (n) { return BOOK_MAP[n]; }).filter(Boolean) : BOOKS;
     var doneCount = books.filter(function (b) { return doneSet[b.n]; }).length;
     var p = pct(doneCount, books.length);
 
-    var pctEl = document.getElementById('biblePct');
+    var pctEl = $('biblePct');
     if (pctEl) pctEl.textContent = p + '%';
-    var cntEl = document.getElementById('bibleCount');
+    var cntEl = $('bibleCount');
     if (cntEl) cntEl.textContent = doneCount + '/' + books.length + '권 완료';
-    var barEl = document.getElementById('bibleBar');
+    var barEl = $('bibleBar');
     if (barEl) barEl.style.width = p + '%';
 
-    var modeBox = document.getElementById('bibleMode');
+    var modeBox = $('bibleMode');
     if (modeBox) {
       Array.prototype.forEach.call(modeBox.querySelectorAll('.seg-btn'), function (b) {
         var on = b.getAttribute('data-mode') === mode;
@@ -730,7 +1246,7 @@
       });
     }
 
-    var grid = document.getElementById('bibleGrid');
+    var grid = $('bibleGrid');
     if (grid) {
       var bookHTML = function (b) {
         var on = !!doneSet[b.n];
@@ -748,18 +1264,17 @@
         }).join('');
       }
     }
-    var hint = document.getElementById('bibleHint');
+    var hint = $('bibleHint');
     if (hint) {
       hint.textContent = mode === 'core'
         ? '핵심 12권 중 ' + doneCount + '권 완료 · 오른쪽 “전체 66권”으로 구약·신약 전체를 볼 수 있습니다.'
         : '전체 66권 중 ' + doneCount + '권 완료 (' + state.bible.done.reduce(function (a, n) { return a + (BOOK_MAP[n] ? BOOK_MAP[n].c : 0); }, 0) + '/1,189장)';
     }
-
     renderBibleChart();
   }
 
   function renderQT() {
-    var host = document.getElementById('qtList');
+    var host = $('qtList');
     if (!host) return;
     var list = state.qt.slice().sort(function (a, b) {
       return (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id));
@@ -780,13 +1295,25 @@
     }).join('');
   }
 
+  /* ---------- render: 명단 datalist (봉사·묵상 작성자) ---------- */
+  function renderDatalist() {
+    var dl = $('rosterNames');
+    if (!dl) return;
+    var names = BASE.households.slice(0, 600).map(function (h) { return h.name; });
+    dl.innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+  }
+
   /* ---------- render all ---------- */
   function renderAll() {
     renderWeekChip();
+    renderBanner();
     renderKPI();
     renderGroupChart();
     renderUrgent();
-    renderGroupChips();
+    renderCommChips();
+    renderDistSelect();
+    renderSunSelect();
+    renderWeekSelect();
     renderMembers();
     renderPrayers();
     renderVisits();
@@ -794,6 +1321,7 @@
     renderNewcomers();
     renderBible();
     renderQT();
+    renderDatalist();
   }
 
   /* ---------- tabs ---------- */
@@ -819,10 +1347,19 @@
   var formCtx = null;
 
   function closeModals() {
-    document.getElementById('formModal').hidden = true;
-    document.getElementById('backupModal').hidden = true;
-    document.getElementById('formBody').innerHTML = '';
+    ['formModal', 'backupModal', 'pwModal'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.hidden = true;
+    });
+    var fb = $('formBody');
+    if (fb) fb.innerHTML = '';
     formCtx = null;
+  }
+
+  function openPanel(html) {
+    formCtx = null;
+    $('formBody').innerHTML = html;
+    $('formModal').hidden = false;
   }
 
   function fieldHTML(f) {
@@ -839,22 +1376,23 @@
     if (f.type === 'textarea') {
       return '<label>' + label + '<textarea data-name="' + f.name + '" rows="' + (f.rows || 3) + '" placeholder="' + esc(f.placeholder || '') + '"' + req + '>' + esc(f.value || '') + '</textarea></label>';
     }
-    return '<label>' + label + '<input type="' + (f.type || 'text') + '" data-name="' + f.name + '" value="' + esc(f.value == null ? '' : f.value) + '" placeholder="' + esc(f.placeholder || '') + '"' + req + '></label>';
+    return '<label>' + label + '<input type="' + (f.type || 'text') + '" data-name="' + f.name + '"' + (f.list ? ' list="' + esc(f.list) + '"' : '') +
+      ' value="' + esc(f.value == null ? '' : f.value) + '" placeholder="' + esc(f.placeholder || '') + '"' + req + ' autocomplete="off"></label>';
   }
 
   function openForm(cfg) {
     formCtx = cfg;
-    var body = document.getElementById('formBody');
+    var body = $('formBody');
     body.innerHTML =
       '<header class="modal-head"><h3>' + esc(cfg.title) + '</h3>' +
       '<button class="icon-close" type="button" data-act="close-modal" aria-label="닫기">✕</button></header>' +
-      (cfg.desc ? '<p class="modal-desc">' + esc(cfg.desc) + '</p>' : '') +
+      (cfg.desc ? '<p class="modal-desc">' + cfg.desc + '</p>' : '') +
       '<form id="genForm" class="modal-form" autocomplete="off">' +
       cfg.fields.map(fieldHTML).join('') +
       '<div class="modal-actions"><button class="btn-primary" type="submit">' + esc(cfg.submit || '저장') + '</button>' +
       '<button class="btn-ghost" type="button" data-act="close-modal">취소</button></div>' +
       '</form>';
-    document.getElementById('formModal').hidden = false;
+    $('formModal').hidden = false;
     var first = body.querySelector('input,select,textarea');
     if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
   }
@@ -882,86 +1420,120 @@
     }
   }
 
-  function memberOptions() {
-    if (!state.members.length) return null;
-    return state.members.map(function (m) { return { value: m.id, label: m.name + ' · ' + m.g }; });
+  function houseOptions() {
+    return BASE.households.map(function (h) {
+      var g = h.comm === '순미정자' ? '순 미정' : h.comm + ' ' + h.dist + ' ' + (h.sun || '');
+      return { value: h.hid, label: h.name + ' · ' + g.trim() };
+    });
+  }
+  function houseLabel(h) {
+    if (!h) return '';
+    return h.comm === '순미정자' ? '순 미정' : h.comm + ' ' + h.dist + ' ' + (h.sun || '');
   }
 
-  /* ---------- actions: groups ---------- */
-  function setMemberStatus(id, st) {
-    var m = state.members.filter(function (x) { return x.id === id; })[0];
-    if (!m || ATT_ST.indexOf(st) < 0) return;
-    m.st = st;
-    save();
-    renderAll();
+  /* ---------- actions: 공동체 ---------- */
+  function openMemberDetail(hid) {
+    var h = findHouse(hid);
+    if (!h) return;
+    var wk = attWeek();
+    var st = attOf(h, wk);
+    var sun = BASE.suns.filter(function (s) { return s.comm === h.comm && s.dist === h.dist && s.sun === h.sun; })[0];
+    var visits = state.visits.filter(function (v) { return v.hid === h.hid; }).slice(0, 5);
+    var prayers = state.prayers.filter(function (p) { return p.hid === h.hid; });
+    var persons = h.persons.map(function (p) {
+      var bits = [];
+      if (p.role) bits.push(p.role);
+      if (p.dirRole && p.dirRole !== p.role) bits.push('교적 ' + p.dirRole);
+      if (p.birth) bits.push(p.birth + (ageOf(p.birth) !== '' ? ' (만 ' + ageOf(p.birth) + '세)' : ''));
+      if (p.phone) bits.push(p.phone);
+      return '<div class="person"><span class="pn">' + esc(p.name) + '</span>' +
+        (bits.length ? '<span class="hint">' + esc(bits.join(' · ')) + '</span>' : '') + '</div>';
+    }).join('');
+
+    var kv = '<dl class="kv">' +
+      '<dt>소속</dt><dd>' + esc(houseLabel(h)) + (sun && sun.leader ? ' · 순장 ' + esc(sun.leader) : '') + '</dd>' +
+      '<dt>역할</dt><dd>' + esc(h.role || (sun && sun.leader === h.name ? '순장' : '순원')) + '</dd>' +
+      '<dt>연락처</dt><dd>' + (h.phone ? esc(h.phone) : '<span class="hint">없음</span>') + '</dd>' +
+      '<dt>이번 주</dt><dd>' + esc(weekLabel(wk)) + ' · <b>' + esc(st) + '</b>' + (h.reason ? ' (' + esc(h.reason) + ')' : '') + '</dd>' +
+      (h.note ? '<dt>비고</dt><dd>' + esc(h.note) + '</dd>' : '') +
+      '</dl>';
+
+    openPanel('<header class="modal-head"><h3>' + esc(h.name) + '</h3>' +
+      '<button class="icon-close" type="button" data-act="close-modal" aria-label="닫기">✕</button></header>' +
+      kv +
+      '<div class="section-t">가구원 (' + h.persons.length + '명)</div><div class="person-list">' + persons + '</div>' +
+      '<div class="modal-actions" style="margin-top:14px">' +
+      '<button class="btn-ghost sm" type="button" data-act="detail-prayer" data-hid="' + esc(h.hid) + '">+ 기도제목</button>' +
+      '<button class="btn-ghost sm" type="button" data-act="detail-visit" data-hid="' + esc(h.hid) + '">🙏 심방 기록</button>' +
+      '</div>' +
+      '<div class="section-t">이 사람의 기도제목</div>' +
+      (prayers.length ? prayers.map(function (p) {
+        return '<div class="prayer' + (p.done ? ' done' : '') + '"><div class="prayer-body"><div class="prayer-text">' + esc(p.text) + '</div></div></div>';
+      }).join('') : '<p class="hint">없습니다.</p>') +
+      '<div class="section-t">최근 심방 기록</div>' +
+      (visits.length ? visits.map(function (v) {
+        return '<div class="visit" style="margin-bottom:6px"><div class="visit-top"><span class="visit-date">' + esc(v.date) + '</span></div><div class="visit-note">' + esc(v.note) + '</div></div>';
+      }).join('') : '<p class="hint">없습니다.</p>'));
   }
 
-  function openPrayerForm() {
-    var opts = memberOptions();
-    if (!opts) { toast('먼저 목원을 등록해 주세요.'); return; }
+  function ageOf(birth) {
+    if (!validISO(birth)) return '';
+    var b = parseISO(birth), t = new Date();
+    var a = t.getFullYear() - b.getFullYear();
+    if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
+    return a >= 0 ? a : '';
+  }
+
+  function setMemberStatus(hid, st) {
+    if (ATT_ST.indexOf(st) < 0) return;
+    setAtt(hid, st);
+    var btns = document.querySelectorAll('.sbtn[data-hid="' + hid + '"]');
+    Array.prototype.forEach.call(btns, function (b) {
+      var on = b.getAttribute('data-st') === st;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    updateGroupSummary();
+    renderKPI();
+    renderGroupChart();
+    renderUrgent();
+  }
+
+  function openPrayerForm(presetHid) {
+    var opts = houseOptions();
+    if (!opts.length) { toast('먼저 순원 명단을 불러와 주세요.'); return; }
     openForm({
       title: '기도제목 추가',
       fields: [
-        { name: 'member', label: '목원', type: 'select', options: opts, value: opts[0].value, required: true },
+        { name: 'hid', label: '순원', type: 'select', options: opts, value: presetHid || opts[0].value, required: true },
         { name: 'text', label: '기도제목', type: 'textarea', rows: 3, required: true, placeholder: '예: 어머니 무릎 수술 후 빠른 회복을 위해' }
       ],
       submit: '기도제목 추가',
       onSubmit: function (v) {
-        var m = state.members.filter(function (x) { return x.id === v.member; })[0];
-        if (!m) return;
-        state.prayers.unshift({ id: uid(), member: m.name, group: m.g, text: v.text, done: false });
-        save(); renderAll(); toast('기도제목을 추가했습니다.');
+        var h = findHouse(v.hid);
+        if (!h) return;
+        state.prayers.unshift({ id: uid(), hid: h.hid, name: h.name, group: houseLabel(h), text: v.text, done: false });
+        save(); renderPrayers(); renderUrgent(); toast('기도제목을 추가했습니다.');
       }
     });
   }
 
-  function openVisitForm() {
-    var opts = memberOptions();
-    if (!opts) { toast('먼저 목원을 등록해 주세요.'); return; }
+  function openVisitForm(presetHid) {
+    var opts = houseOptions();
+    if (!opts.length) { toast('먼저 순원 명단을 불러와 주세요.'); return; }
     openForm({
       title: '심방 기록',
       fields: [
-        { name: 'member', label: '목원', type: 'select', options: opts, value: opts[0].value, required: true },
+        { name: 'hid', label: '순원', type: 'select', options: opts, value: presetHid || opts[0].value, required: true },
         { name: 'date', label: '심방 날짜', type: 'date', value: todayISO(), required: true },
         { name: 'note', label: '심방 내용', type: 'textarea', rows: 3, required: true, placeholder: '예: 감기 몸살로 결석하여 전화 심방 및 기도' }
       ],
       submit: '기록 저장',
       onSubmit: function (v) {
-        var m = state.members.filter(function (x) { return x.id === v.member; })[0];
-        if (!m) return;
-        state.visits.unshift({ id: uid(), member: m.name, group: m.g, date: v.date, note: v.note });
-        save(); renderAll(); toast('심방 기록을 저장했습니다.');
-      }
-    });
-  }
-
-  function openMemberForm() {
-    openForm({
-      title: '목원 추가',
-      fields: [
-        { name: 'g', label: '목장', type: 'select', options: state.groups, value: state.ui.group !== '전체' ? state.ui.group : state.groups[0], required: true },
-        { name: 'name', label: '이름 (직분 포함)', type: 'text', required: true, placeholder: '예: 김믿음 집사' },
-        { name: 'role', label: '역할', type: 'select', options: [{ value: '', label: '일반 목원' }, { value: '목자', label: '목자' }], value: '' },
-        { name: 'st', label: '이번 주 출석', type: 'select', options: ATT_ST, value: '출석' }
-      ],
-      submit: '목원 추가',
-      onSubmit: function (v) {
-        state.members.push({ id: uid(), name: v.name, g: v.g, st: v.st, role: v.role });
-        save(); renderAll(); toast(v.name + ' 님을 추가했습니다.');
-      }
-    });
-  }
-
-  function addGroup() {
-    openForm({
-      title: '목장 추가',
-      fields: [{ name: 'name', label: '목장 이름', type: 'text', required: true, placeholder: '예: 청년2목장' }],
-      submit: '목장 추가',
-      onSubmit: function (v) {
-        if (state.groups.indexOf(v.name) >= 0) { toast('이미 있는 목장입니다.'); return; }
-        state.groups.push(v.name);
-        state.ui.group = v.name;
-        save(); renderAll(); toast(v.name + '을(를) 추가했습니다.');
+        var h = findHouse(v.hid);
+        if (!h) return;
+        state.visits.unshift({ id: uid(), hid: h.hid, name: h.name, group: houseLabel(h), date: v.date, note: v.note });
+        save(); renderVisits(); toast('심방 기록을 저장했습니다.');
       }
     });
   }
@@ -972,7 +1544,7 @@
     if (!s) return;
     var i = SERVE_ST.indexOf(s.st);
     s.st = SERVE_ST[(i + 1) % SERVE_ST.length];
-    save(); renderAll();
+    save(); renderServing(); renderKPI(); renderUrgent();
   }
 
   function openServeForm() {
@@ -984,7 +1556,7 @@
         { name: 'date', label: '주일', type: 'select', options: sundays.map(function (d) { return { value: d, label: weekLabel(d) }; }), value: state.ui.serveWeek !== 'all' ? state.ui.serveWeek : sundays[0], required: true },
         { name: 'dept', label: '부서', type: 'select', options: DEPTS, value: state.ui.serveDept !== 'all' ? state.ui.serveDept : DEPTS[0], required: true },
         { name: 'role', label: '역할', type: 'text', required: true, placeholder: '예: 본당 안내 2팀' },
-        { name: 'name', label: '담당자', type: 'text', required: true, placeholder: '예: 한지민 성도' },
+        { name: 'name', label: '담당자', type: 'text', list: 'rosterNames', required: true, placeholder: '순원 이름을 입력하거나 골라 주세요' },
         { name: 'st', label: '상태', type: 'select', options: SERVE_ST, value: '대기' }
       ],
       submit: '배정 추가',
@@ -996,28 +1568,48 @@
   }
 
   /* ---------- actions: newcomers ---------- */
-  function toggleNcWeek(id, idx) {
-    var n = state.newcomers.filter(function (x) { return x.id === id; })[0];
+  function toggleNcWeek(key, idx) {
+    var n = ncByKey(key);
     if (!n) return;
-    n.weeks[idx] = !n.weeks[idx];
+    var loc = ensureNc(key);
+    loc.weeks[idx] = !loc.weeks[idx];
     save();
-    renderAll();
-    if (doneWeeks(n) === 5) toast(n.name + ' 님이 5주 양육을 수료했습니다 🎉');
+    renderNewcomers(); renderKPI(); renderUrgent();
+    var d = loc.weeks.filter(Boolean).length;
+    if (d === 5) toast(n.name + ' 님이 5주 양육을 수료했습니다 🎉');
+  }
+
+  function openBarnabasForm(key) {
+    var n = ncByKey(key);
+    if (!n) return;
+    openForm({
+      title: '바나바 지정',
+      desc: esc(n.name) + ' 님을 인도하는 바나바를 적어 주세요.',
+      fields: [{ name: 'barnabas', label: '바나바 (인도자)', type: 'text', list: 'rosterNames', value: n.barnabas || '', placeholder: '예: 순장 이름' }],
+      submit: '저장',
+      onSubmit: function (v) {
+        ensureNc(key).barnabas = v.barnabas;
+        save(); renderNewcomers(); renderUrgent(); toast('바나바를 저장했습니다.');
+      }
+    });
   }
 
   function openNewcomerForm() {
     openForm({
       title: '새가족 등록',
+      desc: '교적부 등록일에서 자동으로 찾지 못한 분만 직접 등록합니다.',
       fields: [
-        { name: 'name', label: '이름 (직분 포함)', type: 'text', required: true, placeholder: '예: 한지우 성도' },
+        { name: 'name', label: '이름 (직분 포함)', type: 'text', required: true, placeholder: '예: 김하늘 성도' },
         { name: 'date', label: '등록일', type: 'date', value: todayISO(), required: true },
-        { name: 'barnabas', label: '바나바 (인도자)', type: 'text', placeholder: '예: 이수진 권사' },
-        { name: 'phone', label: '연락처 (가상 번호 사용)', type: 'tel', placeholder: '010-0000-0000' }
+        { name: 'barnabas', label: '바나바 (인도자)', type: 'text', list: 'rosterNames', placeholder: '예: 순장 이름' },
+        { name: 'phone', label: '연락처', type: 'tel', placeholder: '010-0000-0000' }
       ],
       submit: '새가족 등록',
       onSubmit: function (v) {
-        state.newcomers.push({ id: uid(), name: v.name, date: v.date, barnabas: v.barnabas, phone: v.phone, weeks: [false, false, false, false, false] });
-        save(); renderAll(); toast(v.name + ' 님을 등록했습니다.');
+        var id = uid();
+        state.ncExtra.unshift({ id: id, key: 'x|' + id, name: v.name, date: v.date, barnabas: v.barnabas, phone: v.phone, rel: '', weeks: [false, false, false, false, false] });
+        state.nc['x|' + id] = { weeks: [false, false, false, false, false], barnabas: v.barnabas };
+        save(); renderNewcomers(); renderKPI(); toast(v.name + ' 님을 등록했습니다.');
       }
     });
   }
@@ -1028,15 +1620,14 @@
     var i = state.bible.done.indexOf(name);
     if (i >= 0) state.bible.done.splice(i, 1);
     else state.bible.done.push(name);
-    save();
-    renderAll();
+    save(); renderBible(); renderKPI();
   }
 
   function openQTForm() {
     openForm({
       title: '묵상 쓰기',
       fields: [
-        { name: 'author', label: '작성자', type: 'text', required: true, placeholder: '예: 김믿음 집사' },
+        { name: 'author', label: '작성자', type: 'text', list: 'rosterNames', required: true, placeholder: '예: 홍길동 집사' },
         { name: 'date', label: '날짜', type: 'date', value: todayISO(), required: true },
         { name: 'passage', label: '성경 본문', type: 'text', required: true, placeholder: '예: 빌립보서 4:6-7' },
         { name: 'text', label: '묵상 나눔', type: 'textarea', rows: 4, required: true, placeholder: '오늘 말씀에서 붙드신 한 문장과 나눔을 적어 주세요.' }
@@ -1044,17 +1635,16 @@
       submit: '묵상 저장',
       onSubmit: function (v) {
         state.qt.unshift({ id: uid(), author: v.author, date: v.date, passage: v.passage, text: v.text, amen: 0 });
-        save(); renderAll(); toast('묵상을 저장했습니다.');
+        save(); renderQT(); toast('묵상을 저장했습니다.');
       }
     });
   }
 
   /* ---------- backup ---------- */
   function openBackup() {
-    document.getElementById('importText').value = '';
-    document.getElementById('backupModal').hidden = false;
+    $('importText').value = '';
+    $('backupModal').hidden = false;
   }
-
   function normalizeJSON(text) {
     return String(text)
       .replace(/^\uFEFF/, '')
@@ -1063,7 +1653,6 @@
       .replace(/\u00A0/g, ' ')
       .replace(/\u200B/g, '');
   }
-
   function exportJSON() {
     var data = JSON.stringify(state, null, 2);
     try {
@@ -1071,21 +1660,20 @@
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'CPC_사역허브_백업_' + todayISO() + '.json';
+      a.download = 'CPC_사역허브_기록백업_' + todayISO() + '.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       toast('백업 파일을 내려받았습니다.');
     } catch (err) {
-      document.getElementById('importText').value = data;
+      $('importText').value = data;
       toast('내려받기가 막혀 JSON을 아래 칸에 담았습니다. 복사해 보관해 주세요.');
     }
   }
-
   function copyJSON() {
     var data = JSON.stringify(state, null, 2);
-    var ta = document.getElementById('importText');
+    var ta = $('importText');
     ta.value = data;
     var done = function () { toast('백업 JSON을 복사했습니다.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1095,18 +1683,12 @@
       toast('아래 칸의 JSON을 길게 눌러 복사해 주세요.');
     }
   }
-
   function importFromText() {
-    var raw = document.getElementById('importText').value;
+    var raw = $('importText').value;
     if (!raw || !raw.trim()) { toast('붙여넣은 JSON이 없습니다.'); return; }
     var obj;
-    try {
-      obj = JSON.parse(normalizeJSON(raw));
-    } catch (err) {
-      toast('복원 실패: JSON 형식이 올바르지 않습니다.');
-      return;
-    }
-    if (!obj || typeof obj !== 'object' || !(obj.members || obj.serving || obj.newcomers || obj.bible || obj.qt)) {
+    try { obj = JSON.parse(normalizeJSON(raw)); } catch (err) { toast('복원 실패: JSON 형식이 올바르지 않습니다.'); return; }
+    if (!obj || typeof obj !== 'object' || !(obj.att || obj.prayers || obj.serving || obj.nc || obj.bible || obj.qt)) {
       toast('복원 실패: 사역 허브 백업 파일이 아닙니다.');
       return;
     }
@@ -1118,12 +1700,15 @@
     toast('백업을 복원했습니다.');
   }
 
-  function resetSample() {
-    if (!confirm('모든 입력이 지워지고 샘플 데이터로 돌아갑니다. 계속할까요?\n(필요하면 먼저 백업/복원에서 JSON을 내려받아 두세요.)')) return;
-    state = seedState();
+  function resetInputs() {
+    if (!confirm('이 기기에 입력한 출석·기도제목·심방·봉사·새가족 양육·통독 기록이 모두 지워집니다.\n교인 명단과 암호화 자료는 그대로입니다. 계속할까요?\n(필요하면 먼저 백업/복원에서 JSON을 내려받아 두세요.)')) return;
+    var ui = state.ui;
+    state = blankState();
+    state.ui = ui;
+    state.ui.attWeek = thisSunday();
     save();
     restoreTab();
-    toast('샘플 데이터로 초기화했습니다.');
+    toast('입력한 기록을 지웠습니다. 명단은 그대로입니다.');
   }
 
   function restoreTab() {
@@ -1142,13 +1727,144 @@
   }
 
   function doPrint() {
-    var sub = document.getElementById('printSub');
+    var sub = $('printSub');
     if (sub) sub.textContent = currentWeekLabel() + ' · ' + todayKorean() + ' 기준';
     window.print();
   }
-
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261203g&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204a&r=' + Date.now());
+  }
+
+  /* ---------- 잠금 / 잠금 해제 ---------- */
+  var busy = false;
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5c1 0 1.9.2 2.8.5"/><path d="M6.6 7.1A17 17 0 0 0 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1"/><path d="M9.6 9.7a3.2 3.2 0 0 0 4.5 4.5"/><path d="M14.8 5.9A10 10 0 0 1 21.5 12a17.5 17.5 0 0 1-2.6 3.4"/><path d="M3.5 3.5l17 17"/></svg>';
+
+  function lockMsg(text, kind) {
+    var m = $('lockMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'lock-msg' + (kind ? ' ' + kind : '');
+  }
+  function lockFail(text) {
+    lockMsg(text);
+    var form = $('lockForm'), card = document.querySelector('#lockScreen .lock-card');
+    if (form) form.classList.add('lock-err');
+    if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    var pw = $('pw');
+    if (pw) { try { pw.select(); } catch (e) {} }
+  }
+
+  function showApp() {
+    document.body.classList.remove('locked');
+    document.documentElement.classList.remove('locked');
+    var lock = $('lockScreen');
+    if (lock) { lock.classList.add('gone'); setTimeout(function () { lock.style.display = 'none'; }, 340); }
+    window.__hubReady = true;
+  }
+
+  function bootApp() {
+    buildBase();
+    if (!state.ui.attWeek || sundayOptions().indexOf(state.ui.attWeek) < 0) state.ui.attWeek = thisSunday();
+    if (state.ui.comm !== '전체' && BASE.comms.indexOf(state.ui.comm) < 0) state.ui.comm = '전체';
+    restoreTab();
+    showApp();
+  }
+
+  async function unlock(pass) {
+    if (busy) return;
+    busy = true;
+    var btn = $('lockSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '여는 중…'; }
+    lockMsg('');
+    var form = $('lockForm');
+    if (form) form.classList.remove('lock-err');
+
+    try {
+      if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.importKey)) throw new Error('nocrypto');
+      var ids = SRC_DEF.map(function (s) { return s.id; }).filter(function (id) { return srcStatus[id] !== 'ok'; });
+      var r = await trySources(pass, ids);
+      var opened = SRC_DEF.filter(function (s) { return srcStatus[s.id] === 'ok'; }).length;
+
+      if (!opened) {
+        try { sessionStorage.removeItem(PASS_KEY); } catch (e2) {}
+        if (r.error && !r.locked) {
+          lockFail('자료 파일을 불러오지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.');
+        } else {
+          lockFail('비밀번호가 맞지 않습니다');
+        }
+        busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '열기'; }
+        return;
+      }
+
+      passInUse = pass;
+      var remember = $('lockRemember');
+      try {
+        if (remember && remember.checked) sessionStorage.setItem(PASS_KEY, pass);
+        else sessionStorage.removeItem(PASS_KEY);
+      } catch (e) {}
+
+      if (btn) btn.textContent = '열었습니다';
+      bootApp();
+      if (srcStatus.roster === 'locked' || srcStatus.directory === 'locked' || srcStatus.admin === 'locked') {
+        toast('일부 자료가 다른 비밀번호로 잠겨 있습니다. 위 안내를 확인해 주세요.');
+      }
+    } catch (e) {
+      var m = String((e && e.message) || e);
+      if (m === 'nocrypto') lockFail('이 브라우저에서는 열 수 없습니다. HTTPS 주소로 다시 열어 주세요.');
+      else lockFail('열지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '열기'; }
+      return;
+    }
+    busy = false;
+    if (btn) { btn.disabled = false; btn.textContent = '열기'; }
+  }
+
+  function lockNow() {
+    try { sessionStorage.removeItem(PASS_KEY); } catch (e) {}
+    srcData = {}; blobs = {}; BASE = { households: [], suns: [], comms: [], dists: [], newcomers: [], week: null, dirTotal: 0, personTotal: 0 };
+    passInUse = '';
+    SRC_DEF.forEach(function (s) { srcStatus[s.id] = 'pending'; });
+    var pw = $('pw');
+    if (pw) pw.value = '';
+    location.replace(location.pathname);
+  }
+
+  function openPwModal() {
+    var locked = SRC_DEF.filter(function (s) { return srcStatus[s.id] === 'locked'; });
+    var desc = $('pwDesc');
+    if (desc) {
+      desc.innerHTML = locked.length
+        ? '아직 열리지 않은 자료: <b>' + locked.map(function (s) { return esc(s.name); }).join(', ') + '</b><br>이 자료의 비밀번호를 입력하면 바로 반영됩니다. 이미 열린 자료는 그대로 둡니다.'
+        : '새로 불러오지 못한 자료가 있습니다. 비밀번호를 다시 입력해 보세요.';
+    }
+    var m = $('pwMsg'); if (m) { m.textContent = ''; m.className = 'lock-msg'; }
+    var p2 = $('pw2'); if (p2) p2.value = '';
+    $('pwModal').hidden = false;
+    if (p2) setTimeout(function () { try { p2.focus(); } catch (e) {} }, 60);
+  }
+
+  async function submitExtraPw(e) {
+    if (e) e.preventDefault();
+    var pass = ($('pw2') || {}).value || '';
+    if (!pass) { var m0 = $('pwMsg'); if (m0) m0.textContent = '비밀번호를 입력해 주세요'; return; }
+    var btn = $('pwSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '여는 중…'; }
+    var msg = $('pwMsg');
+    if (msg) { msg.textContent = ''; msg.className = 'lock-msg'; }
+    var ids = SRC_DEF.map(function (s) { return s.id; }).filter(function (id) { return srcStatus[id] !== 'ok'; });
+    var r = await trySources(pass, ids);
+    if (btn) { btn.disabled = false; btn.textContent = '열기'; }
+    if (!r.ok) {
+      if (msg) { msg.textContent = '이 비밀번호로는 열리지 않습니다'; msg.className = 'lock-msg'; }
+      return;
+    }
+    buildBase();
+    restoreTab();
+    closeModals();
+    toast('자료를 더 불러왔습니다.');
   }
 
   /* ---------- events ---------- */
@@ -1159,13 +1875,19 @@
 
     switch (act) {
       case 'tab': setTab(el.getAttribute('data-tab')); break;
-      case 'gfilter':
-        state.ui.group = el.getAttribute('data-group');
-        save(); renderGroupChips(); renderMembers(); renderPrayers(); renderVisits();
+      case 'comm':
+        state.ui.comm = el.getAttribute('data-comm');
+        state.ui.dist = '전체'; state.ui.sun = '전체';
+        save(); renderCommChips(); renderDistSelect(); renderSunSelect(); renderMembers(); renderPrayers();
         break;
-      case 'mstatus': setMemberStatus(el.getAttribute('data-id'), el.getAttribute('data-st')); break;
-      case 'add-member': openMemberForm(); break;
-      case 'add-group': addGroup(); break;
+      case 'mstatus': setMemberStatus(el.getAttribute('data-hid'), el.getAttribute('data-st')); break;
+      case 'mdetail': openMemberDetail(el.getAttribute('data-hid')); break;
+      case 'detail-prayer':
+        closeModals(); openPrayerForm(el.getAttribute('data-hid'));
+        break;
+      case 'detail-visit':
+        closeModals(); openVisitForm(el.getAttribute('data-hid'));
+        break;
       case 'add-prayer': openPrayerForm(); break;
       case 'add-visit': openVisitForm(); break;
       case 'prayer-toggle':
@@ -1180,7 +1902,7 @@
         if (confirm('이 기도제목을 삭제할까요?')) {
           var pid = el.getAttribute('data-id');
           state.prayers = state.prayers.filter(function (x) { return x.id !== pid; });
-          save(); renderPrayers(); toast('기도제목을 삭제했습니다.');
+          save(); renderPrayers();
         }
         break;
       case 'serve-status': cycleServe(el.getAttribute('data-id')); break;
@@ -1188,7 +1910,7 @@
         if (confirm('이 봉사 배정을 삭제할까요?')) {
           var sid = el.getAttribute('data-id');
           state.serving = state.serving.filter(function (x) { return x.id !== sid; });
-          save(); renderServing(); toast('봉사 배정을 삭제했습니다.');
+          save(); renderServing(); renderKPI(); renderUrgent();
         }
         break;
       case 'add-serve': openServeForm(); break;
@@ -1196,15 +1918,27 @@
         state.ui.ncFilter = el.getAttribute('data-filter');
         save(); renderNewcomers();
         break;
-      case 'nc-week': toggleNcWeek(el.getAttribute('data-id'), Number(el.getAttribute('data-i'))); break;
+      case 'nc-week': toggleNcWeek(el.getAttribute('data-key'), Number(el.getAttribute('data-i'))); break;
+      case 'nc-barnabas': openBarnabasForm(el.getAttribute('data-key')); break;
       case 'nc-del':
-        if (confirm('이 새가족 기록을 삭제할까요?')) {
-          var nid = el.getAttribute('data-id');
-          state.newcomers = state.newcomers.filter(function (x) { return x.id !== nid; });
-          save(); renderNewcomers(); toast('새가족 기록을 삭제했습니다.');
+        if (confirm('이 새가족 기록을 삭제할까요? (교적부 자료는 지워지지 않습니다)')) {
+          var key = el.getAttribute('data-key');
+          state.ncExtra = state.ncExtra.filter(function (x) { return x.key !== key && x.id !== key; });
+          delete state.nc[key];
+          save(); renderNewcomers(); renderKPI();
         }
         break;
       case 'add-nc': openNewcomerForm(); break;
+      case 'cmode':
+        state.ui.chartMode = el.getAttribute('data-mode');
+        save();
+        Array.prototype.forEach.call(document.querySelectorAll('#chartMode .seg-btn'), function (b) {
+          var on = b.getAttribute('data-mode') === state.ui.chartMode;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderGroupChart();
+        break;
       case 'bmode':
         state.ui.bibleMode = el.getAttribute('data-mode');
         save(); renderBible(); renderKPI();
@@ -1222,19 +1956,20 @@
         if (confirm('이 묵상 기록을 삭제할까요?')) {
           var qid = el.getAttribute('data-id');
           state.qt = state.qt.filter(function (x) { return x.id !== qid; });
-          save(); renderQT(); toast('묵상을 삭제했습니다.');
+          save(); renderQT();
         }
         break;
       case 'add-qt': openQTForm(); break;
       case 'urgent':
         if (el.getAttribute('data-week')) state.ui.serveWeek = el.getAttribute('data-week');
         if (el.getAttribute('data-dept')) state.ui.serveDept = el.getAttribute('data-dept');
-        if (el.getAttribute('data-group')) state.ui.group = el.getAttribute('data-group');
         setTab(el.getAttribute('data-tab'));
         break;
       case 'close-modal': closeModals(); break;
       case 'open-backup': openBackup(); break;
-      case 'reset': resetSample(); break;
+      case 'retry-pw': openPwModal(); break;
+      case 'reset': resetInputs(); break;
+      case 'lock': lockNow(); break;
       case 'print': doPrint(); break;
       case 'reload': reloadApp(); break;
     }
@@ -1242,42 +1977,40 @@
 
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.id === 'distSelect') { state.ui.dist = el.value; state.ui.sun = '전체'; save(); renderSunSelect(); renderMembers(); renderPrayers(); }
+    if (el.id === 'sunSelect') { state.ui.sun = el.value; save(); renderMembers(); }
+    if (el.id === 'attWeek') { state.ui.attWeek = el.value; save(); renderKPI(); renderGroupChart(); renderUrgent(); renderMembers(); }
     if (el.id === 'serveWeek') { state.ui.serveWeek = el.value; save(); renderServing(); }
     if (el.id === 'serveDept') { state.ui.serveDept = el.value; save(); renderServing(); }
   });
 
   document.addEventListener('submit', function (e) {
-    if (e.target && e.target.id === 'genForm') {
-      e.preventDefault();
-      submitForm(e.target);
-    }
+    if (e.target && e.target.id === 'genForm') { e.preventDefault(); submitForm(e.target); }
+    if (e.target && e.target.id === 'pwForm') { submitExtraPw(e); }
   });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      var fm = document.getElementById('formModal');
-      var bm = document.getElementById('backupModal');
-      if (fm && !fm.hidden) closeModals();
-      else if (bm && !bm.hidden) closeModals();
+      var any = ['formModal', 'backupModal', 'pwModal'].some(function (id) { var m = $(id); return m && !m.hidden; });
+      if (any) closeModals();
     }
   });
 
-  document.getElementById('formModal').addEventListener('click', function (e) {
-    if (e.target === this) closeModals();
-  });
-  document.getElementById('backupModal').addEventListener('click', function (e) {
-    if (e.target === this) closeModals();
+  ['formModal', 'backupModal', 'pwModal'].forEach(function (id) {
+    var m = $(id);
+    if (m) m.addEventListener('click', function (e) { if (e.target === this) closeModals(); });
   });
 
-  document.getElementById('btnExport').addEventListener('click', exportJSON);
-  document.getElementById('btnCopy').addEventListener('click', copyJSON);
-  document.getElementById('btnImport').addEventListener('click', importFromText);
-  document.getElementById('importFile').addEventListener('change', function () {
+  var btnExport = $('btnExport'), btnCopy = $('btnCopy'), btnImport = $('btnImport'), importFile = $('importFile');
+  if (btnExport) btnExport.addEventListener('click', exportJSON);
+  if (btnCopy) btnCopy.addEventListener('click', copyJSON);
+  if (btnImport) btnImport.addEventListener('click', importFromText);
+  if (importFile) importFile.addEventListener('change', function () {
     var f = this.files && this.files[0];
     if (!f) return;
     var reader = new FileReader();
     reader.onload = function () {
-      document.getElementById('importText').value = String(reader.result || '');
+      $('importText').value = String(reader.result || '');
       toast('파일을 읽었습니다. “복원하기”를 눌러 주세요.');
     };
     reader.onerror = function () { toast('파일을 읽지 못했습니다.'); };
@@ -1288,19 +2021,61 @@
   var resizeTimer = null;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      renderGroupChart();
-      renderBibleChart();
-    }, 160);
+    resizeTimer = setTimeout(function () { renderGroupChart(); renderBibleChart(); }, 160);
+  });
+
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && !window.__hubReady) location.reload();
   });
 
   /* ---------- init ---------- */
-  load();
-  try {
-    var deep = new URLSearchParams(location.search).get('tab');
-    if (deep && ['dashboard', 'groups', 'serving', 'newcomers', 'bible'].indexOf(deep) >= 0) state.ui.tab = deep;
-  } catch (e) {}
-  restoreTab();
-  save();
+  function initLockUI() {
+    var pw = $('pw'), form = $('lockForm'), toggle = $('pwToggle');
+    if (toggle) {
+      toggle.innerHTML = EYE;
+      toggle.addEventListener('click', function () {
+        var show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        toggle.innerHTML = show ? EYE_OFF : EYE;
+        toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+        toggle.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
+        pw.focus();
+      });
+    }
+    if (pw) {
+      pw.addEventListener('input', function () {
+        var f = $('lockForm');
+        if (f && f.classList.contains('lock-err')) { f.classList.remove('lock-err'); lockMsg(''); }
+      });
+    }
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!pw.value) { lockFail('비밀번호를 입력해 주세요'); pw.focus(); return; }
+        unlock(pw.value);
+      });
+    }
+    try { if (pw) pw.focus(); } catch (e) {}
+  }
+
+  function init() {
+    initLockUI();
+    load();
+    var q = null;
+    try { q = new URLSearchParams(location.search).get('tab'); } catch (e) {}
+    if (q && ['dashboard', 'groups', 'serving', 'newcomers', 'bible'].indexOf(q) >= 0) state.ui.tab = q;
+
+    var saved = '';
+    try { saved = sessionStorage.getItem(PASS_KEY) || ''; } catch (e) {}
+    if (saved) {
+      lockMsg('잠금을 푸는 중…', 'info');
+      var btn = $('lockSubmit');
+      if (btn) { btn.disabled = true; btn.textContent = '여는 중…'; }
+      unlock(saved);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 
 })();
