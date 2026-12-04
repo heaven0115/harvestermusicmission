@@ -550,7 +550,7 @@ h1,h2,h3,h4{word-break:keep-all}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;font-size:11pt}
-  .appbar,.filter-actions,.head-actions,.tabnav,.modal,.toast,.kpi-link,
+  .appbar,.filterbar,.filter-actions,.head-actions,.tabnav,.modal,.toast,.kpi-link,
   .btn-primary,.btn-ghost,.icon-del,.chip,.seg,.mini-link,.amen,
   .status-group,.week-row input,.prayer-check,.nc-foot,.serve-cards,.hint{display:none !important}
   .print-only{display:block}
