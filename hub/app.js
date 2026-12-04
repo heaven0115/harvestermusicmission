@@ -2252,7 +2252,7 @@
     if (!root) { window.print(); return; }
     root.innerHTML = '';
     Array.prototype.forEach.call(stage.children, function (pg) { root.appendChild(pg.cloneNode(true)); });
-    setTimeout(function () { window.print(); }, 6000);
+    setTimeout(function () { window.print(); }, 150);
     setTimeout(function () { root.innerHTML = ''; }, 15000);
   }
 
