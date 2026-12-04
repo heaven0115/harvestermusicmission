@@ -526,7 +526,8 @@
         }
         input.id = id;
         var saved = (STORE.tpl[t.id] || {})[fd[0]];
-        input.value = saved != null ? saved : (fd[2] === 'select' ? fd[3][0] : '');
+        if (saved != null && saved !== '') input.value = saved;
+        else input.value = (fd[2] === 'select') ? fd[3][0] : (fd[3] || '');
         input.addEventListener('input', function () {
           STORE.tpl[t.id] = STORE.tpl[t.id] || {};
           STORE.tpl[t.id][fd[0]] = input.value;
@@ -634,7 +635,7 @@
       var called = phone ? phone.replace(/[^0-9+]/g, '') : '';
       row.innerHTML =
         '<div class="pi-top"><div class="who"><b>' + esc(k.org) + '</b>' +
-        (k.person && k.person !== k.org ? '<span class="person">' + esc(k.person) + '</span>' : '') + '</div>' +
+        (k.person && k.org.indexOf(k.person) === -1 ? '<span class="person">' + esc(k.person) + '</span>' : '') + '</div>' +
         (phone
           ? '<a class="tel" href="tel:' + esc(called) + '" aria-label="' + esc(k.org) + ' 전화 걸기">☎ ' + esc(phone) + '</a>'
           : '<span class="tel none">번호 확인 필요</span>') +
@@ -683,7 +684,7 @@
         var key = 'c' + m.m + '_' + i;
         var done = !!STORE.cal[key];
         var row = el('div', 'mev' + (done ? ' done' : ''));
-        row.innerHTML = '<button type="button" class="box" aria-pressed="' + (done ? 'true' : 'false') + '">' + (done ? 'V' : '') + '</button>' +
+        row.innerHTML = '<button type="button" class="box" aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + esc(m.m + '월 ' + ev[1]) + ' 완료 표시">' + (done ? 'V' : '') + '</button>' +
           '<div class="et"><span class="etag ' + tagClass(ev[0]) + '">' + esc(ev[0]) + '</span>' + esc(ev[1]) + '</div>';
         row.querySelector('.box').addEventListener('click', function () {
           if (STORE.cal[key]) delete STORE.cal[key]; else STORE.cal[key] = true;
