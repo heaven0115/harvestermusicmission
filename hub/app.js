@@ -704,7 +704,7 @@
           return h.comm === s.comm && h.dist === s.dist && h.sun === s.sun;
         });
         var o = counts(list, wk);
-        o.label = (s.dist ? s.dist + ' ' : '') + (s.sun && s.sun !== '-' ? s.sun : '순 미정');
+        o.label = s.comm === '순미정자' ? '순 미정' : (s.dist ? s.dist + ' ' : '') + (s.sun && s.sun !== '-' ? s.sun : '순 미정');
         o.sub = s.comm === '순미정자' ? '순 미정' : s.comm;
         o.leader = s.leader;
         rows.push(o);
@@ -743,7 +743,7 @@
         var w1 = r.total ? (r.onsite / r.total * 100) : 0;
         var w2 = r.total ? (r.online / r.total * 100) : 0;
         var w3 = r.total ? (r.absent / r.total * 100) : 0;
-        return '<div class="crow" title="' + esc(r.sub + ' ' + r.label + ' · 순장 ' + (r.leader || '미지정')) + '">' +
+        return '<div class="crow" title="' + esc(r.sub + ' · 순장 ' + (r.leader || '미지정')) + '">' +
           '<span class="crow-label">' + esc(r.label) + '</span>' +
           '<span class="crow-bar">' +
           '<span style="width:' + w1.toFixed(1) + '%;background:#4f46e5"></span>' +
@@ -1005,11 +1005,14 @@
       if (h.comm === '순미정자') meta.push('순 미정');
       else meta.push(h.dist + (h.sun && h.sun !== '-' ? ' · ' + h.sun : ''));
       if (h.note) meta.push(h.note);
+      var ownRole = h.persons[0] && h.persons[0].role;
+      var roleTxt = ownRole || h.dirRole;
+      var roleTitle = ownRole ? '명단에 적힌 직분' : '교적부 직분';
       return '<div class="m-row">' +
         '<div class="m-main">' +
         '<div class="m-name"><button type="button" data-act="mdetail" data-hid="' + esc(h.hid) + '">' + esc(h.name) + '</button>' +
         (isLeader ? ' <span class="m-tag leader">순장</span>' : '') +
-        (h.dirRole ? ' <span class="role-badge">' + esc(h.dirRole) + '</span>' : '') +
+        (roleTxt ? ' <span class="role-badge" title="' + esc(roleTitle) + '">' + esc(roleTxt) + '</span>' : '') +
         '</div>' +
         '<div class="m-sub">' + meta.map(esc).join(' · ') + '</div>' +
         '</div>' +
@@ -1732,7 +1735,7 @@
     window.print();
   }
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204a&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204b&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
