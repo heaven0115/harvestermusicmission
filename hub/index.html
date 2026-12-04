@@ -20,8 +20,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261204c">
-<script src="app.js?v=20261204e" defer></script>
+<link rel="stylesheet" href="styles.css?v=20261204j">
+<script src="vendor/html2canvas.min.js?v=20261204j" defer></script>
+<script src="app.js?v=20261204j" defer></script>
 </head>
 <body class="locked">
 
@@ -62,7 +63,7 @@
       <button class="head-btn" type="button" data-act="lock" title="잠그기" aria-label="잠그기">🔒<span>잠그기</span></button>
       <button class="head-btn" type="button" data-act="reset" title="이 기기에 입력한 기도·심방 등 기록 지우기(출석은 클라우드에 함께 저장)" aria-label="입력 초기화">🔄<span>입력 초기화</span></button>
       <button class="head-btn" type="button" data-act="open-backup" title="기록 JSON 백업 / 복원" aria-label="백업 및 복원">💾<span>백업/복원</span></button>
-      <button class="head-btn" type="button" data-act="print" title="현재 화면 인쇄" aria-label="인쇄">🖨️<span>인쇄</span></button>
+      <button class="head-btn" type="button" data-act="print" title="출석 표 보고서 인쇄 / PDF 저장" aria-label="인쇄 및 PDF 저장">🖨️<span>인쇄</span></button>
       <button class="head-btn head-btn-icon" type="button" data-act="reload" aria-label="새로고침" title="최신 판 새로 불러오기">↻</button>
     </div>
   </header>
@@ -355,6 +356,32 @@
     <p class="hint">복원하면 지금 기기에 저장된 내용이 백업 파일 내용으로 바뀝니다. 아이폰에서 붙여넣은 JSON의 둥근 따옴표(“, ”)도 자동으로 바로잡습니다.</p>
   </div>
 </div>
+
+<div class="modal print-modal" id="printModal" hidden>
+  <div class="modal-card print-card" role="dialog" aria-modal="true" aria-labelledby="printTitle">
+    <header class="modal-head">
+      <h3 id="printTitle">🖨️ 인쇄 / PDF 저장</h3>
+      <button class="icon-close" type="button" data-act="close-print" aria-label="닫기">✕</button>
+    </header>
+    <div class="print-bar">
+      <div class="seg" id="printMode" role="group" aria-label="보고서 종류">
+        <button class="seg-btn is-on" type="button" data-act="pview" data-mode="absent" aria-pressed="true">결석자 정리 표</button>
+        <button class="seg-btn" type="button" data-act="pview" data-mode="all" aria-pressed="false">전체 출석 현황 표</button>
+      </div>
+      <label class="print-opt"><input type="checkbox" id="printOnline" checked><span>온라인 참석자 포함</span></label>
+    </div>
+    <p class="print-meta" id="printMeta"></p>
+    <div class="print-actions">
+      <button class="btn-primary" id="btnPrintPdf" type="button" data-act="pdf">📄 PDF 저장</button>
+      <button class="btn-ghost" id="btnPrintNow" type="button" data-act="print-now">🖨️ 인쇄하기</button>
+    </div>
+    <div class="print-preview" id="printPreview"><div id="printPages"></div></div>
+    <p class="hint print-hint">PDF 저장은 홈 화면 앱(아이패드·아이폰)에서도 그대로 동작합니다. 종이로 인쇄할 때는 「인쇄하기」를 누르세요.</p>
+  </div>
+</div>
+
+<div id="reportStage" class="report-stage" aria-hidden="true"></div>
+<div id="printRoot" class="print-root" aria-hidden="true"></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

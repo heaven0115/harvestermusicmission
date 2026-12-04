@@ -677,3 +677,66 @@ body.locked .appbar,body.locked main,body.locked .modal,body.locked .toast,body.
   .serve-table th,.serve-table td{border-bottom:1px solid #e5e7eb}
   .status-badge{padding:0;border:0;min-height:0;background:none !important;color:#111 !important}
 }
+
+/* ---------- 인쇄 · PDF 보고서 (표 형식) ---------- */
+#printRoot{display:none}
+.report-stage{position:fixed;left:-20000px;top:0;width:210mm;background:#fff;z-index:-1;pointer-events:none;opacity:1}
+
+.print-card{width:min(940px,100%);max-height:94vh;display:flex;flex-direction:column;overflow:hidden;padding:16px}
+.print-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
+.print-opt{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#3d4756}
+.print-opt input{width:17px;height:17px;min-height:0;margin:0;accent-color:var(--indigo)}
+.print-meta{font-size:12px;color:var(--muted);margin:0 0 9px;line-height:1.5;word-break:keep-all}
+.print-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.print-actions .btn-primary,.print-actions .btn-ghost{min-height:44px;padding:0 16px;font-size:14px}
+.print-preview{flex:1 1 auto;min-height:180px;overflow:auto;-webkit-overflow-scrolling:touch;background:#e8ecf2;border-radius:12px;padding:10px}
+#printPages{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pg-shell{position:relative;overflow:hidden;background:#fff;box-shadow:0 1px 6px rgba(16,24,40,.16);flex:0 0 auto}
+.pg-shell .report-page{position:absolute;left:0;top:0;transform-origin:top left;box-shadow:none}
+.print-hint{margin:9px 0 0;font-size:11.5px;color:var(--muted-2);line-height:1.5;word-break:keep-all}
+
+/* 보고서 지면 (A4) */
+.report-page{
+  width:210mm;height:297mm;padding:12mm 12mm 6mm;background:#fff;color:#111827;
+  font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:9.4pt;line-height:1.45;display:flex;flex-direction:column;overflow:hidden;
+  box-sizing:border-box;box-shadow:none;
+}
+.rp-body{flex:1 1 auto;min-height:0;overflow:hidden}
+.rp-foot{flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;
+  font-size:7.8pt;color:#8a94a3;padding-top:2.2mm;margin-top:2mm;border-top:.4pt solid #e5e9ef}
+.rp-foot span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-head{padding-bottom:3mm;border-bottom:1.6pt solid #14532d;margin-bottom:5mm}
+.rp-title{font-size:16pt;font-weight:800;letter-spacing:-.4pt;margin:0 0 2mm;word-break:keep-all;line-height:1.32}
+.rp-meta{font-size:8.6pt;color:#5b6573;margin:0 0 .8mm;word-break:keep-all}
+.rp-sec{margin:0 0 2.4mm;background:#f1f7f3;border:.5pt solid #cfe0d6;border-left:2.6pt solid #14532d;padding:1.9mm 3mm;border-radius:1mm}
+.rp-sec.cont{background:#f7f9fb;border-color:#e2e8f0;border-left-color:#9aa7b4}
+.rp-sec-t{font-size:10.8pt;font-weight:800;color:#14532d;word-break:keep-all}
+.rp-sec.cont .rp-sec-t{font-size:9.4pt;color:#475569}
+.rp-sec-n{font-size:8.8pt;font-weight:700;color:#4b5563}
+.rp-cont-t{font-size:8.8pt;font-weight:700;color:#6b7280}
+.rp-sec-sub{font-size:8.2pt;color:#54606f;margin-top:.7mm}
+.rp-none{font-size:8.8pt;color:#6b7280;margin:0 0 4mm;padding:0 1mm}
+.rp-body > .rp-sec-t{margin:0 0 2mm;font-size:10.4pt}
+.rp-table thead{display:table-header-group}
+.rp-table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 4.5mm;font-size:8.8pt}
+.rp-table th{background:#14532d;color:#fff;font-weight:700;padding:1.7mm 1.3mm;border:.4pt solid #14532d;text-align:center;font-size:8.5pt;word-break:keep-all}
+.rp-table td{padding:1.45mm 1.3mm;border:.4pt solid #d8dee6;text-align:center;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff}
+.rp-table th.l,.rp-table td.l{text-align:left}
+.rp-table td.mono{font-variant-numeric:tabular-nums}
+.rp-table td.small{font-size:8pt;color:#4b5563}
+.rp-table tbody tr:nth-child(even) td{background:#fafbfc}
+.rp-table tbody tr.st-absent td{background:#fdeeee}
+.rp-table tbody tr.st-online td{background:#eef6fd}
+.rp-table tbody tr.sum td{background:#e8eef3;font-weight:800}
+.rp-table td.em{color:#b3261e;font-weight:700}
+
+/* 실제 인쇄 — 보고서 지면만 */
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff !important}
+  body > *:not(#printRoot){display:none !important}
+  #printRoot{display:block !important;position:static;left:auto;top:auto;width:auto;height:auto;z-index:auto}
+  #printRoot .report-page{width:210mm;height:296.4mm;box-shadow:none;margin:0;page-break-after:always;break-after:page}
+  #printRoot .report-page:last-child{page-break-after:auto;break-after:auto}
+}

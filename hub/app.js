@@ -1440,7 +1440,7 @@
   var formCtx = null;
 
   function closeModals() {
-    ['formModal', 'backupModal', 'pwModal'].forEach(function (id) {
+    ['formModal', 'backupModal', 'pwModal', 'printModal'].forEach(function (id) {
       var el = $(id);
       if (el) el.hidden = true;
     });
@@ -1820,13 +1820,441 @@
     renderAll();
   }
 
-  function doPrint() {
-    var sub = $('printSub');
-    if (sub) sub.textContent = currentWeekLabel() + ' · ' + todayKorean() + ' 기준';
-    window.print();
+  /* ---------- 인쇄 · PDF 보고서 (표 형식) ----------
+     화면의 카드·버튼 대신 A4 지면에 요약표 + 명단표만 담은 보고서를 만들어
+     미리보기로 보여 주고, ① PDF 파일을 직접 생성해 저장(iPad 홈 화면 앱에서도 동작),
+     ② @media print 로 그 지면만 종이에 인쇄합니다. */
+  var PRINT_MODE = 'absent';   /* 'absent' 결석자 정리 | 'all' 전체 출석 현황 */
+  var printOnline = true;      /* 결석자 정리에 온라인 참석자도 포함 */
+  var PRINT_W = 210, PRINT_H = 297;   /* A4 mm */
+
+  function printDateLabel(wk) {
+    var d = parseISO(wk);
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주일';
   }
+  function printCommLabel(c) { return c === '순미정자' ? '순 미정자' : (COMM_LABEL[c] || c); }
+  function printRole(h) {
+    var own = h.persons && h.persons[0] ? h.persons[0].role : '';
+    return own || h.dirRole || '';
+  }
+  function printPhone(h) {
+    if (h.phone) return h.phone;
+    var ps = h.persons || [], i;
+    for (i = 0; i < ps.length; i++) if (ps[i].phone) return ps[i].phone;
+    return '';
+  }
+  function printNote(h) { return [h.note, h.reason].filter(Boolean).join(' · '); }
+  function printDistSun(h) {
+    var d = String(h.dist || '').trim(), s = String(h.sun || '').trim();
+    if (!d && (!s || s === '-')) return '미배정';
+    if (!s || s === '-') return d;
+    return d + s;
+  }
+  function printStatusOf(h, wk) {
+    var st = attOf(h, wk);
+    return st === '출석' ? '출석' : (st === '온라인' ? '온라인' : '결석');
+  }
+  function printFilterText() {
+    var bits = [];
+    bits.push(state.ui.comm === '전체' ? '전체 공동체' : printCommLabel(state.ui.comm));
+    bits.push(state.ui.dist === '전체' ? '전체 교구' : (state.ui.dist ? state.ui.dist : '교구 미정'));
+    if (state.ui.sun !== '전체') {
+      var s = BASE.suns.filter(function (x) { return x.sid === state.ui.sun; })[0];
+      bits.push(s ? (s.dist + ' ' + (s.sun && s.sun !== '-' ? s.sun : '순 미정')) : '선택한 순');
+    }
+    return bits.join(' · ');
+  }
+  function printModel() {
+    var list = filteredHouses();
+    var wk = attWeek();
+    var map = {}, order = [];
+    list.forEach(function (h) {
+      if (!map[h.comm]) { map[h.comm] = []; order.push(h.comm); }
+      map[h.comm].push(h);
+    });
+    order.sort(function (a, b) { return commRank(a) - commRank(b); });
+    return { week: wk, list: list, order: order, map: map, nums: counts(list, wk) };
+  }
+
+  /* 지면 흐름 — 넘치면 다음 쪽으로 넘기고, 표는 행 단위로 나누며 머리글을 다시 그립니다. */
+  function rpNode(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function ReportFlow() {
+    this.stage = $('reportStage');
+    this.pages = [];
+    this.page = null;
+    this.body = null;
+    if (this.stage) this.stage.innerHTML = '';
+  }
+  ReportFlow.prototype.newPage = function () {
+    var pg = rpNode('div', 'report-page');
+    var body = rpNode('div', 'rp-body');
+    var foot = rpNode('div', 'rp-foot');
+    pg.appendChild(body); pg.appendChild(foot);
+    this.stage.appendChild(pg);
+    this.pages.push(pg);
+    this.page = pg; this.body = body;
+    return body;
+  };
+  ReportFlow.prototype.over = function () {
+    return this.body.scrollHeight > this.body.clientHeight + 1;
+  };
+  ReportFlow.prototype.add = function (node) {
+    if (!this.body) this.newPage();
+    this.body.appendChild(node);
+    if (this.over() && this.body.children.length > 1) {
+      this.body.removeChild(node);
+      this.newPage();
+      this.body.appendChild(node);
+    }
+    return node;
+  };
+  ReportFlow.prototype.head = function (node, contFactory) {
+    if (!this.body) this.newPage();
+    this.body.appendChild(node);
+    if (this.over()) {
+      this.body.removeChild(node);
+      this.newPage();
+      if (contFactory) this.body.appendChild(contFactory());
+      this.body.appendChild(node);
+    }
+    return node;
+  };
+  ReportFlow.prototype.table = function (headHTML, colHTML, rows, contFactory, titleEl) {
+    var self = this;
+    var t = makeTable();
+    this.body.appendChild(t);
+    if (this.over()) {
+      this.body.removeChild(t);
+      var movedTitle = false;
+      if (titleEl && titleEl.parentNode === this.body && this.body.lastElementChild === titleEl) {
+        this.body.removeChild(titleEl);
+        this.newPage();
+        this.body.appendChild(titleEl);
+        movedTitle = true;
+      } else {
+        this.newPage();
+      }
+      if (!movedTitle && contFactory) this.body.appendChild(contFactory());
+      this.body.appendChild(t);
+    }
+    function makeTable() {
+      var el = rpNode('table', 'rp-table');
+      el.innerHTML = colHTML + '<thead><tr>' + headHTML + '</tr></thead>';
+      el.appendChild(rpNode('tbody'));
+      return el;
+    }
+    var tb = t.querySelector('tbody');
+    rows.forEach(function (row) {
+      var tr = rpNode('tr', row.cls || '');
+      tr.innerHTML = row.cells.join('');
+      tb.appendChild(tr);
+      if (!self.over()) return;
+      tb.removeChild(tr);
+      if (!tb.children.length) {
+        /* 머리글만 남은 채 넘쳤으면 표 머리글도 다음 쪽으로 옮깁니다 */
+        self.body.removeChild(t);
+        self.newPage();
+        if (contFactory) self.body.appendChild(contFactory());
+        self.body.appendChild(t);
+        tb.appendChild(tr);
+        return;
+      }
+      self.newPage();
+      if (contFactory) self.body.appendChild(contFactory());
+      t = makeTable();
+      self.body.appendChild(t);
+      tb = t.querySelector('tbody');
+      tb.appendChild(tr);
+    });
+    return t;
+  };
+
+  function buildPrintReport() {
+    var flow = new ReportFlow();
+    if (!flow.stage) return 0;
+    flow.newPage();
+
+    var g = printModel();
+    var wk = g.week;
+    var withNote = g.list.some(function (h) { return !!printNote(h); });
+    var modeWord = PRINT_MODE === 'absent' ? '공동체별 결석자 정리' : '전체 출석 현황';
+
+    flow.add(rpNode('div', 'rp-head',
+      '<h1 class="rp-title">' + esc(printDateLabel(wk) + ' · ' + modeWord) + '</h1>' +
+      '<p class="rp-meta">출석 기준 ' + esc(weekLabel(wk)) + ' · ' + esc(printFilterText()) + ' · 총 ' + g.list.length + '가구' +
+      (PRINT_MODE === 'absent' && printOnline ? ' · 온라인 참석자 포함' : '') + '</p>' +
+      '<p class="rp-meta">세리토스 장로교회 사역 허브 · 출력 ' + esc(todayKorean()) + '</p>'));
+
+    flow.add(rpNode('div', 'rp-sec-t', '공동체별 출석 요약'));
+    var sumHead = '<th class="l">공동체</th><th>전체</th><th>현장출석</th><th>온라인</th><th>결석</th><th>출석률</th>';
+    var sumCols = '<colgroup><col style="width:34%"><col style="width:11%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:17%"></colgroup>';
+    var sumRows = g.order.map(function (c) {
+      var n = counts(g.map[c], wk);
+      return { cells: ['<td class="l">' + esc(printCommLabel(c)) + '</td>', '<td>' + n.total + '</td>', '<td>' + n.onsite + '</td>', '<td>' + n.online + '</td>', '<td class="' + (n.absent ? 'em' : '') + '">' + n.absent + '</td>', '<td>' + n.rate + '%</td>'] };
+    });
+    sumRows.push({ cls: 'sum', cells: ['<td class="l">합계</td>', '<td>' + g.nums.total + '</td>', '<td>' + g.nums.onsite + '</td>', '<td>' + g.nums.online + '</td>', '<td>' + g.nums.absent + '</td>', '<td>' + g.nums.rate + '%</td>'] });
+    flow.table(sumHead, sumCols, sumRows, null);
+
+    var headHTML = '<th class="l">교구/순</th><th class="l">성도명</th><th>직분</th><th>연락처</th><th>상태</th>' +
+      (withNote ? '<th class="l">비고</th>' : '');
+    var colHTML = withNote
+      ? '<colgroup><col style="width:15%"><col style="width:29%"><col style="width:13%"><col style="width:19%"><col style="width:9%"><col style="width:15%"></colgroup>'
+      : '<colgroup><col style="width:17%"><col style="width:33%"><col style="width:14%"><col style="width:22%"><col style="width:14%"></colgroup>';
+
+    g.order.forEach(function (c) {
+      var all = g.map[c];
+      var n = counts(all, wk);
+      var rows = all.filter(function (h) {
+        if (PRINT_MODE !== 'absent') return true;
+        var st = printStatusOf(h, wk);
+        if (st === '출석') return false;
+        if (st === '온라인' && !printOnline) return false;
+        return true;
+      });
+      if (PRINT_MODE === 'absent') {
+        rows.sort(function (a, b) {
+          return (printStatusOf(a, wk) === '결석' ? 0 : 1) - (printStatusOf(b, wk) === '결석' ? 0 : 1);
+        });
+      }
+
+      function secTitle(cont) {
+        return rpNode('div', 'rp-sec' + (cont ? ' cont' : ''),
+          '<div class="rp-sec-t">' + esc(printCommLabel(c)) + ' ' + (PRINT_MODE === 'absent' ? '결석자 명단' : '출석 현황') +
+          (cont ? ' <span class="rp-cont-t">(계속)</span>' : ' <span class="rp-sec-n">' + rows.length + '가구</span>') + '</div>' +
+          (cont ? '' : '<div class="rp-sec-sub">전체 ' + n.total + ' · 현장 ' + n.onsite + ' · 온라인 ' + n.online + ' · 결석 ' + n.absent + ' · 출석률 ' + n.rate + '%</div>'));
+      }
+
+      flow.head(secTitle(false), function () { return secTitle(true); });
+
+      if (!rows.length) {
+        flow.add(rpNode('p', 'rp-none', PRINT_MODE === 'absent' ? '결석자 없음 · 전원 출석' : '표시할 가구가 없습니다.'));
+        return;
+      }
+
+      var secEl = flow.body.lastElementChild;
+
+      var trows = rows.map(function (h) {
+        var st = printStatusOf(h, wk);
+        var cells = [
+          '<td>' + esc(printDistSun(h)) + '</td>',
+          '<td class="l">' + esc(h.name) + '</td>',
+          '<td>' + esc(printRole(h)) + '</td>',
+          '<td class="mono">' + esc(printPhone(h) || '-') + '</td>',
+          '<td>' + esc(st) + '</td>'
+        ];
+        if (withNote) cells.push('<td class="l small">' + esc(printNote(h)) + '</td>');
+        return { cls: st === '결석' ? 'st-absent' : (st === '온라인' ? 'st-online' : ''), cells: cells };
+      });
+      flow.table(headHTML, colHTML, trows, function () { return secTitle(true); }, secEl);
+    });
+
+    var total = flow.pages.length;
+    var left = '세리토스 장로교회 사역 허브 · ' + printDateLabel(wk);
+    flow.pages.forEach(function (pg, i) {
+      var foot = pg.querySelector('.rp-foot');
+      if (foot) foot.innerHTML = '<span>' + esc(left) + '</span><span>' + (i + 1) + ' / ' + total + '</span>';
+    });
+    return total;
+  }
+
+  function fitPrintPreview() {
+    var host = $('printPages'), view = $('printPreview');
+    if (!host || !view) return;
+    var pw = PRINT_W * 96 / 25.4, ph = PRINT_H * 96 / 25.4;
+    var avail = Math.max(180, (view.clientWidth || host.clientWidth || 360) - 6);
+    var s = Math.min(1, avail / pw);
+    Array.prototype.forEach.call(host.children, function (shell) {
+      shell.style.width = (pw * s) + 'px';
+      shell.style.height = (ph * s) + 'px';
+      var pg = shell.firstChild;
+      if (pg && pg.style) pg.style.transform = 'scale(' + s + ')';
+    });
+  }
+  function renderPrintPreview() {
+    var host = $('printPages'), stage = $('reportStage');
+    if (!host || !stage) return;
+    host.innerHTML = '';
+    Array.prototype.forEach.call(stage.children, function (pg) {
+      var shell = rpNode('div', 'pg-shell');
+      var clone = pg.cloneNode(true);
+      clone.removeAttribute('id');
+      shell.appendChild(clone);
+      host.appendChild(shell);
+    });
+    fitPrintPreview();
+  }
+  function syncPrintUi() {
+    Array.prototype.forEach.call(document.querySelectorAll('#printMode .seg-btn'), function (b) {
+      var on = b.getAttribute('data-mode') === PRINT_MODE;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var cb = $('printOnline');
+    if (cb) cb.checked = printOnline;
+    var btn = $('btnPrintPdf');
+    if (btn && !btn.disabled) btn.textContent = '📄 PDF 저장';
+  }
+  function buildAndShowReport() {
+    var n = buildPrintReport();
+    renderPrintPreview();
+    var meta = $('printMeta');
+    if (meta) {
+      var g = printModel();
+      meta.textContent = printDateLabel(g.week) + ' · ' + printFilterText() + ' · ' + g.list.length + '가구 · ' + n + '쪽';
+    }
+  }
+  function openPrintReport() {
+    if (!BASE.households.length) {
+      toast('명단을 불러온 뒤 표로 인쇄할 수 있습니다.');
+      return;
+    }
+    var m = $('printModal');
+    if (!m) { window.print(); return; }
+    m.hidden = false;
+    syncPrintUi();
+    buildAndShowReport();
+    setTimeout(fitPrintPreview, 60);
+  }
+  function closePrintReport() {
+    var m = $('printModal');
+    if (m) m.hidden = true;
+  }
+  function doPrint() { openPrintReport(); }
+
+  /* PDF 직접 생성 (외부 라이브러리 없이 JPEG 지면 → PDF) */
+  function mmToPt(mm) { return mm * 72 / 25.4; }
+  function b64ToBytes(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function buildPDFBlob(pageImages) {
+    var chunks = [], len = 0;
+    function push(u8) {
+      if (typeof u8 === 'string') u8 = new TextEncoder().encode(u8);
+      chunks.push(u8); len += u8.length;
+    }
+    var offsets = [];
+    function startObj(n) { offsets[n] = len; push(n + ' 0 obj\n'); }
+    function endObj() { push('endobj\n'); }
+
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    var n = pageImages.length;
+    var pageObj = [], contObj = [], imgObj = [], next = 3, i;
+    for (i = 0; i < n; i++) { pageObj.push(next++); contObj.push(next++); imgObj.push(next++); }
+
+    startObj(1); push('<< /Type /Catalog /Pages 2 0 R >>\n'); endObj();
+    startObj(2);
+    push('<< /Type /Pages /Kids [' + pageObj.map(function (x) { return x + ' 0 R'; }).join(' ') + '] /Count ' + n + ' >>\n');
+    endObj();
+
+    pageImages.forEach(function (pg, k) {
+      var wpt = mmToPt(pg.wmm), hpt = mmToPt(pg.hmm);
+      startObj(pageObj[k]);
+      push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wpt.toFixed(2) + ' ' + hpt.toFixed(2) +
+        '] /Resources << /XObject << /Im0 ' + imgObj[k] + ' 0 R >> /ProcSet [/PDF /ImageC] >> /Contents ' +
+        contObj[k] + ' 0 R >>\n');
+      endObj();
+      var content = 'q\n' + wpt.toFixed(2) + ' 0 0 ' + hpt.toFixed(2) + ' 0 0 cm\n/Im0 Do\nQ\n';
+      var cbytes = new TextEncoder().encode(content);
+      startObj(contObj[k]);
+      push('<< /Length ' + cbytes.length + ' >>\nstream\n');
+      push(cbytes); push('\nendstream\n'); endObj();
+
+      var jpeg = b64ToBytes(pg.jpeg.split(',')[1]);
+      startObj(imgObj[k]);
+      push('<< /Type /XObject /Subtype /Image /Width ' + pg.pxW + ' /Height ' + pg.pxH +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+      push(jpeg); push('\nendstream\n'); endObj();
+    });
+
+    var lastObj = 2 + n * 3, size = lastObj + 1, xrefPos = len;
+    var xref = 'xref\n0 ' + size + '\n0000000000 65535 f \n';
+    for (i = 1; i <= lastObj; i++) xref += String(offsets[i] || 0).padStart(10, '0') + ' 00000 n \n';
+    push(xref);
+    push('trailer\n<< /Size ' + size + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n');
+
+    var out = new Uint8Array(len), off = 0;
+    chunks.forEach(function (c) { out.set(c, off); off += c.length; });
+    return new Blob([out], { type: 'application/pdf' });
+  }
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 6000);
+  }
+  function isStandaloneApp() {
+    return !!(window.navigator.standalone ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches));
+  }
+  async function fontsReady() {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  }
+  function printFileName() {
+    var g = printModel();
+    return '세리토스장로교회_' + (PRINT_MODE === 'absent' ? '출석정리' : '출석현황') + '_' + g.week + '.pdf';
+  }
+  async function exportPrintPDF() {
+    var stage = $('reportStage');
+    if (!stage || !stage.children.length) buildAndShowReport();
+    var pages = stage ? Array.prototype.slice.call(stage.children) : [];
+    if (!pages.length) { toast('표를 먼저 만들어 주세요.'); return; }
+    if (!window.html2canvas) {
+      toast('PDF 기능을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.');
+      return;
+    }
+    var btn = $('btnPrintPdf'), old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '만드는 중… (1/' + pages.length + ')'; }
+    try {
+      await fontsReady();
+      var imgs = [], i;
+      for (i = 0; i < pages.length; i++) {
+        if (btn) btn.textContent = '만드는 중… (' + (i + 1) + '/' + pages.length + ')';
+        var canvas = await window.html2canvas(pages[i], {
+          scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true,
+          windowWidth: pages[i].scrollWidth || 794, windowHeight: pages[i].scrollHeight || 1123
+        });
+        imgs.push({ wmm: PRINT_W, hmm: PRINT_H, jpeg: canvas.toDataURL('image/jpeg', 0.92), pxW: canvas.width, pxH: canvas.height });
+        canvas.width = 0; canvas.height = 0;
+      }
+      var name = printFileName();
+      downloadBlob(buildPDFBlob(imgs), name);
+      toast('PDF를 저장했습니다 · ' + name);
+    } catch (err) {
+      window.__hubErrors.push('pdf: ' + String((err && err.message) || err));
+      toast('PDF를 만들지 못했습니다: ' + String((err && err.message) || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old || '📄 PDF 저장'; }
+    }
+  }
+  function printReportNow() {
+    var stage = $('reportStage');
+    if (!stage || !stage.children.length) buildAndShowReport();
+    if (!stage || !stage.children.length) return;
+    if (isStandaloneApp()) {
+      toast('홈 화면 앱에서는 인쇄 창이 열리지 않아 PDF 저장으로 진행합니다.');
+      exportPrintPDF();
+      return;
+    }
+    var root = $('printRoot');
+    if (!root) { window.print(); return; }
+    root.innerHTML = '';
+    Array.prototype.forEach.call(stage.children, function (pg) { root.appendChild(pg.cloneNode(true)); });
+    setTimeout(function () { window.print(); }, 150);
+    setTimeout(function () { root.innerHTML = ''; }, 6000);
+  }
+
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204e&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204j&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -2078,6 +2506,13 @@
       case 'reset': resetInputs(); break;
       case 'lock': lockNow(); break;
       case 'print': doPrint(); break;
+      case 'pview':
+        PRINT_MODE = el.getAttribute('data-mode') === 'all' ? 'all' : 'absent';
+        syncPrintUi(); buildAndShowReport();
+        break;
+      case 'pdf': exportPrintPDF(); break;
+      case 'print-now': printReportNow(); break;
+      case 'close-print': closePrintReport(); break;
       case 'reload': reloadApp(); break;
     }
   });
@@ -2089,6 +2524,7 @@
     if (el.id === 'attWeek') { state.ui.attWeek = el.value; save(); renderKPI(); renderGroupChart(); renderUrgent(); renderMembers(); cloudLoad(el.value); }
     if (el.id === 'serveWeek') { state.ui.serveWeek = el.value; save(); renderServing(); }
     if (el.id === 'serveDept') { state.ui.serveDept = el.value; save(); renderServing(); }
+    if (el.id === 'printOnline') { printOnline = !!el.checked; buildAndShowReport(); }
   });
 
   document.addEventListener('submit', function (e) {
@@ -2098,12 +2534,12 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      var any = ['formModal', 'backupModal', 'pwModal'].some(function (id) { var m = $(id); return m && !m.hidden; });
+      var any = ['formModal', 'backupModal', 'pwModal', 'printModal'].some(function (id) { var m = $(id); return m && !m.hidden; });
       if (any) closeModals();
     }
   });
 
-  ['formModal', 'backupModal', 'pwModal'].forEach(function (id) {
+  ['formModal', 'backupModal', 'pwModal', 'printModal'].forEach(function (id) {
     var m = $(id);
     if (m) m.addEventListener('click', function (e) { if (e.target === this) closeModals(); });
   });
@@ -2128,7 +2564,7 @@
   var resizeTimer = null;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { renderGroupChart(); renderBibleChart(); }, 160);
+    resizeTimer = setTimeout(function () { renderGroupChart(); renderBibleChart(); fitPrintPreview(); }, 160);
   });
 
   window.addEventListener('pageshow', function (e) {
@@ -2181,6 +2617,23 @@
       unlock(saved);
     }
   }
+
+  /* 검증용 고리 — 화면 없이 보고서 생성·PDF 동작을 확인할 때 사용 */
+  window.__hubReport = {
+    open: function () { openPrintReport(); },
+    build: function (mode, online) {
+      PRINT_MODE = mode === 'all' ? 'all' : 'absent';
+      printOnline = online !== false;
+      syncPrintUi();
+      var n = buildPrintReport();
+      renderPrintPreview();
+      return n;
+    },
+    pages: function () { var s = $('reportStage'); return s ? s.children.length : 0; },
+    pdf: function () { return exportPrintPDF(); },
+    mode: function () { return PRINT_MODE; },
+    info: function () { var g = printModel(); return { week: g.week, houses: g.list.length, mode: PRINT_MODE, online: printOnline }; }
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
