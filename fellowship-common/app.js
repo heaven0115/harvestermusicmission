@@ -665,6 +665,7 @@
       storeSet(AUTHOR_KEY, state.author);
       storeSet(LISTEN_NAME_KEY, state.author);
       loadBibleBoard(false);
+      state.bible.names = null;
       loadBibleNames();
     }, function (e) {
       btn.disabled = false; btn.textContent = label;
