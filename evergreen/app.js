@@ -393,6 +393,17 @@
       '</div>';
     view.innerHTML = html;
     initSignature();
+    var cbox = $('#rg-classes');
+    if (cbox) {
+      var syncClass = function () {
+        $$('.class-opt', cbox).forEach(function (lab) {
+          var inp = lab.querySelector('input');
+          lab.classList.toggle('is-on', !!(inp && inp.checked));
+        });
+      };
+      cbox.addEventListener('change', syncClass);
+      syncClass();
+    }
     var form = $('#reg-form');
     form.addEventListener('submit', onRegisterSubmit);
     form.addEventListener('input', saveDraft);
@@ -981,7 +992,7 @@
       var file = input.files && input.files[0];
       if (!file) return;
       toast('사진을 준비하는 중…');
-      compressImage(file, 420, 0.72).then(function (full) {
+      compressImage(file, 400, 0.72).then(function (full) {
         return compressImage(file, 140, 0.62).then(function (thumb2) {
           var prev = $('#ph-prev');
           if (prev && prev.tagName === 'IMG') prev.src = thumb2;
