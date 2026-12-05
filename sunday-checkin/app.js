@@ -1146,6 +1146,8 @@
       docx: function () { return absentDocx(); }
     });
   }
+  function exportRosterWord() { docxSave(rosterDocx(), '주일출석부_' + S.date); }
+  function exportAbsentWord() { docxSave(absentDocx(), '주일결석자_' + S.date); }
 
   function rosterDocx() {
     var d = S.admin;
@@ -1371,6 +1373,9 @@
   }
 
   /* ---------------- 시작 ---------------- */
+  window.addEventListener('error', function (e) {
+    try { toast('오류가 생겼습니다 — ' + (e.message || '알 수 없는 오류'), 'err'); } catch (er) {}
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
