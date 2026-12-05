@@ -482,6 +482,7 @@
   function todayServer() { return S.date || ymd(new Date()); }
 
   function renderAdmin() {
+    readAdminParams();
     var app = $('#app');
     var d = S.admin;
     app.innerHTML =
@@ -531,8 +532,18 @@
     renderAdminBody();
   }
 
-  function tabBtn(k, label) {
-    return '<button data-tab="' + k + '" class="' + (S.tab === k ? 'on' : '') + '">' + label + '</button>';
+  /* 주소로 바로 열기: ?mode=admin&tab=absent&comm=생명 처럼 지정할 수 있습니다. */
+  function readAdminParams() {
+    var t = urlParam('tab');
+    if (t && ['dash', 'absent', 'roster', 'qr', 'settings'].indexOf(t) > -1) S.tab = t;
+    var c = urlParam('comm'), d = urlParam('dist'), sn = urlParam('soon');
+    if (c || d || sn) {
+      S.rosterFilter = { comm: c || '', dist: d || '', soon: sn || '' };
+      S.absFilter = { q: '', comm: c || '', dist: d || '', soon: sn || '' };
+    }
+  }
+
+  function tabBtn(k, label) {    return '<button data-tab="' + k + '" class="' + (S.tab === k ? 'on' : '') + '">' + label + '</button>';
   }
 
   function renderAdminBody() {
