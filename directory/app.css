@@ -689,3 +689,114 @@ table.jdp-tbl tbody td{height:64px}
 @media print{
   .p-sub{font-size:9.5pt;font-weight:800;margin:5mm 0 2mm;color:#17452F}
 }
+
+/* ============================================================
+   전도회 양식 4종 (2026-12-05 추가)
+   1) 임원명단·명패 2) 회칙 3) 회장단 모임자료 4) 정기모임 보고서
+   ============================================================ */
+.jdf-tabs{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px;margin:0 0 14px;
+  background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.jdf-tab{flex:0 0 auto;padding:11px 15px;border-radius:10px;font-size:13.5px;font-weight:800;color:#4B6157;
+  background:#F4F8F5;border:1px solid transparent;white-space:nowrap;min-height:44px}
+.jdf-tab.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+.jdf-tab:active{transform:translateY(1px)}
+
+.jdf-gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin:4px 0 4px}
+.jdf-gcard{border:1px solid var(--line);border-radius:13px;background:#FCFEFC;overflow:hidden}
+.jdf-gh{display:flex;align-items:baseline;gap:8px;padding:9px 12px;background:#F1F6F3;border-bottom:1px solid var(--line)}
+.jdf-gh b{font-size:14px;font-weight:800;color:var(--forest-deep)}
+.jdf-gh span{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:auto;text-align:right;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.jdf-gbody{padding:10px 12px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jf{display:flex;flex-direction:column;gap:3px;min-width:0}
+.jf>span{font-size:11.5px;font-weight:700;color:#5A6D63}
+.jf.wide{grid-column:1/-1}
+.jf .jdf-in,.jf .jdf-ta{font-size:13px;padding:6px 8px}
+
+.jdf-row1,.jdf-row2,.jdf-row3,.jdf-row4{display:grid;gap:10px;margin-bottom:6px}
+.jdf-row1{grid-template-columns:1fr}
+.jdf-row2{grid-template-columns:1fr 1fr}
+.jdf-row3{grid-template-columns:repeat(3,1fr)}
+.jdf-row4{grid-template-columns:repeat(4,1fr)}
+.jdf-body{width:100%;box-sizing:border-box;min-height:340px;padding:12px;border:1.5px solid var(--line);
+  border-radius:12px;font-size:13.5px;line-height:1.7;font-family:inherit;color:#16202E;background:#FAFDFB;resize:vertical}
+.jdf-body:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 2px rgba(31,91,63,.16)}
+.jdf-note{margin:8px 0 0;font-size:12px;font-weight:600;color:var(--faint)}
+
+.jdf-lines{display:flex;flex-direction:column;gap:5px}
+.jdf-line{display:flex;align-items:flex-start;gap:6px}
+.jdf-lnum{flex:0 0 22px;text-align:right;font-size:11.5px;font-weight:700;color:var(--faint);padding-top:11px}
+.jdf-linet{flex:1 1 auto;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #D5E0D9;border-radius:8px;
+  font-size:13.5px;line-height:1.45;font-family:inherit;color:#16202E;background:#fff;resize:none;overflow:hidden;white-space:pre-wrap}
+.jdf-linet:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 2px rgba(31,91,63,.16)}
+.jdf-lctrl{display:flex;gap:2px;flex:0 0 auto;padding-top:4px}
+.jdf-lctrl button{width:30px;height:30px;border-radius:8px;border:1px solid #DCE7E0;background:#fff;color:#4B6157;
+  font-size:14px;font-weight:800;line-height:1}
+
+@media (max-width:720px){
+  .jdf-row2,.jdf-row3,.jdf-row4{grid-template-columns:1fr 1fr}
+  .jdf-gbody{grid-template-columns:1fr}
+  .jdf-gcards{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .jdf-line{display:grid;grid-template-columns:22px minmax(0,1fr);grid-auto-rows:auto;row-gap:2px}
+  .jdf-lnum{grid-column:1;grid-row:1}
+  .jdf-linet{grid-column:2;grid-row:1;width:100%}
+  .jdf-lctrl{grid-column:2;grid-row:2;justify-self:end;padding-top:0}
+}
+@media (max-width:420px){
+  .jdf-row2,.jdf-row3,.jdf-row4{grid-template-columns:1fr}
+}
+
+/* ---------- 인쇄/PDF 시트: 임원명단 ---------- */
+.jdp-off-page{padding:50px 50px 34px;display:flex;flex-direction:column}
+.jdp-off-page .jdp-title-wrap{margin-bottom:20px}
+.jdp-off-page .jdp-title{font-size:24px;border-bottom:2px solid #111;padding-bottom:2px}
+table.jdp-off{width:100%;border-collapse:collapse;border:3px solid #111;font-size:14px;table-layout:fixed}
+table.jdp-off th,table.jdp-off td{border:1px solid #333;text-align:center;vertical-align:middle;padding:3px 4px;
+  font-weight:500;line-height:1.35;word-break:keep-all;white-space:pre-wrap}
+table.jdp-off thead th{font-weight:800;font-size:14.5px;padding:8px 4px;border-bottom:2px solid #111}
+table.jdp-off th.jh-rl{width:94px;font-weight:800;font-size:14px}
+table.jdp-off td{height:37px}
+table.jdp-off td.vice{line-height:1.32}
+table.jdp-off tr.blankrow td{height:26px}
+table.jdp-off + table.jdp-off{margin-top:22px}
+.jdp-off-page .jdp-logo-row{margin-top:14px}
+.jdp-off-page .jdp-logo{height:52px}
+
+/* ---------- 인쇄/PDF 시트: 글 양식 공통 ---------- */
+.jdp-text-page,.jdp-lead-page{display:flex;flex-direction:column;padding:56px 72px 48px}
+.pg-body{flex:1 1 auto;min-height:0;overflow:hidden}
+.jdp-doc-title{text-align:center;font-size:26px;font-weight:800;letter-spacing:.03em;margin-bottom:20px;color:#111}
+.jdp-doc-title.jdp-cont{font-size:14px;font-weight:700;color:#777;margin-bottom:12px;letter-spacing:0}
+.jdp-text-page .pg-body p{margin:0;font-size:12.4px;line-height:1.58;text-align:justify;letter-spacing:-.01em;word-break:keep-all}
+.jdp-text-page .pg-body p.rr-ch{font-weight:800;margin-top:6px}
+.jdp-text-page .pg-body p.rr-gap{height:8px}
+
+.jdp-lead-title{margin-bottom:8px}
+.jdp-lead-page .jdp-title{border-bottom:2.5px solid #111;padding-bottom:3px}
+.pg-body p.ld{margin:0 0 16px;line-height:1.5;font-weight:500;color:#111;text-align:left;word-break:keep-all}
+.pg-body p.ld-date{margin:0 0 30px;text-align:right;font-size:15px;font-weight:600}
+.pg-body p.ld-gap{height:10px;margin:0}
+
+/* ---------- 인쇄/PDF 시트: 정기모임 보고서 ---------- */
+.jdp-rep-page{padding:50px 70px 44px;display:flex;flex-direction:column}
+.jdp-rep-head h1{font-size:24px;font-weight:800;text-align:center;letter-spacing:-.01em;line-height:1.5;word-break:keep-all}
+.jdp-blank{display:inline-block;border-bottom:1.6px solid #111;height:1em;vertical-align:-2px}
+.jdp-vfill{display:inline-block;border-bottom:1.6px solid #111;text-align:center;font-weight:700;vertical-align:-2px}
+.jdp-rep-sub{display:flex;justify-content:space-between;align-items:flex-end;margin:14px 4px 0;font-size:13px;font-weight:600}
+.jdp-rep-church{font-size:12.5px}
+table.jdp-rep-tbl{width:100%;border-collapse:collapse;border:2.5px solid #111;margin-top:4px;
+  font-size:13px;table-layout:fixed}
+table.jdp-rep-tbl th,table.jdp-rep-tbl td{border:1px solid #222;padding:6px 6px;vertical-align:middle;line-height:1.4}
+table.jdp-rep-tbl th{width:90px;font-weight:800;background:#fff;text-align:center}
+table.jdp-rep-tbl td{height:34px}
+table.jdp-rep-tbl td.tall{height:86px;vertical-align:top;line-height:1.55;white-space:pre-wrap}
+.jdp-rep-box{border:2.5px solid #111;border-top:0;flex:1 1 auto;min-height:0;overflow:hidden;
+  padding:12px 16px;display:flex;flex-direction:column;font-size:13px}
+.jdp-rep-sec{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.jdp-rep-sec>b{font-weight:800;display:block;margin-bottom:2px}
+.jdp-rep-sec>div{white-space:pre-wrap;line-height:1.6;overflow:hidden}
+.jdp-rep-sign{margin-top:18px;display:flex;flex-direction:column;gap:14px;align-items:flex-end;font-size:13px;font-weight:600}
+.jdp-rep-sign>div{display:flex;align-items:flex-end;gap:6px}
+.jdp-signline{display:inline-block;min-width:230px;border-bottom:1px solid #111;height:1.1em;text-align:center}

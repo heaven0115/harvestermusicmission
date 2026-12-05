@@ -1382,9 +1382,17 @@
       '<textarea id="restoreText" placeholder=\'{"favorites":{...},"memos":{...},"photos":{...}}\' style="margin-top:10px"></textarea>' +
       '<div class="dlg-actions"><button class="primary" data-dlg="restore">복원 실행</button><button class="ghost" data-dlg="close">닫기</button></div>');
   }
+  /* 아이폰에서 복사·붙여넣기하면 구조 따옴표가 둥근 따옴표(“ ”)로 바뀌는 일이 있습니다.
+     그럴 때만 구조 경계의 둥근 따옴표를 곧은 따옴표로 바꿔 다시 읽습니다(본문 안 글자는 건드리지 않음). */
+  function parseJsonLoose(txt) {
+    try { return JSON.parse(txt); } catch (e) {}
+    var t = String(txt || '');
+    if (!/[“”]/.test(t)) return null;
+    try { return JSON.parse(t.replace(/[“”]/g, '"')); } catch (e2) { return null; }
+  }
   function applyRestore(txt) {
-    var o;
-    try { o = JSON.parse(txt); } catch (e) { toast('JSON 형식이 아닙니다'); return; }
+    var o = parseJsonLoose(txt);
+    if (!o) { toast('JSON 형식이 아닙니다'); return; }
     var fav = o.favorites || o.fav || {};
     var mem = o.memos || o.memo || {};
     var pho = o.photos || {};
