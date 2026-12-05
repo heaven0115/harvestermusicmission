@@ -774,7 +774,7 @@
     var saved = storeGet(LS.token) || '';
     openModal('' +
       '<div class="modal-head"><div><h3>관리자 코드</h3><p>목사님·관리자만 열 수 있습니다</p></div><button class="modal-close" data-act="modal-close">✕</button></div>' +
-      '<div class="field"><label>관리자 코드</label><input class="input" id="ad-code" type="password" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="' + esc(saved) + '" placeholder="코드 입력 (예: cpc8811)"></div>' +
+      '<div class="field"><label>관리자 코드</label><input class="input" id="ad-code" type="password" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="' + esc(saved) + '" placeholder="관리자 코드 입력"></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" data-act="modal-close">취소</button><button class="btn btn-primary" data-act="admin-verify">열기</button></div>');
     setTimeout(function () { var el = $('#ad-code'); if (el) el.focus(); }, 150);
   }
@@ -1307,7 +1307,7 @@
             '<input class="input" id="klass-new" placeholder="새 반 이름"><button type="button" class="btn btn-soft" data-act="klass-add">추가</button></div></div>' +
         '</div>' +
         '<div class="form-grid" style="margin-top:14px">' +
-          field('관리자 코드', '<input class="input" name="adminCode" value="" placeholder="바꿀 때만 입력 (기본 cpc8811)" autocomplete="off">', false, 'span-2') +
+          field('관리자 코드', '<input class="input" name="adminCode" value="" placeholder="바꿀 때만 입력" autocomplete="off">', false, 'span-2') +
         '</div>' +
         '<div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">' +
           '<button class="btn btn-primary btn-lg" type="submit" style="flex:1">설정 저장</button>' +
