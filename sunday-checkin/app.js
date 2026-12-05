@@ -738,12 +738,7 @@
     if (!S.rosterFilter) S.rosterFilter = { comm: '', dist: '', soon: '' };
     var f = S.rosterFilter;
     var all = d.members || [];
-    var list = all.filter(function (m) {
-      if (f.comm && m[3] !== f.comm) return false;
-      if (f.dist && m[4] !== f.dist) return false;
-      if (f.soon && m[5] !== f.soon) return false;
-      return true;
-    });
+    var list = memberFilter();
     var comms = uniqVals(all, 3), dists = uniqVals(all, 4), soons = uniqVals(all, 5);
     var pageSize = 120;
     var page = S.rosterPage || 0;
