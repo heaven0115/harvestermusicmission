@@ -25,6 +25,7 @@
 }
 
 * { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -276,7 +277,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 }
 .person-card:active { transform: scale(.985); }
 .person-card b { display: block; font-size: 17px; line-height: 1.2; }
-.person-card small { color: var(--ink-3); font-size: 12.5px; }
+.person-card small { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .person-card.is-in { border-color: var(--green); background: var(--green-l); }
 .person-card.is-in::after {
   content: "✓"; position: absolute; top: 6px; right: 8px; color: #fff; background: var(--green);
@@ -380,7 +381,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .print-sheet .ps-receipt { margin-top: 20px; border: 1.5px dashed #666; padding: 12px 14px; font-size: 13.5px; }
 .print-sheet .ps-foot { margin-top: 18px; font-size: 13.5px; text-align: center; color: #333; }
 .print-sheet .ps-check { font-size: 15px; letter-spacing: .02em; }
-.print-sheet .ps-classes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; font-size: 14px; }
+.print-sheet .ps-classes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 8px; font-size: 13px; }
+.print-sheet .ps-classes span { white-space: nowrap; }
+.print-sheet .ps-label { font-size: 13px; }
 .print-sheet .ps-photo { width: 26mm; height: 32mm; object-fit: cover; border: 1px solid #999; }
 .print-sheet .ps-grid-person { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #ddd; padding: 5px 0; }
 .print-sheet .ps-grid-person img { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; }

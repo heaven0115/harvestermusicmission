@@ -226,6 +226,7 @@
     var id = typeof s === 'string' ? s : s.id;
     var name = typeof s === 'string' ? '' : s.name;
     var thumb = S.thumbs[id] || '';
+    if (thumb && thumb.length < 300) thumb = '';
     var c = 'avatar' + (cls ? ' ' + cls : '');
     if (thumb) return '<img class="' + c + '" src="' + thumb + '" alt="' + esc(name) + '">';
     return '<span class="' + c + '" aria-hidden="true">' + esc(initials(name)) + '</span>';
@@ -246,6 +247,7 @@
     if (params) for (var k in params) url.searchParams.set(k, params[k]);
     history.pushState({}, '', url.toString());
     S.mode = mode || '';
+    S.regDone = null;
     renderChrome();
     render();
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
@@ -340,6 +342,7 @@
 
   /* ---------- 등록 신청서 ---------- */
   function renderRegister(view) {
+    if (S.regDone) { view.innerHTML = registerDoneHtml(S.regDone.st, S.regDone.updated); return; }
     var cfg = S.cfg;
     var draft = jsonGet(LS.draft) || {};
     var classes = S.cfg.classes && S.cfg.classes.length ? S.cfg.classes : defaultClasses();
@@ -544,9 +547,15 @@
   }
 
   function showRegisterDone(st, updated) {
+    S.regDone = { st: st, updated: updated };
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function registerDoneHtml(st, updated) {
     var cfg = S.cfg;
     var notice = updated ? '이전에 낸 신청서를 새 내용으로 고쳤습니다.' : '등록 신청이 접수되었습니다.';
-    $('#view').innerHTML = '' +
+    return '' +
       '<div class="card center" style="padding:28px 20px">' +
         '<div style="font-size:52px;line-height:1">🌿</div>' +
         '<h2 style="margin-top:10px">' + esc(notice) + '</h2>' +
@@ -558,7 +567,6 @@
           '<button class="btn btn-primary" data-act="go" data-mode="" style="flex:1">처음 화면으로</button>' +
         '</div>' +
       '</div>';
-    window.scrollTo(0, 0);
   }
 
   /* ---------- 출석 체크 ---------- */
@@ -1427,7 +1435,7 @@
       '</div>' +
       '<table>' +
         '<tr><th class="ps-label">이름</th><td colspan="3" style="font-size:17px;font-weight:700">' + esc((s && s.name) || '') + '</td>' +
-          '<td rowspan="3" style="width:30mm;text-align:center;padding:4px">' + (photo || '<span style="color:#bbb">사진</span>$1'.replace('$1', '')) + '</td></tr>' +
+          '<td rowspan="3" style="width:30mm;text-align:center;padding:4px">' + (photo || '<span style="color:#bbb">사진</span>') + '</td></tr>' +
         '<tr><th class="ps-label">생년월일</th><td colspan="3">' + esc((s && s.birth) || '') + '</td></tr>' +
         '<tr><th class="ps-label">출석 교회</th><td colspan="3">' + esc((s && s.church) || '') + '</td></tr>' +
         '<tr><th class="ps-label">주소</th><td colspan="4">' + esc((s && s.street) || '') + '</td></tr>' +
@@ -1435,7 +1443,7 @@
           esc((s && s.city) || '') + ' &nbsp;&nbsp; ' + esc((s && s.state) || '') + ' &nbsp;&nbsp; ' + esc((s && s.zip) || '') + '</td></tr>' +
         '<tr><th class="ps-label">전화번호</th><td colspan="2">' + esc((s && s.phone) || '') + '</td>' +
           '<th class="ps-label">비상연락처</th><td>' + esc((s && s.emergency) || '') + '</td></tr>' +
-        '<tr><th class="ps-label">특별활동<br>(하나만 선택)</th><td colspan="4" class="ps-classes">' + classLine + '</td></tr>' +
+        '<tr><th class="ps-label">특별활동<br>(택 1)</th><td colspan="4" class="ps-classes">' + classLine + '</td></tr>' +
       '</table>' +
       '<p style="margin-top:14px;font-size:14.5px">본인은 다음과 같이 ' + esc(c.school || 'CPC 늘푸른 대학') + '에 입학할 것을 신청합니다.</p>' +
       '<table style="width:100%"><tr>' +
@@ -1480,7 +1488,7 @@
     return '' +
       '<h1>' + esc(c.school || 'CPC 늘푸른 대학') + '</h1>' +
       '<div class="ps-sub">' + esc(klass || '전체') + ' 명단 · ' + esc(c.term || '') + '</div>' +
-      '<div class="ps-meta">' + esc(c.church || '') + ' · ' + fmtNum(list.length) + '명 · ' + ymd(new Date()) + ' 기준</div>' +
+      '<div class="ps-meta">' + esc(c.church || '') + ' · ' + fmtNum(list.length) + '명 · ' + todayStr() + ' 기준</div>' +
       '<hr class="ps-rule">' +
       '<div class="ps-people-head" style="display:flex;gap:8px;font-size:12.5px;color:#666;border-bottom:1px solid #999;padding-bottom:4px;margin-bottom:2px">' +
         '<span style="width:44px"></span><span style="width:26px">#</span><span style="width:92px">이름</span><span style="width:96px">반</span><span style="flex:1">전화번호</span><span style="width:72px;text-align:right">회비</span></div>' +
@@ -1526,7 +1534,7 @@
     return '' +
       '<h1>' + esc(S.cfg.school || 'CPC 늘푸른 대학') + '</h1>' +
       '<div class="ps-sub">' + esc(S.cfg.term || '') + ' 출석부</div>' +
-      '<div class="ps-meta">' + esc(S.cfg.church || '') + ' · ' + cols.length + '회 · ' + ymd(new Date()) + ' 출력</div>' +
+      '<div class="ps-meta">' + esc(S.cfg.church || '') + ' · ' + cols.length + '회 · ' + todayStr() + ' 출력</div>' +
       '<hr class="ps-rule">' +
       '<table class="att"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' +
       '<div class="ps-foot">● = 출석 &nbsp; · &nbsp; 빈칸 = 결석/미기록</div>';
@@ -1557,7 +1565,7 @@
     return '' +
       '<h1>' + esc(S.cfg.school || 'CPC 늘푸 큰 대학') + '</h1>' +
       '<div class="ps-sub">' + esc(S.cfg.term || '') + ' 매일성경 묵상 누적표</div>' +
-      '<div class="ps-meta">' + esc(S.cfg.church || '') + ' · ' + fmtNum(rows.length) + '명 · ' + ymd(new Date()) + ' 출력</div>' +
+      '<div class="ps-meta">' + esc(S.cfg.church || '') + ' · ' + fmtNum(rows.length) + '명 · ' + todayStr() + ' 출력</div>' +
       '<hr class="ps-rule">' +
       '<table><thead><tr><th>#</th><th>이름</th><th>반</th><th>이번 달</th><th>6개월</th><th>1년</th><th>전체</th><th>최근</th><th>선물</th></tr></thead>' +
       '<tbody>' + (body || '<tr><td colspan="9" style="text-align:center;color:#888">기록이 없습니다.</td></tr>') + '</tbody></table>' +
@@ -1811,7 +1819,7 @@
     var images = [];
     blocks.push({ text: c.school || 'CPC 늘푸른 대학', size: 40, bold: true, align: 'center', after: 60 });
     blocks.push({ text: (klass || '전체') + ' 명단 · ' + (c.term || ''), size: 28, bold: true, align: 'center', after: 80 });
-    blocks.push({ text: c.church + ' · ' + list.length + '명 · ' + ymd(new Date()), size: 20, align: 'center', after: 200 });
+    blocks.push({ text: c.church + ' · ' + list.length + '명 · ' + todayStr(), size: 20, align: 'center', after: 200 });
     list.forEach(function (s, i) {
       var runs = [];
       var thumb = S.thumbs[s.id];
@@ -1851,7 +1859,7 @@
       blocks: [
         { text: S.cfg.school || 'CPC 늘푸른 대학', size: 38, bold: true, align: 'center', after: 60 },
         { text: (S.cfg.term || '') + ' 출석부', size: 28, bold: true, align: 'center', after: 80 },
-        { text: S.cfg.church + ' · ' + ymd(new Date()), size: 20, align: 'center', after: 160 },
+        { text: S.cfg.church + ' · ' + todayStr(), size: 20, align: 'center', after: 160 },
         { table: { rows: rows, header: true, size: 16 } }
       ],
       creator: 'CPC 늘푸른 대학'
@@ -1876,7 +1884,7 @@
       blocks: [
         { text: S.cfg.school || 'CPC 늘푸른 대학', size: 38, bold: true, align: 'center', after: 60 },
         { text: (S.cfg.term || '') + ' 매일성경 묵상 누적표', size: 28, bold: true, align: 'center', after: 80 },
-        { text: S.cfg.church + ' · ' + ymd(new Date()), size: 20, align: 'center', after: 160 },
+        { text: S.cfg.church + ' · ' + todayStr(), size: 20, align: 'center', after: 160 },
         { table: { rows: rows, header: true, size: 18 } },
         { text: S.cfg.giftNote || '', size: 20, after: 40 }
       ],
@@ -1990,10 +1998,11 @@
     S.mode = readMode();
     S.token = storeGet(LS.token) || '';
     S.me = storeGet(LS.me) || '';
+    S.wantAdmin = (S.mode === 'admin');
     if (S.mode === 'admin' && !S.token) { S.mode = ''; }
     renderChrome();
     loadState().then(function () {
-      if (S.mode === 'admin' && !S.admin) { openAdmin(); }
+      if (S.wantAdmin && !S.admin) { openAdmin(); S.wantAdmin = false; }
       render();
     });
   }
