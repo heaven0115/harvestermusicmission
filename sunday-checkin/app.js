@@ -470,7 +470,6 @@
         S.admin = r;
         S.byId = null;
         S.date = r.date;
-        history.replaceState(null, '', '?mode=admin');
         renderAdmin();
       }).catch(function (err) {
         busy(false);
