@@ -1442,7 +1442,7 @@
           ' 이며 ' + esc(c.meetDay || '') + ' ' + esc(c.meetTime || '') + ' 입니다.<br>' +
         '<b>개강일·장소 :</b> ' + esc(c.termStart ? fmtKoDate(c.termStart) : '') + ' ' + esc((c.meetTime || '').split('–')[0].trim()) + ', ' + esc(c.place || '') + '<br>' +
         '<b>회비 :</b> ' + money(fee) + ' — ' + esc(c.feeNote || '신청서 제출 시 함께 납부해 주세요.') +
-        ' &nbsp;<span class="ps-check">완납( ' + (paid ? '✔' : '&nbsp;&nbsp;') + ' ) &nbsp; 미납( ' + (paid ? '&nbsp;&nbsp;' : '✔') + ' )</span>' +
+        ' &nbsp;<span class="ps-check">완납( ' + (s ? (paid ? '✔' : '&nbsp;&nbsp;') : '&nbsp;&nbsp;') + ' ) &nbsp; 미납( ' + (s ? (paid ? '&nbsp;&nbsp;' : '✔') : '&nbsp;&nbsp;') + ' )</span>' +
       '</div>' +
       '<table>' +
         '<tr><th class="ps-label">이름</th><td colspan="3" style="font-size:17px;font-weight:700">' + esc((s && s.name) || '') + '</td>' +
@@ -1450,7 +1450,7 @@
         '<tr><th class="ps-label">생년월일</th><td colspan="3">' + esc((s && s.birth) || '') + '</td></tr>' +
         '<tr><th class="ps-label">출석 교회</th><td colspan="3">' + esc((s && s.church) || '') + '</td></tr>' +
         '<tr><th class="ps-label">주소</th><td colspan="4">' + esc((s && s.street) || '') + '</td></tr>' +
-        '<tr><th class="ps-label">도시 / 주 / 우편</th><td colspan="4">' +
+        '<tr><th class="ps-label">도시/주/우편</th><td colspan="4">' +
           esc((s && s.city) || '') + ' &nbsp;&nbsp; ' + esc((s && s.state) || '') + ' &nbsp;&nbsp; ' + esc((s && s.zip) || '') + '</td></tr>' +
         '<tr><th class="ps-label">전화번호</th><td colspan="2">' + esc((s && s.phone) || '') + '</td>' +
           '<th class="ps-label">비상연락처</th><td>' + esc((s && s.emergency) || '') + '</td></tr>' +
