@@ -1821,12 +1821,12 @@
   }
 
   /* ---------- 인쇄 · PDF 보고서 (표 형식) ----------
-     화면의 카드·버튼 대신 A4 지면에 요약표 + 명단표만 담은 보고서를 만들어
+     화면의 카드·버튼 대신 Letter(215.9×279.4mm) 지면에 요약표 + 명단표만 담은 보고서를 만들어
      미리보기로 보여 주고, ① PDF 파일을 직접 생성해 저장(iPad 홈 화면 앱에서도 동작),
      ② @media print 로 그 지면만 종이에 인쇄합니다. */
   var PRINT_MODE = 'absent';   /* 'absent' 결석자 정리 | 'all' 전체 출석 현황 */
   var printOnline = true;      /* 결석자 정리에 온라인 참석자도 포함 */
-  var PRINT_W = 210, PRINT_H = 297;   /* A4 mm */
+  var PRINT_W = 215.9, PRINT_H = 279.4;   /* US Letter mm (8.5×11in) */
 
   function printDateLabel(wk) {
     var d = parseISO(wk);
@@ -2157,7 +2157,7 @@
     endObj();
 
     pageImages.forEach(function (pg, k) {
-      var wpt = mmToPt(pg.wmm), hpt = mmToPt(pg.hmm);
+      var wpt = mmToPt(pg.wmm), hpt = mmToPt(pg.hmm);   /* Letter → 612 × 792 pt */
       startObj(pageObj[k]);
       push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wpt.toFixed(2) + ' ' + hpt.toFixed(2) +
         '] /Resources << /XObject << /Im0 ' + imgObj[k] + ' 0 R >> /ProcSet [/PDF /ImageC] >> /Contents ' +
@@ -2224,7 +2224,7 @@
         if (btn) btn.textContent = '만드는 중… (' + (i + 1) + '/' + pages.length + ')';
         var canvas = await window.html2canvas(pages[i], {
           scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true,
-          windowWidth: pages[i].scrollWidth || 794, windowHeight: pages[i].scrollHeight || 1123
+          windowWidth: pages[i].scrollWidth || 816, windowHeight: pages[i].scrollHeight || 1056
         });
         imgs.push({ wmm: PRINT_W, hmm: PRINT_H, jpeg: canvas.toDataURL('image/jpeg', 0.92), pxW: canvas.width, pxH: canvas.height });
         canvas.width = 0; canvas.height = 0;
@@ -2257,7 +2257,7 @@
   }
 
   function reloadApp() {
-    location.replace(location.pathname + '?v=20261204u&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204v&r=' + Date.now());
   }
 
   /* ---------- 잠금 / 잠금 해제 ---------- */
@@ -2357,7 +2357,7 @@
     var pw = $('pw');
     if (pw) pw.value = '';
     /* 주소에 판 번호를 붙여 다시 열어, 브라우저가 예전 잠금 없는 판을 캐시에서 꺼내지 않게 합니다. */
-    location.replace(location.pathname + '?v=20261204u&r=' + Date.now());
+    location.replace(location.pathname + '?v=20261204v&r=' + Date.now());
   }
 
   function openPwModal() {
