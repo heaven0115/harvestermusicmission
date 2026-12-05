@@ -22,13 +22,35 @@
     { id: 'all', label: '전체 누적' }
   ];
 
+  // 전도회 정기모임 보고서 — 「목사님께」와 같은 secret_messages 통로를 쓰되,
+  // 본문 앞에 이 표지를 붙여 일반 비밀 메시지와 구분합니다. (목사님만 열람)
+  var REPORT_PREFIX = '[MEETING_REPORT_V1]';
+  var ORG_SHORT = String(ROOM_NAME).replace(/\s*전도회\s*$/, '') || ROOM_NAME;
+  var REPORT_DRAFT_KEY = 'cpc_fellowship_report_draft_' + ROOM;
+  var REPORT_MAX = 2800;
+  var REPORT_FIELDS = [
+    { k: 'social', label: '사회', max: 40 },
+    { k: 'prayer', label: '기도', max: 40 },
+    { k: 'preacher', label: '말씀/설교자', max: 60 },
+    { k: 'place', label: '모임장소', max: 80 },
+    { k: 'attendees', label: '참석인원', max: 40 },
+    { k: 'nextMeeting', label: '다음모임', max: 60 }
+  ];
+  var REPORT_BLOCKS = [
+    { k: 'memberNews', label: '회원동정', max: 400 },
+    { k: 'plan', label: '사업계획', max: 500 },
+    { k: 'finance', label: '회계보고', max: 500 },
+    { k: 'etc', label: '기타사항', max: 400 }
+  ];
+
   var TABS = [
     { id: 'notice', label: '공지' },
-    { id: 'bible', label: '📖 매일성경' },
+    { id: 'bible', label: '매일성경', icon: '📖' },
     { id: 'prayer', label: '기도' },
     { id: 'event', label: '일정' },
     { id: 'attend', label: '출석' },
     { id: 'photo', label: '사진' },
+    { id: 'report', label: '모임보고서' },
     { id: 'secret', label: '목사님께' }
   ];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -40,6 +62,7 @@
     loading: false,
     secretPass: '',
     secrets: null,
+    pdfUrl: '',
     author: '',
     fetchedAt: 0,
     bible: { since: 'month', board: null, names: null, word: null, loading: false }
@@ -241,10 +264,11 @@
       case 'event': body = renderEvents(); break;
       case 'attend': body = renderAttendance(); break;
       case 'photo': body = renderPhotos(); break;
+      case 'report': body = renderReport(); break;
       case 'secret': body = renderSecret(); break;
     }
     el.view.innerHTML = head + body;
-    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible');
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report');
     markTabs();
     if (state.tab === 'bible') {
       loadBibleWord();
@@ -380,9 +404,11 @@
         '<button type="submit" class="btn btn-primary">열람</button></form>' +
         '<p class="hint" id="secret-msg" style="margin:10px 0 0;min-height:18px"></p>';
     } else {
+      var reportCount = reportItems().length;
       html += '<div style="display:flex;justify-content:flex-end;margin-bottom:4px">' +
-        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>';
-      var list = state.secrets || [];
+        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>' +
+        (reportCount ? '<p class="hint" style="margin:0 0 10px">📝 정기모임 보고서 ' + reportCount + '건은 「모임보고서」 탭에서 볼 수 있습니다.</p>' : '');
+      var list = visibleSecrets();
       if (!list.length) {
         html += emptyBox('도착한 비밀 메시지가 없습니다', '성도님이 보낸 글은 여기에만 표시됩니다.');
       } else {
@@ -403,6 +429,484 @@
       }
     }
     return html + '</section>';
+  }
+
+  /* ---------- 📝 전도회 정기모임 보고서 ---------- */
+  function isReportBody(body) {
+    return String(body || '').slice(0, REPORT_PREFIX.length) === REPORT_PREFIX;
+  }
+
+  function parseReport(body) {
+    var raw = String(body || '');
+    if (isReportBody(raw)) raw = raw.slice(REPORT_PREFIX.length);
+    try {
+      var o = JSON.parse(raw);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) {}
+    return null;
+  }
+
+  // 「목사님께」 탭에는 일반 비밀 메시지만 보이게 한다.
+  function visibleSecrets() {
+    return (state.secrets || []).filter(function (m) { return !isReportBody(m && m.body); });
+  }
+
+  function reportTime(item) {
+    var d = item.data || {};
+    var t = d.submittedAt ? new Date(d.submittedAt).getTime() : NaN;
+    if (!isNaN(t)) return t;
+    t = new Date(item.msg && item.msg.created_at).getTime();
+    return isNaN(t) ? 0 : t;
+  }
+
+  function reportItems() {
+    var out = [];
+    (state.secrets || []).forEach(function (m) {
+      if (!isReportBody(m && m.body)) return;
+      out.push({ msg: m, data: parseReport(m.body) });
+    });
+    out.sort(function (a, b) { return reportTime(b) - reportTime(a); });
+    return out;
+  }
+
+  function findReport(id) {
+    var list = reportItems();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].msg.id === id) return list[i];
+    }
+    return null;
+  }
+
+  function reportDraft() {
+    var raw = storeGet(REPORT_DRAFT_KEY);
+    if (!raw) return {};
+    try {
+      var d = JSON.parse(raw);
+      return (d && typeof d === 'object' && !Array.isArray(d)) ? d : {};
+    } catch (e) { return {}; }
+  }
+
+  function reportDraftHasContent(d) {
+    if (!d) return false;
+    var keys = ['social', 'prayer', 'preacher', 'place', 'attendees', 'nextMeeting',
+      'memberNews', 'plan', 'finance', 'etc', 'chair', 'secretary', 'author'];
+    for (var i = 0; i < keys.length; i++) {
+      if (String(d[keys[i]] || '').trim()) return true;
+    }
+    return false;
+  }
+
+  function reportFormHtml() {
+    var d = reportDraft();
+    var now = new Date();
+    var month = d.month || (now.getMonth() + 1);
+    var day = d.day || now.getDate();
+    var year = d.year || now.getFullYear();
+
+    var pairs = REPORT_FIELDS.map(function (f) {
+      return '<label class="rp-cell"><span>' + esc(f.label) + '</span>' +
+        '<input name="' + f.k + '" maxlength="' + f.max + '" value="' + esc(d[f.k] || '') + '" autocomplete="off"></label>';
+    }).join('');
+
+    var blocks = REPORT_BLOCKS.map(function (b) {
+      return '<label class="rp-block"><span>' + esc(b.label) + '</span>' +
+        '<textarea name="' + b.k + '" maxlength="' + b.max + '" rows="3">' + esc(d[b.k] || '') + '</textarea></label>';
+    }).join('');
+
+    return '<form id="report-form" class="report-form" autocomplete="off">' +
+      '<div class="rp-title">' +
+        '<div class="rp-title-row">' +
+          '<input name="fellowship" maxlength="20" value="' + esc(d.fellowship || ORG_SHORT) + '" aria-label="전도회">' +
+          '<span>전도회</span>' +
+        '</div>' +
+        '<div class="rp-title-row rp-date-row">' +
+          '<input name="month" type="tel" inputmode="numeric" maxlength="2" value="' + esc(month) + '" aria-label="월"><span>월</span>' +
+          '<input name="day" type="tel" inputmode="numeric" maxlength="2" value="' + esc(day) + '" aria-label="일"><span>일</span>' +
+          '<input name="year" type="tel" inputmode="numeric" maxlength="4" value="' + esc(year) + '" aria-label="년"><span>년</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="rp-church">세리토스장로교회</p>' +
+      '<div class="rp-pairs">' + pairs + '</div>' +
+      blocks +
+      '<div class="rp-sign">' +
+        '<label class="rp-cell"><span>회장</span><input name="chair" maxlength="30" value="' + esc(d.chair || '') + '" autocomplete="off"></label>' +
+        '<label class="rp-cell"><span>서기</span><input name="secretary" maxlength="30" value="' + esc(d.secretary || '') + '" autocomplete="off"></label>' +
+      '</div>' +
+      '<div class="field"><input name="author" placeholder="작성자 이름 (선택)" maxlength="20" value="' + esc(d.author || state.author) + '" autocomplete="name"></div>' +
+      '<button type="submit" class="btn btn-primary btn-block">목사님께 제출</button>' +
+      '<p class="rp-foot">작성하신 보고서는 목사님께만 전달되며, 다른 회원에게는 보이지 않습니다.</p>' +
+      '<p class="rp-msg" id="report-msg" role="status"></p>' +
+      '</form>';
+  }
+
+  function renderReport() {
+    var draft = reportDraft();
+    var html = '<section class="card compose report-compose">' +
+      '<h2>전도회 정기모임 보고서</h2>' +
+      '<p class="hint">모임을 마친 뒤 여기에 바로 적어 제출하실 수 있습니다. 제출한 보고서는 <b>목사님만</b> 열람하며 회원에게는 보이지 않습니다.</p>' +
+      (reportDraftHasContent(draft)
+        ? '<p class="hint" style="margin:-6px 0 12px">✍️ 작성 중이던 내용을 불러왔습니다. <button type="button" class="link-btn" data-act="report-clear">처음부터 쓰기</button></p>'
+        : '') +
+      reportFormHtml() +
+      '</section>' +
+      '<section class="card panel">' +
+      '<h2>목사님 전용 열람</h2>' +
+      '<p class="hint">비밀번호를 아는 분만 볼 수 있습니다. 「목사님께」 탭과 같은 비밀번호입니다.</p>';
+
+    if (!state.secretPass) {
+      html += '<form id="report-unlock" class="secret-lock">' +
+        '<input name="pass" type="tel" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off">' +
+        '<button type="submit" class="btn btn-primary">열람</button></form>' +
+        '<p class="hint" id="report-unlock-msg" role="alert" style="margin:10px 0 0;min-height:18px"></p>';
+    } else {
+      var list = reportItems();
+      html += '<div style="display:flex;justify-content:flex-end;margin-bottom:6px">' +
+        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>';
+      if (!list.length) {
+        html += emptyBox('도착한 정기모임 보고서가 없습니다', '전도회에서 제출한 보고서가 이곳에 차례로 쌓입니다.');
+      } else {
+        html += list.map(reportCard).join('');
+      }
+    }
+    return html + '</section>';
+  }
+
+  function rpValue(v) {
+    var s = String(v == null ? '' : v);
+    return s ? esc(s).replace(/\n/g, '<br>') : '<span class="rp-empty">—</span>';
+  }
+
+  // 보고서 본문(제목·표·본문 세 칸·서명) — 화면 카드와 인쇄/PDF가 같은 모양을 씁니다.
+  function reportDocHtml(d) {
+    d = d || {};
+    var row = function (a, b) {
+      return '<div class="rp-tr">' +
+        '<div class="rp-k">' + esc(a[1]) + '</div><div class="rp-v">' + rpValue(d[a[0]]) + '</div>' +
+        '<div class="rp-k">' + esc(b[1]) + '</div><div class="rp-v">' + rpValue(d[b[0]]) + '</div>' +
+        '</div>';
+    };
+    var tbl = '<div class="rp-tbl">' +
+      row(['social', '사회'], ['prayer', '기도']) +
+      row(['preacher', '말씀/설교자'], ['place', '모임장소']) +
+      row(['attendees', '참석인원'], ['nextMeeting', '다음모임']) +
+      '<div class="rp-tr rp-tr-wide"><div class="rp-k">회원동정</div><div class="rp-v">' + rpValue(d.memberNews) + '</div></div>' +
+      '</div>';
+
+    var blocks = REPORT_BLOCKS.filter(function (b) { return b.k !== 'memberNews'; }).map(function (b) {
+      return '<div class="rp-b"><h4>' + esc(b.label) + '</h4><p>' + rpValue(d[b.k]) + '</p></div>';
+    }).join('');
+
+    var month = d.month ? esc(d.month) + '월 ' : '';
+    var when = (d.year || d.month || d.day)
+      ? [d.month ? d.month + '월' : '', d.day ? d.day + '일' : '', d.year ? d.year + '년' : ''].filter(Boolean).join(' ')
+      : '';
+
+    return '<div class="rp-doc">' +
+      '<h3 class="rp-doc-title"><b>' + esc(d.fellowship || ROOM_NAME) + '</b> ' + month + '정기모임 보고서</h3>' +
+      '<p class="rp-doc-sub"><span>' + esc(when) + '</span><span>세리토스장로교회</span></p>' +
+      tbl +
+      '<div class="rp-blocks">' + blocks + '</div>' +
+      '<div class="rp-signs">' +
+        '<span>회장: ' + (d.chair ? esc(d.chair) : '<i class="rp-line"></i>') + '</span>' +
+        '<span>서기: ' + (d.secretary ? esc(d.secretary) : '<i class="rp-line"></i>') + '</span>' +
+      '</div></div>';
+  }
+
+  function reportCard(item) {
+    var m = item.msg;
+    var d = item.data;
+    var who = m.anonymous || !m.sender_name ? '이름 없음' : m.sender_name;
+    var head = '<div class="rp-meta">' +
+      '<strong>' + esc(who) + '</strong>' +
+      '<span>' + fmtFull(m.created_at) + '</span>' +
+      (m.is_read ? '<span class="badge ok" style="margin:0">읽음</span>' : '<span class="badge new" style="margin:0">새 보고서</span>') +
+      '</div>';
+
+    var body;
+    if (!d) {
+      body = '<div class="rp-doc"><p class="hint" style="margin:0 0 8px">형식을 읽지 못한 보고서입니다. 원문을 그대로 보여 줍니다.</p>' +
+        '<pre class="rp-raw">' + esc(String(m.body || '').replace(REPORT_PREFIX, '')) + '</pre></div>';
+    } else {
+      body = reportDocHtml(d);
+    }
+
+    return '<article class="report-item' + (m.is_read ? '' : ' is-unread') + '" data-report="' + esc(m.id) + '">' +
+      head + body +
+      '<div class="report-actions">' +
+      '<button class="btn btn-ghost" data-act="report-copy" data-id="' + esc(m.id) + '">복사</button>' +
+      '<button class="btn btn-ghost" data-act="report-print" data-id="' + esc(m.id) + '">인쇄 / PDF</button>' +
+      (m.is_read ? '' : '<button class="btn btn-ghost" data-act="mark-read" data-id="' + esc(m.id) + '">읽음 처리</button>') +
+      '<button class="btn btn-ghost" data-act="del-report" data-id="' + esc(m.id) + '">삭제</button>' +
+      '</div></article>';
+  }
+
+  var reportDraftTimer = null;
+  function saveReportDraft(form) {
+    if (!form || form.id !== 'report-form') return;
+    var o = {};
+    var keys = ['fellowship', 'month', 'day', 'year', 'chair', 'secretary', 'author'];
+    REPORT_FIELDS.concat(REPORT_BLOCKS).forEach(function (f) { keys.push(f.k); });
+    keys.forEach(function (k) {
+      var f = form.elements[k];
+      o[k] = f && typeof f.value === 'string' ? f.value : '';
+    });
+    if (!reportDraftHasContent(o)) { storeDel(REPORT_DRAFT_KEY); return; }
+    storeSet(REPORT_DRAFT_KEY, JSON.stringify(o));
+  }
+
+  function resetReportForm(form) {
+    clearTimeout(reportDraftTimer);
+    reportDraftTimer = null;
+    storeDel(REPORT_DRAFT_KEY);
+    if (!form || !form.parentNode) return;
+    form.outerHTML = reportFormHtml();
+  }
+
+  function submitReport(form) {
+    var get = function (n) {
+      var f = form.elements[n];
+      return f && typeof f.value === 'string' ? f.value.trim() : '';
+    };
+    var month = parseInt(get('month'), 10);
+    var day = parseInt(get('day'), 10);
+    var year = parseInt(get('year'), 10);
+    if (!(month >= 1 && month <= 12)) { toast('월을 1~12 사이 숫자로 적어 주세요.', true); if (form.elements.month) form.elements.month.focus(); return; }
+    if (!(day >= 1 && day <= 31)) { toast('일을 1~31 사이 숫자로 적어 주세요.', true); if (form.elements.day) form.elements.day.focus(); return; }
+    if (!(year >= 1900 && year <= 2100)) { toast('연도를 네 자리로 적어 주세요.', true); if (form.elements.year) form.elements.year.focus(); return; }
+
+    var blanks = REPORT_FIELDS.concat(REPORT_BLOCKS).filter(function (f) { return !get(f.k); });
+    if (blanks.length === REPORT_FIELDS.length + REPORT_BLOCKS.length) {
+      toast('보고서 내용을 한 칸 이상 적어 주세요.', true);
+      if (form.elements.social) form.elements.social.focus();
+      return;
+    }
+
+    var rawOrg = get('fellowship');
+    var orgName = rawOrg ? (/전도회$/.test(rawOrg) ? rawOrg : rawOrg + '전도회') : ROOM_NAME;
+    var payload = { v: 1, fellowship: orgName, month: month, day: day, year: year };
+    REPORT_FIELDS.forEach(function (f) { payload[f.k] = get(f.k); });
+    REPORT_BLOCKS.forEach(function (b) { payload[b.k] = get(b.k); });
+    payload.chair = get('chair');
+    payload.secretary = get('secretary');
+    payload.submittedAt = new Date().toISOString();
+
+    var body = REPORT_PREFIX + JSON.stringify(payload);
+    if (body.length > REPORT_MAX) {
+      toast('내용이 너무 깁니다. 조금 줄여 주세요. (' + body.length + '/' + REPORT_MAX + '자)', true);
+      return;
+    }
+
+    var author = get('author');
+    if (author) rememberAuthor(author);
+
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = '보내는 중…';
+    rpc('send_secret_message', {
+      p_room: ROOM, p_code: state.code,
+      p_sender_name: author, p_anonymous: false, p_body: body
+    }).then(function () {
+      resetReportForm(form);
+      var msg = $('#report-msg');
+      if (msg) { msg.textContent = '보고서를 목사님께 전했습니다. 감사합니다.'; msg.className = 'rp-msg ok'; }
+      toast('보고서를 목사님께 전했습니다.');
+      if (state.secretPass) loadSecrets();
+    }, function (e) {
+      btn.disabled = false; btn.textContent = '목사님께 제출';
+      handleError(e, '보고서를 보내지 못했습니다.');
+    });
+  }
+
+  /* 보고서 복사 · 인쇄 · PDF */
+  function reportPlainText(item) {
+    var d = item.data || {};
+    var lines = [];
+    var month = d.month ? d.month + '월 ' : '';
+    lines.push((d.fellowship || ROOM_NAME) + ' ' + month + '정기모임 보고서');
+    lines.push([d.month ? d.month + '월' : '', d.day ? d.day + '일' : '', d.year ? d.year + '년' : ''].filter(Boolean).join(' ') + '    세리토스장로교회');
+    lines.push('');
+    REPORT_FIELDS.forEach(function (f) {
+      lines.push(f.label + ': ' + (d[f.k] || ''));
+    });
+    REPORT_BLOCKS.forEach(function (b) {
+      lines.push('');
+      lines.push(b.label + ': ' + (d[b.k] || ''));
+    });
+    lines.push('');
+    lines.push('회장: ' + (d.chair || ''));
+    lines.push('서기: ' + (d.secretary || ''));
+    return lines.join('\n');
+  }
+
+  function copyText(text, okMsg) {
+    var done = function () { toast(okMsg || '복사했습니다.'); };
+    var fail = function () { toast('복사하지 못했습니다. 내용을 길게 눌러 선택해 주세요.', true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text) ? done() : fail(); });
+      return;
+    }
+    legacyCopy(text) ? done() : fail();
+  }
+
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function isStandaloneApp() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (window.matchMedia) {
+        var qs = ['(display-mode: standalone)', '(display-mode: fullscreen)', '(display-mode: minimal-ui)'];
+        for (var i = 0; i < qs.length; i++) {
+          try { if (window.matchMedia(qs[i]).matches) return true; } catch (e) {}
+        }
+      }
+      var ua = navigator.userAgent || '';
+      if (/KAKAOTALK|NAVER|FBAN|FBAV|Instagram|Line\//i.test(ua)) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function printReport(item) {
+    var host = document.createElement('div');
+    host.id = 'print-root';
+    host.innerHTML = '<div class="rp-paper">' + reportDocHtml(item.data) + '</div>';
+    document.body.appendChild(host);
+    var cleanup = function () {
+      var n = document.getElementById('print-root');
+      if (n && n.parentNode) n.parentNode.removeChild(n);
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    try { window.print(); } catch (e) { toast('인쇄 창을 열지 못했습니다. [복사]로 내용을 옮겨 주세요.', true); }
+    setTimeout(cleanup, 60000);
+  }
+
+  var PDF_LIBS = {};
+  function pdfLoadScript(key, url) {
+    if (PDF_LIBS[key]) return PDF_LIBS[key];
+    PDF_LIBS[key] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = url; s.async = true;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { delete PDF_LIBS[key]; reject(new Error('PDF 도구를 불러오지 못했습니다.')); };
+      document.head.appendChild(s);
+    });
+    return PDF_LIBS[key];
+  }
+
+  function ensurePdfLibs() {
+    var jobs = [];
+    if (!window.html2canvas) jobs.push(pdfLoadScript('h2c', '../teaching/vendor/html2canvas.min.js?v=1.4.1'));
+    if (!(window.jspdf && window.jspdf.jsPDF)) jobs.push(pdfLoadScript('jspdf', '../teaching/vendor/jspdf.umd.min.js?v=2.5.2'));
+    return Promise.all(jobs).then(function () {
+      if (!window.html2canvas || !(window.jspdf && window.jspdf.jsPDF)) throw new Error('PDF 도구를 불러오지 못했습니다.');
+    });
+  }
+
+  function pdfInkRows(canvas) {
+    var w = canvas.width, h = canvas.height, data = null;
+    try {
+      data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    } catch (e) { return null; }
+    var ink = new Uint8Array(h);
+    for (var y = 0; y < h; y++) {
+      var row = y * w * 4, has = 0;
+      for (var x = 0; x < w; x += 3) {
+        var i = row + x * 4;
+        if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) { has = 1; break; }
+      }
+      ink[y] = has;
+    }
+    return ink;
+  }
+
+  function openPdfReady(blob, name) {
+    if (state.pdfUrl) { try { URL.revokeObjectURL(state.pdfUrl); } catch (e) {} }
+    state.pdfUrl = URL.createObjectURL(blob);
+    openSheet('PDF가 준비되었습니다',
+      '<p class="hint" style="margin:0 0 12px">아래 버튼을 누르면 PDF를 열어 저장하거나 공유할 수 있습니다.</p>' +
+      '<div class="sheet-actions" style="flex-wrap:wrap">' +
+      '<a class="btn btn-primary" href="' + state.pdfUrl + '" download="' + esc(name) + '" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;flex:1 1 100%">PDF 열기 / 저장</a>' +
+      '<button type="button" class="btn btn-ghost" data-close>닫기</button></div>', true);
+  }
+
+  // 홈 화면 앱(PWA)·인앱 브라우저에서는 window.print()가 막히므로 A4 PDF를 직접 만든다.
+  function exportReportPdf(item) {
+    var host = document.createElement('div');
+    host.id = 'print-root';
+    host.className = 'is-pdf';
+    host.innerHTML = '<div class="rp-paper">' + reportDocHtml(item && item.data) + '</div>';
+    document.body.appendChild(host);
+    var paper = host.querySelector('.rp-paper');
+    var d = (item && item.data) || {};
+    var name = (d.fellowship || ROOM_NAME) + '_' + (d.year || '') + (d.month ? pad(d.month) : '') +
+      '_정기모임_보고서.pdf';
+    toast('PDF를 만드는 중…');
+
+    ensurePdfLibs().then(function () {
+      var widthPx = 794;   // A4 폭 96dpi
+      var pagePx = 1123;   // A4 높이 96dpi
+      paper.style.width = widthPx + 'px';
+      var paperH = Math.ceil(paper.getBoundingClientRect().height) || 800;
+      return window.html2canvas(paper, {
+        scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+        width: widthPx, height: paperH, windowWidth: 1024,
+        windowHeight: Math.max(1400, paperH + 100), scrollX: 0, scrollY: 0
+      }).then(function (canvas) {
+        var scale = canvas.width / widthPx;
+        var pageRows = Math.round(pagePx * scale);
+        var ink = pdfInkRows(canvas);
+        var pages = [];
+        var start = 0;
+        var guard = 0;
+        while (start < canvas.height && guard < 12) {
+          guard += 1;
+          var end = Math.min(canvas.height, start + pageRows);
+          if (end < canvas.height && ink) {
+            var limit = start + Math.round(pageRows * 0.5);
+            for (var y = end; y > limit; y--) {
+              if (!ink[y] && !ink[y - 1] && !ink[y - 2]) { end = y; break; }
+            }
+          }
+          if (end <= start + 8) end = Math.min(canvas.height, start + pageRows);
+          pages.push([start, end]);
+          start = end;
+        }
+
+        var JsPDF = window.jspdf.jsPDF;
+        var pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+        var bwMm = 190.5;
+        pages.forEach(function (pg, i) {
+          var hPx = pg[1] - pg[0];
+          var cv = document.createElement('canvas');
+          cv.width = canvas.width;
+          cv.height = Math.max(1, hPx);
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(canvas, 0, pg[0], canvas.width, hPx, 0, 0, canvas.width, hPx);
+          if (i) pdf.addPage();
+          var bhMm = cv.height * (bwMm / cv.width);
+          pdf.addImage(cv.toDataURL('image/jpeg', 0.94), 'JPEG', 10, 10, bwMm, Math.min(bhMm, 277), 'p' + i, 'FAST');
+        });
+        var blob = pdf.output('blob');
+        openPdfReady(blob, name);
+      });
+    }).catch(function (e) {
+      toast((e && e.message) || 'PDF를 만들지 못했습니다.', true);
+    }).then(function () {
+      if (host.parentNode) host.parentNode.removeChild(host);
+    });
   }
 
   /* ---------- 📖 매일성경 ---------- */
@@ -1005,6 +1509,31 @@
       if (act === 'secret-lock') {
         state.secretPass = ''; state.secrets = null; render(); return;
       }
+      if (act === 'report-copy') {
+        var rc = findReport(id);
+        if (!rc) return;
+        copyText(reportPlainText(rc), '보고서 내용을 복사했습니다.');
+        return;
+      }
+      if (act === 'report-print') {
+        var rp = findReport(id);
+        if (!rp) return;
+        if (isStandaloneApp()) exportReportPdf(rp);
+        else printReport(rp);
+        return;
+      }
+      if (act === 'report-clear') {
+        if (!confirm('작성 중이던 내용을 지우고 처음부터 쓰시겠습니까?')) return;
+        storeDel(REPORT_DRAFT_KEY);
+        render();
+        toast('새 보고서로 시작합니다.');
+        return;
+      }
+      if (act === 'del-report') {
+        if (!confirm('이 정기모임 보고서를 삭제할까요? 되돌릴 수 없습니다.')) return;
+        deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '보고서를 삭제했습니다.', { after: loadSecrets });
+        return;
+      }
       if (act === 'mark-read') {
         rpc('mark_secret_read', { p_room: ROOM, p_pass: state.secretPass, p_id: id }).then(function () {
           var m = (state.secrets || []).filter(function (x) { return x.id === id; })[0];
@@ -1029,10 +1558,19 @@
       }
     });
 
+    // 모임보고서는 쓰는 중에 잃어버리지 않게 이 기기에 임시저장한다.
+    el.view.addEventListener('input', function (ev) {
+      var form = ev.target && ev.target.form;
+      if (!form || form.id !== 'report-form') return;
+      clearTimeout(reportDraftTimer);
+      reportDraftTimer = setTimeout(function () { saveReportDraft(form); }, 500);
+    });
+
     el.view.addEventListener('submit', function (ev) {
       var form = ev.target;
       if (form.id === 'secret-form') { ev.preventDefault(); sendSecret(form); return; }
-      if (form.id === 'secret-unlock') { ev.preventDefault(); unlockSecret(form); return; }
+      if (form.id === 'secret-unlock' || form.id === 'report-unlock') { ev.preventDefault(); unlockSecret(form); return; }
+      if (form.id === 'report-form') { ev.preventDefault(); submitReport(form); return; }
       if (form.id === 'bible-form') { ev.preventDefault(); submitBibleCheck(form); return; }
       var sid = form.getAttribute('data-att');
       if (sid) {
@@ -1087,13 +1625,13 @@
 
   function unlockSecret(form) {
     var pass = (form.pass.value || '').trim();
-    var msg = $('#secret-msg');
+    var msg = $('#secret-msg') || $('#report-unlock-msg');
     if (!pass) { form.pass.focus(); return; }
     var btn = form.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = '확인 중…';
     rpc('get_secret_messages', { p_room: ROOM, p_pass: pass }).then(function (list) {
       state.secretPass = pass;
-      state.secrets = list || [];
+      state.secrets = Array.isArray(list) ? list : [];
       render();
     }, function (e) {
       btn.disabled = false; btn.textContent = '열람';
@@ -1104,8 +1642,8 @@
   function loadSecrets() {
     if (!state.secretPass) return;
     rpc('get_secret_messages', { p_room: ROOM, p_pass: state.secretPass }).then(function (list) {
-      state.secrets = list || [];
-      if (state.tab === 'secret') render();
+      state.secrets = Array.isArray(list) ? list : [];
+      if (state.tab === 'secret' || state.tab === 'report') render();
     }, function () {});
   }
 
@@ -1169,13 +1707,14 @@
 
     // 탭 구성
     el.tabs.innerHTML = TABS.map(function (tab) {
-      return '<button type="button" class="tab' + (tab.id === state.tab ? ' is-active' : '') + '" data-tab="' + tab.id + '">' + esc(tab.label) + '</button>';
+      return '<button type="button" class="tab' + (tab.id === state.tab ? ' is-active' : '') + '" data-tab="' + tab.id + '">' +
+        (tab.icon ? '<span class="tab-ico" aria-hidden="true">' + tab.icon + '</span>' : '') + esc(tab.label) + '</button>';
     }).join('');
     el.tabs.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-tab]');
       if (!b) return;
       state.tab = b.getAttribute('data-tab');
-      if (state.tab === 'secret' && state.secretPass) loadSecrets();
+      if ((state.tab === 'secret' || state.tab === 'report') && state.secretPass) loadSecrets();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });

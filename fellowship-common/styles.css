@@ -95,13 +95,14 @@ button{cursor:pointer}
   box-shadow:0 2px 10px rgba(16,32,64,.04);
 }
 .tab{
-  flex:1 1 calc(25% - 3px);min-width:0;border:0;background:transparent;border-radius:11px;
+  flex:1 1 calc(25% - 4px);min-width:0;border:0;background:transparent;border-radius:11px;
   padding:9px 2px;font-size:12.5px;font-weight:700;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em;
 }
 .tab.is-active{background:#eaf0fb;color:var(--brand)}
-/* 「📖 매일성경」은 라벨이 길어 자리를 넓게 준다 (좁은 화면에서 3+4 두 줄) */
-.tab[data-tab="bible"]{flex:1.15 1 calc(30% - 3px)}
+.tab-ico{margin-right:4px}
+/* 여덟 칸이 좁은 화면에서 4+4 두 줄로 고르게 앉도록 아이콘은 좁은 화면에서 숨긴다 */
+@media (max-width:430px){.tab-ico{display:none}}
 .view{max-width:760px;margin:0 auto;padding:14px 14px 8px}
 .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 2px 10px}
 .section-head h1{margin:0;font-size:19px;letter-spacing:-.02em}
@@ -218,6 +219,94 @@ button{cursor:pointer}
   flex:1 1 100%;min-height:60px;border:1.5px solid var(--line);border-radius:11px;padding:9px 11px;font-size:14px;background:#fbfcff;
 }
 .secret-actions .btn{padding:9px 14px;font-size:13.5px}
+
+/* 전도회 정기모임 보고서 */
+.report-form .rp-title{text-align:center;padding:2px 0 0}
+.rp-title-row{display:flex;align-items:baseline;justify-content:center;gap:5px;margin-bottom:6px;font-size:16px;font-weight:800;color:var(--brand);letter-spacing:-.01em}
+.rp-title-row input{
+  width:104px;border:0;border-bottom:1.5px dashed #c7d0e3;background:transparent;text-align:center;
+  font-weight:800;font-size:16px;color:var(--brand);padding:2px 4px;border-radius:0;
+}
+.rp-date-row{font-size:15px;color:var(--ink)}
+.rp-date-row input{width:44px;font-size:15px;color:var(--ink)}
+.rp-date-row input[name="year"]{width:60px}
+.rp-title-row input:focus{outline:none;border-bottom-color:var(--brand-2);background:#f4f8ff}
+.rp-church{margin:0 0 12px;text-align:right;font-size:12px;color:var(--muted);padding-right:2px}
+.rp-pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:10px}
+.rp-cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rp-cell>span{font-size:12px;font-weight:700;color:var(--muted)}
+.rp-cell input{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;font-size:14.5px;background:#fbfcff}
+.rp-block{display:block;margin-bottom:10px}
+.rp-block>span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.rp-block textarea{
+  width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;
+  font-size:14.5px;background:#fbfcff;min-height:68px;resize:vertical;line-height:1.5;
+}
+.rp-cell input:focus,.rp-block textarea:focus{outline:none;border-color:var(--brand-2);background:#fff}
+.rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.rp-foot{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.6}
+.rp-msg{margin:8px 0 0;min-height:18px;font-size:13px;color:var(--danger);text-align:center}
+.rp-msg.ok{color:var(--ok);font-weight:700}
+
+.report-item{border-top:1px solid var(--line);padding:14px 0 6px;margin-top:12px}
+.report-item:first-of-type{border-top:0;margin-top:0;padding-top:2px}
+.report-item.is-unread{background:#fbfcff;border-radius:12px;padding:12px}
+.report-item .rp-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.report-item .rp-meta strong{color:var(--ink);font-size:13.5px}
+.report-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.report-actions .btn{padding:8px 12px;font-size:13px}
+.rp-doc-title{margin:0 0 4px;font-size:16px;text-align:center;letter-spacing:-.01em;line-height:1.4}
+.rp-doc-sub{display:flex;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:11.5px;color:var(--muted)}
+.rp-tbl{
+  margin:0 0 10px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+  border-radius:3px;overflow:hidden;
+}
+.rp-tr{display:grid;grid-template-columns:23% 27% 23% 27%;border-top:1px solid var(--line)}
+.rp-tr:first-child{border-top:0}
+.rp-tr-wide{grid-template-columns:23% 77%}
+.rp-k{
+  display:flex;align-items:center;justify-content:center;background:#f4f6fb;color:var(--muted);
+  font-size:11.5px;font-weight:700;text-align:center;padding:7px 4px;border-left:1px solid var(--line);
+  word-break:keep-all;line-height:1.35;
+}
+.rp-v{padding:7px 8px;font-size:13.5px;line-height:1.5;border-left:1px solid var(--line);overflow-wrap:anywhere;min-width:0}
+/* 좁은 화면에서는 라벨·값을 두 칸으로 펼침 */
+@media (max-width:430px){
+  .rp-tr,.rp-tr-wide{grid-template-columns:31% 69%}
+  .rp-v{font-size:14px}
+}
+.rp-empty{color:#b9c0d0}
+.rp-blocks{margin:0 0 8px}
+.rp-b{margin:0 0 10px}
+.rp-b h4{margin:0 0 3px;font-size:12.5px;color:var(--brand);font-weight:800}
+.rp-b p{margin:0;font-size:13.5px;line-height:1.6;min-height:18px}
+.rp-signs{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:flex-end;margin-top:12px;font-size:12.5px;color:#46506b}
+.rp-line{display:inline-block;min-width:96px;border-bottom:1px solid #9aa4b8;height:12px}
+.rp-raw{margin:0;white-space:pre-wrap;font-size:12.5px;color:#46506b;overflow-wrap:anywhere}
+
+/* 인쇄 · PDF 용 종이 */
+#print-root{display:none}
+#print-root.is-pdf{display:block !important;position:absolute;left:-9999px;top:0;width:794px;background:#fff;padding:0}
+#print-root .rp-paper{background:#fff;color:#111;padding:0;width:100%;font-size:14px;line-height:1.6}
+#print-root.is-pdf .rp-paper{padding:12px 18px}
+#print-root .rp-doc-title{font-size:22px;margin:0 0 6px;color:#111}
+#print-root .rp-doc-sub{font-size:12px;color:#444;margin:0 0 14px}
+#print-root .rp-tbl{border-color:#666;border-radius:0;margin:0 0 14px}
+#print-root .rp-tr{grid-template-columns:23% 27% 23% 27%;border-top-color:#666}
+#print-root .rp-tr-wide{grid-template-columns:23% 77%}
+#print-root .rp-k{background:#f2f2f2;color:#111;font-size:12.5px;border-left-color:#666;padding:8px 6px}
+#print-root .rp-v{border-left-color:#666;padding:8px 9px;font-size:13.5px}
+#print-root .rp-b h4{color:#111;font-size:13px;margin:0 0 4px}
+#print-root .rp-b p{font-size:13px}
+#print-root .rp-signs{font-size:13px;color:#111;margin-top:26px}
+@media print{
+  body{background:#fff}
+  body>#screen-lock,body>#screen-app,body>#sheet,body>#lightbox,body>#toast,body>#fab{display:none !important}
+  #print-root{display:block !important;padding:0}
+  #print-root .rp-paper{font-size:15px}
+  #print-root .rp-k{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:auto;margin:13mm}
+}
 
 /* 매일성경 */
 .word-card{background:linear-gradient(160deg,var(--brand-2),var(--brand));border:0;color:#fff;padding:18px}
