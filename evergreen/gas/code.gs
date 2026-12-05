@@ -169,6 +169,9 @@ function authFail_() {
 
 /* ================= 날짜 ================= */
 function todayStr_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+/* 시트가 '2026-12-04' 를 날짜로 바꿔 버리면 시간대 때문에 하루 밀립니다.
+   날짜는 글자로 저장하도록 앞에 작은따옴표를 붙입니다. */
+function d_(s) { return String(s || '') === '' ? '' : ("'" + String(s)); }
 function nowStr_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
 function hmStr_() { return Utilities.formatDate(new Date(), TZ, 'HH:mm'); }
 
@@ -211,7 +214,11 @@ function readStudents_() {
 
 function fmtCellDate_(v) {
   if (!v) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  if (v instanceof Date) {
+    var tz = TZ;
+    try { tz = ss_().getSpreadsheetTimeZone() || TZ; } catch (e) {}
+    return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  }
   return String(v).trim();
 }
 
@@ -294,7 +301,7 @@ function readAttendance_() {
   for (var j = 0; j < rows.length; j++) {
     var d = rows[j].date;
     if (!byDate[d]) { byDate[d] = []; dates.push(d); }
-    byDate[d].push(rows[j].id);
+    if (byDate[d].indexOf(rows[j].id) < 0) byDate[d].push(rows[j].id);
   }
   dates.sort();
   return { rows: rows, byDate: byDate, dates: dates };
@@ -327,10 +334,12 @@ function bibleStats_(rows, today) {
   var seen = {};
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
+    var key = r.id + '|' + r.date;
+    if (seen[key]) continue;
+    seen[key] = 1;
     if (!stats[r.id]) stats[r.id] = { all: 0, month: 0, half: 0, year: 0, last: '' };
     var st = stats[r.id];
-    var key = r.id + '|' + r.date;
-    if (!seen[key]) { seen[key] = 1; st.all += 1; }
+    st.all += 1;
     if (r.date.substring(0, 7) === monthKey) st.month += 1;
     var dt = new Date(r.date + 'T12:00:00');
     if (dt >= t6) st.half += 1;
@@ -358,7 +367,7 @@ function apiRegister_(p) {
   var row = [
     target ? target.id : ('S' + new Date().getTime()),
     name,
-    String(body.birth || ''),
+    d_(body.birth),
     String(body.church || ''),
     String(body.street || ''),
     String(body.city || ''),
@@ -369,13 +378,13 @@ function apiRegister_(p) {
     String(body.klass || ''),
     target ? target.feePaid : 'N',
     target ? target.feeAmount : '',
-    target ? target.paidDate : '',
+    target ? d_(target.paidDate) : '',
     target ? target.memo : '',
     String(body.signature || (target ? target.signature : '')),
     target ? target.photoId : '',
     target ? target.thumb : '',
-    target ? target.createdAt : now,
-    now
+    target ? d_(target.createdAt) : d_(now),
+    d_(now)
   ];
   if (target) {
     sh.getRange(target.row, 1, 1, row.length).setValues([row]);
@@ -402,13 +411,13 @@ function apiSaveStudent_(p) {
   var t = findStudent_(students, s.id);
   if (!t) return { ok: false, code: 'not_found' };
   var vals = [
-    t.id, String(s.name || t.name), String(s.birth || ''), String(s.church || ''),
+    t.id, String(s.name || t.name), d_(s.birth || ''), String(s.church || ''),
     String(s.street || ''), String(s.city || ''), String(s.state || ''), String(s.zip || ''),
     String(s.phone || ''), String(s.emergency || ''), String(s.klass || ''),
     (s.feePaid === 'Y' ? 'Y' : 'N'),
     (s.feeAmount === '' || s.feeAmount === undefined) ? '' : s.feeAmount,
-    String(s.paidDate || ''), String(s.memo || ''), String(s.signature || t.signature),
-    t.photoId, t.thumb, t.createdAt, nowStr_()
+    d_(s.paidDate || ''), String(s.memo || ''), String(s.signature || t.signature),
+    t.photoId, t.thumb, d_(t.createdAt), d_(nowStr_())
   ];
   sheet_('students').getRange(t.row, 1, 1, vals.length).setValues([vals]);
   return { ok: true };
@@ -432,7 +441,7 @@ function apiSetFee_(p) {
   var paid = String(p.paid) === 'Y' ? 'Y' : 'N';
   var amount = (p.amount === undefined || p.amount === '') ? (t.feeAmount || getConfig_().fee) : p.amount;
   var date = p.date || (paid === 'Y' ? todayStr_() : '');
-  sheet_('students').getRange(t.row, 12, 1, 3).setValues([[paid, amount, date]]);
+  sheet_('students').getRange(t.row, 12, 1, 3).setValues([[paid, amount, d_(date)]]);
   return { ok: true, feePaid: paid, feeAmount: amount, paidDate: date };
 }
 
@@ -514,7 +523,7 @@ function apiCheckin_(p) {
   var ids = att.byDate[date] || [];
   var already = ids.indexOf(t.id) > -1;
   if (!already) {
-    sheet_('attend').appendRow([date, t.id, t.name, t.klass, hmStr_(), String(p.method || 'qr'), String(p.by || '')]);
+    sheet_('attend').appendRow([d_(date), t.id, t.name, t.klass, hmStr_(), String(p.method || 'qr'), String(p.by || '')]);
     ids = ids.concat([t.id]);
   }
   return {
@@ -543,7 +552,7 @@ function apiAttendanceSet_(p) {
   for (var m = 0; m < ids.length; m++) {
     var s = map[ids[m]];
     if (!s) continue;
-    add.push([date, s.id, s.name, s.klass, now, 'admin', String(p.by || '')]);
+    add.push([d_(date), s.id, s.name, s.klass, now, 'admin', String(p.by || '')]);
   }
   if (add.length) {
     sh.getRange(sh.getLastRow() + 1, 1, add.length, 7).setValues(add);
@@ -563,7 +572,7 @@ function apiBibleCheck_(p) {
     if (bible.rows[i].id === t.id && bible.rows[i].date === date) { already = true; break; }
   }
   if (!already) {
-    sheet_('bible').appendRow([date, t.id, t.name, hmStr_(), String(p.method || 'app')]);
+    sheet_('bible').appendRow([d_(date), t.id, t.name, hmStr_(), String(p.method || 'app')]);
     bible.rows.push({ row: 0, date: date, id: t.id, name: t.name, time: hmStr_() });
   }
   var today = todayStr_();
