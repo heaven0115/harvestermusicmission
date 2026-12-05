@@ -240,7 +240,7 @@
     if (m.dist && m.dist !== '미지정') bits.push(m.dist);
     if (m.soon && m.soon !== '미지정') bits.push(m.soon);
     if (m.role) bits.push(m.role);
-    return bits.join(' · ') || '세리토스 장로교회';
+    return bits.join(' · ') || '소속 미지정';
   }
 
   function bindCheckin() {
@@ -448,7 +448,6 @@
         '<input id="pin" class="input" type="text" inputmode="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="관리자 코드">' +
         '<div id="pin-msg" class="small" style="color:#b3402f;margin-top:8px;min-height:20px"></div>' +
         '<button id="pin-go" class="btn btn-primary btn-lg btn-block" style="margin-top:6px">들어가기</button>' +
-        '<p class="small muted" style="margin-top:14px">기본 코드는 cpc8811 이며, 들어간 뒤 설정에서 바꿀 수 있습니다.</p>' +
       '</div>';
     var pin = $('#pin');
     var saved = storeGet(LS.admin);
@@ -625,7 +624,7 @@
     if (!d) return '<div class="empty">불러오는 중…</div>';
     if (!S.absFilter) S.absFilter = { q: '', comm: '', dist: '', soon: '' };
     var f = S.absFilter;
-    var list = (d.absent || []).map(memberById).filter(Boolean);
+    var list = sortMembers((d.absent || []).map(memberById).filter(Boolean));
     var comms = uniqVals(list, 3), dists = uniqVals(list, 4), soons = uniqVals(list, 5);
     var out = list.filter(function (m) {
       if (f.comm && m[3] !== f.comm) return false;
@@ -640,8 +639,9 @@
     var rows = shown.map(function (m) {
       var n = (d.notes || {})[m[0]] || { c: 'N', v: 'N', m: '' };
       var tel = digits(m[6] || m[7] || '');
+      var sub = [m[3], m[4], m[5], m[2]].filter(function (v) { return v && v !== '미지정'; }).join(' · ');
       return '<div class="member-row" data-mid="' + esc(m[0]) + '">' +
-        '<div class="who"><b>' + esc(m[1]) + '</b><div class="sub">' + esc([m[3], m[4], m[5], m[2]].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="who"><b>' + esc(m[1]) + '</b><div class="sub">' + esc(sub || '소속 미지정') + '</div></div>' +
         '<div class="acts">' +
           (tel ? '<a class="chip tel" href="tel:' + esc(tel) + '">📞 전화</a>' : '<span class="chip" style="opacity:.45">전화 없음</span>') +
           (tel ? '<a class="chip sms" href="sms:' + esc(tel) + '">💬 문자</a>' : '') +
@@ -657,6 +657,7 @@
       '<h3>결석자 <span style="color:#b3402f">' + out.length + '명</span>' + (f.q || f.comm || f.dist || f.soon ? ' <span class="small muted">(전체 ' + (d.absent || []).length + '명 중)</span>' : '') +
         '<span class="spacer"></span>' +
         '<button class="btn btn-soft btn-sm" data-act="exp-absent">PDF</button>' +
+        '<button class="btn btn-soft btn-sm" data-act="exp-absent-big">PDF 18pt</button>' +
         '<button class="btn btn-soft btn-sm" data-act="exp-absent-word">Word</button>' +
         '<button class="btn btn-soft btn-sm" data-act="exp-absent-csv">CSV</button>' +
       '</h3>' +
@@ -676,8 +677,17 @@
       '</div>';
   }
 
-  function uniqVals(list, idx) {
-    var seen = {}, out = [];
+  var COMM_ORDER = { '생명': 1, '믿음': 2, '소망': 3, '사랑': 4, '미분류': 5, '미배정': 6, '미지정': 9 };
+  function sortMembers(list) {
+    return list.slice().sort(function (a, b) {
+      var ca = COMM_ORDER[a[3]] || 7, cb = COMM_ORDER[b[3]] || 7;
+      if (ca !== cb) return ca - cb;
+      if (a[4] !== b[4]) return String(a[4]).localeCompare(String(b[4]), 'ko');
+      if (a[5] !== b[5]) return String(a[5]).localeCompare(String(b[5]), 'ko');
+      return String(a[1]).localeCompare(String(b[1]), 'ko');
+    });
+  }
+  function uniqVals(list, idx) {    var seen = {}, out = [];
     for (var i = 0; i < list.length; i++) {
       var v = list[i][idx] || '';
       if (!v || seen[v]) continue;
@@ -869,7 +879,8 @@
     if (act === 'exp-roster-big') { exportRoster(true); return; }
     if (act === 'exp-roster-word') { exportRosterWord(); return; }
     if (act === 'exp-roster-csv') { exportRosterCsv(); return; }
-    if (act === 'exp-absent') { exportAbsent(); return; }
+    if (act === 'exp-absent') { exportAbsent(false); return; }
+    if (act === 'exp-absent-big') { exportAbsent(true); return; }
     if (act === 'exp-absent-word') { exportAbsentWord(); return; }
     if (act === 'exp-absent-csv') { exportAbsentCsv(); return; }
   }
@@ -977,9 +988,10 @@
   }
 
   /* ================= 인쇄·내보내기 ================= */
-  function openPrint(html, opts) {
+  function openPrint(pagesHtml, opts) {
     opts = opts || {};
     var root = $('#print-root');
+    var body = (Array.isArray(pagesHtml) ? pagesHtml : [pagesHtml]).map(function (h) { return h; }).join('');
     root.innerHTML =
       '<div class="print-preview">' +
         '<div class="pv-bar">' +
@@ -989,7 +1001,7 @@
           '<div class="spacer"></div>' +
           '<button class="btn btn-ghost btn-sm" data-act="pv-close">닫기</button>' +
         '</div>' +
-        '<div class="pv-stage">' + html + '</div>' +
+        '<div class="pv-stage">' + body + '</div>' +
       '</div>';
     root.setAttribute('aria-hidden', 'false');
     root.style.cssText = 'display:block;position:fixed;inset:0;z-index:110;overflow:auto;background:#e9e6dd';
@@ -1012,76 +1024,97 @@
 
   function memberFilter() {
     var f = S.rosterFilter || { comm: '', dist: '', soon: '' };
-    return (S.admin.members || []).filter(function (m) {
+    return sortMembers((S.admin.members || []).filter(function (m) {
       if (f.comm && m[3] !== f.comm) return false;
       if (f.dist && m[4] !== f.dist) return false;
       if (f.soon && m[5] !== f.soon) return false;
       return true;
-    });
+    }));
   }
-
-  function rosterSheetHtml(big) {
-    var d = S.admin;
-    var list = memberFilter();
-    var svcs = ['1', '2', '3'];
-    var head = '<tr><th style="width:36px">#</th><th>이름</th><th>공동체</th><th>교구</th><th>순</th>' +
-      svcs.map(function (k) { return '<th class="num" style="width:44px">' + k + '부</th>'; }).join('') +
-      '<th style="width:70px">출석</th></tr>';
-    var i = 0;
-    var rows = list.map(function (m) {
-      i++;
-      var at = attOf(m[0]);
-      return '<tr><td class="num">' + i + '</td><td>' + esc(m[1]) + '</td><td>' + esc(m[3]) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5]) + '</td>' +
-        svcs.map(function (k) { return '<td class="num">' + (at.indexOf(k) > -1 ? '●' : '') + '</td>'; }).join('') +
-        '<td>' + (at.length ? '출석' : '결석') + '</td></tr>';
-    }).join('');
-    var f = S.rosterFilter || {};
-    var cond = [f.comm, f.dist, f.soon].filter(Boolean).join(' · ') || '전체';
-    var att = list.filter(function (m) { return attOf(m[0]).length; }).length;
-    return '<div class="print-sheet' + (big ? ' big' : '') + '" id="print-sheet">' +
-      '<h1>' + esc(d.cfg.church || S.cfg.church) + ' 주일 출석부</h1>' +
-      '<div class="ps-sub">' + esc(fmtKo(d.date)) + ' · ' + esc(cond) + '</div>' +
-      '<div class="ps-meta">전체 ' + list.length + '명 · 출석 ' + att + '명 · 결석 ' + (list.length - att) + '명</div>' +
-      '<table><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="legend">● 표시는 그 예배에 출석한 교인입니다.</div>' +
-      '</div>';
-  }
-
-  function absentSheetHtml(big) {
-    var d = S.admin;
+  function absentFiltered() {
     var f = S.absFilter || { q: '', comm: '', dist: '', soon: '' };
-    var list = (d.absent || []).map(memberById).filter(Boolean).filter(function (m) {
+    var list = sortMembers((S.admin.absent || []).map(memberById).filter(Boolean));
+    return list.filter(function (m) {
       if (f.comm && m[3] !== f.comm) return false;
       if (f.dist && m[4] !== f.dist) return false;
       if (f.soon && m[5] !== f.soon) return false;
       if (f.q && String(m[1]).indexOf(f.q) === -1) return false;
       return true;
     });
-    var head = '<tr><th style="width:36px">#</th><th>이름</th><th>공동체</th><th>교구</th><th>순</th><th>직분</th><th>연락처</th><th style="width:56px">연락</th><th style="width:56px">심방</th></tr>';
-    var rows = list.map(function (m, i) {
-      var n = (d.notes || {})[m[0]] || { c: 'N', v: 'N' };
-      return '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(m[1]) + '</td><td>' + esc(m[3]) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5]) + '</td>' +
-        '<td>' + esc(m[2] || '') + '</td><td>' + esc(m[6] || m[7] || '') + '</td>' +
-        '<td class="num">' + (n.c === 'Y' ? '✓' : '') + '</td><td class="num">' + (n.v === 'Y' ? '✓' : '') + '</td></tr>';
-    }).join('');
+  }
+
+  /* 한 장(Letter 1쪽)에 들어가는 줄 수 — 글씨 크기에 따라 다릅니다. */
+  function rowsPerPage(big) { return big ? 19 : 33; }
+
+  function sheetHead(title, sub, meta, big) {
+    return '<h1>' + esc(title) + '</h1>' +
+      '<div class="ps-sub">' + esc(sub) + '</div>' +
+      '<div class="ps-meta">' + esc(meta) + '</div>';
+  }
+
+  function rosterPages(big) {
+    var d = S.admin;
+    var list = memberFilter();
+    var per = rowsPerPage(big);
+    var total = Math.max(1, Math.ceil(list.length / per));
+    var f = S.rosterFilter || {};
+    var cond = [f.comm, f.dist, f.soon].filter(Boolean).join(' · ') || '전체';
+    var att = list.filter(function (m) { return attOf(m[0]).length; }).length;
+    var pages = [];
+    for (var p = 0; p < total; p++) {
+      var slice = list.slice(p * per, (p + 1) * per);
+      var rows = slice.map(function (m, i) {
+        var at = attOf(m[0]);
+        return '<tr><td class="num">' + (p * per + i + 1) + '</td><td>' + esc(m[1]) + '</td><td>' + esc(m[3]) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5]) + '</td>' +
+          ['1', '2', '3'].map(function (k) { return '<td class="num">' + (at.indexOf(k) > -1 ? '●' : '') + '</td>'; }).join('') +
+          '<td>' + (at.length ? '출석' : '결석') + '</td></tr>';
+      }).join('');
+      pages.push('<div class="print-sheet' + (big ? ' big' : '') + '">' +
+        sheetHead((d.cfg.church || S.cfg.church) + ' 주일 출석부', fmtKo(d.date) + ' · ' + cond,
+          '전체 ' + list.length + '명 · 출석 ' + att + '명 · 결석 ' + (list.length - att) + '명  (' + (p + 1) + '/' + total + '쪽)', big) +
+        '<table><thead><tr><th style="width:34px">#</th><th>이름</th><th>공동체</th><th>교구</th><th>순</th>' +
+        '<th class="num" style="width:40px">1부</th><th class="num" style="width:40px">2부</th><th class="num" style="width:40px">3부</th>' +
+        '<th style="width:56px">출석</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '</div>');
+    }
+    return pages;
+  }
+
+  function absentPages(big) {
+    var d = S.admin;
+    var list = absentFiltered();
+    var per = rowsPerPage(big);
+    var total = Math.max(1, Math.ceil(list.length / per));
+    var f = S.absFilter || {};
     var cond = [f.comm, f.dist, f.soon, f.q ? '검색:' + f.q : ''].filter(Boolean).join(' · ') || '전체';
-    return '<div class="print-sheet' + (big ? ' big' : '') + '" id="print-sheet">' +
-      '<h1>' + esc(d.cfg.church || S.cfg.church) + ' 주일 결석자 명단</h1>' +
-      '<div class="ps-sub">' + esc(fmtKo(d.date)) + ' · ' + esc(cond) + '</div>' +
-      '<div class="ps-meta">결석 ' + list.length + '명 (전체 ' + d.total + '명 중)</div>' +
-      '<table><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
-      '</div>';
+    var pages = [];
+    for (var p = 0; p < total; p++) {
+      var slice = list.slice(p * per, (p + 1) * per);
+      var rows = slice.map(function (m, i) {
+        var n = (d.notes || {})[m[0]] || { c: 'N', v: 'N' };
+        return '<tr><td class="num">' + (p * per + i + 1) + '</td><td>' + esc(m[1]) + '</td><td>' + esc(m[3]) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5]) + '</td>' +
+          '<td>' + esc(m[2] || '') + '</td><td>' + esc(m[6] || m[7] || '') + '</td>' +
+          '<td class="num">' + (n.c === 'Y' ? '✓' : '') + '</td><td class="num">' + (n.v === 'Y' ? '✓' : '') + '</td></tr>';
+      }).join('');
+      pages.push('<div class="print-sheet' + (big ? ' big' : '') + '">' +
+        sheetHead((d.cfg.church || S.cfg.church) + ' 주일 결석자 명단', fmtKo(d.date) + ' · ' + cond,
+          '결석 ' + list.length + '명 (전체 ' + d.total + '명 중)  (' + (p + 1) + '/' + total + '쪽)', big) +
+        '<table><thead><tr><th style="width:32px">#</th><th>이름</th><th>공동체</th><th>교구</th><th>순</th><th>직분</th><th>연락처</th>' +
+        '<th class="num" style="width:40px">연락</th><th class="num" style="width:40px">심방</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '</div>');
+    }
+    return pages;
   }
 
   function exportRoster(big) {
-    openPrint(rosterSheetHtml(big), {
+    openPrint(rosterPages(big), {
       title: '주일출석부_' + S.date + (big ? '_18pt' : ''),
       docx: function () { return rosterDocx(); }
     });
   }
-  function exportAbsent() {
-    openPrint(absentSheetHtml(false), {
-      title: '주일결석자_' + S.date,
+  function exportAbsent(big) {
+    openPrint(absentPages(big), {
+      title: '주일결석자_' + S.date + (big ? '_18pt' : ''),
       docx: function () { return absentDocx(); }
     });
   }
@@ -1111,19 +1144,13 @@
 
   function absentDocx() {
     var d = S.admin;
-    var f = S.absFilter || {};
-    var list = (d.absent || []).map(memberById).filter(Boolean).filter(function (m) {
-      if (f.comm && m[3] !== f.comm) return false;
-      if (f.dist && m[4] !== f.dist) return false;
-      if (f.soon && m[5] !== f.soon) return false;
-      if (f.q && String(m[1]).indexOf(f.q) === -1) return false;
-      return true;
-    });
+    var list = absentFiltered();
     var rows = [['#', '이름', '공동체', '교구', '순', '직분', '연락처', '연락', '심방']];
     list.forEach(function (m, i) {
       var n = (d.notes || {})[m[0]] || { c: 'N', v: 'N' };
       rows.push([String(i + 1), m[1], m[3], m[4], m[5], m[2] || '', m[6] || m[7] || '', n.c === 'Y' ? '✓' : '', n.v === 'Y' ? '✓' : '']);
     });
+    var f = S.absFilter || {};
     var cond = [f.comm, f.dist, f.soon].filter(Boolean).join(' · ') || '전체';
     return {
       title: '주일 결석자 명단',
@@ -1149,14 +1176,7 @@
   }
   function exportAbsentCsv() {
     var d = S.admin;
-    var f = S.absFilter || {};
-    var list = (d.absent || []).map(memberById).filter(Boolean).filter(function (m) {
-      if (f.comm && m[3] !== f.comm) return false;
-      if (f.dist && m[4] !== f.dist) return false;
-      if (f.soon && m[5] !== f.soon) return false;
-      if (f.q && String(m[1]).indexOf(f.q) === -1) return false;
-      return true;
-    });
+    var list = absentFiltered();
     var rows = [['이름', '공동체', '교구', '순', '직분', '연락처', '연락', '심방', '메모']];
     list.forEach(function (m) {
       var n = (d.notes || {})[m[0]] || { c: 'N', v: 'N', m: '' };
@@ -1182,7 +1202,7 @@
       var img = holder.querySelector('img');
       var canvas = holder.querySelector('canvas');
       var src = img ? img.src : (canvas ? canvas.toDataURL() : '');
-      var html = '<div class="print-sheet" id="print-sheet" style="text-align:center">' +
+      var html = '<div class="print-sheet" style="text-align:center">' +
         '<h1>' + esc(S.cfg.church) + '</h1>' +
         '<div class="ps-sub">' + esc(S.cfg.title || '주일 출석체크') + '</div>' +
         '<div class="ps-meta">' + esc(label) + '</div>' +
@@ -1255,87 +1275,64 @@
     saveBlob(blob, safeFile(name) + '.docx');
   }
 
-  function pdfMake(sheetEl) {
-    var pageW = 816, pageH = 1056;
-    return fontsReady().then(ensurePdfLibs).then(function () {
-      var holder = document.createElement('div');
-      holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + pageW + 'px;background:#fff;';
-      var clone = sheetEl.cloneNode(true);
-      clone.style.width = pageW + 'px'; clone.style.maxWidth = 'none'; clone.style.boxShadow = 'none';
-      holder.appendChild(clone);
-      document.body.appendChild(holder);
-      return new Promise(function (r) { setTimeout(r, 60); }).then(function () {
-        return window.html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: pageW, windowWidth: pageW + 40 });
-      }).then(function (canvas) {
+  var PAGE_W = 816, PAGE_H = 1056;
+
+  /* 한 장을 그림으로 떠서, 1쪽에 맞게 자릅니다. */
+  function sheetToCanvas(sheetEl) {
+    var holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PAGE_W + 'px;background:#fff;';
+    var clone = sheetEl.cloneNode(true);
+    clone.style.width = PAGE_W + 'px';
+    clone.style.maxWidth = 'none';
+    clone.style.boxShadow = 'none';
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+    return new Promise(function (r) { setTimeout(r, 60); })
+      .then(function () {
+        return window.html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: PAGE_W, windowWidth: PAGE_W + 40 });
+      })
+      .then(function (canvas) {
         if (holder.parentNode) holder.parentNode.removeChild(holder);
         return canvas;
       }, function (err) {
         if (holder.parentNode) holder.parentNode.removeChild(holder);
         throw err;
       });
-    }).then(function (canvas) {
-      var scale = canvas.width / pageW;
-      var pagePx = pageH * scale;
-      var ink = null;
-      try {
-        var ctx = canvas.getContext('2d');
-        var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        ink = new Uint8Array(canvas.height);
-        var step = canvas.width > 1200 ? 2 : 1;
-        for (var y = 0; y < canvas.height; y++) {
-          var off = y * canvas.width * 4;
-          for (var x = 0; x < canvas.width; x += step) {
-            var p = off + x * 4;
-            if (data[p] < 235 || data[p + 1] < 235 || data[p + 2] < 235) { ink[y] = 1; break; }
-          }
-        }
-      } catch (e) { ink = null; }
-      function findCut(start) {
-        var ideal = start + pagePx;
-        if (ideal >= canvas.height) return canvas.height;
-        if (!ink) return ideal;
-        var min = Math.max(start + pagePx * 0.45, ideal - 200);
-        for (var yy = Math.floor(ideal); yy > min; yy--) {
-          var blank = true;
-          for (var k = 0; k < 6; k++) { if (ink[Math.min(canvas.height - 1, yy + k)]) { blank = false; break; } }
-          if (blank) return yy;
-        }
-        return Math.floor(ideal);
+  }
+
+  function canvasesToPdf(canvases) {
+    var JsPDF = window.jspdf.jsPDF;
+    var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
+    var pw = 215.9, ph = 279.4, margin = 10, cw = pw - margin * 2, maxH = ph - margin * 2;
+    var first = true;
+    canvases.forEach(function (pc) {
+      if (!first) pdf.addPage();
+      first = false;
+      var ch = pc.height * (cw / pc.width);
+      if (ch > maxH) {
+        var ratio = maxH / ch, w2 = cw * ratio;
+        pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', margin + (cw - w2) / 2, margin, w2, maxH, undefined, 'FAST');
+      } else {
+        pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, cw, ch, undefined, 'FAST');
       }
-      var pages = [], start = 0, guard = 0;
-      while (start < canvas.height - 4 && guard++ < 60) {
-        var cut = findCut(start);
-        if (cut <= start) cut = Math.min(canvas.height, start + pagePx);
-        var h = cut - start;
-        var c2 = document.createElement('canvas');
-        c2.width = canvas.width; c2.height = h;
-        c2.getContext('2d').drawImage(canvas, 0, start, canvas.width, h, 0, 0, canvas.width, h);
-        pages.push(c2);
-        start = cut;
-      }
-      var JsPDF = window.jspdf.jsPDF;
-      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
-      var pw = 215.9, ph = 279.4, margin = 10, cw = pw - margin * 2;
-      pages.forEach(function (pc, i) {
-        if (i) pdf.addPage();
-        var ch = pc.height * (cw / pc.width);
-        var maxH = ph - margin * 2;
-        if (ch > maxH) {
-          var ratio = maxH / ch, w2 = cw * ratio;
-          pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', margin + (cw - w2) / 2, margin, w2, maxH, 'p' + i, 'FAST');
-        } else {
-          pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, cw, ch, 'p' + i, 'FAST');
-        }
-      });
-      return pdf.output('blob');
     });
+    return pdf.output('blob');
   }
 
   function pdfFromPreview() {
-    var sheet = $('#print-sheet');
-    if (!sheet) return;
+    var sheets = $$('#print-root .print-sheet');
+    if (!sheets.length) return;
     busy(true);
-    pdfMake(sheet).then(function (blob) {
+    var canvases = [];
+    var i = 0;
+    function next() {
+      if (i >= sheets.length) return Promise.resolve();
+      var sheet = sheets[i++];
+      if (sheets.length > 1) toast((i) + ' / ' + sheets.length + '쪽 만드는 중…');
+      return sheetToCanvas(sheet).then(function (c) { canvases.push(c); return next(); });
+    }
+    fontsReady().then(ensurePdfLibs).then(next).then(function () {
+      var blob = canvasesToPdf(canvases);
       busy(false);
       saveBlob(blob, safeFile(PRINT.title) + '.pdf');
     }).catch(function (e) {
