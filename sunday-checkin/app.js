@@ -915,9 +915,11 @@
 
   function skeletonToGate() { S.token = ''; S.admin = null; renderAdminGate(); }
 
+  /* '지난 주일' — 오늘이 일요일이면 7일 전, 아니면 가장 최근 일요일로 갑니다. */
   function prevSunday(dateStr) {
     var d = parseYmd(dateStr || ymd(new Date()));
-    d.setDate(d.getDate() - 7);
+    var wd = d.getDay();
+    d.setDate(d.getDate() - (wd === 0 ? 7 : wd));
     return ymd(d);
   }
 
