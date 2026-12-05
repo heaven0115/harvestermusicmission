@@ -259,9 +259,10 @@ function readAtt_(date) {
   return { map: map, rows: rows };
 }
 
+/* 한 예배(서비스)의 출석 명단 {교인ID:1} 안에 몇 명이 있는지 셉니다. */
 function countOf_(map) {
   var n = 0;
-  for (var k in map) n += Object.keys(map[k]).length;
+  for (var k in map) n++;
   return n;
 }
 
