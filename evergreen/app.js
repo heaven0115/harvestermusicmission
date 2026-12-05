@@ -45,7 +45,7 @@
   var DEFAULT_CFG = {
     school: 'CPC 늘푸른 대학',
     church: '세리토스 장로교회',
-    term: '2026 봄학기',
+    term: '2027 봄학기',
     termStart: '',
     termEnd: '',
     meetDay: '매주 금요일',
@@ -770,7 +770,7 @@
     var saved = storeGet(LS.token) || '';
     openModal('' +
       '<div class="modal-head"><div><h3>관리자 코드</h3><p>목사님·관리자만 열 수 있습니다</p></div><button class="modal-close" data-act="modal-close">✕</button></div>' +
-      '<div class="field"><label>관리자 코드</label><input class="input" id="ad-code" type="password" inputmode="numeric" autocomplete="off" value="' + esc(saved) + '" placeholder="코드 입력"></div>' +
+      '<div class="field"><label>관리자 코드</label><input class="input" id="ad-code" type="password" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="' + esc(saved) + '" placeholder="코드 입력 (예: cpc8811)"></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" data-act="modal-close">취소</button><button class="btn btn-primary" data-act="admin-verify">열기</button></div>');
     setTimeout(function () { var el = $('#ad-code'); if (el) el.focus(); }, 150);
   }
@@ -1257,16 +1257,22 @@
   function adminSettings() {
     var c = S.cfg;
     var staff = (c.staff || []).concat([{ role: '', name: '', phone: '' }, { role: '', name: '', phone: '' }]).slice(0, 4);
+    var ym = String(c.term || '').match(/(20\d{2})/);
+    var curYear = ym ? Number(ym[1]) : 2027;
+    var curSeason = String(c.term || '').indexOf('가을') >= 0 ? '가을학기' : '봄학기';
+    var years = [2026, 2027, 2028, 2029, 2030, 2031, 2032];
+    var yearOpts = years.map(function (y) { return '<option value="' + y + '"' + (y === curYear ? ' selected' : '') + '>' + y + '년</option>'; }).join('');
     return '' +
       '<form class="card" id="set-form">' +
         '<div class="card-head"><h2>학기 · 대학 설정</h2><span class="small muted">여기서 고친 내용이 신청서와 화면에 바로 반영됩니다</span></div>' +
         '<div class="form-grid">' +
           field('대학 이름', '<input class="input" name="school" value="' + esc(c.school) + '">') +
           field('교회', '<input class="input" name="church" value="' + esc(c.church) + '">') +
-          field('학기명', '<input class="input" name="term" value="' + esc(c.term) + '" placeholder="2026 봄학기">', true) +
-          field('신청 자격', '<input class="input" name="qualify" value="' + esc(c.qualify) + '">') +
-          field('학기 시작일', '<input class="input" name="termStart" type="date" value="' + esc(c.termStart) + '">') +
-          field('학기 종료일', '<input class="input" name="termEnd" type="date" value="' + esc(c.termEnd) + '">') +
+          field('연도 · 학기 빠른 선택', '<div style="display:flex;gap:6px"><select class="input" id="set-year" style="max-width:110px">' + yearOpts + '</select><select class="input" id="set-season"><option value="봄학기"' + (curSeason === '봄학기' ? ' selected' : '') + '>봄학기</option><option value="가을학기"' + (curSeason === '가을학기' ? ' selected' : '') + '>가을학기</option></select></div>') +
+          field('학기명 (직접 수정도 가능)', '<input class="input" name="term" id="set-term" value="' + esc(c.term) + '" placeholder="2027 봄학기">', true) +
+          field('신청 자격', '<input class="input" name="qualify" value="' + esc(c.qualify) + '">', false, 'span-2') +
+          field('학기 시작일', '<input class="input" name="termStart" id="set-start" type="date" value="' + esc(c.termStart) + '">') +
+          field('학기 종료일', '<input class="input" name="termEnd" id="set-end" type="date" value="' + esc(c.termEnd) + '">') +
           field('모임 요일', '<input class="input" name="meetDay" value="' + esc(c.meetDay) + '">') +
           field('모임 시간', '<input class="input" name="meetTime" value="' + esc(c.meetTime) + '">') +
           field('장소', '<input class="input" name="place" value="' + esc(c.place) + '">', false, 'span-2') +
@@ -1307,10 +1313,31 @@
   }
 
   var PENDING_CLASSES = null;
+  function firstFriday(y, m) {
+    var d = new Date(y, m - 1, 1);
+    while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
+    return y + '-' + (m < 10 ? '0' + m : m) + '-' + (d.getDate() < 10 ? '0' + d.getDate() : d.getDate());
+  }
+  function secondFriday(y, m) {
+    var d = new Date(y, m - 1, 8);
+    while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
+    return y + '-' + (m < 10 ? '0' + m : m) + '-' + (d.getDate() < 10 ? '0' + d.getDate() : d.getDate());
+  }
   function bindSettings() {
     PENDING_CLASSES = (S.cfg.classes || []).map(function (c) { return { id: c.id, name: c.name, teacher: c.teacher || '' }; }).slice();
     var f = $('#set-form');
     if (!f) return;
+    var yrEl = $('#set-year'), snEl = $('#set-season');
+    function syncTermPick() {
+      if (!yrEl || !snEl) return;
+      var y = Number(yrEl.value) || 2027;
+      var sn = snEl.value || '봄학기';
+      if ($('#set-term')) $('#set-term').value = y + ' ' + sn;
+      if ($('#set-start')) $('#set-start').value = sn === '봄학기' ? firstFriday(y, 3) : firstFriday(y, 9);
+      if ($('#set-end')) $('#set-end').value = sn === '봄학기' ? secondFriday(y, 6) : secondFriday(y, 12);
+    }
+    if (yrEl) yrEl.addEventListener('change', syncTermPick);
+    if (snEl) snEl.addEventListener('change', syncTermPick);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var el = f.elements;
