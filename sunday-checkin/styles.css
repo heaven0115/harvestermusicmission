@@ -47,6 +47,7 @@ h1,h2,h3{margin:0;line-height:1.25}
 .btn-sm{padding:8px 12px;min-height:40px;font-size:15px;border-radius:10px}
 .btn-lg{padding:18px 22px;min-height:64px;font-size:20px;border-radius:16px}
 .btn-block{display:flex;width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
 
 .input,select.input,textarea.input{
   width:100%;border:2px solid var(--line);border-radius:12px;padding:14px 16px;
@@ -199,6 +200,7 @@ table.tbl td.num,table.tbl th.num{text-align:right;font-variant-numeric:tabular-
 .chip.tel{background:#eef3ff;border-color:#d6e0f7;color:#1f4f9c}
 .chip.sms{background:#eefaf1;border-color:#cfe9d8;color:#1c6b3f}
 .chip.note{background:#fff8e8;border-color:#f0e0bd;color:#8a6a20}
+.chip.del{background:#fdeeeb;border-color:#f0c7bd;color:#b3402f;font-weight:700}
 .note-box{margin:6px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .note-box textarea{flex:1;min-width:200px}
 

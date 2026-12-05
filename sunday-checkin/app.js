@@ -384,6 +384,8 @@
         else if (act === 'do-checkin') doCheckin(btn.getAttribute('data-id'));
         else if (act === 'note-save') saveNote();
         else if (act === 'manual-svc') manualCheckin(btn.getAttribute('data-id'), btn.getAttribute('data-k'));
+        else if (act === 'confirm-del-att') deleteAtt(btn.getAttribute('data-id'));
+        else if (act === 'confirm-clear-day') clearDay();
         return;
       }
       if (!e.target.closest('.sheet')) closeModal();
@@ -545,6 +547,7 @@
     if (S.timer) { clearInterval(S.timer); S.timer = null; }
     S.timer = setInterval(function () {
       if (S.tab !== 'dash' || document.hidden || $('#modal-root').innerHTML) return;
+      if (document.activeElement && document.activeElement.id === 'att-q') return;
       apiGet({ action: 'admin', token: S.token, d: S.date }).then(function (r) {
         if (!r || !r.ok) return;
         S.admin = r; S.byId = null;
@@ -577,7 +580,7 @@
       var t = new Date(S.admin.ts);
       up.textContent = '마지막 확인 ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
     }
-    if (S.tab === 'dash') box.innerHTML = dashHtml();
+    if (S.tab === 'dash') { box.innerHTML = dashHtml(); bindDash(); }
     else if (S.tab === 'absent') box.innerHTML = absentHtml();
     else if (S.tab === 'roster') box.innerHTML = rosterHtml();
     else if (S.tab === 'qr') { box.innerHTML = qrHtml(); drawQrs(); }
@@ -593,7 +596,7 @@
       S.admin = r;
       S.byId = null;
       S.date = r.date;
-      S.absPage = 0; S.rosterPage = 0;
+      S.absPage = 0; S.rosterPage = 0; S.attPage = 0;
       var di = $('#ad-date'); if (di) di.value = S.date;
       renderAdminBody();
     }).catch(function (e) { busy(false); toast('불러오지 못했습니다 — ' + (e.message || e), 'err'); });
@@ -630,9 +633,175 @@
     return '<div class="notice">' + esc(fmtKo(d.date)) + ' 기준입니다. 성도가 QR로 출석하면 이 화면에 바로 반영됩니다.' +
       ' <button class="btn btn-soft btn-sm" data-act="admin-reload">↻ 새로고침</button></div>' +
       kpi +
+      '<div id="att-panel">' + attPanelHtml() + '</div>' +
       tbl('공동체별', st.comm || [], '#1f5f9c') +
       tbl('교구별', st.dist || []) +
       tbl('순별', st.soon || []);
+  }
+
+  /* ---------- 출석자 명단 · 출석 삭제 ---------- */
+  function attRecordCount() {
+    var d = S.admin, n = 0;
+    if (!d || !d.att) return 0;
+    for (var svc in d.att) {
+      var ids = d.att[svc] || {};
+      for (var id in ids) if (ids[id]) n++;
+    }
+    return n;
+  }
+  function attMembers() {
+    var d = S.admin, ids = {}, list = [];
+    if (!d || !d.att) return list;
+    for (var svc in d.att) {
+      var map = d.att[svc] || {};
+      for (var id in map) if (map[id]) ids[id] = 1;
+    }
+    for (var k in ids) {
+      var m = memberById(k);
+      if (m) list.push(m);
+    }
+    return sortMembers(list);
+  }
+  function attPanelHtml() {
+    var d = S.admin;
+    if (!d) return '';
+    var all = attMembers();
+    var q = String(S.attQ || '');
+    var list = q ? all.filter(function (m) { return String(m[1]).indexOf(q) > -1; }) : all;
+    var recs = attRecordCount();
+    var pageSize = 50;
+    var page = S.attPage || 0;
+    var pages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page > pages - 1) page = pages - 1;
+    var shown = list.slice(page * pageSize, page * pageSize + pageSize);
+    var rows = shown.map(function (m) {
+      var at = attOf(m[0]);
+      var chips = at.map(function (k) {
+        return '<span class="chip on" style="cursor:default">' + esc(svcLabel(k).replace(' 예배', '')) + '</span>';
+      }).join(' ');
+      var sub = [m[3], m[4], m[5]].filter(function (v) { return v && v !== '미지정'; }).join(' · ');
+      return '<div class="member-row" data-mid="' + esc(m[0]) + '">' +
+        '<div class="who"><b>' + esc(m[1]) + '</b><div class="sub">' + esc(sub || '소속 미지정') + '</div></div>' +
+        '<div class="acts">' + chips +
+          '<button class="btn btn-danger btn-sm" data-act="del-att" data-id="' + esc(m[0]) + '">🗑 출석 삭제</button>' +
+        '</div></div>';
+    }).join('');
+    return '<div class="panel">' +
+      '<h3>출석자 명단 <span class="small muted">' + all.length + '명 · 기록 ' + recs + '건</span>' +
+        '<span class="spacer"></span>' +
+        '<button class="btn btn-danger btn-sm" data-act="clear-day"' + (recs ? '' : ' disabled') + '>이 주일 출석 명단 전체 삭제</button>' +
+      '</h3>' +
+      '<div class="toolbar">' +
+        '<input class="input" id="att-q" type="search" autocapitalize="none" autocorrect="off" autocomplete="off" placeholder="출석자 이름 검색" value="' + esc(q) + '" style="max-width:200px">' +
+        (q ? '<button class="btn btn-ghost btn-sm" data-act="att-reset">초기화</button>' : '') +
+        '<span class="small muted">출석한 분만 보입니다. 삭제하면 결석자 명단으로 돌아갑니다.</span>' +
+      '</div>' +
+      (rows || '<div class="empty">' + (all.length ? '‘' + esc(q) + '’ 이름의 출석자가 없습니다.' : '아직 출석한 분이 없습니다.') + '</div>') +
+      (list.length > pageSize ? '<div class="pager">' +
+        '<button class="btn btn-soft btn-sm" data-act="att-prev"' + (page ? '' : ' disabled') + '>이전</button>' +
+        '<span class="small muted">' + (page + 1) + ' / ' + pages + '</span>' +
+        '<button class="btn btn-soft btn-sm" data-act="att-next"' + ((page + 1) * pageSize < list.length ? '' : ' disabled') + '>다음</button>' +
+      '</div>' : '') +
+      '</div>';
+  }
+  function refreshAttPanel() {
+    var p = $('#att-panel');
+    if (!p) return;
+    p.innerHTML = attPanelHtml();
+    var q = $('#att-q');
+    if (q) {
+      q.focus();
+      try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {}
+    }
+  }
+  function bindDash() {
+    var box = $('#ad-body');
+    if (!box || box._attBound) return;
+    box._attBound = true;
+    box.addEventListener('input', function (e) {
+      if (!e.target || e.target.id !== 'att-q') return;
+      S.attQ = e.target.value.trim();
+      S.attPage = 0;
+      refreshAttPanel();
+    });
+  }
+
+  function openDeleteAtt(id) {
+    var m = memberById(id);
+    if (!m) return;
+    var at = attOf(id);
+    if (!at.length) { toast('이미 출석 기록이 없습니다.'); return; }
+    var svcNames = at.map(function (k) { return svcLabel(k); }).join(', ');
+    modal('<h3>' + esc(m[1]) + '님 출석 삭제</h3>' +
+      '<div class="body">' + esc(fmtKo(S.date)) + ' ' + esc(svcNames) + ' 출석 기록을 삭제하시겠습니까?' +
+        '<div class="small muted" style="margin-top:8px">삭제하면 결석자 명단에 다시 표시됩니다.</div></div>' +
+      '<div class="row">' +
+        '<button class="btn btn-ghost" data-act="modal-close">취소</button>' +
+        '<button class="btn btn-danger" data-act="confirm-del-att" data-id="' + esc(id) + '">출석 삭제</button>' +
+      '</div>');
+  }
+  function deleteAtt(id) {
+    var m = memberById(id);
+    var at = attOf(id);
+    closeModal();
+    if (!at.length) { toast('이미 출석 기록이 없습니다.'); return; }
+    busy(true);
+    var i = 0;
+    function step() {
+      if (i >= at.length) return Promise.resolve(true);
+      var svc = at[i++];
+      return apiPost({ action: 'toggle', token: S.token, d: S.date, id: id, svc: svc, on: '0' }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.message) || '삭제하지 못했습니다.');
+        return step();
+      });
+    }
+    step().then(function () { return refreshAdminData(); }).then(function () {
+      busy(false);
+      toast((m ? m[1] + '님 ' : '') + '출석을 삭제했습니다.');
+    }).catch(function (e) {
+      busy(false);
+      toast('삭제하지 못했습니다 — ' + (e.message || e), 'err');
+    });
+  }
+  function openClearDay() {
+    var list = attMembers();
+    var recs = attRecordCount();
+    if (!recs) { toast('삭제할 출석 기록이 없습니다.'); return; }
+    modal('<h3>출석 명단 전체 삭제</h3>' +
+      '<div class="body"><b>' + esc(fmtKo(S.date)) + '</b> 출석 명단 <b>' + list.length + '명</b>(기록 ' + recs + '건)을 모두 삭제하시겠습니까?' +
+        '<div class="small muted" style="margin-top:8px">이 날짜의 연락·심방 메모도 함께 삭제되며, 되돌릴 수 없습니다.</div></div>' +
+      '<div class="row">' +
+        '<button class="btn btn-ghost" data-act="modal-close">취소</button>' +
+        '<button class="btn btn-danger" data-act="confirm-clear-day">전체 삭제</button>' +
+      '</div>');
+  }
+  function clearDay() {
+    closeModal();
+    busy(true);
+    apiPost({ action: 'clearDay', token: S.token, d: S.date }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.message) || '삭제하지 못했습니다.');
+      return refreshAdminData().then(function () { return r; });
+    }).then(function (r) {
+      busy(false);
+      S.attPage = 0;
+      if (S.tab === 'dash') renderAdminBody();
+      toast(fmtKoShort(S.date) + ' 출석 기록 ' + (r.deleted || 0) + '건을 모두 삭제했습니다.');
+    }).catch(function (e) {
+      busy(false);
+      toast('삭제하지 못했습니다 — ' + (e.message || e), 'err');
+    });
+  }
+  /* 서버에서 관리자 자료를 다시 받아 화면을 갱신합니다. */
+  function refreshAdminData() {
+    return apiGet({ action: 'admin', token: S.token, d: S.date }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.message) || '새로 불러오지 못했습니다.');
+      S.admin = r;
+      S.byId = null;
+      S.date = r.date;
+      var di = $('#ad-date'); if (di) di.value = S.date;
+      renderAdminBody();
+      return r;
+    });
   }
 
   /* ---------- 결석자 ---------- */
@@ -781,7 +950,7 @@
       var chips = ['1', '2', '3'].map(function (k) {
         var on = at.indexOf(k) > -1;
         return '<button class="chip ' + (on ? 'on' : '') + '" data-act="toggle" data-id="' + esc(m[0]) + '" data-svc="' + k + '">' + k + '부</button>';
-      }).join(' ');
+      }).join(' ') + (at.length ? ' <button class="chip del" data-act="del-att" data-id="' + esc(m[0]) + '">🗑 삭제</button>' : '');
       return '<tr><td>' + esc(m[1]) + '</td><td>' + esc(m[3]) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5]) + '</td><td style="white-space:nowrap">' + chips + '</td></tr>';
     }).join('');
     var att = list.filter(function (m) { return attOf(m[0]).length; }).length;
@@ -891,6 +1060,11 @@
     if (act === 'admin-reload') { loadAdminDate(S.date); return; }
     if (act === 'date-today') { loadAdminDate(todayServer()); return; }
     if (act === 'date-prev') { loadAdminDate(prevSunday(S.date)); return; }
+    if (act === 'del-att') { openDeleteAtt(b.getAttribute('data-id')); return; }
+    if (act === 'clear-day') { openClearDay(); return; }
+    if (act === 'att-reset') { S.attQ = ''; S.attPage = 0; refreshAttPanel(); return; }
+    if (act === 'att-prev') { S.attPage = Math.max(0, (S.attPage || 0) - 1); refreshAttPanel(); return; }
+    if (act === 'att-next') { S.attPage = (S.attPage || 0) + 1; refreshAttPanel(); return; }
     if (act === 'abs-reset') { S.absFilter = { q: '', comm: '', dist: '', soon: '' }; S.absPage = 0; refreshAbsent(); return; }
     if (act === 'abs-prev') { S.absPage = Math.max(0, (S.absPage || 0) - 1); refreshAbsent(); return; }
     if (act === 'abs-next') { S.absPage = (S.absPage || 0) + 1; refreshAbsent(); return; }
