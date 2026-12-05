@@ -422,16 +422,39 @@
     return base + '?mode=checkin' + (svc ? '&service=' + encodeURIComponent(svc) : '');
   }
 
+  /* vendor/qrcode.min.js 는 전역 `qrcode`(Kazuhiko Arase)를 씁니다. 캔버스에 직접 그립니다. */
   function makeQr(el, text, size) {
     if (!el) return;
     el.innerHTML = '';
-    if (window.QRCode) {
-      new window.QRCode(el, {
-        text: text, width: size, height: size,
-        colorDark: '#123a2b', colorLight: '#ffffff',
-        correctLevel: window.QRCode.CorrectLevel.M
-      });
-    } else {
+    if (typeof window.qrcode !== 'function') {
+      el.innerHTML = '<div class="small muted">QR을 만들지 못했습니다.</div>';
+      return;
+    }
+    try {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      var n = qr.getModuleCount();
+      var margin = 3;
+      var total = n + margin * 2;
+      var scale = Math.max(2, Math.floor(size / total));
+      var px = total * scale;
+      var cv = document.createElement('canvas');
+      cv.width = px; cv.height = px;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, px, px);
+      ctx.fillStyle = '#123a2b';
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+        }
+      }
+      cv.style.width = size + 'px';
+      cv.style.height = size + 'px';
+      cv.style.maxWidth = '100%';
+      cv.style.height = 'auto';
+      el.appendChild(cv);
+    } catch (err) {
       el.innerHTML = '<div class="small muted">QR을 만들지 못했습니다.</div>';
     }
   }
