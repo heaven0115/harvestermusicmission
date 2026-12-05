@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>늘푸른 대학 · 세리토스 장로교회</title>
+<meta name="description" content="CPC 늘푸른 대학 — 등록 신청, 입구 출석 체크, 반별 명단, 매일성경 묵상 누적을 한 화면에서.">
+<meta name="theme-color" content="#2f6b4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="늘푸른대학">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232f6b4f'/%3E%3Ctext x='32' y='45' font-size='30' text-anchor='middle' fill='%23f5efe2' font-family='Georgia,serif'%3E%E2%9C%9D%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="styles.css?v=20261205a">
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./" id="brand-link">
+      <span class="brand-mark" aria-hidden="true">🌿</span>
+      <span class="brand-text">
+        <strong>늘푸른 대학</strong>
+        <small id="brand-sub">세리토스 장로교회</small>
+      </span>
+    </a>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-home">처음으로</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-lock" hidden>잠금</button>
+    </div>
+  </div>
+</header>
+
+<div class="loading-bar" id="loading-bar" hidden><span></span></div>
+
+<main id="main" class="wrap" tabindex="-1">
+  <div id="view" class="view" aria-live="polite"></div>
+</main>
+
+<footer class="site-foot" id="site-foot"></footer>
+
+<div id="modal-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="print-root" class="print-root" aria-hidden="true"></div>
+
+<script src="vendor/qrcode.min.js"></script>
+<script src="vendor/docx-lite.js"></script>
+<script src="app.js?v=20261205a"></script>
+</body>
+</html>

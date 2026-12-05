@@ -1,0 +1,17 @@
+{
+  "name": "CPC 늘푸른 대학",
+  "short_name": "늘푸른대학",
+  "description": "등록 신청 · 입구 출석 · 반별 명단 · 매일성경 묵상 누적",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f3ea",
+  "theme_color": "#2f6b4f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
