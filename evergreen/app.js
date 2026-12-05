@@ -240,7 +240,9 @@
     return '';
   }
 
-  function go(mode, params) {
+  var NAV_HIST = [];
+  function go(mode, params, skipHist) {
+    if (!skipHist && mode !== S.mode) NAV_HIST.push(S.mode || '');
     var url = new URL(location.href);
     url.search = '';
     if (mode) url.searchParams.set('mode', mode);
@@ -265,6 +267,8 @@
     if (sub) sub.textContent = (cfg.church || '세리토스 장로교회') + (cfg.term ? ' · ' + cfg.term : '');
     var lock = $('#btn-lock');
     if (lock) lock.hidden = !S.admin;
+    var back = $('#btn-back');
+    if (back) back.hidden = !S.mode;
     var home = $('#btn-home');
     if (home) home.hidden = !S.mode;
     var foot = $('#site-foot');
@@ -1961,6 +1965,16 @@
       go(t.getAttribute('data-mode') || '');
       return;
     }
+    if (act === 'go-back') {
+      e.preventDefault();
+      var big = document.querySelector('.big-qr');
+      if (big) { big.remove(); return; }
+      if ($('#modal-root').innerHTML) { closeModal(); return; }
+      if ($('#print-root').innerHTML) { closePrint(); return; }
+      var prev = NAV_HIST.length ? NAV_HIST.pop() : '';
+      go(prev, null, true);
+      return;
+    }
     if (act === 'admin-login' || act === 'admin-open') { e.preventDefault(); openAdmin(); return; }
     if (act === 'admin-verify') { e.preventDefault(); adminVerify(); return; }
     if (act === 'admin-logout') {
@@ -2069,6 +2083,12 @@
     state: S, reload: reload, go: go,
     _pdf: pdfMake
   };
+
+  window.addEventListener('popstate', function () {
+    S.mode = readMode();
+    if (S.mode === 'admin' && !S.admin) { openAdmin(); return; }
+    render();
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

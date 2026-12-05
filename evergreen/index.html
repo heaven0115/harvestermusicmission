@@ -20,7 +20,7 @@
 
 <header class="topbar" id="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="./" id="brand-link">
+    <a class="brand" href="./" id="brand-link" data-act="go" data-mode="">
       <span class="brand-mark" aria-hidden="true">🌿</span>
       <span class="brand-text">
         <strong>늘푸른 대학</strong>
@@ -28,8 +28,9 @@
       </span>
     </a>
     <div class="topbar-actions">
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-home">처음으로</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-lock" hidden>잠금</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-back" data-act="go-back" hidden>← 이전</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-home" data-act="go" data-mode="" hidden>처음으로</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-lock" data-act="admin-logout" hidden>잠금</button>
     </div>
   </div>
 </header>
@@ -48,6 +49,6 @@
 
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/docx-lite.js"></script>
-<script src="app.js?v=20261205b"></script>
+<script src="app.js?v=20261205c"></script>
 </body>
 </html>
