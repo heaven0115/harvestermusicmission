@@ -1641,6 +1641,26 @@
   }
 
   function saveBlob(blob, name) {
+    var type = blob.type || '';
+    var file = null;
+    try { file = new File([blob], name, { type: type }); } catch (e) { file = null; }
+    var canShare = false;
+    if (file && navigator.canShare) {
+      try { canShare = navigator.canShare({ files: [file] }); } catch (e) { canShare = false; }
+    }
+    if (canShare) {
+      navigator.share({ files: [file], title: name }).then(function () {
+        toast('내보냈습니다 · ' + name, 'ok');
+      }, function (err) {
+        if (err && err.name === 'AbortError') return;
+        downloadBlob(blob, name);
+      });
+      return;
+    }
+    downloadBlob(blob, name);
+  }
+
+  function downloadBlob(blob, name) {
     try {
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
