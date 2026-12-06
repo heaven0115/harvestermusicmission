@@ -233,10 +233,24 @@
         '<div class="field"><label class="fl" for="ci-weeks">주차 수 (늘리면 빈 과가 추가됩니다)</label><input type="number" id="ci-weeks" min="1" max="52" value="' + c.weeks + '"></div>' +
       '</div>' +
       '<div class="field"><label class="fl" for="ci-desc">과정 소개</label><textarea id="ci-desc" rows="4">' + BS.esc(c.desc) + '</textarea></div>' +
-      '<div class="row"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+      '<div class="row"><button type="button" class="btn btn-danger" data-act="ci-delete" style="margin-right:auto">이 과정 삭제</button>' +
+      '<button type="button" class="btn" data-act="modal-close">취소</button>' +
       '<button type="button" class="btn btn-primary" data-act="ci-save">저장</button></div>',
       { sticky: true }
     );
+  };
+
+  studio.deleteCourse = function () {
+    var c = BS.activeCourse();
+    if (!c) return;
+    if (!confirm('“' + c.name + '” 과정을 통째로 삭제할까요?\n(과별로 쓴 교재 내용이 모두 사라집니다. 필요하면 먼저 💾 백업을 받아 두세요.)')) return;
+    S.courses = S.courses.filter(function (x) { return x.id !== c.id; });
+    S.activeCourseId = S.courses.length ? S.courses[0].id : null;
+    S.activeLesson = 1;
+    BS.save(true);
+    BS.closeModal();
+    studio.render();
+    BS.toast('과정을 삭제했습니다.');
   };
 
   studio.saveCourseInfo = function () {
@@ -417,6 +431,7 @@
       case 'nc-save': studio.saveNewCourse(); break;
       case 'course-info': studio.courseInfoDialog(); break;
       case 'ci-save': studio.saveCourseInfo(); break;
+      case 'ci-delete': studio.deleteCourse(); break;
       case 'add-lesson': studio.addLesson(); break;
       case 'dup-lesson': studio.dupLesson(); break;
       case 'del-lesson': studio.delLesson(); break;

@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261206g';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261206h';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
 
