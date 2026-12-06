@@ -232,9 +232,10 @@
         '</div>' +
         '<div class="actions">' +
           '<button type="button" class="btn btn-primary btn-block" id="btn-submit">📨 담당자(목사님)께 제출</button>' +
-          '<div class="actions-row">' +
-            '<button type="button" class="btn btn-ghost" id="btn-print">🖨️ 인쇄 · PDF</button>' +
-            '<button type="button" class="btn btn-ghost" id="btn-docx">📄 Word(.docx)</button>' +
+          '<div class="actions-row three">' +
+            '<button type="button" class="btn btn-ghost" id="btn-print">🖨️ 인쇄</button>' +
+            '<button type="button" class="btn btn-ghost" id="btn-pdf">📄 PDF 저장</button>' +
+            '<button type="button" class="btn btn-ghost" id="btn-docx">📄 Word</button>' +
           '</div>' +
         '</div>' +
         '<p class="rp-foot hint" style="text-align:center;margin:10px 0 0">제출한 보고서는 <b>목사님만</b> 열람하며 다른 회원에게는 보이지 않습니다.</p>' +
@@ -284,6 +285,8 @@
     $('#btn-submit').addEventListener('click', function () { submitReport(g); });
     $('#btn-print').addEventListener('click', function () { printData(readForm(g)); });
     $('#btn-print2').addEventListener('click', function () { printData(readForm(g)); });
+    var pdfBtn = $('#btn-pdf');
+    if (pdfBtn) pdfBtn.addEventListener('click', function () { exportPdf(readForm(g)); });
     $('#btn-docx').addEventListener('click', function () { exportDocx(readForm(g)); });
 
     if (state.formNotice) state.formNotice = null;
@@ -933,7 +936,8 @@
         '</div>' +
         docSummaryHTML(d) +
         '<div class="rc-actions">' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-act="print" data-id="' + esc(it.id) + '">🖨️ 인쇄 · PDF</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="print" data-id="' + esc(it.id) + '">🖨️ 인쇄</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="pdf" data-id="' + esc(it.id) + '">📄 PDF</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-act="docx" data-id="' + esc(it.id) + '">📄 Word</button>' +
           (it.is_read ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-act="read" data-id="' + esc(it.id) + '">열람 확인</button>') +
           '<button type="button" class="btn btn-danger btn-sm" data-act="del" data-id="' + esc(it.id) + '">삭제</button>' +
@@ -992,6 +996,7 @@
         var it = (state.items || []).filter(function (x) { return x.id === id; })[0];
         if (!it) return;
         if (act === 'print') printData(it.data);
+        else if (act === 'pdf') exportPdf(it.data);
         else if (act === 'docx') exportDocx(it.data);
         else if (act === 'read') markRead(id);
         else if (act === 'del') deleteReport(id, it);

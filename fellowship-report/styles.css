@@ -121,6 +121,8 @@ button{cursor:pointer}
 .sign-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .actions-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions-row.three{grid-template-columns:1fr 1fr 1fr}
+.actions-row.three .btn{padding:12px 6px;font-size:13.5px}
 .submit-msg{margin:10px 0 0;min-height:18px;font-size:13px;text-align:center;color:var(--danger);font-weight:600}
 .submit-msg.ok{color:var(--ok)}
 .sec-title{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:13px;font-weight:800;color:var(--brand)}
