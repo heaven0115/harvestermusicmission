@@ -825,3 +825,76 @@ table.jdp-rep-tbl td.tall{height:86px;vertical-align:top;line-height:1.55;white-
 .jdp-rep-sign{margin-top:18px;display:flex;flex-direction:column;gap:14px;align-items:flex-end;font-size:13px;font-weight:600}
 .jdp-rep-sign>div{display:flex;align-items:flex-end;gap:6px}
 .jdp-signline{display:inline-block;min-width:230px;border-bottom:1px solid #111;height:1.1em;text-align:center}
+
+/* ---------- 4번 양식 — 모임보고서 제출 · 목사님 모아보기 ---------- */
+.jdf-rpt-formhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.jdf-rpt-formhead .jdf-sub{margin:0}
+.jdf-rpt-headbtn{display:flex;flex-wrap:wrap;gap:6px}
+.jdf-rpt-msg{margin:10px 0 0;font-size:13px;font-weight:700;color:#51655B}
+.jdf-rpt-msg.ok{color:#1F6B45}
+.jdf-rpt-msg.bad{color:#A1362D}
+.jdf-rpt-teaser{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding:13px 15px;border:1px solid #CFE0D6;border-radius:14px;background:#F4F9F6}
+.jdf-rpt-teaser-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.jdf-rpt-teaser-t b{font-size:14.5px;font-weight:800;color:#17452F}
+.jdf-rpt-teaser-t span{font-size:12.5px;color:#5A6D63;font-weight:600;line-height:1.5}
+.jdf-rpt-badge{display:inline-block;min-width:18px;margin-left:6px;padding:1px 5px;border-radius:999px;background:#B4453B;color:#fff;font-size:11px;font-weight:800;text-align:center;vertical-align:middle}
+.jdf-rpt-lock{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.jdf-rpt-lock input{flex:1 1 200px;min-width:0;height:44px;padding:0 12px;border:1.5px solid #D8E2DC;border-radius:10px;font-size:16px;font-weight:700;color:#16202E;background:#FAFDFB}
+.jdf-rpt-lock input:focus{outline:none;border-color:#1F5B3F;box-shadow:0 0 0 2px rgba(31,91,63,.14)}
+.jdf-rpt-sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.jdf-rpt-sum span{font-size:12.5px;font-weight:800;color:#17452F;background:#EDF4EF;border-radius:999px;padding:4px 11px}
+.jdf-rpt-sum span.new{background:#FBEDEA;color:#A1362D}
+.jdf-rpt-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.jdf-rpt-chip{height:34px;padding:0 11px;border-radius:999px;border:1px solid #B8CEC0;background:#fff;color:#1F5B3F;font-size:12.5px;font-weight:800;white-space:nowrap}
+.jdf-rpt-chip b{font-weight:800;color:#7A8C83;margin-left:2px}
+.jdf-rpt-chip.on{background:#1F5B3F;border-color:#1F5B3F;color:#fff}
+.jdf-rpt-chip.on b{color:#C7DFD0}
+.jdf-rpt-list{display:flex;flex-direction:column;gap:9px}
+.jdf-rpt-item{border:1px solid #DCE7E0;border-radius:13px;padding:12px 13px;background:#fff;cursor:pointer}
+.jdf-rpt-item.unread{border-color:#E5C9C4;background:#FFFBF9;box-shadow:0 2px 10px rgba(180,69,59,.06)}
+.jdf-rpt-item.on{border-color:#1F5B3F;box-shadow:0 0 0 2px rgba(31,91,63,.12)}
+.jdf-rpt-item:hover{border-color:#9FBDAC}
+.jdf-rpt-row1{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:14px;font-weight:700;color:#33453C}
+.jdf-rpt-row1 b{font-size:15px;font-weight:900;color:#17452F;letter-spacing:-.02em}
+.jdf-rpt-when{color:#16202E;font-weight:800}
+.jdf-rpt-b{margin-left:auto;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px}
+.jdf-rpt-b.new{background:#FBEDEA;color:#A1362D}
+.jdf-rpt-b.ok{background:#EDF4EF;color:#4B6157}
+.jdf-rpt-row2{font-size:12.5px;font-weight:600;color:#6B7F74;margin-top:3px}
+.jdf-rpt-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.jdf-rpt-acts .jdf-btn{min-height:34px;height:34px;padding:0 10px;font-size:12.5px}
+.jdf-rpt-empty{border:1px dashed #CFE0D6;border-radius:12px;padding:26px 14px;text-align:center;color:#6B7F74;font-size:13.5px;font-weight:600}
+.jdf-rpt-empty b{display:block;font-size:15px;color:#33453C;font-weight:800;margin-bottom:4px}
+@media (max-width:560px){
+  .jdf-rpt-teaser{flex-direction:column;align-items:stretch}
+  .jdf-rpt-formhead{align-items:stretch}
+  .jdf-rpt-headbtn .jdf-btn{flex:1 1 auto}
+}
+
+/* ============================================================
+   전도회 회원 표 — PDF · 인쇄 시트 (Letter 가로 1056×816px)
+   ============================================================ */
+.jdt-stage{position:fixed;left:-12000px;top:0;width:1056px;background:#fff;z-index:-1}
+.jdt-page{width:1056px;height:816px;box-sizing:border-box;padding:38px 44px 26px;background:#fff;color:#10231A;
+  font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.jdt-head{flex:0 0 auto}
+.jdt-brand{font-size:11px;font-weight:800;letter-spacing:.04em;color:#1F5B3F}
+.jdt-ttl{font-size:25px;font-weight:900;letter-spacing:-.03em;margin:2px 0 7px;color:#10231A}
+.jdt-meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:11.5px;color:#3A4D43;margin-bottom:9px;line-height:1.5}
+.jdt-meta b{color:#17452F;font-weight:800;margin-right:4px}
+.jdt-tblwrap{flex:1 1 auto;min-height:0;overflow:hidden}
+table.jdt-tbl{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+table.jdt-tbl th{background:#EDF4EF;color:#143D2A;font-weight:800;font-size:11px;padding:6px 5px;border:1px solid #B9CCC0;text-align:center;white-space:nowrap}
+table.jdt-tbl td{padding:4.5px 5px;border:1px solid #CFDCD4;vertical-align:top;line-height:1.42;color:#1B2A22;white-space:pre-line;word-break:keep-all}
+table.jdt-tbl tbody tr:nth-child(even) td{background:#FAFCFA}
+table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
+.jdt-foot{flex:0 0 auto;display:flex;justify-content:space-between;font-size:10px;color:#6B7F74;padding-top:6px}
+@media print{
+  body.jdt-printing .app,body.jdt-printing .modal,body.jdt-printing .dlg,
+  body.jdt-printing #toast,body.jdt-printing #print-area,body.jdt-printing #visit-area{display:none !important}
+  body.jdt-printing{background:#fff !important;overflow:visible;margin:0;padding:0}
+  body.jdt-printing #jd-print-area{display:block !important;width:1056px;margin:0;padding:0}
+  #jd-print-area .jdt-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #jd-print-area .jdt-page:last-child{break-after:auto;page-break-after:auto}
+}

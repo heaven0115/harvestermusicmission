@@ -356,6 +356,58 @@ main{flex:1;padding:16px 0 40px}
 .jdacts{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
 .jdcard.open .grp-more{margin-top:0}
 
+/* ---------- 펼친 전도회 카드 — 회원 정보 표 ---------- */
+.jdtable-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin:10px 0 7px}
+.jdtable-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 340px;min-width:0}
+.jdt-search{position:relative;display:flex;align-items:center;flex:1 1 190px;min-width:150px;max-width:300px}
+.jdt-search svg{position:absolute;left:10px;width:15px;height:15px;color:#7A8C83;pointer-events:none}
+.jdt-search input{width:100%;height:36px;padding:0 10px 0 32px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13.5px;font-weight:600;color:var(--ink)}
+.jdt-search input:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 2px rgba(31,91,63,.14)}
+.jdt-sort{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#51655B;white-space:nowrap}
+.jdt-sort select{height:36px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px;font-weight:700;color:var(--ink);padding:0 6px}
+.jdt-add{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--forest);background:var(--forest);color:#fff;font-size:13px;font-weight:800;white-space:nowrap}
+.jdt-add:hover{background:var(--forest-deep)}
+.jdtable-count{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.jdtable-io{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 8px}
+.jdtable-iolbl{font-size:11.5px;font-weight:800;color:#7A8C83;margin-right:2px;white-space:nowrap}
+.jdtable-io button{height:32px;padding:0 11px;border:1px solid #C9D7CF;border-radius:9px;background:#fff;color:#17452F;font-size:12.5px;font-weight:800;white-space:nowrap}
+.jdtable-io button:hover{border-color:var(--forest)}
+.jdtable-io button.pdf{background:var(--forest);border-color:var(--forest);color:#fff}
+.jdtable-io button.pdf:hover{background:var(--forest-deep)}
+.jdtable-io button.word{background:#1F4E8C;border-color:#1F4E8C;color:#fff}
+.jdtable-io button.word:hover{background:#173B6B}
+.jdtable-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
+table.jdtable{width:100%;min-width:980px;table-layout:fixed;border-collapse:collapse;font-size:13.5px}
+table.jdtable th{background:#EEF5F0;color:#17452F;font-weight:800;font-size:12.5px;padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.jdtable td{padding:8px 9px;border-bottom:1px solid #EEF2EF;vertical-align:top;line-height:1.45;color:var(--ink-soft)}
+table.jdtable tbody tr{cursor:pointer}
+table.jdtable tbody tr:hover td{background:#F7FBF8}
+table.jdtable tbody tr:last-child td{border-bottom:0}
+table.jdtable th.c-no,table.jdtable td.c-no{width:44px;text-align:right;color:var(--faint);font-weight:700;padding-right:6px}
+table.jdtable th.c-edit,table.jdtable td.c-edit{width:58px;text-align:center}
+.jdt-name{display:block;max-width:100%;font-size:14.5px;font-weight:800;color:var(--forest-deep);text-align:left;background:none;border:0;padding:0;cursor:pointer;letter-spacing:-.02em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jdt-name:hover{text-decoration:underline}
+.jdt-sub{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.jdt-b{display:block;font-size:12.5px;font-weight:700;color:#3A4D43}
+.jdt-b i{font-style:normal;font-size:10.5px;font-weight:800;color:#8A6B2A;background:#FBF1DC;border-radius:4px;padding:0 3px;margin-left:3px}
+.jdt-b em{display:block;font-style:normal;font-size:11.5px;color:var(--faint);font-weight:700;margin-top:1px;white-space:nowrap}
+table.jdtable a{color:#1F5B3F;font-weight:700;text-decoration:none;border-bottom:1px solid #CFE0D6;white-space:nowrap}
+table.jdtable a:hover{border-bottom-color:var(--forest)}
+.jdt-sms{font-size:11px;font-weight:800;color:#2E4B8A!important;border:0!important;margin-left:4px;background:#EEF2FA;border-radius:5px;padding:1px 4px;white-space:nowrap}
+.jdt-em{display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid #CFE0D6}
+.jdt-ad{display:block;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#5A6D63}
+.jdt-note{display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9A6A1E;font-weight:700;font-size:12px}
+.jdt-dash{color:#C2CDC7}
+.jdt-empty{text-align:center;color:var(--faint);font-weight:600;padding:22px 10px!important}
+.jdt-edit{height:30px;padding:0 10px;border-radius:8px;border:1px solid #B8CEC0;background:#fff;color:#17452F;font-size:12.5px;font-weight:800;white-space:nowrap}
+.jdt-edit:hover{background:#E9F2EC;border-color:var(--forest)}
+@media (max-width:760px){
+  .jdtable-tools{flex:1 1 100%}
+  .jdt-search{max-width:none}
+  table.jdtable{min-width:900px;font-size:13px}
+  .jdtable-iolbl{display:none}
+}
+
 /* ---------- 사진 (아바타 · 매칭) ---------- */
 .card-av{width:48px;height:48px;flex:0 0 48px;border-radius:50%;overflow:hidden;background:var(--sage);display:flex;align-items:center;justify-content:center;align-self:flex-start}
 .card-av img{width:100%;height:100%;object-fit:cover;display:block}
@@ -543,6 +595,34 @@ table.vt-t.t-many td{height:23px;font-size:10px}
   #visit-area .vt-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* ============================================================
+   전도회 회원 표 — PDF · 인쇄 시트 (Letter 가로 1056×816px)
+   ============================================================ */
+.jdt-stage{position:fixed;left:-12000px;top:0;width:1056px;background:#fff;z-index:-1}
+.jdt-page{width:1056px;height:816px;box-sizing:border-box;padding:38px 44px 26px;background:#fff;color:#10231A;
+  font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.jdt-head{flex:0 0 auto}
+.jdt-brand{font-size:11px;font-weight:800;letter-spacing:.04em;color:#1F5B3F}
+.jdt-ttl{font-size:25px;font-weight:900;letter-spacing:-.03em;margin:2px 0 7px;color:#10231A}
+.jdt-meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:11.5px;color:#3A4D43;margin-bottom:9px;line-height:1.5}
+.jdt-meta b{color:#17452F;font-weight:800;margin-right:4px}
+.jdt-tblwrap{flex:1 1 auto;min-height:0;overflow:hidden}
+table.jdt-tbl{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+table.jdt-tbl th{background:#EDF4EF;color:#143D2A;font-weight:800;font-size:11px;padding:6px 5px;border:1px solid #B9CCC0;text-align:center;white-space:nowrap}
+table.jdt-tbl td{padding:4.5px 5px;border:1px solid #CFDCD4;vertical-align:top;line-height:1.42;color:#1B2A22;white-space:pre-line;word-break:keep-all}
+table.jdt-tbl tbody tr:nth-child(even) td{background:#FAFCFA}
+table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
+.jdt-foot{flex:0 0 auto;display:flex;justify-content:space-between;font-size:10px;color:#6B7F74;padding-top:6px}
+@media print{
+  body.jdt-printing .app,body.jdt-printing .modal,body.jdt-printing .dlg,
+  body.jdt-printing #toast,body.jdt-printing #print-area,body.jdt-printing #visit-area{display:none !important}
+  body.jdt-printing{background:#fff !important;overflow:visible;margin:0;padding:0}
+  body.jdt-printing #jd-print-area{display:block !important;width:1056px;margin:0;padding:0}
+  #jd-print-area .jdt-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #jd-print-area .jdt-page:last-child{break-after:auto;page-break-after:auto}
+}
+
 /* ---------- 전도회 양식 · 출력 (jd-docs) ---------- */
 .jdf-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 4px 16px rgba(18,36,26,.04)}
 .jdf-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}
@@ -568,6 +648,52 @@ table.jdf-tbl tr:last-child td{border-bottom:0}
 .jdf-btn.primary{background:var(--forest);border-color:var(--forest);color:#fff}
 .jdf-btn.word{background:#1F4E8C;border-color:#1F4E8C;color:#fff}
 .jdf-btn.ghost{background:#fff;color:#4B6157}
+
+/* ---------- 4번 양식 — 모임보고서 제출 · 목사님 모아보기 ---------- */
+.jdf-rpt-formhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.jdf-rpt-formhead .jdf-sub{margin:0}
+.jdf-rpt-headbtn{display:flex;flex-wrap:wrap;gap:6px}
+.jdf-rpt-msg{margin:10px 0 0;font-size:13px;font-weight:700;color:#51655B}
+.jdf-rpt-msg.ok{color:#1F6B45}
+.jdf-rpt-msg.bad{color:#A1362D}
+.jdf-rpt-teaser{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding:13px 15px;border:1px solid #CFE0D6;border-radius:14px;background:#F4F9F6}
+.jdf-rpt-teaser-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.jdf-rpt-teaser-t b{font-size:14.5px;font-weight:800;color:#17452F}
+.jdf-rpt-teaser-t span{font-size:12.5px;color:#5A6D63;font-weight:600;line-height:1.5}
+.jdf-rpt-badge{display:inline-block;min-width:18px;margin-left:6px;padding:1px 5px;border-radius:999px;background:#B4453B;color:#fff;font-size:11px;font-weight:800;text-align:center;vertical-align:middle}
+.jdf-rpt-lock{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.jdf-rpt-lock input{flex:1 1 200px;min-width:0;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:700;color:#16202E;background:#FAFDFB}
+.jdf-rpt-lock input:focus{outline:none;border-color:#1F5B3F;box-shadow:0 0 0 2px rgba(31,91,63,.14)}
+.jdf-rpt-sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.jdf-rpt-sum span{font-size:12.5px;font-weight:800;color:#17452F;background:#EDF4EF;border-radius:999px;padding:4px 11px}
+.jdf-rpt-sum span.new{background:#FBEDEA;color:#A1362D}
+.jdf-rpt-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.jdf-rpt-chip{height:34px;padding:0 11px;border-radius:999px;border:1px solid #B8CEC0;background:#fff;color:#1F5B3F;font-size:12.5px;font-weight:800;white-space:nowrap}
+.jdf-rpt-chip b{font-weight:800;color:#7A8C83;margin-left:2px}
+.jdf-rpt-chip.on{background:#1F5B3F;border-color:#1F5B3F;color:#fff}
+.jdf-rpt-chip.on b{color:#C7DFD0}
+.jdf-rpt-list{display:flex;flex-direction:column;gap:9px}
+.jdf-rpt-item{border:1px solid var(--line);border-radius:13px;padding:12px 13px;background:#fff;cursor:pointer}
+.jdf-rpt-item.unread{border-color:#E5C9C4;background:#FFFBF9;box-shadow:0 2px 10px rgba(180,69,59,.06)}
+.jdf-rpt-item.on{border-color:#1F5B3F;box-shadow:0 0 0 2px rgba(31,91,63,.12)}
+.jdf-rpt-item:hover{border-color:#9FBDAC}
+.jdf-rpt-row1{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:14px;font-weight:700;color:#33453C}
+.jdf-rpt-row1 b{font-size:15px;font-weight:900;color:#17452F;letter-spacing:-.02em}
+.jdf-rpt-when{color:#16202E;font-weight:800}
+.jdf-rpt-b{margin-left:auto;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px}
+.jdf-rpt-b.new{background:#FBEDEA;color:#A1362D}
+.jdf-rpt-b.ok{background:#EDF4EF;color:#4B6157}
+.jdf-rpt-row2{font-size:12.5px;font-weight:600;color:#6B7F74;margin-top:3px}
+.jdf-rpt-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.jdf-rpt-acts .jdf-btn{min-height:34px;height:34px;padding:0 10px;font-size:12.5px}
+.jdf-rpt-empty{border:1px dashed #CFE0D6;border-radius:12px;padding:26px 14px;text-align:center;color:#6B7F74;font-size:13.5px;font-weight:600}
+.jdf-rpt-empty b{display:block;font-size:15px;color:#33453C;font-weight:800;margin-bottom:4px}
+.jdf-in select,.jdf-in[jdf-select]{appearance:auto}
+@media (max-width:560px){
+  .jdf-rpt-teaser{flex-direction:column;align-items:stretch}
+  .jdf-rpt-formhead{align-items:stretch}
+  .jdf-rpt-headbtn .jdf-btn{flex:1 1 auto}
+}
 .jdf-chipgroup{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:10px 12px;background:#F7FAF8;border:1px solid #DCE7E0;border-radius:12px}
 .jdf-chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .jdf-chiplbl{font-size:12px;font-weight:800;color:#17452F;min-width:48px;margin-right:2px}

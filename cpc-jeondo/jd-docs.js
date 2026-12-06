@@ -246,6 +246,68 @@
   var containerRef = null;
   var logoCache = {};
 
+  /* ============================================================
+     4번 양식 — 모임보고서 제출 · 목사님 전용 모아보기
+     · 기존 「전도회 모임보고서」 앱(fellowship-report)과 같은 Apps Script
+       백엔드(action: submit · list · markRead)를 그대로 씁니다.
+     · 담당자 코드는 앱에 넣지 않고, 입력받은 값을 token 으로 보내 서버가 확인합니다.
+     ============================================================ */
+  var RPT_API = 'https://script.google.com/macros/s/AKfycbxE6pjLMwhUt3i8DMXDoBd2DzbKqIhMJMblu3Axg_Yis7NrLdMOfD7wTp28YFh6xCQP/exec';
+  var RPT_TOKEN_KEY = 'cpc_report_admin_token';
+  var RPT_FIELDS = ['social', 'prayer', 'preacher', 'place', 'attendees', 'nextMeeting', 'memberNews', 'plan', 'finance', 'etc'];
+  var rpt = { view: 'form', items: null, total: 0, unread: 0, filter: 'all', loading: false, sending: false, msg: '', msgOk: false, openId: '' };
+
+  function rptToken() { try { return sessionStorage.getItem(RPT_TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function rptSetToken(t) {
+    try { if (t) sessionStorage.setItem(RPT_TOKEN_KEY, t); else sessionStorage.removeItem(RPT_TOKEN_KEY); } catch (e) {}
+  }
+  function rptApi(payload, timeoutMs) {
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 30000);
+    var opts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(RPT_API, opts).then(function (r) {
+      return r.text();
+    }).then(function (txt) {
+      clearTimeout(timer);
+      var o;
+      try { o = JSON.parse(txt); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다.'); }
+      if (o && o.ok === false) {
+        var err = new Error(o.message || '요청을 처리하지 못했습니다.');
+        err.payload = o;
+        throw err;
+      }
+      return o;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
+    });
+  }
+  function rptNote(msg, ok) {
+    rpt.msg = msg;
+    rpt.msgOk = ok === true;
+    var el = document.getElementById('rpt-msg');
+    if (el) {
+      el.textContent = msg;
+      el.className = 'jdf-rpt-msg' + (rpt.msgOk ? ' ok' : '') + (ok === false ? ' bad' : '');
+    }
+  }
+  function rptGroupNum(v) {
+    var n = parseInt(str(v).replace(/[^0-9]/g, ''), 10);
+    return (n >= 1 && n <= 9) ? n : 0;
+  }
+  function rptFmtStamp(s) {
+    return str(s).replace('T', ' ').slice(0, 16);
+  }
+  function rptWhen(d) {
+    return [d.year ? str(d.year) + '년' : '', d.month ? str(d.month) + '월' : '', d.day ? str(d.day) + '일' : ''].filter(Boolean).join(' ') || '모임 날짜 미기재';
+  }
+
   function saveState() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   }
@@ -1353,11 +1415,19 @@
   }
 
   function reportPanel() {
+    return rpt.view === 'sent' ? rptCollectPanel() : (reportFormPanel() + rptTeaserHTML());
+  }
+
+  function reportFormPanel() {
     return '<div class="jdf-card">' +
+        '<div class="jdf-rpt-formhead">' +
+          '<h3 class="jdf-sub">' + esc(str(state.report.year) || YEAR0) + ' 전도회 정기모임 보고서</h3>' +
+          '<button type="button" class="jdf-btn" data-act="rptCollect">📋 전도회별 제출 내역 (목사님)</button>' +
+        '</div>' +
         '<h3 class="jdf-sub">전도회 · 날짜</h3>' +
-        '<p class="jdf-hint">전도회는 1~9 중에서 고르거나 직접 적어도 됩니다. 비워 두면 인쇄할 때 빈칸(밑줄)으로 나옵니다.</p>' +
+        '<p class="jdf-hint">전도회는 1~9 중에서 고르면 그 전도회 이름으로 목사님께 제출됩니다. 비워 두면 인쇄할 때 빈칸(밑줄)으로 나옵니다.</p>' +
         '<div class="jdf-row4">' +
-          field('전도회', 'report.group', { ph: '1~9' }) +
+          selectFieldJS('전도회 (제출)', 'report.group', rptGroupOptions()) +
           field('월', 'report.month', { ph: '12' }) +
           field('일', 'report.day', { ph: '7' }) +
           field('년', 'report.year', { ph: '2027' }) +
@@ -1384,13 +1454,258 @@
           field('회장', 'report.chair') +
           field('서기', 'report.clerk') +
         '</div>' +
+        '<p class="jdf-rpt-msg' + (rpt.msgOk ? ' ok' : '') + (rpt.msg && !rpt.msgOk ? ' bad' : '') + '" id="rpt-msg">' + esc(rpt.msg) + '</p>' +
         actionsHTML([
-          { act: 'pdfReport', label: '📄 보고서 PDF', cls: 'primary' },
+          { act: 'rptSubmit', label: '📤 모임보고서 제출', cls: 'primary' },
+          { act: 'pdfReport', label: '📄 보고서 PDF' },
           { act: 'docxReport', label: '📘 보고서 Word(.docx)', cls: 'word' },
           { act: 'printReport', label: '🖨️ 보고서 인쇄' },
           { act: 'reportClear', label: '빈 양식으로 비우기', cls: 'ghost' }
         ]) +
+        '<p class="jdf-hint" style="margin-top:8px">제출하면 목사님이 <b>[전도회별 제출 내역]</b>에서 전도회별로 모아 볼 수 있습니다. 이 기기 자동저장·PDF·Word·인쇄는 그대로 쓸 수 있습니다.</p>' +
       '</div>';
+  }
+
+  function rptGroupOptions() {
+    var cur = rptGroupNum(state.report.group);
+    var raw = str(state.report.group).trim();
+    var h = '<option value="">선택 안 함</option>';
+    for (var g = 1; g <= 9; g++) {
+      h += '<option value="' + g + '"' + (cur === g ? ' selected' : '') + '>' + g + '전도회</option>';
+    }
+    if (raw && !cur) h = '<option value="' + esc(raw) + '" selected>' + esc(raw) + '</option>' + h;
+    return h;
+  }
+
+  function selectFieldJS(label, path, optsHTML) {
+    return '<label class="jf"><span>' + esc(label) + '</span>' +
+      '<select class="jdf-in" data-f="' + path + '">' + optsHTML + '</select></label>';
+  }
+
+  function rptTeaserHTML() {
+    return '<div class="jdf-rpt-teaser">' +
+        '<div class="jdf-rpt-teaser-t"><b>📋 전도회별 제출 내역 (목사님)</b>' +
+          '<span>전도회에서 제출한 모임보고서를 1~9전도회별로 모아 읽고 PDF·Word·인쇄로 남깁니다.</span></div>' +
+        '<button type="button" class="jdf-btn" data-act="rptCollect">열어 보기' +
+          '<span class="jdf-rpt-badge" id="rptUnread"' + (rpt.unread ? '' : ' hidden') + '>' + esc(rpt.unread || '') + '</span></button>' +
+      '</div>';
+  }
+
+  function rptCollectPanel() {
+    var tk = rptToken();
+    if (!tk) {
+      return '<div class="jdf-card">' +
+          '<div class="jdf-rpt-formhead">' +
+            '<h3 class="jdf-sub">📋 전도회별 제출 내역 (목사님)</h3>' +
+            '<button type="button" class="jdf-btn ghost" data-act="rptBack">← 보고서 작성으로</button>' +
+          '</div>' +
+          '<p class="jdf-hint">전도회에서 제출한 모임보고서를 전도회별로 모아 봅니다. 담당자 코드는 이 앱에 저장하지 않고, 입력한 코드를 서버에 보내 확인합니다.</p>' +
+          '<form id="rpt-lock-form" class="jdf-rpt-lock" autocomplete="off">' +
+            '<input id="rpt-pw" type="password" name="cpc-report-code" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24" placeholder="담당자 코드" aria-label="담당자 코드" enterkeyhint="go">' +
+            '<button type="submit" class="jdf-btn primary">열기</button>' +
+          '</form>' +
+          '<p class="jdf-rpt-msg' + (rpt.msg && !rpt.msgOk ? ' bad' : '') + '" id="rpt-msg">' + esc(rpt.msg) + '</p>' +
+        '</div>';
+    }
+    var items = rpt.items;
+    var shown = rpt.filter === 'all' ? (items || []) : (items || []).filter(function (x) { return String(x.g) === String(rpt.filter); });
+    var body;
+    if (rpt.loading || items === null) body = '<div class="jdf-rpt-empty"><b>불러오는 중…</b></div>';
+    else if (!shown.length) {
+      body = '<div class="jdf-rpt-empty"><b>제출된 보고서가 없습니다</b>' +
+        (rpt.filter === 'all' ? '전도회에서 제출한 보고서가 이곳에 쌓입니다.' : rpt.filter + '전도회 보고서가 아직 없습니다.') + '</div>';
+    } else body = shown.map(rptItemHTML).join('');
+
+    return '<div class="jdf-card">' +
+        '<div class="jdf-rpt-formhead">' +
+          '<h3 class="jdf-sub">📋 전도회별 제출 내역 (목사님)</h3>' +
+          '<div class="jdf-rpt-headbtn">' +
+            '<button type="button" class="jdf-btn ghost" data-act="rptRefresh">🔄 새로고침</button>' +
+            '<button type="button" class="jdf-btn ghost" data-act="rptLock">🔒 다시 잠그기</button>' +
+            '<button type="button" class="jdf-btn" data-act="rptBack">← 보고서 작성</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="jdf-rpt-sum">' +
+          '<span>전체 <b>' + (rpt.loading || items === null ? '–' : (rpt.total || (items || []).length)) + '</b>건</span>' +
+          '<span class="new">미열람 <b>' + (rpt.loading || items === null ? '–' : (rpt.unread || 0)) + '</b>건</span>' +
+        '</div>' +
+        '<div class="jdf-rpt-chips">' + rptChipsHTML() + '</div>' +
+        '<div class="jdf-rpt-list">' + body + '</div>' +
+        '<p class="jdf-rpt-msg' + (rpt.msgOk ? ' ok' : '') + (rpt.msg && !rpt.msgOk ? ' bad' : '') + '" id="rpt-msg">' + esc(rpt.msg) + '</p>' +
+        '<p class="jdf-hint" style="margin-top:8px">보고서를 누르면 지금 양식에 내용이 채워지고, 바로 PDF·Word·인쇄로 남길 수 있습니다. 목사님 코드로 열린 화면입니다 — 다 보셨으면 [다시 잠그기]를 눌러 주세요.</p>' +
+      '</div>';
+  }
+
+  function rptChipsHTML() {
+    var items = rpt.items || [];
+    var h = '<button type="button" class="jdf-rpt-chip' + (rpt.filter === 'all' ? ' on' : '') + '" data-act="rptFilter" data-g="all">전체 <b>' + items.length + '</b></button>';
+    for (var g = 1; g <= 9; g++) {
+      var n = items.filter(function (x) { return String(x.g) === String(g); }).length;
+      h += '<button type="button" class="jdf-rpt-chip' + (String(rpt.filter) === String(g) ? ' on' : '') + '" data-act="rptFilter" data-g="' + g + '">' + g + '전도회 <b>' + n + '</b></button>';
+    }
+    return h;
+  }
+
+  function rptItemHTML(it) {
+    var d = it.data || {};
+    var nm = str(d.secretary).trim() || str(d.author).trim() || str(d.chair).trim();
+    var sub = ['제출 ' + rptFmtStamp(it.submittedAt)];
+    if (str(d.place).trim()) sub.push(str(d.place).trim());
+    if (str(d.attendees).trim()) sub.push(str(d.attendees).trim() + ' 참석');
+    return '<article class="jdf-rpt-item' + (it.is_read ? '' : ' unread') + (rpt.openId === it.id ? ' on' : '') + '" data-rpt-item="' + esc(it.id) + '" role="button" tabindex="0" aria-label="' + esc((it.fellowship || '') + ' 보고서 불러오기') + '">' +
+        '<div class="jdf-rpt-row1">' +
+          '<b>' + esc(it.fellowship || (it.g + '전도회')) + '</b>' +
+          '<span class="jdf-rpt-when">' + esc(rptWhen(d)) + '</span>' +
+          (nm ? '<span>· ' + esc(nm) + '</span>' : '') +
+          (it.is_read ? '<span class="jdf-rpt-b ok">열람</span>' : '<span class="jdf-rpt-b new">새 보고서</span>') +
+        '</div>' +
+        '<div class="jdf-rpt-row2">' + esc(sub.join(' · ')) + '</div>' +
+        '<div class="jdf-rpt-acts">' +
+          '<button type="button" class="jdf-btn primary" data-act="rptLoad" data-id="' + esc(it.id) + '">양식으로 불러오기</button>' +
+          '<button type="button" class="jdf-btn" data-act="rptPdf" data-id="' + esc(it.id) + '">📄 PDF</button>' +
+          '<button type="button" class="jdf-btn word" data-act="rptDocx" data-id="' + esc(it.id) + '">📘 Word</button>' +
+          '<button type="button" class="jdf-btn ghost" data-act="rptPrint" data-id="' + esc(it.id) + '">🖨️ 인쇄</button>' +
+          (it.is_read ? '' : '<button type="button" class="jdf-btn ghost" data-act="rptRead" data-id="' + esc(it.id) + '">열람 확인</button>') +
+        '</div>' +
+      '</article>';
+  }
+
+  function rptFindItem(id) {
+    var arr = rpt.items || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return null;
+  }
+
+  function rptSubmitReport() {
+    if (rpt.sending) { toast('보내는 중입니다…'); return; }
+    var r = state.report;
+    var g = rptGroupNum(r.group);
+    var payload = {
+      month: str(r.month).trim(), day: str(r.day).trim(), year: str(r.year).trim(),
+      author: str(r.clerk).trim() || str(r.chair).trim(),
+      chair: str(r.chair).trim(), secretary: str(r.clerk).trim(),
+      social: str(r.host), prayer: str(r.pray), preacher: str(r.preach), place: str(r.place),
+      attendees: str(r.count), nextMeeting: str(r.next), memberNews: str(r.news),
+      plan: str(r.plan), finance: str(r.fund), etc: str(r.etc)
+    };
+    if (!g) { rptNote('전도회를 1~9 중에서 먼저 골라 주세요.', false); toast('전도회를 골라 주세요'); return; }
+    var m = parseInt(payload.month, 10), d = parseInt(payload.day, 10), y = parseInt(payload.year, 10);
+    if (!(m >= 1 && m <= 12)) { rptNote('월을 1~12 사이 숫자로 적어 주세요.', false); return; }
+    if (!(d >= 1 && d <= 31)) { rptNote('일을 1~31 사이 숫자로 적어 주세요.', false); return; }
+    if (!(y >= 1900 && y <= 2100)) { rptNote('연도를 네 자리로 적어 주세요.', false); return; }
+    if (!RPT_FIELDS.filter(function (k) { return str(payload[k]).trim(); }).length) {
+      rptNote('보고서 내용을 한 칸 이상 적어 주세요.', false); return;
+    }
+    rpt.sending = true;
+    rptNote('제출하는 중…', null);
+    rptApi({ action: 'submit', g: g, data: payload }).then(function (o) {
+      rpt.sending = false;
+      rptNote('✅ ' + g + '전도회 ' + m + '월 ' + d + '일 보고서를 목사님께 보냈습니다.' + (o && o.id ? ' (' + o.id + ')' : ''), true);
+      toast('모임보고서를 제출했습니다');
+      rpt.items = null;
+    })['catch'](function (e) {
+      rpt.sending = false;
+      rptNote('제출하지 못했습니다 — ' + ((e && e.message) || '잠시 후 다시 시도해 주세요.'), false);
+    });
+  }
+
+  function rptLoadList(silent) {
+    var tk = rptToken();
+    if (!tk) return;
+    if (!silent) { rpt.loading = true; render(containerRef); }
+    rptApi({ action: 'list', token: tk }).then(function (o) {
+      rpt.items = o.items || [];
+      rpt.total = o.total || rpt.items.length;
+      rpt.unread = o.unread || 0;
+      rpt.loading = false;
+      rpt.msg = '';
+      render(containerRef);
+    })['catch'](function (e) {
+      rpt.loading = false;
+      if (e && e.payload && e.payload.code === 'auth') {
+        rptSetToken('');
+        rpt.items = null;
+        rpt.unread = 0;
+        rpt.msg = '담당자 코드가 맞지 않습니다.';
+      } else {
+        rpt.items = null;
+        rpt.msg = '목록을 불러오지 못했습니다 — ' + ((e && e.message) || '잠시 후 다시 시도해 주세요.');
+      }
+      rpt.msgOk = false;
+      render(containerRef);
+    });
+  }
+
+  function rptOpenWithCode() {
+    var el = document.getElementById('rpt-pw');
+    var code = el ? str(el.value).trim() : '';
+    if (!code) { rptNote('담당자 코드를 입력해 주세요.', false); return; }
+    var btn = document.querySelector('#rpt-lock-form button');
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    rptApi({ action: 'list', token: code }).then(function (o) {
+      rptSetToken(code);
+      rpt.items = o.items || [];
+      rpt.total = o.total || rpt.items.length;
+      rpt.unread = o.unread || 0;
+      rpt.loading = false;
+      rpt.msg = '';
+      rpt.filter = 'all';
+      render(containerRef);
+    })['catch'](function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '열기'; }
+      rptNote((e && e.payload && e.payload.code === 'auth') ? '담당자 코드가 맞지 않습니다.' : ((e && e.message) || '목록을 불러오지 못했습니다.'), false);
+    });
+  }
+
+  function rptMarkRead(id) {
+    var tk = rptToken();
+    if (!tk) return;
+    rptApi({ action: 'markRead', token: tk, id: id }).then(function () {
+      (rpt.items || []).forEach(function (x) { if (x.id === id) x.is_read = true; });
+      rpt.unread = (rpt.items || []).filter(function (x) { return !x.is_read; }).length;
+      var b = document.getElementById('rptUnread');
+      if (b) { b.textContent = rpt.unread ? String(rpt.unread) : ''; b.hidden = !rpt.unread; }
+    })['catch'](function () {});
+  }
+
+  /* 목사님이 고른 제출본을 지금 4번 양식에 그대로 채웁니다. */
+  function rptApplyItem(it, after) {
+    var d = it.data || {};
+    var g = rptGroupNum(it.g || d.fellowship);
+    if (g) state.report.group = String(g);
+    state.report.month = str(d.month).replace(/[^0-9]/g, '');
+    state.report.day = str(d.day).replace(/[^0-9]/g, '');
+    state.report.year = str(d.year).replace(/[^0-9]/g, '');
+    state.report.church = str(d.fellowship) ? '세리토스장로교회' : (state.report.church || '세리토스장로교회');
+    state.report.host = str(d.social);
+    state.report.pray = str(d.prayer);
+    state.report.preach = str(d.preacher);
+    state.report.place = str(d.place);
+    state.report.count = str(d.attendees);
+    state.report.next = str(d.nextMeeting);
+    state.report.news = str(d.memberNews);
+    state.report.plan = str(d.plan);
+    state.report.fund = str(d.finance);
+    state.report.etc = str(d.etc);
+    state.report.chair = str(d.chair);
+    state.report.clerk = str(d.secretary);
+    saveState();
+    rpt.openId = it.id;
+    rpt.view = 'form';
+    rptMarkRead(it.id);
+    render(containerRef);
+    toast((it.fellowship || (g + '전도회')) + ' ' + rptWhen(d) + ' 보고서를 양식에 채웠습니다');
+    if (after) after();
+  }
+
+  function rptUseItem(id, after) {
+    var it = rptFindItem(id);
+    if (!it) return;
+    var r = state.report;
+    var hasDraft = ['host', 'pray', 'preach', 'place', 'count', 'next', 'news', 'plan', 'fund', 'etc']
+      .some(function (k) { return str(r[k]).trim(); });
+    if (hasDraft && !window.confirm('지금 양식에 쓰고 있는 내용을 이 제출본으로 바꿀까요?\n(지금 내용은 이 기기에서 지워집니다.)')) return;
+    rptApplyItem(it, after);
   }
 
   function render(el) {
@@ -1530,6 +1845,13 @@
       }
     });
 
+    document.addEventListener('submit', function (e) {
+      if (e.target && e.target.id === 'rpt-lock-form') {
+        e.preventDefault();
+        rptOpenWithCode();
+      }
+    });
+
     document.addEventListener('change', function (e) {
       var t = e.target;
       if (!t.closest || !t.closest('#v-jdform')) return;
@@ -1565,6 +1887,12 @@
         if (ni) ni.value = state.name;
         renderPreviewPlate();
         renderQuickChips();
+        return;
+      }
+
+      var rptItemEl = t.closest ? t.closest('[data-rpt-item]') : null;
+      if (rptItemEl && !t.closest('button')) {
+        rptUseItem(rptItemEl.getAttribute('data-rpt-item'));
         return;
       }
 
@@ -1647,6 +1975,25 @@
         toast('빈 양식으로 비웠습니다');
         return;
       }
+      if (act === 'rptSubmit') { rptSubmitReport(); return; }
+      if (act === 'rptCollect') {
+        rpt.view = 'sent'; rpt.msg = ''; rpt.msgOk = false; rpt.openId = '';
+        render(containerRef);
+        if (rptToken()) rptLoadList(true);
+        return;
+      }
+      if (act === 'rptBack') { rpt.view = 'form'; rpt.msg = ''; rpt.msgOk = false; render(containerRef); return; }
+      if (act === 'rptRefresh') { rptLoadList(); return; }
+      if (act === 'rptLock') {
+        rptSetToken(''); rpt.items = null; rpt.unread = 0; rpt.filter = 'all'; rpt.msg = '';
+        render(containerRef); toast('다시 잠갔습니다'); return;
+      }
+      if (act === 'rptFilter') { rpt.filter = actEl.dataset.g; render(containerRef); return; }
+      if (act === 'rptLoad') { rptUseItem(actEl.dataset.id); return; }
+      if (act === 'rptPdf') { rptUseItem(actEl.dataset.id, function () { exportPdf('report'); }); return; }
+      if (act === 'rptDocx') { rptUseItem(actEl.dataset.id, function () { exportDocx('report'); }); return; }
+      if (act === 'rptPrint') { rptUseItem(actEl.dataset.id, function () { printDoc('report'); }); return; }
+      if (act === 'rptRead') { rptMarkRead(actEl.dataset.id); render(containerRef); return; }
       if (act === 'pdfOfficers') { exportPdf('officers'); return; }
       if (act === 'docxOfficers') { exportDocx('officers'); return; }
       if (act === 'printOfficers') { printDoc('officers'); return; }
@@ -1690,9 +2037,230 @@
     }, 400);
   });
 
+  /* ============================================================
+     전도회 회원 표 출력 (PDF · Word · 인쇄)
+     · 표 데이터는 app.js 가 넘깁니다 (제목·기준·인원·열·행).
+     ============================================================ */
+  var TB_W = 1056, TB_H = 816;
+
+  function tbColsHTML(cols) {
+    var total = cols.reduce(function (a, c) { return a + (c.w || 0); }, 0) || 1;
+    return '<colgroup>' + cols.map(function (c) {
+      return '<col style="width:' + ((c.w || 0) / total * 100).toFixed(3) + '%">';
+    }).join('') + '</colgroup>';
+  }
+  function tbMetaHTML(data) {
+    return (data.meta || []).filter(function (m) { return m && str(m.value); }).map(function (m) {
+      return '<span><b>' + esc(m.label) + '</b>' + esc(m.value) + '</span>';
+    }).join('');
+  }
+  function tbPageInner(data) {
+    var cols = data.columns || [];
+    return '<div class="jdt-head">' +
+        '<div class="jdt-brand">' + esc(data.subtitle || '세리토스장로교회 · CPC 전체 전도회') + '</div>' +
+        '<div class="jdt-ttl">' + esc(data.title) + '</div>' +
+        '<div class="jdt-meta">' + tbMetaHTML(data) + '</div>' +
+      '</div>' +
+      '<div class="jdt-tblwrap"><table class="jdt-tbl">' + tbColsHTML(cols) +
+        '<thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead>' +
+        '<tbody></tbody></table></div>' +
+      '<div class="jdt-foot"><span>' + esc('출력 ' + ymd() + ' · 세리토스장로교회 CPC 전체 전도회') + '</span><span class="pg"></span></div>';
+  }
+  function tbRowNode(row) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = row.map(function (cell) { return '<td>' + esc(cell) + '</td>'; }).join('');
+    return tr;
+  }
+  /* 표 행을 실측해 쪽마다 나눕니다 (긴 주소가 줄바꿈되어도 잘리지 않게). */
+  function buildTablePages(data) {
+    var stage = document.createElement('div');
+    stage.className = 'jdt-stage';
+    document.body.appendChild(stage);
+    var pages = [];
+    var i = 0, guard = 0;
+    while (i < data.rows.length && guard++ < 600) {
+      var page = document.createElement('div');
+      page.className = 'jdt-page';
+      page.innerHTML = tbPageInner(data);
+      stage.appendChild(page);
+      var tbody = page.querySelector('tbody');
+      var wrap = page.querySelector('.jdt-tblwrap');
+      var tbl = page.querySelector('table');
+      var added = 0;
+      while (i + added < data.rows.length) {
+        var tr = tbRowNode(data.rows[i + added]);
+        tbody.appendChild(tr);
+        if (tbl.offsetHeight > wrap.clientHeight + 1 && tbody.rows.length > 1) {
+          tbody.removeChild(tr);
+          break;
+        }
+        added++;
+      }
+      if (!added) { tbody.appendChild(tbRowNode(data.rows[i])); added = 1; }
+      i += added;
+      pages.push(page);
+    }
+    pages.forEach(function (p, idx) {
+      var pg = p.querySelector('.pg');
+      if (pg) pg.textContent = (idx + 1) + ' / ' + pages.length;
+    });
+    return { stage: stage, pages: pages };
+  }
+  function tbFileName(data, ext) {
+    var base = str(data.filename) || ('CPC_' + str(data.title));
+    return safeName(base) + '_' + ymd() + '.' + ext;
+  }
+
+  function exportTablePdf(data) {
+    if (busy) { toast('변환 중입니다 — 잠시만 기다려 주세요'); return; }
+    if (!host.ensurePdfLibs) { toast('PDF 도구를 찾을 수 없습니다'); return; }
+    busy = true;
+    var fname = tbFileName(data, 'pdf');
+    if (host.openDlg) {
+      host.openDlg('<h3>' + esc(data.title) + ' PDF</h3><p id="jdpMsg">Letter 가로 PDF를 만드는 중입니다…</p>' +
+        '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>');
+    }
+    var built = buildTablePages(data);
+    var canvases = [];
+    host.ensurePdfLibs().then(function () {
+      var chain = Promise.resolve();
+      built.pages.forEach(function (el, idx) {
+        chain = chain.then(function () {
+          var m = document.getElementById('jdpMsg');
+          if (m) m.textContent = 'PDF 생성 중… (' + (idx + 1) + '/' + built.pages.length + '쪽)';
+          return window.html2canvas(el, {
+            scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+            width: TB_W, height: TB_H, windowWidth: 1200, windowHeight: 900, scrollX: 0, scrollY: 0
+          }).then(function (c) { canvases.push(c); });
+        });
+      });
+      return chain;
+    }).then(function () {
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
+      for (var i = 0; i < canvases.length; i++) {
+        if (i) pdf.addPage('letter', 'landscape');
+        pdf.addImage(canvases[i].toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 279.4, 215.9, 'tb' + i, 'FAST');
+      }
+      var blob = pdf.output('blob');
+      if (built.stage.parentNode) built.stage.parentNode.removeChild(built.stage);
+      busy = false;
+      window.__JD_LAST_FILE__ = { blob: blob, name: fname, mime: 'application/pdf' };
+      var kb = Math.round(blob.size / 1024);
+      var sz = kb >= 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB';
+      if (host.openDlg) {
+        host.openDlg('<h3>' + esc(data.title) + ' PDF</h3>' +
+          '<p>Letter 가로 <b>' + canvases.length + '쪽</b> (' + sz + ') PDF를 만들었습니다.</p>' +
+          '<div class="dlg-actions"><button class="primary" data-dlg="jddownload">PDF 저장 / 공유</button>' +
+          '<button class="ghost" data-dlg="close">닫기</button></div>');
+      }
+      if (!isStandalone()) saveBlob(blob, fname, 'application/pdf');
+    })['catch'](function (err) {
+      if (built.stage.parentNode) built.stage.parentNode.removeChild(built.stage);
+      busy = false;
+      toast('PDF 생성 오류: ' + (err && err.message ? err.message : '알 수 없음'));
+    });
+  }
+
+  function exportTableDocx(data) {
+    if (busy) { toast('변환 중입니다 — 잠시만 기다려 주세요'); return; }
+    busy = true;
+    var fname = tbFileName(data, 'docx');
+    try {
+      var cols = data.columns || [];
+      var widths = cols.map(function (c) { return c.w || 1000; });
+      var head = cols.map(function (c) { return { t: c.t, bold: true, fill: 'EDF4EF', pt: 9.5, align: 'center' }; });
+      var rows = data.rows.map(function (r) {
+        return r.map(function (cell, ci) { return { t: str(cell), pt: 9, align: ci === 0 ? 'center' : 'left' }; });
+      });
+      var metaLine = (data.meta || []).filter(function (m) { return m && str(m.value); })
+        .map(function (m) { return str(m.label) + ': ' + str(m.value); }).join('   ·   ');
+      var bodyXml = dxP(data.title, { pt: 20, bold: true, align: 'center', after: 100 }) +
+        dxP(data.subtitle || '세리토스장로교회', { pt: 10, align: 'center', after: 80 }) +
+        (metaLine ? dxP(metaLine, { pt: 9.5, align: 'center', after: 200 }) : '') +
+        dxTable([head].concat(rows), { widths: widths, rowH: 300 }) +
+        dxP('출력 ' + ymd() + ' · 세리토스장로교회 CPC 전체 전도회', { pt: 8.5, align: 'right', before: 160 }) +
+        '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/>' +
+        '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
+
+      var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/contenttypes">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+        '</Types>';
+      var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '</Relationships>';
+      var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">' +
+        '<w:body>' + bodyXml + '</w:body></w:document>';
+      var files = [
+        { name: '[Content_Types].xml', data: contentTypes },
+        { name: '_rels/.rels', data: rootRels },
+        { name: 'word/document.xml', data: documentXml }
+      ];
+      var mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      var blob = new Blob([buildZip(files)], { type: mime });
+      busy = false;
+      window.__JD_LAST_FILE__ = { blob: blob, name: fname, mime: mime };
+      if (isStandalone() && host.openDlg) {
+        host.openDlg('<h3>Word(.docx) 파일 준비 완료</h3>' +
+          '<p><b>' + esc(fname) + '</b> 파일을 만들었습니다. 아래 버튼을 눌러 저장하거나 공유하세요.</p>' +
+          '<div class="dlg-actions"><button class="primary" data-dlg="jddownload">Word 파일 저장 / 공유</button>' +
+          '<button class="ghost" data-dlg="close">닫기</button></div>');
+      } else {
+        saveBlob(blob, fname, mime);
+      }
+    } catch (err) {
+      busy = false;
+      toast('Word 생성 오류: ' + (err && err.message ? err.message : '알 수 없음'));
+    }
+  }
+
+  function printTable(data) {
+    if (isStandalone()) { exportTablePdf(data); return; }
+    var area = document.getElementById('jd-print-area');
+    if (!area) return;
+    var built = buildTablePages(data);
+    area.innerHTML = '';
+    built.pages.forEach(function (p) { area.appendChild(p); });
+    if (built.stage.parentNode) built.stage.parentNode.removeChild(built.stage);
+    var st = document.createElement('style');
+    st.id = 'jdt-print-page';
+    st.textContent = '@page{size:11in 8.5in;margin:0}';
+    document.head.appendChild(st);
+    document.body.classList.add('jdt-printing');
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      window.removeEventListener('afterprint', cleanup);
+      document.removeEventListener('afterprint', cleanup);
+      setTimeout(function () {
+        document.body.classList.remove('jdt-printing');
+        area.innerHTML = '';
+        if (st.parentNode) st.parentNode.removeChild(st);
+      }, 300);
+    }
+    window.addEventListener('afterprint', cleanup);
+    document.addEventListener('afterprint', cleanup);
+    try { window.print(); } catch (e) { cleanup(); }
+  }
+
   window.HarvesterJdDocs = {
     init: function (h) { host = h || {}; bind(); },
     render: render,
+    /* 전도회 회원 표를 PDF · Word · 인쇄로 내보냅니다. act = 'pdf' | 'docx' | 'print' */
+    memberTable: function (act, data) {
+      if (!data || !Array.isArray(data.rows) || !data.rows.length) { toast('내보낼 교인이 없습니다'); return; }
+      if (act === 'pdf') exportTablePdf(data);
+      else if (act === 'docx') exportTableDocx(data);
+      else if (act === 'print') printTable(data);
+    },
     /* 네 가지 양식을 모두 기본값으로 되돌립니다. */
     reset: function () {
       state = cloneDefault();

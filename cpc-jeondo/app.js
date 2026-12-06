@@ -393,6 +393,208 @@
   /* ============================================================
      1. 전도회 카드
      ============================================================ */
+
+  /* ---------- 1-1. 펼친 카드 안의 회원 정보 표 (수정 · 추가 · PDF/Word/인쇄) ---------- */
+  var JDT = {};
+  var TB_COLS = [
+    { t: '번호', w: 480, a: 'center' },
+    { t: '이름', w: 1500, a: 'left' },
+    { t: '생년월일 · 나이', w: 1450, a: 'left' },
+    { t: '연락처', w: 1950, a: 'left' },
+    { t: '이메일', w: 1850, a: 'left' },
+    { t: '공동체 · 교구 · 순', w: 1400, a: 'left' },
+    { t: '주소', w: 2550, a: 'left' },
+    { t: '배우자 · 메모', w: 2300, a: 'left' }
+  ];
+  var TB_COLS_JD = [
+    { t: '번호', w: 480, a: 'center' },
+    { t: '이름', w: 1450, a: 'left' },
+    { t: '전도회', w: 1100, a: 'left' },
+    { t: '생년월일 · 나이', w: 1400, a: 'left' },
+    { t: '연락처', w: 1900, a: 'left' },
+    { t: '이메일', w: 1750, a: 'left' },
+    { t: '공동체 · 교구 · 순', w: 1350, a: 'left' },
+    { t: '주소', w: 2350, a: 'left' },
+    { t: '배우자 · 메모', w: 2200, a: 'left' }
+  ];
+  function tbColgroupHTML(cols) {
+    var total = cols.reduce(function (a, c) { return a + (c.w || 0); }, 0) + 800 || 1;
+    return '<colgroup>' + cols.map(function (c) {
+      return '<col style="width:' + ((c.w || 0) / total * 100).toFixed(3) + '%">';
+    }).join('') + '<col style="width:' + (800 / total * 100).toFixed(3) + '%"></colgroup>';
+  }
+  function jdtState(k) {
+    if (!JDT[k]) JDT[k] = { q: '', sort: 'name' };
+    return JDT[k];
+  }
+  function roleRank(x) {
+    var r = String(x.rs || x.r || '');
+    if (/목사/.test(r)) return 0;
+    if (/강도사|전도사/.test(r)) return 1;
+    if (/장로/.test(r)) return 2;
+    if (/권사/.test(r)) return 3;
+    if (/집사/.test(r)) return 4;
+    if (/성도/.test(r)) return 5;
+    return 9;
+  }
+  function sortJdRows(arr, mode) {
+    var byName = function (a, b) { return String(a.n).localeCompare(String(b.n), 'ko'); };
+    if (mode === 'age-desc') {
+      arr.sort(function (a, b) { return (b._age === '' ? -1 : b._age) - (a._age === '' ? -1 : a._age) || byName(a, b); });
+    } else if (mode === 'age-asc') {
+      arr.sort(function (a, b) { return (a._age === '' ? 999 : a._age) - (b._age === '' ? 999 : b._age) || byName(a, b); });
+    } else if (mode === 'role') {
+      arr.sort(function (a, b) { return (roleRank(a) - roleRank(b)) || byName(a, b); });
+    } else {
+      arr.sort(byName);
+    }
+    return arr;
+  }
+  function jdTableMembers(k) {
+    var st = jdtState(k);
+    var toks = nospace(st.q).split(/\s+/).filter(Boolean);
+    var arr = ROWS.filter(function (x) {
+      return !x._hidden && x._jd === k && passes(x, toks);
+    });
+    return sortJdRows(arr, st.sort);
+  }
+  function tbBirthCell(x) {
+    var txt = x.b ? String(x.b).replace(/-/g, '.') : (x.by ? x.by + '년생' : '');
+    if (!txt) return '<span class="jdt-dash">-</span>';
+    return '<span class="jdt-b">' + esc(txt) +
+      (x.b && x.l === '음' ? '<i>음</i>' : '') +
+      (x._age !== '' ? '<em>만 ' + x._age + '</em>' : '') + '</span>';
+  }
+  function tbRowHTML(x, i) {
+    var tel = digits(x.p1 || x.p2 || '');
+    var sex = [x.s, (x.rs || x.r)].filter(Boolean).join(' · ');
+    var contact = '';
+    if (x.p1 || x.p2) {
+      contact = '<a href="tel:' + tel + '">' + esc(x.p1 || x.p2) + '</a>' +
+        (tel ? '<a class="jdt-sms" href="sms:' + tel + '">문자</a>' : '') +
+        (x.p1 && x.p2 ? '<span class="jdt-sub">' + esc(x.p2) + '</span>' : '');
+    } else contact = '<span class="jdt-dash">-</span>';
+    var com = [x.c, x.d, x.g].filter(Boolean);
+    var extra = [];
+    if (x.sp) extra.push('<span class="jdt-b">배우자 ' + esc(x.sp) + '</span>');
+    if (x.nt) extra.push('<span class="jdt-note" title="' + esc(x.nt) + '">' + esc(x.nt) + '</span>');
+    return '<tr data-r="' + x.i + '">' +
+      '<td class="c-no">' + (i + 1) + '</td>' +
+      '<td><button type="button" class="jdt-name" data-m="' + x.i + '">' + esc(x.n) + '</button>' +
+        (sex ? '<span class="jdt-sub">' + esc(sex) + '</span>' : '') + '</td>' +
+      '<td>' + tbBirthCell(x) + '</td>' +
+      '<td>' + contact + '</td>' +
+      '<td>' + (x.em ? '<a class="jdt-em" href="mailto:' + esc(x.em) + '" title="' + esc(x.em) + '">' + esc(x.em) + '</a>' : '<span class="jdt-dash">-</span>') + '</td>' +
+      '<td>' + (com.length ? '<span class="jdt-b">' + esc(com.join(' · ')) + '</span>' : '<span class="jdt-dash">-</span>') + '</td>' +
+      '<td>' + (x.ad ? '<span class="jdt-ad" title="' + esc(x.ad) + '">' + esc(x.ad) + '</span>' : '<span class="jdt-dash">-</span>') + '</td>' +
+      '<td>' + (extra.length ? extra.join('') : '<span class="jdt-dash">-</span>') + '</td>' +
+      '<td class="c-edit"><button type="button" class="jdt-edit" data-jtedit="' + x.i + '">수정</button></td>' +
+    '</tr>';
+  }
+  function sortOptionsHTML(sel) {
+    return [['name', '이름순'], ['age-desc', '나이 많은순'], ['age-asc', '나이 적은순'], ['role', '직분순']]
+      .map(function (o) { return '<option value="' + o[0] + '"' + (sel === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+  }
+  function tbEmptyHTML() {
+    return '<tr><td colspan="9" class="jdt-empty">' + esc(S.year) + '년 기준 · 조건에 맞는 교인이 없습니다. 검색어를 지우거나 [＋ 회원 추가]로 넣어 주세요.</td></tr>';
+  }
+  function jdTableHTML(k) {
+    var st = jdtState(k);
+    var arr = jdTableMembers(k);
+    var head = TB_COLS.map(function (c, i) { return '<th' + (i === 0 ? ' class="c-no"' : '') + '>' + esc(c.t) + '</th>'; }).join('') +
+      '<th class="c-edit">수정</th>';
+    var body = arr.length ? arr.map(function (x, i) { return tbRowHTML(x, i); }).join('') : tbEmptyHTML();
+    return '<div class="jdtable-top">' +
+        '<div class="jdtable-tools">' +
+          '<div class="jdt-search">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
+            '<input type="search" data-jtq="' + esc(k) + '" value="' + esc(st.q) + '" placeholder="이름 · 전화 · 주소 빠른 검색" aria-label="' + esc(jdName(k)) + ' 회원 검색">' +
+          '</div>' +
+          '<label class="jdt-sort"><span>정렬</span><select data-jtsort="' + esc(k) + '">' + sortOptionsHTML(st.sort) + '</select></label>' +
+          '<button type="button" class="jdt-add" data-jtadd="' + esc(k) + '">＋ 회원 추가</button>' +
+        '</div>' +
+        '<div class="jdtable-count" id="jdtc-' + esc(k) + '">' + nf(arr.length) + '명</div>' +
+      '</div>' +
+      '<div class="jdtable-io">' +
+        '<span class="jdtable-iolbl">이 표 내보내기</span>' +
+        '<button type="button" class="pdf" data-jtpdf="' + esc(k) + '">PDF 저장</button>' +
+        '<button type="button" class="word" data-jtword="' + esc(k) + '">Word 저장</button>' +
+        '<button type="button" data-jtprint="' + esc(k) + '">인쇄</button>' +
+      '</div>' +
+      '<div class="jdtable-wrap"><table class="jdtable">' + tbColgroupHTML(TB_COLS) + '<thead><tr>' + head + '</tr></thead>' +
+        '<tbody id="jdtb-' + esc(k) + '">' + body + '</tbody></table></div>';
+  }
+  function renderJdTableBody(k) {
+    var tb = document.getElementById('jdtb-' + k);
+    if (!tb) return;
+    var arr = jdTableMembers(k);
+    tb.innerHTML = arr.length ? arr.map(function (x, i) { return tbRowHTML(x, i); }).join('') : tbEmptyHTML();
+    var c = document.getElementById('jdtc-' + k);
+    if (c) c.textContent = nf(arr.length) + '명';
+  }
+
+  /* ---------- 표 내보내기 (PDF · Word · 인쇄) ---------- */
+  function tbCellPlain(x, i, withJd) {
+    var sex = [x.s, (x.rs || x.r)].filter(Boolean).join('·');
+    var birth = x.b ? String(x.b).replace(/-/g, '.') : (x.by ? x.by + '년생' : '');
+    if (birth && x.b && x.l === '음') birth += ' (음)';
+    var contact = [x.p1, x.p2].filter(Boolean).join('\n');
+    var com = [x.c || '', [x.d, x.g].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    var extra = [x.sp ? '배우자 ' + x.sp : '', x.nt || ''].filter(Boolean).join('\n');
+    var row = [
+      String(i + 1),
+      x.n + (sex ? '\n(' + sex + ')' : ''),
+      birth + (birth && x._age !== '' ? '\n만 ' + x._age + '세' : ''),
+      contact, x.em || '', com, x.ad || '', extra
+    ];
+    if (withJd) row.splice(2, 0, jdName(x._jd));
+    return row;
+  }
+  function groupTableData(k) {
+    var d = JD_MAP[k] || {};
+    var arr = jdTableMembers(k);
+    var q = jdtState(k).q.trim();
+    var meta = [
+      { label: '기준 연도', value: S.year + '년' },
+      { label: '인원', value: nf(arr.length) + '명' }
+    ];
+    if (d.band) meta.push({ label: '연령 기준', value: d.band + (d.years ? ' (' + d.years + ')' : '') });
+    if (d.pastor) meta.push({ label: '담당 교역자', value: d.pastor });
+    if (d.sponsor) meta.push({ label: '후원선교사', value: d.sponsor });
+    if (d.chair) meta.push({ label: '회장단', value: d.chair + (d.vice ? ' · 부회장 ' + d.vice : '') });
+    if (q) meta.push({ label: '검색', value: q });
+    return {
+      title: (d.name || jdName(k)) + ' 명단',
+      subtitle: '세리토스장로교회 · CPC 전체 전도회',
+      meta: meta,
+      columns: TB_COLS,
+      rows: arr.map(function (x, i) { return tbCellPlain(x, i, false); }),
+      filename: 'CPC_' + S.year + '_' + (d.short || d.name || jdName(k)) + '_명단'
+    };
+  }
+  function listTableData() {
+    var arr = S.list;
+    var meta = [
+      { label: '기준 연도', value: S.year + '년' },
+      { label: '인원', value: nf(arr.length) + '명' }
+    ];
+    if (S.jd) meta.push({ label: '전도회', value: jdName(S.jd) });
+    if (S.q.trim()) meta.push({ label: '검색', value: S.q.trim() });
+    return {
+      title: 'CPC 전체 전도회 명단',
+      subtitle: '세리토스장로교회 · CPC 전체 전도회',
+      meta: meta,
+      columns: TB_COLS_JD,
+      rows: arr.map(function (x, i) { return tbCellPlain(x, i, true); }),
+      filename: 'CPC_' + S.year + '_' + (S.jd && JD_MAP[S.jd] ? JD_MAP[S.jd].short : '전체') + '_명단'
+    };
+  }
+  function exportTable(kind, data) {
+    if (!data || !data.rows.length) { toast('내보낼 교인이 없습니다'); return; }
+    if (!window.HarvesterJdDocs || !window.HarvesterJdDocs.memberTable) { toast('출력 도구를 찾을 수 없습니다'); return; }
+    window.HarvesterJdDocs.memberTable(kind, data);
+  }
+
   function renderJdCards() {
     var counts = {};
     ROWS.forEach(function (x) { if (x._hidden) return; counts[x._jd] = (counts[x._jd] || 0) + 1; });
@@ -410,18 +612,7 @@
           '<span class="chev">' + icon('chev') + '</span>' +
         '</button>';
       if (open) {
-        var ids = [];
-        ROWS.forEach(function (x) { if (!x._hidden && x._jd === d.k) ids.push(x.i); });
-        ids.sort(function (a, b) { return String(ROWS[a].n).localeCompare(String(ROWS[b].n), 'ko'); });
-        h += '<div class="jdbody">' +
-          (ids.length
-            ? '<div class="members">' + ids.map(function (id) {
-                var x = ROWS[id];
-                var yr = x.b ? String(x.b).slice(0, 4) : (x.by || '');
-                return '<button type="button" class="mbtn" data-m="' + id + '">' + esc(x.n) +
-                  (yr ? '<small>' + esc(yr) + '</small>' : '') + '</button>';
-              }).join('') + '</div>'
-            : '<p class="jdempty">' + S.year + '년 기준으로 해당하는 교인이 없습니다. [명단 검색]에서 교인 상세를 열어 <b>전도회를 옮기거나</b>, [교인 추가]로 넣을 수 있습니다.</p>') +
+        h += '<div class="jdbody">' + jdTableHTML(d.k) +
           '<div class="jdactions">' +
             '<button type="button" class="pri" data-jdinfo="' + esc(d.k) + '">전도회 정보 수정</button>' +
             '<button type="button" data-jdlist="' + esc(d.k) + '">명단 보기</button>' +
@@ -878,9 +1069,9 @@
     toast('삭제했습니다');
   }
 
-  function addMemberForm() {
-    var jdSel = S.jd || '';
-    openDlg('<h3>교인 추가</h3>' +
+  function addMemberForm(pick) {
+    var jdSel = pick || S.jd || '';
+    openDlg('<h3>' + (pick ? esc(jdName(pick)) + ' · 교인 추가' : '교인 추가') + '</h3>' +
       '<p class="dlg-note">교적부 원본은 건드리지 않고, 이 앱에만 더합니다. (전체 백업 JSON에 함께 담깁니다.)</p>' +
       '<div class="edform">' +
         '<div class="edgrid">' + field('이름', 'a_n', '') + selectField('성별', 'a_s', '남', sexOptions('남')) + '</div>' +
@@ -920,6 +1111,7 @@
     };
     OVR.added.push(rec);
     saveOvr();
+    if (jdPick) S.openJ[jdPick] = true;
     rebuild();
     buildJdFilter();
     renderJdCards();
@@ -1369,8 +1561,20 @@
       var yq = t.closest('[data-year-set]');
       if (yq) { setYear(yq.dataset.yearSet); return; }
 
+      var jte = t.closest('[data-jtedit]');
+      if (jte) { openMember(+jte.dataset.jtedit, 'edit'); return; }
+      var jta = t.closest('[data-jtadd]');
+      if (jta) { addMemberForm(jta.dataset.jtadd); return; }
+      var jtpdf = t.closest('[data-jtpdf]');
+      if (jtpdf) { exportTable('pdf', groupTableData(jtpdf.dataset.jtpdf)); return; }
+      var jtword = t.closest('[data-jtword]');
+      if (jtword) { exportTable('docx', groupTableData(jtword.dataset.jtword)); return; }
+      var jtprint = t.closest('[data-jtprint]');
+      if (jtprint) { exportTable('print', groupTableData(jtprint.dataset.jtprint)); return; }
+
       var card = t.closest('.card[data-id]');
       if (card && card.dataset.id !== undefined) { openMember(+card.dataset.id); return; }
+      if (t.closest('a[href]')) return;
       var tr = t.closest('tr[data-r]');
       if (tr) { openMember(+tr.dataset.r); return; }
       var mbtn = t.closest('[data-m]');
@@ -1398,6 +1602,8 @@
         if (a === 'hideMember') { hideMember(); return; }
         if (a === 'delAdded') { delAdded(); return; }
         if (a === 'memberAdd') { addMemberForm(); return; }
+        if (a === 'listPdf') { exportTable('pdf', listTableData()); return; }
+        if (a === 'listDocx') { exportTable('docx', listTableData()); return; }
         if (a === 'csv') { doCSV(); return; }
         if (a === 'excel') { doExcel(); return; }
         if (a === 'print') { doPrint(); return; }
@@ -1446,9 +1652,21 @@
       }
     });
 
+    document.addEventListener('input', function (e) {
+      var q = e.target.closest ? e.target.closest('[data-jtq]') : null;
+      if (!q) return;
+      jdtState(q.dataset.jtq).q = q.value;
+      renderJdTableBody(q.dataset.jtq);
+    });
+
     document.addEventListener('change', function (e) {
       var t = e.target;
       if (t.id === 'g_sel') { var box = $('g_fields'); if (box) box.innerHTML = groupFields(t.value); return; }
+      if (t.dataset && t.dataset.jtsort) {
+        jdtState(t.dataset.jtsort).sort = t.value;
+        renderJdTableBody(t.dataset.jtsort);
+        return;
+      }
       if (t.id === 'restoreFile') {
         var f = t.files && t.files[0];
         if (!f) return;
