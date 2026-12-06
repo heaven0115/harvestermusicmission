@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261204s">
-<script src="app.js?v=20261204s" defer></script>
+<link rel="stylesheet" href="styles.css?v=20261206a">
+<script src="app.js?v=20261206a" defer></script>
 </head>
 <body class="locked">
 
@@ -66,13 +66,15 @@
       <select id="sundaySelect" class="sun-select" aria-label="주일 날짜"></select>
     </label>
     <div class="tb-actions">
+      <button class="btn ghost" id="absBtn">📋 결석자<span class="hide-sm"> 명단</span></button>
       <button class="btn ghost" id="adminBtn">🔐 담당자<span class="hide-sm">(결석 사유)</span></button>
     </div>
   </div>
 
   <div class="adminbar" id="adminBar" hidden>
     <span class="admin-chip">🔓 담당자 모드</span>
-    <button class="btn tiny" id="adminAbsenceBtn">결석 사유 보기</button>
+    <button class="btn tiny" id="adminAbsenceBtn">결석자 표 (사유 포함)</button>
+    <button class="btn tiny ghost" id="adminHiddenBtn">숨긴 인원</button>
     <button class="btn tiny ghost" id="adminExitBtn">해제</button>
   </div>
 

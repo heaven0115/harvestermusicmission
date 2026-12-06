@@ -211,6 +211,20 @@
     var p = (team.parts || []).filter(function (x) { return x.name === partName; });
     return p.length ? p[0].label : partName;
   }
+  /* 대 이름 줄임 — “1대(소프라노)” → “1대” */
+  function teamShort(t, idx) {
+    var n = String((t && t.name) || '');
+    var m = n.match(/(\d+)\s*(대|부)/);
+    if (m) return m[1] + m[2];
+    var m2 = n.match(/^\d+/);
+    if (m2) return m2[0] + '대';
+    if (n) return n;
+    return ((idx || 0) + 1) + '대';
+  }
+  function teamIndex(t) {
+    var i = teams().indexOf(t);
+    return i < 0 ? 1 : i + 1;
+  }
   /* 기본 명단(data.enc.json) 원본 — 수정 내역을 얹기 전 */
   function baseMembers() {
     var out = [];
@@ -272,6 +286,23 @@
       return { role: o.role, name: hit.name, jikbun: hit.jikbun, phone: hit.phone };
     });
   }
+  function allMemberList() {
+    var out = [];
+    teams().forEach(function (t) { out = out.concat(teamMembers(t)); });
+    return out;
+  }
+  function memberById(mid) {
+    var hit = null;
+    allMemberList().forEach(function (m) { if (!hit && String(m.id) === String(mid)) hit = m; });
+    return hit;
+  }
+  function absenceCount(teamName) {
+    var n = 0;
+    allMemberList().forEach(function (m) {
+      if (state.status[m.id] && (!teamName || teamName === 'all' || m.teamName === teamName)) n++;
+    });
+    return n;
+  }
   function isAdmin() { return !!state.admin; }
 
   /* ---------------- 렌더 ---------------- */
@@ -289,8 +320,10 @@
     var nav = $('tabs'), html = '';
     teams().forEach(function (t) {
       var n = teamMembers(t).length;
+      var a = absenceCount(t.name);
       html += '<button class="tab' + (t.id === state.team ? ' on' : '') + '" role="tab" data-team="' + esc(t.id) + '">' +
-        esc(t.name) + '<span class="cnt">' + n + '</span></button>';
+        esc(t.name) + '<span class="cnt">' + n + '</span>' +
+        (a ? '<span class="tab-abs" title="이 주일 결석 ' + a + '명">' + a + '</span>' : '') + '</button>';
     });
     nav.innerHTML = html;
     if (!state.team || !teams().some(function (t) { return t.id === state.team; })) {
@@ -319,9 +352,14 @@
     var links = state.practice.filter(function (l) { return l.team === team.name; });
 
     var html = '';
+    var absN = absenceCount(team.name);
     html += '<div class="team-head"><div><div class="team-title">' + esc(team.name) + '</div>' +
-      '<div class="team-sub">대원 ' + members.length + '명 · 연습 음원 ' + links.length + '개</div></div>' +
-      (isAdmin() ? '<button class="btn tiny gold" data-act="add-member">+ 인원 추가</button>' : '') + '</div>';
+      '<div class="team-sub">대원 ' + members.length + '명 · 이 주일 결석 ' + absN + '명 · 연습 음원 ' + links.length + '개</div></div>' +
+      '<div class="th-tools">' +
+      '<button class="btn tiny" data-act="abs-team">📋 결석자' + (absN ? ' ' + absN : '') + '</button>' +
+      '<button class="btn tiny gold" data-act="names">✏️ 이름 수정</button>' +
+      (isAdmin() ? '<button class="btn tiny gold" data-act="add-member">+ 인원 추가</button>' : '') +
+      '</div></div>';
 
     /* 임원 */
     var offs = teamOfficers(team);
@@ -408,9 +446,9 @@
     } else {
       html += '<button class="btn-sm primary" data-act="absence" data-mid="' + esc(m.id) + '">주일 결석 체크</button>';
     }
+    html += '<button class="btn-sm gold" data-act="edit-member" data-mid="' + esc(m.id) + '">✏️ 수정</button>';
     if (isAdmin()) {
-      html += '<button class="btn-sm gold" data-act="edit-member" data-mid="' + esc(m.id) + '">✏️ 수정</button>' +
-              '<button class="btn-sm danger" data-act="del-member" data-mid="' + esc(m.id) + '">삭제</button>';
+      html += '<button class="btn-sm danger" data-act="del-member" data-mid="' + esc(m.id) + '">삭제</button>';
     }
     html += '</div></article>';
     return html;
@@ -492,9 +530,156 @@
     render();
   }
 
-  /* --- 담당자 인증 --- */
-  function openAdminModal() {
-    if (isAdmin()) { openAdminList(); return; }
+  /* --- 결석자 표 (대별 · 찬양대 전체) --- */
+  var absState = { rows: [], filter: 'all', admin: false };
+
+  /* 일반 모드: 결석 여부만 (사유·상세는 서버에서도 담당자에게만 옵니다) */
+  function localAbsenceRows() {
+    var out = [];
+    Object.keys(state.status || {}).forEach(function (mid) {
+      var r = state.status[mid];
+      var m = memberById(mid);
+      if (!m) return;
+      var t = teamById(m.teamId);
+      out.push({
+        id: r.id, mid: mid, team: (t && t.name) || r.team || '', teamIdx: teamIndex(t),
+        name: m.name, part: m.partLabel, jikbun: m.jikbun || '', at: r.created_at || '',
+        reason: '', detail: ''
+      });
+    });
+    return out;
+  }
+  function normalizeAdminRows(rows) {
+    return (rows || []).map(function (r) {
+      var m = r.member_id ? memberById(r.member_id) : null;
+      if (!m) {
+        allMemberList().forEach(function (x) {
+          if (!m && x.teamName === r.team && x.name === r.member_name) m = x;
+        });
+      }
+      var t = m ? teamById(m.teamId) : teamByName(r.team);
+      return {
+        id: r.id, mid: (m && m.id) || r.member_id || '',
+        team: (m && m.teamName) || (t && t.name) || r.team || '', teamIdx: teamIndex(t),
+        name: (m && m.name) || r.member_name || '', part: (m && m.partLabel) || r.part || '',
+        jikbun: (m && m.jikbun) || '', at: r.created_at || '',
+        reason: r.reason_category || '', detail: r.reason_detail || ''
+      };
+    });
+  }
+  function sortAbsRows(rows) {
+    var order = teams().map(function (t) { return t.name; });
+    rows.sort(function (a, b) {
+      var ia = order.indexOf(a.team), ib = order.indexOf(b.team);
+      if (ia < 0) ia = 99;
+      if (ib < 0) ib = 99;
+      if (ia !== ib) return ia - ib;
+      if (a.part !== b.part) return a.part < b.part ? -1 : 1;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+    return rows;
+  }
+  function openAbsenceTable(filter, adminRows) {
+    absState.filter = filter || 'all';
+    absState.admin = isAdmin();
+    if (absState.admin) {
+      if (adminRows) { absState.rows = sortAbsRows(normalizeAdminRows(adminRows)); renderAbsTable(); return; }
+      var head = '<div class="modal-head"><h2>결석자 명단</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>';
+      openModal(head + '<div class="modal-body"><div class="empty">결석자 명단을 불러오는 중…</div></div>');
+      rpc('get_choir_absences_admin', { p_admin_pin: state.admin, p_sunday_date: state.sunday })
+        .then(function (rows) {
+          absState.rows = sortAbsRows(normalizeAdminRows(rows));
+          renderAbsTable();
+        })
+        .catch(function (e) {
+          openModal(head + '<div class="modal-body"><div class="empty">' + esc(errText(e)) + '</div></div>' +
+            '<div class="modal-foot"><button class="btn grow primary" data-close="1">닫기</button></div>');
+        });
+      return;
+    }
+    absState.rows = sortAbsRows(localAbsenceRows());
+    renderAbsTable();
+  }
+
+  function renderAbsTable() {
+    var rows = absState.rows, admin = absState.admin, f = absState.filter;
+    var counts = {};
+    teams().forEach(function (t) { counts[t.name] = 0; });
+    rows.forEach(function (r) { counts[r.team] = (counts[r.team] || 0) + 1; });
+
+    var tabs = '<div class="abs-tabs">' +
+      '<button class="abs-tab' + (f === 'all' ? ' on' : '') + '" data-abs="all">찬양대 전체<span class="c">' + rows.length + '</span></button>';
+    teams().forEach(function (t, i) {
+      tabs += '<button class="abs-tab' + (f === t.name ? ' on' : '') + '" data-abs="' + esc(t.name) + '">' +
+        esc(teamShort(t, i)) + '<span class="c">' + (counts[t.name] || 0) + '</span></button>';
+    });
+    Object.keys(counts).forEach(function (nm) {
+      if (!nm || teams().some(function (t) { return t.name === nm; })) return;
+      tabs += '<button class="abs-tab' + (f === nm ? ' on' : '') + '" data-abs="' + esc(nm) + '">' +
+        esc(nm) + '<span class="c">' + counts[nm] + '</span></button>';
+    });
+    tabs += '</div>';
+
+    var shown = f === 'all' ? rows : rows.filter(function (r) { return r.team === f; });
+    var showAt = rows.some(function (r) { return !!r.at; });
+    var cols = 4 + (admin ? 1 : 0) + (showAt ? 1 : 0) + (admin ? 1 : 0);
+    var body = '';
+    if (!shown.length) {
+      body = '<tr><td colspan="' + cols + '" class="abs-none">' +
+        (f === 'all' ? '이 주일에는 접수된 결석자가 없습니다.' : esc(f) + '에는 접수된 결석자가 없습니다.') + '</td></tr>';
+    } else {
+      var cur = null;
+      shown.forEach(function (r) {
+        if (f === 'all' && r.team !== cur) {
+          cur = r.team;
+          body += '<tr class="grp-row"><td colspan="' + cols + '"><span>' + esc(cur || '소속 미확인') +
+            '</span><span class="gc">' + (counts[cur] || 0) + '명</span></td></tr>';
+        }
+        body += '<tr data-team="' + esc(r.team) + '">' +
+          '<td class="c-team"><span class="tchip t' + (r.teamIdx || 1) + '">' + esc(teamShort(teamByName(r.team), (r.teamIdx || 1) - 1)) + '</span></td>' +
+          '<td class="c-name">' + esc(r.name) + '</td>' +
+          '<td class="c-part">' + esc(r.part) + '</td>' +
+          '<td class="c-jik">' + esc(r.jikbun) + '</td>' +
+          (admin ? '<td class="c-reason"><div class="rz">' + esc(r.reason || '—') + '</div>' +
+                     (r.detail ? '<div class="rd2">' + esc(r.detail) + '</div>' : '') + '</td>' : '') +
+          (showAt ? '<td class="c-at">' + esc(fmtWhen(r.at)) + '</td>' : '') +
+          (admin ? '<td class="c-del"><button class="xbtn" data-act="del-absence" data-id="' + esc(r.id) + '" aria-label="삭제">✕</button></td>' : '') +
+          '</tr>';
+      });
+    }
+
+    var sumParts = [];
+    teams().forEach(function (t, i) { if (counts[t.name]) sumParts.push(teamShort(t, i) + ' ' + counts[t.name]); });
+
+    var html = '<div class="modal-head"><h2>결석자 명단</h2>' +
+      '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body abs-body">' +
+      '<div class="abs-sum"><b>' + esc(fmtSunday(state.sunday)) + '</b><span class="sep">·</span>전체 <b>' + rows.length + '명</b>' +
+      (sumParts.length ? '<span class="sep">|</span><span class="sub">' + esc(sumParts.join(' · ')) + '</span>' : '') + '</div>' +
+      tabs +
+      '<div class="tbl-wrap"><table class="abs-tbl"><thead><tr>' +
+      '<th class="c-team">대</th><th class="c-name">이름</th><th class="c-part">파트</th>' +
+      '<th class="c-jik">직분</th>' +
+      (admin ? '<th class="c-reason">결석 사유</th>' : '') +
+      (showAt ? '<th class="c-at">접수</th>' : '') +
+      (admin ? '<th class="c-del" aria-label="삭제"></th>' : '') +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      (admin ? '<p class="hint abs-note">사유·상세·접수 시각은 담당자만 볼 수 있습니다.</p>'
+             : '<p class="hint abs-note">결석 사유와 상세 내용은 담당자 모드에서만 볼 수 있습니다.</p>') +
+      '</div>' +
+      '<div class="modal-foot">' +
+      (admin ? '<button class="btn ghost" data-act="hidden-list">숨긴 인원</button>' : '') +
+      '<button class="btn grow primary" data-close="1">닫기</button></div>';
+    openModal(html);
+  }
+
+  /* --- 담당자 인증 (pending: 확인 뒤 바로 이어서 할 일) --- */
+  function openAdminModal(pending) {
+    if (isAdmin()) {
+      if (typeof pending === 'function') pending();
+      else openAbsenceTable('all');
+      return;
+    }
     var html = '<div class="modal-head"><h2>담당자 확인</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
       '<p class="hint" style="margin-bottom:12px">담당자 번호를 입력하면 이 주일의 결석 사유와 상세 내용을 볼 수 있습니다.</p>' +
@@ -513,7 +698,9 @@
         state.admin = pin;
         $('adminBar').hidden = false;
         render();
-        openAdminList(rows);
+        closeModal();
+        if (typeof pending === 'function') pending();
+        else openAbsenceTable('all', rows);
       } catch (e) {
         $('adErr').textContent = errText(e);
         b.disabled = false; b.textContent = '확인';
@@ -524,32 +711,15 @@
     setTimeout(function () { var p = $('adPin'); if (p) p.focus(); }, 100);
   }
 
-  async function openAdminList(rows) {
-    if (!rows) {
-      try { rows = await rpc('get_choir_absences_admin', { p_admin_pin: state.admin, p_sunday_date: state.sunday }); }
-      catch (e) { toast(errText(e), true); return; }
-    }
-    var byId = {};
-    teams().forEach(function (t) { byId[t.name] = t; });
-    var html = '<div class="modal-head"><h2>' + esc(fmtSunday(state.sunday)) + ' 결석 명단</h2>' +
-      '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div><div class="modal-body">';
-    if (!rows.length) {
-      html += '<div class="empty">이 주일에는 접수된 결석 체크가 없습니다.</div>';
-    } else {
-      rows.forEach(function (r) {
-        var ti = teams().map(function (t) { return t.name; }).indexOf(r.team) + 1;
-        html += '<div class="arow team' + (ti || 1) + '"><div class="arow-top"><div>' +
-          '<div class="nm">' + esc(r.member_name) + '</div>' +
-          '<div class="mt">' + esc(r.team) + ' · ' + esc(r.part) + '</div></div>' +
-          '<button class="btn-sm danger" data-act="del-absence" data-id="' + r.id + '">삭제</button></div>' +
-          '<div class="rs">사유: ' + esc(r.reason_category) + '</div>' +
-          (r.reason_detail ? '<div class="rd">' + esc(r.reason_detail) + '</div>' : '') +
-          '<div class="tm">접수 ' + esc(fmtWhen(r.created_at)) + '</div></div>';
-      });
-    }
+  async function openHiddenList() {
+    if (!isAdmin()) { openAdminModal(openHiddenList); return; }
     var hiddenIds = Object.keys(state.hidden);
-    if (hiddenIds.length) {
-      html += '<div class="hiddenbox"><h4>숨긴 기본 인원 (' + hiddenIds.length + ')</h4>';
+    var html = '<div class="modal-head"><h2>숨긴 인원</h2>' +
+      '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div><div class="modal-body">' +
+      '<p class="hint" style="margin-bottom:10px">명단에서 숨긴 기본 인원입니다. 복원하면 다시 명단에 나타납니다.</p>';
+    if (!hiddenIds.length) {
+      html += '<div class="empty">숨긴 인원이 없습니다.</div>';
+    } else {
       hiddenIds.forEach(function (id) {
         var nm = '';
         teams().forEach(function (t) {
@@ -560,7 +730,6 @@
         html += '<div class="hrow"><span>' + esc(nm || id) + '</span>' +
           '<button class="btn-sm ok" data-act="unhide" data-mid="' + esc(id) + '">복원</button></div>';
       });
-      html += '</div>';
     }
     html += '</div><div class="modal-foot"><button class="btn grow primary" data-close="1">닫기</button></div>';
     openModal(html);
@@ -568,7 +737,7 @@
 
   /* --- 인원 추가 / 대원 정보 수정 --- */
   function openMemberForm(member) {
-    if (!isAdmin()) { openAdminModal(); return; }
+    if (!isAdmin()) { openAdminModal(function () { openMemberForm(member); }); return; }
     var editing = !!member;
     var team = editing ? (teamByName(member.teamName) || teamById(state.team)) : teamById(state.team);
     var title = editing ? '✏️ 대원 정보 수정' : '인원 추가';
@@ -675,9 +844,101 @@
     openMemberForm(found.member);
   }
 
+  /* --- 대원 이름 수정 (한 대 명단을 표처럼 한 번에) --- */
+  function openNamesModal(teamName) {
+    if (!isAdmin()) {
+      openAdminModal(function () { openNamesModal(teamName); });
+      return;
+    }
+    var team = teamByName(teamName) || teamById(state.team);
+    if (!team) { toast('명단을 불러오지 못했습니다.', true); return; }
+    var html = '<div class="modal-head"><h2>✏️ 대원 이름 수정</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label for="nmTeam">대</label><select id="nmTeam">' +
+      teams().map(function (t) { return '<option value="' + esc(t.name) + '">' + esc(t.name) + '</option>'; }).join('') +
+      '</select></div>' +
+      '<p class="hint" style="margin:-4px 0 10px">이름을 고치고 그 줄의 <b>저장</b>을 누르면 모든 기기에 함께 바뀝니다. 파트·직분·연락처는 카드의 <b>✏️ 수정</b>에서 고칠 수 있습니다.</p>' +
+      '<div class="nlist" id="nmList"></div>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn grow primary" data-close="1">닫기</button></div>';
+    openModal(html);
+    $('nmTeam').value = team.name;
+    $('nmTeam').addEventListener('change', function () {
+      drawNameRows(teamByName(this.value) || team);
+    });
+    drawNameRows(team);
+  }
+
+  function drawNameRows(team) {
+    var box = $('nmList');
+    if (!box) return;
+    var members = teamMembers(team);
+    var order = (team.parts || []).map(function (p) { return p.name; });
+    members.sort(function (a, b) {
+      var ia = order.indexOf(a.part), ib = order.indexOf(b.part);
+      if (ia < 0) ia = 99;
+      if (ib < 0) ib = 99;
+      if (ia !== ib) return ia - ib;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+    if (!members.length) { box.innerHTML = '<div class="empty">등록된 대원이 없습니다.</div>'; return; }
+    var html = '';
+    members.forEach(function (m) {
+      html += '<div class="nrow" data-mid="' + esc(m.id) + '">' +
+        '<div class="nmeta">' + esc(m.partLabel) + (m.jikbun ? ' · ' + esc(m.jikbun) : '') +
+        (m.custom ? '<span class="chip new">추가</span>' : '') + '</div>' +
+        '<div class="nline"><input class="ninput" type="text" value="' + esc(m.name) + '" aria-label="이름" autocomplete="off">' +
+        '<button class="btn-sm primary" data-act="save-name">저장</button></div></div>';
+    });
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('.ninput'), function (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); saveMemberName(inp.closest('.nrow').querySelector('[data-act="save-name"]')); }
+      });
+    });
+  }
+
+  async function saveMemberName(btn) {
+    var row = btn.closest('.nrow');
+    if (!row) return;
+    var input = row.querySelector('.ninput');
+    var name = input.value.trim();
+    var m = memberById(row.dataset.mid);
+    if (!m) { toast('대원 정보를 찾지 못했습니다. 새로 고침한 뒤 다시 시도해 주세요.', true); return; }
+    if (!name) { toast('이름을 입력해 주세요.', true); input.focus(); return; }
+    if (name === m.name) { toast('바뀐 이름이 없습니다.'); return; }
+    var old = m.name;
+    btn.disabled = true; btn.textContent = '저장 중…';
+    try {
+      if (m.custom) {
+        await rpc('update_choir_custom_member', {
+          p_admin_pin: state.admin, p_id: Number(String(m.id).slice(1)), p_team: m.teamName, p_part: m.part,
+          p_name: name, p_position: m.jikbun || '', p_role: (m.roles && m.roles[0]) || '', p_phone: m.phone || ''
+        });
+        var list = await rpc('get_choir_custom_members', { p_entry_pin: state.pass });
+        state.custom = list || [];
+      } else {
+        await rpc('upsert_choir_member_edit', {
+          p_admin_pin: state.admin, p_member_id: m.id, p_team: m.teamName, p_part: m.part,
+          p_name: name, p_position: m.jikbun || '', p_role: (m.roles && m.roles[0]) || '', p_phone: m.phone || ''
+        });
+        var rows = await rpc('get_choir_member_edits', { p_entry_pin: state.pass });
+        state.edits = {};
+        (rows || []).forEach(function (r) { state.edits[r.member_id] = r; });
+      }
+      render();
+      var t = teamByName(m.teamName) || teamById(state.team);
+      if ($('nmList') && t) { $('nmTeam').value = t.name; drawNameRows(t); }
+      toast('‘' + old + '’ → ‘' + name + '’ 으로 저장했습니다.');
+    } catch (e) {
+      btn.disabled = false; btn.textContent = '저장';
+      toast(errText(e), true);
+    }
+  }
+
   /* --- 연습 음원 등록 --- */
   function openAddLinkModal() {
-    if (!isAdmin()) { openAdminModal(); return; }
+    if (!isAdmin()) { openAdminModal(openAddLinkModal); return; }
     var team = teamById(state.team);
     var html = '<div class="modal-head"><h2>연습 유튜브 올리기</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
@@ -755,7 +1016,10 @@
     try {
       await rpc('delete_choir_absence_admin', { p_admin_pin: state.admin, p_id: Number(id) });
       await refreshStatus();
-      openAdminList();
+      if ($('modalRoot').querySelector('.abs-tbl')) {
+        absState.rows = absState.rows.filter(function (r) { return String(r.id) !== String(id); });
+        renderAbsTable();
+      }
       toast('결석 체크를 삭제했습니다.');
     } catch (e) { toast(errText(e), true); }
   }
@@ -765,7 +1029,7 @@
       await rpc('unhide_choir_member_admin', { p_admin_pin: state.admin, p_member_id: mid });
       delete state.hidden[mid];
       render();
-      openAdminList();
+      openHiddenList();
       toast('명단에 복원했습니다.');
     } catch (e) { toast(errText(e), true); }
   }
@@ -804,8 +1068,10 @@
 
     $('lockBtn').addEventListener('click', lockApp);
     $('refreshBtn').addEventListener('click', function () { loadRemote(false); });
-    $('adminBtn').addEventListener('click', openAdminModal);
-    $('adminAbsenceBtn').addEventListener('click', function () { openAdminList(); });
+    $('adminBtn').addEventListener('click', function () { openAdminModal(); });
+    $('absBtn').addEventListener('click', function () { openAbsenceTable('all'); });
+    $('adminAbsenceBtn').addEventListener('click', function () { openAbsenceTable('all'); });
+    $('adminHiddenBtn').addEventListener('click', openHiddenList);
     $('adminExitBtn').addEventListener('click', function () {
       state.admin = ''; render(); toast('담당자 모드를 해제했습니다.');
     });
@@ -843,15 +1109,21 @@
       else if (act === 'add-link') openAddLinkModal();
       else if (act === 'del-link') deleteLink(el.dataset.pid);
       else if (act === 'play') togglePlay(el.dataset.pid);
+      else if (act === 'abs-team') { var ct = teamById(state.team); openAbsenceTable(ct ? ct.name : 'all'); }
+      else if (act === 'names') { var nt = teamById(state.team); openNamesModal(nt ? nt.name : ''); }
     });
 
     $('modalRoot').addEventListener('click', function (e) {
       if (e.target.closest('.modal-close') || (e.target.dataset && e.target.dataset.close)) { closeModal(); return; }
       if (e.target.classList && e.target.classList.contains('modal-bg')) { closeModal(); return; }
+      var ab = e.target.closest('.abs-tab');
+      if (ab) { absState.filter = ab.dataset.abs || 'all'; renderAbsTable(); return; }
       var el = e.target.closest('[data-act]');
       if (!el) return;
       if (el.dataset.act === 'del-absence') deleteAbsence(el.dataset.id);
       else if (el.dataset.act === 'unhide') unhideMember(el.dataset.mid);
+      else if (el.dataset.act === 'hidden-list') openHiddenList();
+      else if (el.dataset.act === 'save-name') saveMemberName(el);
     });
 
     document.addEventListener('keydown', function (e) {
