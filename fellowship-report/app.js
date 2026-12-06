@@ -932,7 +932,6 @@
           '<strong>' + esc(d.fellowship || (it.g + '전도회')) + '</strong>' +
           '<span>· ' + esc(fmtSubmitted(it.submittedAt)) + '</span>' +
           (it.is_read ? '<span class="badge ok">열람</span>' : '<span class="badge new">새 보고서</span>') +
-          '<span class="badge">' + esc(it.g + '전도회') + '</span>' +
         '</div>' +
         docSummaryHTML(d) +
         '<div class="rc-actions">' +
