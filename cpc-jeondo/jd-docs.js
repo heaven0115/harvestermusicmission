@@ -872,6 +872,9 @@
   /* ---------- 인쇄 (일반 브라우저: window.print / iPad 홈 화면 앱: PDF) ---------- */
   function printDoc(kind) {
     if (isStandalone()) { exportPdf(kind); return; }
+    var stale = document.getElementById('jdt-print-page');
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    document.body.classList.remove('jdt-printing');
     var area = document.getElementById('jd-print-area');
     if (!area) return;
     loadLogo(kind).then(function (logoUrl) {
@@ -2225,6 +2228,9 @@
     if (isStandalone()) { exportTablePdf(data); return; }
     var area = document.getElementById('jd-print-area');
     if (!area) return;
+    var stale = document.getElementById('jdt-print-page');
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    document.body.classList.remove('jdt-printing');
     var built = buildTablePages(data);
     area.innerHTML = '';
     built.pages.forEach(function (p) { area.appendChild(p); });
