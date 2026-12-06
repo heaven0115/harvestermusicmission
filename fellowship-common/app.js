@@ -43,8 +43,43 @@
     { k: 'etc', label: '기타사항', max: 400 }
   ];
 
+  var ORG_NOTICE_TAG = '[CPC_ORG_DATA_V1]';
+  var DEFAULT_CPC9_ORG = {
+    officers: [
+      { role: '총무', name: '홍원표 장로' },
+      { role: '회계', name: '고헬렌 권사' },
+      { role: '부회계', name: '이종순 권사' },
+      { role: '서기', name: '임재영 장로' },
+      { role: '회계감사', name: '이남재 집사' },
+      { role: '선교전도부장', name: '김본옥 집사' },
+      { role: '영성부장', name: '임재영 장로' },
+      { role: '영성부차장', name: '유계환 권사' },
+      { role: '심방부장 (남)', name: '홍원표 장로' },
+      { role: '심방부장 (여)', name: '김장강 권사' },
+      { role: '친교봉사부장', name: '박대니엘 장로' },
+      { role: '체육부장', name: '최주억 집사' }
+    ],
+    groups: [
+      { id: 1, name: '1반', leader: '유계환 권사', members: [] },
+      { id: 2, name: '2반', leader: '박영자 권사', members: [] },
+      { id: 3, name: '3반', leader: '', members: [] },
+      { id: 4, name: '4반', leader: '정윤희 권사', members: [] },
+      { id: 5, name: '5반', leader: '고헬렌 권사', members: [] },
+      { id: 6, name: '6반', leader: '최주자 권사', members: [] },
+      { id: 7, name: '7반', leader: '황진자 권사', members: [] },
+      { id: 8, name: '8반', leader: '차옥희 권사', members: [] },
+      { id: 9, name: '9반', leader: '전경자 권사', members: [] },
+      { id: 10, name: '10반', leader: '', members: [] }
+    ]
+  };
+
   var TABS = [
-    { id: 'notice', label: '공지' },
+    { id: 'notice', label: '공지' }
+  ];
+  if (ROOM === 'cpc9') {
+    TABS.push({ id: 'org', label: '임원·반별' });
+  }
+  TABS = TABS.concat([
     { id: 'bible', label: '매일성경', icon: '📖' },
     { id: 'prayer', label: '기도' },
     { id: 'event', label: '일정' },
@@ -52,7 +87,7 @@
     { id: 'photo', label: '사진' },
     { id: 'report', label: '모임보고서' },
     { id: 'secret', label: '목사님께' }
-  ];
+  ]);
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
 
   var state = {
@@ -65,6 +100,7 @@
     pdfUrl: '',
     author: '',
     fetchedAt: 0,
+    orgFilter: 'all',
     bible: { since: 'month', board: null, names: null, word: null, loading: false }
   };
 
@@ -259,6 +295,7 @@
     var body = '';
     switch (state.tab) {
       case 'notice': body = renderNotices(); break;
+      case 'org': body = renderOrg(); break;
       case 'bible': body = renderBible(); break;
       case 'prayer': body = renderPrayers(); break;
       case 'event': body = renderEvents(); break;
@@ -268,7 +305,7 @@
       case 'secret': body = renderSecret(); break;
     }
     el.view.innerHTML = head + body;
-    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report');
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org');
     markTabs();
     if (state.tab === 'bible') {
       loadBibleWord();
@@ -289,7 +326,9 @@
 
   /* 공지 */
   function renderNotices() {
-    var list = (state.data && state.data.notices) || [];
+    var list = ((state.data && state.data.notices) || []).filter(function (n) {
+      return n.title !== ORG_NOTICE_TAG;
+    });
     if (!list.length) return emptyBox('아직 공지가 없습니다', '오른쪽 아래 + 버튼으로 첫 공지를 남겨 보세요.');
     return list.map(function (n) {
       return '<article class="card">' +
@@ -301,6 +340,191 @@
         '<button class="link-btn" data-act="del-notice" data-id="' + esc(n.id) + '">삭제</button></div>' +
         '</article>';
     }).join('');
+  }
+
+  /* 임원·반별 조직표 (9전도회) */
+  function cloneDefaultOrg() {
+    return JSON.parse(JSON.stringify(DEFAULT_CPC9_ORG));
+  }
+
+  function getOrgData() {
+    var notices = (state.data && state.data.notices) || [];
+    var matched = notices.filter(function (n) { return n.title === ORG_NOTICE_TAG && n.body; });
+    matched.sort(function (a, b) {
+      return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    });
+    if (matched.length) {
+      try {
+        var parsed = JSON.parse(matched[0].body);
+        if (parsed && Array.isArray(parsed.officers) && Array.isArray(parsed.groups)) {
+          return parsed;
+        }
+      } catch (e) {}
+    }
+    return cloneDefaultOrg();
+  }
+
+  function saveOrgData(org, okMsg) {
+    return rpc('add_notice', {
+      p_room: ROOM,
+      p_code: state.code,
+      p_title: ORG_NOTICE_TAG,
+      p_body: JSON.stringify(org),
+      p_author: state.author || ROOM_NAME,
+      p_pinned: false
+    }).then(function () {
+      if (!state.data) state.data = {};
+      if (!Array.isArray(state.data.notices)) state.data.notices = [];
+      state.data.notices.unshift({
+        id: 'local-' + Date.now(),
+        title: ORG_NOTICE_TAG,
+        body: JSON.stringify(org),
+        author: state.author || ROOM_NAME,
+        created_at: new Date().toISOString()
+      });
+      render();
+      toast(okMsg || '저장했습니다.');
+    }, function (e) {
+      handleError(e, '저장하지 못했습니다.');
+    });
+  }
+
+  function orgPlainText(org) {
+    var lines = ['[' + ROOM_NAME + ' 임·부·차·반장 및 반별 명단]', ''];
+    lines.push('■ 임원 · 부장 · 차장');
+    (org.officers || []).forEach(function (o) {
+      lines.push('- ' + o.role + ': ' + (o.name || '미정'));
+    });
+    lines.push('');
+    lines.push('■ 반별 명단');
+    (org.groups || []).forEach(function (g) {
+      var leaderTxt = g.leader ? ('반장: ' + g.leader) : '반장: 미정';
+      var memTxt = (g.members && g.members.length) ? g.members.join(', ') : '(명단 없음)';
+      lines.push('[' + g.name + ' · ' + leaderTxt + '] ' + memTxt);
+    });
+    return lines.join('\n');
+  }
+
+  function renderOrg() {
+    var org = getOrgData();
+    var officers = org.officers || [];
+    var groups = org.groups || [];
+    var totalMembers = groups.reduce(function (acc, g) { return acc + (g.members ? g.members.length : 0); }, 0);
+    var leaderCount = groups.filter(function (g) { return !!(g.leader && g.leader.trim()); }).length;
+
+    var out = '<div class="org-summary">' +
+      '<span class="muted">반장 <b>' + leaderCount + '/' + groups.length + '</b>반 · 등록 반원 <b>' + totalMembers + '</b>명</span>' +
+      '<div class="org-summary-btns">' +
+      '<button type="button" class="org-mini-btn" data-act="org-copy">명단 복사</button>' +
+      '</div></div>';
+
+    out += '<section class="card">' +
+      '<div class="org-card-head"><h2>임원 · 부장 · 차장</h2>' +
+      '<button type="button" class="org-mini-btn" data-act="org-edit-officers">수정</button></div>' +
+      '<div class="org-grid">' + officers.map(function (o) {
+        return '<div class="org-item"><span class="org-role">' + esc(o.role) + '</span>' +
+          '<span class="org-name">' + esc(o.name || '미정') + '</span></div>';
+      }).join('') + '</div></section>';
+
+    out += '<div class="group-label">반별 명단 (1반~10반)</div>';
+    out += '<div class="org-pills">' +
+      '<button type="button" class="org-pill' + (state.orgFilter === 'all' ? ' is-on' : '') + '" data-act="org-filter" data-gid="all">전체 (' + totalMembers + ')</button>' +
+      groups.map(function (g) {
+        var cnt = (g.members && g.members.length) || 0;
+        var active = String(state.orgFilter) === String(g.id);
+        return '<button type="button" class="org-pill' + (active ? ' is-on' : '') + '" data-act="org-filter" data-gid="' + esc(g.id) + '">' +
+          esc(g.name) + (cnt ? ' (' + cnt + ')' : '') + '</button>';
+      }).join('') + '</div>';
+
+    var visible = state.orgFilter === 'all' ? groups : groups.filter(function (g) { return String(g.id) === String(state.orgFilter); });
+    out += visible.map(function (g) {
+      var members = g.members || [];
+      var hasLeader = !!(g.leader && g.leader.trim());
+      return '<article class="card" data-org-group="' + esc(g.id) + '">' +
+        '<div class="org-group-head">' +
+          '<div class="org-group-title">' +
+            '<span class="org-group-badge">' + esc(g.name) + '</span>' +
+            '<span class="org-leader' + (hasLeader ? '' : ' is-empty') + '">반장: ' + esc(hasLeader ? g.leader : '미정') + '</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px">' +
+            '<span class="count">' + members.length + '명</span>' +
+            '<button type="button" class="org-mini-btn" data-act="org-edit-leader" data-gid="' + esc(g.id) + '">반장 ' + (hasLeader ? '수정' : '지정') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="chips">' + (members.length ? members.map(function (m, idx) {
+          return '<button type="button" class="chip" data-act="org-rm-member" data-gid="' + esc(g.id) + '" data-idx="' + idx + '" title="눌러서 삭제">' + esc(m) + ' ✕</button>';
+        }).join('') : '<span class="muted" style="font-size:13.5px">아직 등록된 반원이 없습니다. 아래에서 추가해 주세요.</span>') + '</div>' +
+        '<form class="att-form" data-org-add="' + esc(g.id) + '">' +
+          '<input name="name" placeholder="' + esc(g.name) + ' 반원 이름 입력 (예: 홍길동 집사)" maxlength="30" autocomplete="off" enterkeyhint="done">' +
+          '<button type="submit">+ 추가</button>' +
+        '</form>' +
+        '</article>';
+    }).join('');
+
+    return out;
+  }
+
+  function openOrgOfficersForm() {
+    var org = getOrgData();
+    var rowsHtml = (org.officers || []).map(function (o) {
+      return '<div class="org-edit-row">' +
+        '<input name="role" value="' + esc(o.role) + '" placeholder="직책" maxlength="30" required>' +
+        '<input name="name" value="' + esc(o.name) + '" placeholder="이름·직분" maxlength="40">' +
+        '<button type="button" data-org-del-row>삭제</button></div>';
+    }).join('');
+    openSheet('임원 · 부장 · 차장 수정',
+      '<form id="org-officers-form">' +
+      '<div id="org-officers-rows">' + rowsHtml + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-block" id="org-add-officer-row" style="margin-bottom:10px">+ 직책 추가</button>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">저장</button></div></form>');
+
+    var rowsWrap = $('#org-officers-rows');
+    rowsWrap.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-org-del-row]');
+      if (b) b.closest('.org-edit-row').remove();
+    });
+    $('#org-add-officer-row').addEventListener('click', function () {
+      var div = document.createElement('div');
+      div.className = 'org-edit-row';
+      div.innerHTML = '<input name="role" placeholder="직책" maxlength="30" required><input name="name" placeholder="이름·직분" maxlength="40"><button type="button" data-org-del-row>삭제</button>';
+      rowsWrap.appendChild(div);
+    });
+    $('#org-officers-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var nextOfficers = [];
+      Array.prototype.forEach.call(rowsWrap.querySelectorAll('.org-edit-row'), function (row) {
+        var r = (row.querySelector('input[name=role]').value || '').trim();
+        var n = (row.querySelector('input[name=name]').value || '').trim();
+        if (r) nextOfficers.push({ role: r, name: n });
+      });
+      var nextOrg = getOrgData();
+      nextOrg.officers = nextOfficers;
+      closeSheet();
+      saveOrgData(nextOrg, '임원 명단을 저장했습니다.');
+    });
+  }
+
+  function openGroupLeaderForm(gid) {
+    var org = getOrgData();
+    var grp = (org.groups || []).filter(function (g) { return String(g.id) === String(gid); })[0];
+    if (!grp) return;
+    openSheet(grp.name + ' 반장 설정',
+      '<form id="org-leader-form">' +
+      '<div class="field"><label class="field-label">반장 성함·직분</label>' +
+      '<input name="leader" value="' + esc(grp.leader || '') + '" placeholder="예: 홍길동 권사 (비우면 미정)" maxlength="40"></div>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">저장</button></div></form>');
+    $('#org-leader-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var leader = (ev.target.leader.value || '').trim();
+      var nextOrg = getOrgData();
+      (nextOrg.groups || []).forEach(function (g) {
+        if (String(g.id) === String(gid)) g.leader = leader;
+      });
+      closeSheet();
+      saveOrgData(nextOrg, grp.name + ' 반장을 저장했습니다.');
+    });
   }
 
   /* 기도 */
@@ -1544,6 +1768,35 @@
         return;
       }
       if (act === 'open-photo') { openPhoto(id); return; }
+      if (act === 'org-filter') {
+        state.orgFilter = t.getAttribute('data-gid') || 'all';
+        render();
+        return;
+      }
+      if (act === 'org-copy') {
+        copyText(orgPlainText(getOrgData()), '임원·반별 명단을 복사했습니다.');
+        return;
+      }
+      if (act === 'org-edit-officers') {
+        openOrgOfficersForm();
+        return;
+      }
+      if (act === 'org-edit-leader') {
+        openGroupLeaderForm(t.getAttribute('data-gid'));
+        return;
+      }
+      if (act === 'org-rm-member') {
+        var rGid = t.getAttribute('data-gid');
+        var rIdx = parseInt(t.getAttribute('data-idx'), 10);
+        var orgNow = getOrgData();
+        var targetGrp = (orgNow.groups || []).filter(function (g) { return String(g.id) === String(rGid); })[0];
+        if (!targetGrp || !Array.isArray(targetGrp.members) || isNaN(rIdx) || rIdx < 0 || rIdx >= targetGrp.members.length) return;
+        var removedName = targetGrp.members[rIdx];
+        if (!confirm(targetGrp.name + '에서 "' + removedName + '"님을 삭제할까요?')) return;
+        targetGrp.members.splice(rIdx, 1);
+        saveOrgData(orgNow, targetGrp.name + ' 명단에서 삭제했습니다.');
+        return;
+      }
       if (act === 'bible-since') {
         var since = t.getAttribute('data-since');
         if (since === state.bible.since) return;
@@ -1642,6 +1895,26 @@
       if (form.id === 'secret-unlock' || form.id === 'report-unlock') { ev.preventDefault(); unlockSecret(form); return; }
       if (form.id === 'report-form') { ev.preventDefault(); submitReport(form); return; }
       if (form.id === 'bible-form') { ev.preventDefault(); submitBibleCheck(form); return; }
+      var ogid = form.getAttribute('data-org-add');
+      if (ogid) {
+        ev.preventDefault();
+        var oInput = form.querySelector('input[name=name]');
+        var mName = (oInput.value || '').trim();
+        if (!mName) { oInput.focus(); return; }
+        var oBtn = form.querySelector('button[type=submit]');
+        oBtn.disabled = true;
+        var nextOrg = getOrgData();
+        var grp = (nextOrg.groups || []).filter(function (g) { return String(g.id) === String(ogid); })[0];
+        if (!grp) { oBtn.disabled = false; return; }
+        if (!Array.isArray(grp.members)) grp.members = [];
+        grp.members.push(mName);
+        saveOrgData(nextOrg, grp.name + '에 추가했습니다.').then(function () {
+          oBtn.disabled = false;
+        }, function () {
+          oBtn.disabled = false;
+        });
+        return;
+      }
       var sid = form.getAttribute('data-att');
       if (sid) {
         ev.preventDefault();
