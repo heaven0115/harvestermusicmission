@@ -244,6 +244,7 @@ button{cursor:pointer}
 }
 .rp-cell input:focus,.rp-block textarea:focus{outline:none;border-color:var(--brand-2);background:#fff}
 .rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.rp-submit{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .rp-foot{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.6}
 .rp-msg{margin:8px 0 0;min-height:18px;font-size:13px;color:var(--danger);text-align:center}
 .rp-msg.ok{color:var(--ok);font-weight:700}
@@ -284,28 +285,60 @@ button{cursor:pointer}
 .rp-line{display:inline-block;min-width:96px;border-bottom:1px solid #9aa4b8;height:12px}
 .rp-raw{margin:0;white-space:pre-wrap;font-size:12.5px;color:#46506b;overflow-wrap:anywhere}
 
-/* 인쇄 · PDF 용 종이 */
+/* ---------- 인쇄 · PDF 종이: 오리지날 「전도회 정기모임 보고서」 양식 ---------- */
+/* US Letter 세로 816×1056px 한 장 — 원본 PDF와 같은 제목·표·세 칸·서명 배치 */
 #print-root{display:none}
-#print-root.is-pdf{display:block !important;position:absolute;left:-9999px;top:0;width:794px;background:#fff;padding:0}
-#print-root .rp-paper{background:#fff;color:#111;padding:0;width:100%;font-size:14px;line-height:1.6}
-#print-root.is-pdf .rp-paper{padding:12px 18px}
-#print-root .rp-doc-title{font-size:22px;margin:0 0 6px;color:#111}
-#print-root .rp-doc-sub{font-size:12px;color:#444;margin:0 0 14px}
-#print-root .rp-tbl{border-color:#666;border-radius:0;margin:0 0 14px}
-#print-root .rp-tr{grid-template-columns:23% 27% 23% 27%;border-top-color:#666}
-#print-root .rp-tr-wide{grid-template-columns:23% 77%}
-#print-root .rp-k{background:#f2f2f2;color:#111;font-size:12.5px;border-left-color:#666;padding:8px 6px}
-#print-root .rp-v{border-left-color:#666;padding:8px 9px;font-size:13.5px}
-#print-root .rp-b h4{color:#111;font-size:13px;margin:0 0 4px}
-#print-root .rp-b p{font-size:13px}
-#print-root .rp-signs{font-size:13px;color:#111;margin-top:26px}
+#print-root.is-stage{display:block !important;position:absolute;left:-10000px;top:0;width:816px;background:#fff;z-index:-1}
+#print-root .rp-paper{
+  width:816px;height:1056px;box-sizing:border-box;background:#fff;color:#111;overflow:hidden;
+  padding:50px 70px 44px;display:flex;flex-direction:column;
+  font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  font-size:13px;line-height:1.5;letter-spacing:0;
+}
+#print-root .rp-head h1{
+  margin:0;font-size:24px;font-weight:800;text-align:center;letter-spacing:-.01em;
+  line-height:1.5;word-break:keep-all;
+}
+#print-root .rp-blank{display:inline-block;border-bottom:1.6px solid #111;height:1em;vertical-align:-2px}
+#print-root .rp-vfill{display:inline-block;border-bottom:1.6px solid #111;text-align:center;font-weight:700;vertical-align:-2px}
+#print-root .rp-sub{display:flex;justify-content:space-between;align-items:flex-end;margin:14px 4px 0;font-size:13px;font-weight:600}
+#print-root .rp-church{margin:0;padding:0;color:#111;font-size:12.5px;text-align:left;white-space:nowrap}
+#print-root table.rp-table{
+  width:100%;border-collapse:collapse;border:2.5px solid #111;margin-top:4px;
+  font-size:13px;table-layout:fixed;
+}
+#print-root table.rp-table th,#print-root table.rp-table td{
+  border:1px solid #222;padding:6px;vertical-align:middle;line-height:1.4;font-weight:500;
+}
+#print-root table.rp-table th{width:90px;font-weight:800;background:#fff;text-align:center}
+#print-root table.rp-table td{height:34px}
+#print-root table.rp-table td.tall{height:86px;vertical-align:top;line-height:1.55;white-space:pre-wrap}
+#print-root .rp-box{
+  border:2.5px solid #111;border-top:0;flex:1 1 auto;min-height:0;overflow:hidden;
+  padding:12px 16px;display:flex;flex-direction:column;font-size:13px;
+}
+#print-root .rp-sec{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#print-root .rp-sec>b{font-weight:800;display:block;margin-bottom:2px}
+#print-root .rp-sec>div{white-space:pre-wrap;line-height:1.6;overflow:hidden;word-break:break-word}
+#print-root .rp-sign{margin-top:18px;display:flex;flex-direction:column;gap:14px;align-items:flex-end;font-size:13px;font-weight:600}
+#print-root .rp-sign>div{display:flex;align-items:flex-end;gap:6px}
+#print-root .rp-signline{display:inline-block;min-width:230px;border-bottom:1px solid #111;height:1.1em;text-align:center}
+
 @media print{
-  body{background:#fff}
-  body>#screen-lock,body>#screen-app,body>#sheet,body>#lightbox,body>#toast,body>#fab{display:none !important}
-  #print-root{display:block !important;padding:0}
-  #print-root .rp-paper{font-size:15px}
-  #print-root .rp-k{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  @page{size:auto;margin:13mm}
+  body.is-report-printing{background:#fff !important;margin:0 !important;padding:0 !important;overflow:visible !important}
+  body.is-report-printing #screen-lock,body.is-report-printing #screen-app,
+  body.is-report-printing #sheet,body.is-report-printing #lightbox,
+  body.is-report-printing #toast,body.is-report-printing #fab{display:none !important}
+  body.is-report-printing #print-root{display:block !important}
+  body.is-report-printing #print-root.is-stage{
+    position:static !important;left:auto !important;top:auto !important;
+    width:816px !important;z-index:auto !important;
+  }
+  #print-root .rp-paper{
+    overflow:hidden;break-inside:avoid;page-break-inside:avoid;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+  @page{size:letter portrait;margin:0}
 }
 
 /* 매일성경 */

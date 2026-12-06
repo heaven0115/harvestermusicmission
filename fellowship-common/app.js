@@ -533,7 +533,10 @@
         '<label class="rp-cell"><span>서기</span><input name="secretary" maxlength="30" value="' + esc(d.secretary || '') + '" autocomplete="off"></label>' +
       '</div>' +
       '<div class="field"><input name="author" placeholder="작성자 이름 (선택)" maxlength="20" value="' + esc(d.author || state.author) + '" autocomplete="name"></div>' +
+      '<div class="rp-submit">' +
       '<button type="submit" class="btn btn-primary btn-block">목사님께 제출</button>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="report-print-form">🖨️ 인쇄 · PDF (지금 적은 내용)</button>' +
+      '</div>' +
       '<p class="rp-foot">작성하신 보고서는 목사님께만 전달되며, 다른 회원에게는 보이지 않습니다.</p>' +
       '<p class="rp-msg" id="report-msg" role="status"></p>' +
       '</form>';
@@ -716,6 +719,136 @@
     });
   }
 
+  /* ---------- 오리지날 「전도회 정기모임 보고서」 양식 (인쇄 · PDF) ---------- */
+  // 원본 PDF(attachments/전도회 정기모임 보고서)와 같은 US Letter 한 장 양식입니다.
+  // 제목·부제의 밑줄 칸은 값이 있으면 진하게 채우고, 비어 있으면 빈 밑줄로 남깁니다.
+  function rpBlank(val, w) {
+    var v = String(val == null ? '' : val).trim();
+    if (v) return '<span class="rp-vfill" style="min-width:' + w + 'px">' + esc(v) + '</span>';
+    return '<span class="rp-blank" style="min-width:' + w + 'px"></span>';
+  }
+
+  function rpOrgShort(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return ORG_SHORT;
+    return s.replace(/\s*전도회\s*$/, '') || ORG_SHORT;
+  }
+
+  function buildReportPrintHtml(d) {
+    d = d || {};
+    var cell = function (v) {
+      var s = String(v == null ? '' : v);
+      return s ? esc(s).replace(/\r?\n/g, '<br>') : '';
+    };
+    var rows =
+      '<tr><th>사 회</th><td>' + cell(d.social) + '</td><th>기 도</th><td>' + cell(d.prayer) + '</td></tr>' +
+      '<tr><th>말씀/설교자</th><td>' + cell(d.preacher) + '</td><th>모임장소</th><td>' + cell(d.place) + '</td></tr>' +
+      '<tr><th>참석인원</th><td>' + cell(d.attendees) + '</td><th>다음모임</th><td>' + cell(d.nextMeeting) + '</td></tr>' +
+      '<tr><th>회원동정</th><td colspan="3" class="tall">' + cell(d.memberNews) + '</td></tr>';
+
+    return '<div class="rp-head"><h1>' + rpBlank(rpOrgShort(d.fellowship), 84) + ' 전도회 ' +
+        rpBlank(d.month, 84) + ' 월 정기모임 보고서</h1></div>' +
+      '<div class="rp-sub">' +
+        '<div>' + rpBlank(d.month, 46) + '월 ' + rpBlank(d.day, 46) + '일 ' + rpBlank(d.year, 74) + '년</div>' +
+        '<div class="rp-church">세리토스장로교회</div>' +
+      '</div>' +
+      '<table class="rp-table"><tbody>' + rows + '</tbody></table>' +
+      '<div class="rp-box">' +
+        '<div class="rp-sec"><b>사업계획:</b><div>' + cell(d.plan) + '</div></div>' +
+        '<div class="rp-sec"><b>회계보고:</b><div>' + cell(d.finance) + '</div></div>' +
+        '<div class="rp-sec"><b>기타사항:</b><div>' + cell(d.etc) + '</div></div>' +
+      '</div>' +
+      '<div class="rp-sign">' +
+        '<div>회장: <span class="rp-signline">' + esc(d.chair || '') + '</span></div>' +
+        '<div>서기: <span class="rp-signline">' + esc(d.secretary || '') + '</span></div>' +
+      '</div>';
+  }
+
+  // 본문 세 칸이 한 장을 넘치면 13px에서 9.5px까지 글자를 줄여 맞춥니다.
+  function fitReportPaper(host) {
+    var paper = host.querySelector('.rp-paper');
+    var box = paper && paper.querySelector('.rp-box');
+    if (!box) return 13;
+    var size = 13, guard = 0;
+    // overflow:hidden 영역 안의 글이 잘렸는지는 Range 줄 상자로 재야 정확합니다.
+    function secOverflow(sec) {
+      var body = sec.querySelector('div');
+      if (!body || !body.textContent.replace(/\s+/g, '')) return false;
+      var range = document.createRange();
+      range.selectNodeContents(body);
+      var rects = range.getClientRects();
+      if (!rects.length) return false;
+      var limit = sec.getBoundingClientRect().bottom;
+      return rects[rects.length - 1].bottom > limit + 0.5;
+    }
+    function over() {
+      var secs = box.querySelectorAll('.rp-sec');
+      for (var i = 0; i < secs.length; i++) { if (secOverflow(secs[i])) return true; }
+      return false;
+    }
+    box.style.fontSize = size + 'px';
+    while (over() && size > 9.5 && guard < 40) {
+      size -= 0.5;
+      box.style.fontSize = size + 'px';
+      guard++;
+    }
+    paper.setAttribute('data-fit-size', String(size));
+    return size;
+  }
+
+  function buildReportPrintHost(data) {
+    var old = document.getElementById('print-root');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var host = document.createElement('div');
+    host.id = 'print-root';
+    host.className = 'is-stage';
+    host.innerHTML = '<div class="rp-paper">' + buildReportPrintHtml(data) + '</div>';
+    document.body.appendChild(host);
+    fitReportPaper(host);
+    return host;
+  }
+
+  function removeReportPrintHost(host) {
+    if (host && host.parentNode) host.parentNode.removeChild(host);
+  }
+
+  function printReportData(data) {
+    var host = buildReportPrintHost(data);
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      document.removeEventListener('afterprint', cleanup);
+      window.removeEventListener('afterprint', cleanup);
+      setTimeout(function () {
+        removeReportPrintHost(host);
+        document.body.classList.remove('is-report-printing');
+      }, 300);
+    }
+    document.addEventListener('afterprint', cleanup);
+    window.addEventListener('afterprint', cleanup);
+    document.body.classList.add('is-report-printing');
+    try {
+      window.print();
+    } catch (e) {
+      cleanup();
+      toast('인쇄 창을 열지 못했습니다. [복사]로 내용을 옮겨 주세요.', true);
+      return;
+    }
+    setTimeout(cleanup, 60000);
+  }
+
+  function readReportForm(form) {
+    var out = {};
+    var keys = ['fellowship', 'month', 'day', 'year', 'chair', 'secretary', 'author'];
+    REPORT_FIELDS.concat(REPORT_BLOCKS).forEach(function (f) { keys.push(f.k); });
+    keys.forEach(function (k) {
+      var f = form.elements[k];
+      out[k] = f && typeof f.value === 'string' ? f.value.trim() : '';
+    });
+    return out;
+  }
+
   /* 보고서 복사 · 인쇄 · PDF */
   function reportPlainText(item) {
     var d = item.data || {};
@@ -777,20 +910,6 @@
     return false;
   }
 
-  function printReport(item) {
-    var host = document.createElement('div');
-    host.id = 'print-root';
-    host.innerHTML = '<div class="rp-paper">' + reportDocHtml(item.data) + '</div>';
-    document.body.appendChild(host);
-    var cleanup = function () {
-      var n = document.getElementById('print-root');
-      if (n && n.parentNode) n.parentNode.removeChild(n);
-    };
-    window.addEventListener('afterprint', cleanup, { once: true });
-    try { window.print(); } catch (e) { toast('인쇄 창을 열지 못했습니다. [복사]로 내용을 옮겨 주세요.', true); }
-    setTimeout(cleanup, 60000);
-  }
-
   var PDF_LIBS = {};
   function pdfLoadScript(key, url) {
     if (PDF_LIBS[key]) return PDF_LIBS[key];
@@ -813,23 +932,6 @@
     });
   }
 
-  function pdfInkRows(canvas) {
-    var w = canvas.width, h = canvas.height, data = null;
-    try {
-      data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
-    } catch (e) { return null; }
-    var ink = new Uint8Array(h);
-    for (var y = 0; y < h; y++) {
-      var row = y * w * 4, has = 0;
-      for (var x = 0; x < w; x += 3) {
-        var i = row + x * 4;
-        if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) { has = 1; break; }
-      }
-      ink[y] = has;
-    }
-    return ink;
-  }
-
   function openPdfReady(blob, name) {
     if (state.pdfUrl) { try { URL.revokeObjectURL(state.pdfUrl); } catch (e) {} }
     state.pdfUrl = URL.createObjectURL(blob);
@@ -840,72 +942,32 @@
       '<button type="button" class="btn btn-ghost" data-close>닫기</button></div>', true);
   }
 
-  // 홈 화면 앱(PWA)·인앱 브라우저에서는 window.print()가 막히므로 A4 PDF를 직접 만든다.
-  function exportReportPdf(item) {
-    var host = document.createElement('div');
-    host.id = 'print-root';
-    host.className = 'is-pdf';
-    host.innerHTML = '<div class="rp-paper">' + reportDocHtml(item && item.data) + '</div>';
-    document.body.appendChild(host);
-    var paper = host.querySelector('.rp-paper');
-    var d = (item && item.data) || {};
-    var name = (d.fellowship || ROOM_NAME) + '_' + (d.year || '') + (d.month ? pad(d.month) : '') +
-      '_정기모임_보고서.pdf';
-    toast('PDF를 만드는 중…');
+  // 홈 화면 앱(PWA)·인앱 브라우저에서는 window.print()가 막히므로 US Letter PDF를 직접 만든다.
+  function reportPdfName(d) {
+    var mm = String((d && d.month) || '').trim();
+    mm = mm ? ('0' + mm).slice(-2) : '';
+    return rpOrgShort(d && d.fellowship) + '전도회_' + String((d && d.year) || '') + mm + '_정기모임_보고서.pdf';
+  }
 
+  function exportReportPdfData(data) {
+    var host = buildReportPrintHost(data);
+    toast('PDF를 만드는 중…');
     ensurePdfLibs().then(function () {
-      var widthPx = 794;   // A4 폭 96dpi
-      var pagePx = 1123;   // A4 높이 96dpi
-      paper.style.width = widthPx + 'px';
-      var paperH = Math.ceil(paper.getBoundingClientRect().height) || 800;
+      var paper = host.querySelector('.rp-paper');
       return window.html2canvas(paper, {
         scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-        width: widthPx, height: paperH, windowWidth: 1024,
-        windowHeight: Math.max(1400, paperH + 100), scrollX: 0, scrollY: 0
-      }).then(function (canvas) {
-        var scale = canvas.width / widthPx;
-        var pageRows = Math.round(pagePx * scale);
-        var ink = pdfInkRows(canvas);
-        var pages = [];
-        var start = 0;
-        var guard = 0;
-        while (start < canvas.height && guard < 12) {
-          guard += 1;
-          var end = Math.min(canvas.height, start + pageRows);
-          if (end < canvas.height && ink) {
-            var limit = start + Math.round(pageRows * 0.5);
-            for (var y = end; y > limit; y--) {
-              if (!ink[y] && !ink[y - 1] && !ink[y - 2]) { end = y; break; }
-            }
-          }
-          if (end <= start + 8) end = Math.min(canvas.height, start + pageRows);
-          pages.push([start, end]);
-          start = end;
-        }
-
-        var JsPDF = window.jspdf.jsPDF;
-        var pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-        var bwMm = 190.5;
-        pages.forEach(function (pg, i) {
-          var hPx = pg[1] - pg[0];
-          var cv = document.createElement('canvas');
-          cv.width = canvas.width;
-          cv.height = Math.max(1, hPx);
-          var ctx = cv.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.drawImage(canvas, 0, pg[0], canvas.width, hPx, 0, 0, canvas.width, hPx);
-          if (i) pdf.addPage();
-          var bhMm = cv.height * (bwMm / cv.width);
-          pdf.addImage(cv.toDataURL('image/jpeg', 0.94), 'JPEG', 10, 10, bwMm, Math.min(bhMm, 277), 'p' + i, 'FAST');
-        });
-        var blob = pdf.output('blob');
-        openPdfReady(blob, name);
+        width: 816, height: 1056, windowWidth: 1024, windowHeight: 1300,
+        scrollX: 0, scrollY: 0
       });
+    }).then(function (canvas) {
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait', compress: true });
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 215.9, 279.4, 'rep', 'FAST');
+      openPdfReady(pdf.output('blob'), reportPdfName(data));
     }).catch(function (e) {
       toast((e && e.message) || 'PDF를 만들지 못했습니다.', true);
     }).then(function () {
-      if (host.parentNode) host.parentNode.removeChild(host);
+      removeReportPrintHost(host);
     });
   }
 
@@ -1518,8 +1580,16 @@
       if (act === 'report-print') {
         var rp = findReport(id);
         if (!rp) return;
-        if (isStandaloneApp()) exportReportPdf(rp);
-        else printReport(rp);
+        if (isStandaloneApp()) exportReportPdfData(rp.data);
+        else printReportData(rp.data);
+        return;
+      }
+      if (act === 'report-print-form') {
+        var rf = $('#report-form');
+        if (!rf) return;
+        var fd = readReportForm(rf);
+        if (isStandaloneApp()) exportReportPdfData(fd);
+        else printReportData(fd);
         return;
       }
       if (act === 'report-clear') {
