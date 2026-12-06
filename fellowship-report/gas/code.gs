@@ -183,7 +183,11 @@ function apiSubmit_(p) {
     data.author, data.chair, data.secretary,
     data.social, data.prayer, data.preacher, data.place, data.attendees, data.nextMeeting,
     data.memberNews, data.plan, data.finance, data.etc, 0, ''];
-  reportsSheet_().appendRow(row);
+  // appendRow 는 UI 입력처럼 값을 해석해 "2026-12-05 17:54" 을 날짜로 바꿔 버립니다.
+  // setValues (RAW) 로 적어 글자 그대로 보관합니다.
+  var sh = reportsSheet_();
+  var at = Math.max(sh.getLastRow() + 1, 2);
+  sh.getRange(at, 1, 1, HDR.length).setValues([row]);
   return { ok: true, id: id, submittedAt: nowStr_() };
 }
 
