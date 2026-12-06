@@ -14,7 +14,7 @@
 <meta name="format-detection" content="telephone=no,address=no,email=no">
 <meta name="description" content="세리토스장로교회 전도회·청년부 명단과 전도회 양식">
 <title>CPC 전체 전도회 · 세리토스장로교회</title>
-<link rel="stylesheet" href="app.css?v=20261206a">
+<link rel="stylesheet" href="app.css?v=20261206b">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzFGNUIzRiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0VBRjRFQyIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2IDI2VjEyIi8+PHBhdGggZD0iTTE2IDEyYzAtMi42IDEuNi00LjUgNC01LjMtLjIgMi43LTEuOCA0LjUtNCA1LjN6Ii8+PHBhdGggZD0iTTE2IDEyYzAtMi42LTEuNi00LjUtNC01LjMuMiAyLjcgMS44IDQuNSA0IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYgMS42LTQuNSA0LTUuMy0uMiAyLjctMS44IDQuNS00IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYtMS42LTQuNS00LTUuMy4yIDIuNyAxLjggNC41IDQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNiAxLjYtNC41IDQtNS4zLS4yIDIuNy0xLjggNC41LTQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNi0xLjYtNC41LTQtNS4zLjIgMi43IDEuOCA0LjUgNCA1LjN6Ii8+PC9nPjwvc3ZnPg==">
 <style>
 /* ===== 잠금 화면 ===== */
@@ -185,6 +185,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
           <button type="button" class="jtbtn" data-act="jdRestore">JSON 불러오기</button>
           <button type="button" class="jtbtn ghost" data-act="jdReset">양식 초기화</button>
         </div>
+        <p class="jdhint">※ 양식의 연도는 각 문서 제목(예: <b>2027 전도회 임원명단 및 후원선교사</b>)에서 바꿉니다. 잘못 고친 내용은 <b>[양식 초기화]</b>로 기본값으로 되돌릴 수 있습니다.</p>
         <div id="jdformBody"></div>
       </section>
 
@@ -214,7 +215,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print-area"></div>
 <div id="jd-print-area"></div>
-<script src="jd-docs.js?v=20261206a" defer></script>
+<script src="jd-docs.js?v=20261206b" defer></script>
 <noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1F5B3F;color:#fff;font-size:17px;font-weight:700;padding:24px;text-align:center;z-index:10000">이 페이지는 자바스크립트가 필요합니다.</div></noscript>
 
 <div class="lock" id="lockScreen">
@@ -334,7 +335,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     document.documentElement.classList.remove('locked');
     lockEl.classList.add('gone');
     var s = document.createElement('script');
-    s.src = 'app.js?v=20261206a';
+    s.src = 'app.js?v=20261206b';
     s.onload = function () {
       setTimeout(function () { lockEl.style.display = 'none'; }, 340);
     };
