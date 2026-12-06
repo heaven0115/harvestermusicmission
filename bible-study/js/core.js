@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261206e';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261206f';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
 
@@ -223,6 +223,8 @@
     BS.save(true);
     BS.toast(no + '과 참고도서에 담았습니다 · ' + book.t.slice(0, 22) + (book.t.length > 22 ? '…' : ''), 'ok');
     if (BS.studio && BS.studio.render) BS.studio.render();
+    var hint = document.getElementById('lib-hint');
+    if (hint) hint.textContent = no + '과 참고도서 ' + lesson.refs.length + '권 · ＋ 를 누르면 계속 담깁니다';
   };
 
   /* ---------------- 과정 만들기 ---------------- */

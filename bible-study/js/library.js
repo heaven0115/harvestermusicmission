@@ -74,11 +74,15 @@
     });
 
     document.querySelectorAll('.stat[data-g]').forEach(function (st) {
-      st.addEventListener('click', function () {
+      var pick = function () {
         S.ui.group = st.getAttribute('data-g');
         S.ui.sub = '';
         S.ui.page = 1;
         lib.render();
+      };
+      st.addEventListener('click', pick);
+      st.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); }
       });
     });
 

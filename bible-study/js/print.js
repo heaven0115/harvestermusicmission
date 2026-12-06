@@ -168,6 +168,7 @@
       var avail = box.clientWidth;
       var k = Math.min(1, avail / LETTER_W);
       wrap.style.transform = 'scale(' + k + ')';
+      wrap.style.left = Math.max(0, Math.round((avail - LETTER_W * k) / 2)) + 'px';
       box.style.height = Math.ceil(sheet.offsetHeight * k) + 'px';
     }
   };
@@ -204,11 +205,15 @@
     items.forEach(function (node, i) {
       chain = chain.then(function () {
         status('PDF ' + (i + 1) + '/' + items.length + '장 렌더링…');
+        var base = node.getBoundingClientRect().top;
+        var breaks = Array.prototype.map.call(node.querySelectorAll('h2'), function (h) {
+          return Math.round((h.getBoundingClientRect().top - base) * 2);
+        });
         return window.html2canvas(node, {
           scale: 2, backgroundColor: '#ffffff', useCORS: true,
           width: LETTER_W, windowWidth: LETTER_W, scrollX: 0, scrollY: 0
         }).then(function (canvas) {
-          addCanvas(pdf, canvas, function () { return first; }, function () { first = false; });
+          addCanvas(pdf, canvas, breaks, function () { return first; }, function () { first = false; });
         });
       });
     });
@@ -231,7 +236,7 @@
   };
 
   /* 캔버스를 Letter 페이지로 잘라 넣기 (흰 줄에서 자름) */
-  function addCanvas(pdf, canvas, isFirst, setNotFirst) {
+  function addCanvas(pdf, canvas, breaks, isFirst, setNotFirst) {
     var pxPerPt = canvas.width / 612;         // 612pt = 8.5in
     var pageH = Math.round(792 * pxPerPt);    // 792pt = 11in
     var H = canvas.height;
@@ -241,7 +246,8 @@
       var remaining = H - y;
       var take = Math.min(pageH, remaining);
       if (remaining > pageH) {
-        take = findBreak(canvas, y, pageH, pxPerPt);
+        var cut = sectionBreak(breaks || [], y, pageH);
+        take = cut ? cut : findBreak(canvas, y, pageH, pxPerPt);
       }
       var slice = document.createElement('canvas');
       slice.width = canvas.width;
@@ -257,6 +263,16 @@
       pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, 612, hPt, undefined, 'FAST');
       y += take;
     }
+  }
+
+  /* 절 제목(h2) 앞에서 끊을 수 있으면 그 자리에서, 아니면 흰 줄에서 자른다 */
+  function sectionBreak(breaks, fromY, pageH) {
+    var best = 0;
+    for (var i = 0; i < breaks.length; i++) {
+      var b = breaks[i];
+      if (b > fromY + pageH * 0.58 && b <= fromY + pageH - 10 && b > best) best = b;
+    }
+    return best ? best - fromY : 0;
   }
 
   function findBreak(canvas, fromY, pageH, pxPerPt) {
