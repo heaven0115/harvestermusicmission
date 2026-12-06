@@ -272,7 +272,8 @@
       previewTimer = setTimeout(updatePreview, 220);
     });
 
-    $('#btn-clear').addEventListener('click', function () {
+    var clearBtn = $('#btn-clear');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
       if (!confirm('이 전도회의 작성 중인 내용을 모두 지우고 처음부터 쓰시겠습니까?')) return;
       storeDel(draftKey(g));
       state.formNotice = null;
@@ -1058,6 +1059,7 @@
     el.printRoot = $('#print-root');
     el.back = $('#btn-back');
     el.admin = $('#btn-admin');
+    el.crumb = $('#crumb');
 
     $('#btn-home').addEventListener('click', function () {
       if (state.view === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
