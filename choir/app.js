@@ -674,7 +674,7 @@
   }
 
   /* --- 담당자 인증 (pending: 확인 뒤 바로 이어서 할 일) --- */
-  function openAdminModal(pending) {
+  function openAdminModal(pending, hint) {
     if (isAdmin()) {
       if (typeof pending === 'function') pending();
       else openAbsenceTable('all');
@@ -682,7 +682,7 @@
     }
     var html = '<div class="modal-head"><h2>담당자 확인</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
-      '<p class="hint" style="margin-bottom:12px">담당자 번호를 입력하면 이 주일의 결석 사유와 상세 내용을 볼 수 있습니다.</p>' +
+      '<p class="hint" style="margin-bottom:12px">' + esc(hint || '담당자 번호를 입력하면 이 주일의 결석 사유와 상세 내용을 볼 수 있습니다.') + '</p>' +
       '<div class="field"><label for="adPin">담당자 번호</label>' +
       '<input id="adPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="담당자 번호" autocomplete="off"></div>' +
       '<p class="err" id="adErr"></p></div>' +
@@ -712,7 +712,7 @@
   }
 
   async function openHiddenList() {
-    if (!isAdmin()) { openAdminModal(openHiddenList); return; }
+    if (!isAdmin()) { openAdminModal(openHiddenList, '담당자 번호를 입력하면 숨긴 인원을 관리할 수 있습니다.'); return; }
     var hiddenIds = Object.keys(state.hidden);
     var html = '<div class="modal-head"><h2>숨긴 인원</h2>' +
       '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div><div class="modal-body">' +
@@ -737,7 +737,7 @@
 
   /* --- 인원 추가 / 대원 정보 수정 --- */
   function openMemberForm(member) {
-    if (!isAdmin()) { openAdminModal(function () { openMemberForm(member); }); return; }
+    if (!isAdmin()) { openAdminModal(function () { openMemberForm(member); }, '담당자 번호를 입력하면 대원 정보(이름·파트·직분·연락처)를 수정할 수 있습니다.'); return; }
     var editing = !!member;
     var team = editing ? (teamByName(member.teamName) || teamById(state.team)) : teamById(state.team);
     var title = editing ? '✏️ 대원 정보 수정' : '인원 추가';
@@ -847,7 +847,7 @@
   /* --- 대원 이름 수정 (한 대 명단을 표처럼 한 번에) --- */
   function openNamesModal(teamName) {
     if (!isAdmin()) {
-      openAdminModal(function () { openNamesModal(teamName); });
+      openAdminModal(function () { openNamesModal(teamName); }, '담당자 번호를 입력하면 대원 이름을 수정할 수 있습니다.');
       return;
     }
     var team = teamByName(teamName) || teamById(state.team);
@@ -938,7 +938,7 @@
 
   /* --- 연습 음원 등록 --- */
   function openAddLinkModal() {
-    if (!isAdmin()) { openAdminModal(openAddLinkModal); return; }
+    if (!isAdmin()) { openAdminModal(openAddLinkModal, '담당자 번호를 입력하면 연습 음원을 올릴 수 있습니다.'); return; }
     var team = teamById(state.team);
     var html = '<div class="modal-head"><h2>연습 유튜브 올리기</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
