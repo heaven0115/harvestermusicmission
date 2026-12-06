@@ -83,44 +83,142 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   }
 
-  /* ---------- 전도회 (2026 세리토스장로교회 전도회 연령 기준) ---------- */
-  var JD_LIST = [
-    { k: 'youth', name: '청년부', short: '청년부', band: '만 19~34세', years: '1992~2007년생', memo: '기혼으로 표기된 분은 제1전도회' },
-    { k: '1', name: '제1전도회', short: '1전도회', band: '~44세', years: '1981~1991년생', pastor: '구자경 목사', memo: '청년부 연령대 기혼자 포함' },
-    { k: '2', name: '제2전도회', short: '2전도회', band: '45~49세', years: '1976~1980년생', pastor: '박석영 목사' },
-    { k: '3', name: '제3전도회', short: '3전도회', band: '50~54세', years: '1971~1975년생', pastor: '유효석 목사' },
-    { k: '4', name: '제4전도회', short: '4전도회', band: '55~59세', years: '1966~1970년생', pastor: '최용진 목사' },
-    { k: '5', name: '제5전도회', short: '5전도회', band: '60~64세', years: '1961~1965년생', pastor: '유효석 목사' },
-    { k: '6', name: '제6전도회', short: '6전도회', band: '65~69세', years: '1956~1960년생', pastor: '유효석 목사' },
-    { k: '7', name: '제7전도회', short: '7전도회', band: '70~74세', years: '1951~1955년생', pastor: '최용진 목사' },
-    { k: '8', name: '제8전도회', short: '8전도회', band: '75~79세', years: '1946~1950년생', pastor: '박석영 목사' },
-    { k: '9', name: '제9전도회', short: '9전도회', band: '80세 이상', years: '1945년생 이전', pastor: '유연일 목사' },
-    { k: 'cs', name: '교회학교·다음세대', short: '교회학교', band: '18세 이하', years: '2008년생 이후' },
-    { k: 'nb', name: '생년월일 미상', short: '미상', band: '생일 미기재', years: '' }
-  ];
-  var JD_MAP = {};
-  JD_LIST.forEach(function (d) { JD_MAP[d.k] = d; });
+  /* ---------- 전도회 (연도별 기준 · 기본 2027년) ----------
+     2027년 기준 출생연도: 청년부 1993~2008, 1전도회 1982~1992, 2 1977~1981, …
+     연도를 바꾸면 출생연도 경계가 (연도 − 2027)만큼 함께 움직입니다.
+     전도회의 연령 이름(45~49세 등)은 해마다 같고 출생연도만 1년씩 밀립니다. */
+  var JD_BASE_YEAR = 2027;
+  var JD_YEAR_MIN = 2015, JD_YEAR_MAX = 2035;
+  var JD_YEAR = JD_BASE_YEAR;   // 지금 화면이 쓰는 기준 연도
 
-  /* 잠금을 풀 때 같은 비밀번호로 푼 officers.enc.json(jd2026)의 회장·부회장을 채웁니다.
-     공개 저장소에는 이름을 두지 않고, 브라우저 메모리에서만 씁니다. */
+  /* y0 = 가장 이른 출생연도, y1 = 가장 늦은 출생연도 (0 = 그쪽에 제한 없음) — 2027년 기준 */
+  var JD_DEFS = [
+    { k: 'youth', name: '청년부', short: '청년부', band: '만 19~34세', y0: 1993, y1: 2008, memo: '기혼으로 표기된 분은 제1전도회' },
+    { k: '1', name: '제1전도회', short: '1전도회', band: '~44세', y0: 1982, y1: 1992, memo: '청년부 연령대 기혼자 포함' },
+    { k: '2', name: '제2전도회', short: '2전도회', band: '45~49세', y0: 1977, y1: 1981 },
+    { k: '3', name: '제3전도회', short: '3전도회', band: '50~54세', y0: 1972, y1: 1976 },
+    { k: '4', name: '제4전도회', short: '4전도회', band: '55~59세', y0: 1967, y1: 1971 },
+    { k: '5', name: '제5전도회', short: '5전도회', band: '60~64세', y0: 1962, y1: 1966 },
+    { k: '6', name: '제6전도회', short: '6전도회', band: '65~69세', y0: 1957, y1: 1961 },
+    { k: '7', name: '제7전도회', short: '7전도회', band: '70~74세', y0: 1952, y1: 1956 },
+    { k: '8', name: '제8전도회', short: '8전도회', band: '75~79세', y0: 1947, y1: 1951 },
+    { k: '9', name: '제9전도회', short: '9전도회', band: '80세 이상', y0: 0, y1: 1946 },
+    { k: 'cs', name: '교회학교·다음세대', short: '교회학교', band: '18세 이하', y0: 2009, y1: 0 },
+    { k: 'nb', name: '생년월일 미상', short: '미상', band: '생일 미기재', y0: 0, y1: 0 }
+  ];
+
+  /* 연도별 담당교역자 — 2027년부터 바뀐 명단 */
+  var JD_PASTORS = {
+    2026: { '1': '구자경 목사', '2': '박석영 목사', '3': '유효석 목사', '4': '최용진 목사', '5': '유효석 목사', '6': '유효석 목사', '7': '최용진 목사', '8': '박석영 목사', '9': '유연일 목사' },
+    2027: { '1': '구자경 목사', '2': '강성진 전도사', '3': '박석영 목사', '4': '유효석 목사', '5': '박석영 목사', '6': '최용진 목사', '7': '임준성 목사', '8': '최용진 목사', '9': '유효석 목사' }
+  };
+  /* 후원선교사 (2027년) */
+  var JD_SPONSORS = {
+    '1': '이기제 선교사', '2': '안경숙 선교사', '3': '안일권 선교사', '4': '장석창 선교사', '5': '임바울 선교사',
+    '6': '이태후 선교사', '7': '김용인 선교사', '8': '김수환 선교사', '9': '김성민 선교사'
+  };
+
+  var JD_LIST = [];
+  var JD_MAP = {};
+  var JD_OFFICERS = {};   // 연도 -> { '1': { chair, vice }, … } — officers.enc.json을 잠금 해제할 때 채웁니다
+
+  function jdYearsText(def, year) {
+    var off = year - JD_BASE_YEAR;
+    if (!def.y0 && !def.y1) return '';
+    if (!def.y0) return (def.y1 + off) + '년생 이전';
+    if (!def.y1) return (def.y0 + off) + '년생 이후';
+    return (def.y0 + off) + '~' + (def.y1 + off) + '년생';
+  }
+  /* 그 해 자료가 없으면 가장 가까운 해의 명단을 그대로 씁니다. */
+  function jdNearestYear(map, year) {
+    if (map[year]) return year;
+    var ks = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+    if (!ks.length) return 0;
+    var best = ks[0];
+    for (var i = 1; i < ks.length; i++) {
+      var d = Math.abs(ks[i] - year), bd = Math.abs(best - year);
+      if (d < bd || (d === bd && ks[i] > best)) best = ks[i];
+    }
+    return best;
+  }
+  function jdIsGroup(k) { return /^[1-9]$/.test(String(k)); }
+  function buildJdList(year) {
+    var pYear = jdNearestYear(JD_PASTORS, year), oYear = jdNearestYear(JD_OFFICERS, year);
+    var pm = JD_PASTORS[pYear] || {}, om = JD_OFFICERS[oYear] || {};
+    JD_LIST = JD_DEFS.map(function (def) {
+      var d = { k: def.k, name: def.name, short: def.short, band: def.band, years: jdYearsText(def, year), memo: def.memo || '' };
+      if (jdIsGroup(def.k)) {
+        d.pastor = pm[def.k] || '';
+        d.sponsor = JD_SPONSORS[def.k] || '';
+        var o = om[def.k];
+        if (o) { d.chair = o.chair || ''; d.vice = o.vice || ''; }
+      }
+      return d;
+    });
+    JD_MAP = {};
+    JD_LIST.forEach(function (d) { JD_MAP[d.k] = d; });
+  }
+  buildJdList(JD_YEAR);
+
+  /* officers.enc.json의 jd2026 · jd2027은 만든 시기에 따라 두 모양이 섞여 있습니다.
+       · rows / groups 배열 : [{ group: '1전도회' | n: 1, chair, vice, … }, …]
+       · 키-값 객체        : { '1': { chair, viceM, viceF }, … }        (jeondo 앱과 같은 모양)
+     어느 쪽이든 회장·부회장만 뽑아 같은 모양으로 맞춥니다. 이름은 브라우저 메모리에만 둡니다. */
+  function jdTxt(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+  function jdViceOf(r) {
+    var raw = [r.vice, r.viceM, r.viceF, r['부회장']];
+    var out = [];
+    raw.forEach(function (v) {
+      jdTxt(v).split(/\s*[·,\n]\s*/).forEach(function (p) {
+        p = jdTxt(p);
+        if (p && out.indexOf(p) < 0) out.push(p);
+      });
+    });
+    return out.join(' · ');
+  }
+  function jdOfficersMapOf(src) {
+    var out = {};
+    if (!src || typeof src !== 'object') return out;
+    var arr = Array.isArray(src.groups) ? src.groups : (Array.isArray(src.rows) ? src.rows : null);
+    if (arr) {
+      arr.forEach(function (r, i) {
+        if (!r || typeof r !== 'object') return;
+        var m = String(r.n != null ? r.n : (r.group || '')).match(/\d+/);
+        var k = m ? String(+m[0]) : String(i + 1);
+        if (!jdIsGroup(k)) return;
+        var chair = jdTxt(r.chair || r['회장']);
+        var vice = jdViceOf(r);
+        if (chair || vice) out[k] = { chair: chair, vice: vice };
+      });
+      return out;
+    }
+    var mapSrc = (src.groups && typeof src.groups === 'object') ? src.groups : src;
+    Object.keys(mapSrc).forEach(function (key) {
+      var m = String(key).match(/^\s*(\d+)\s*(전도회)?\s*$/);
+      if (!m) return;
+      var v = mapSrc[key];
+      if (!v || typeof v !== 'object') return;
+      var chair = jdTxt(v.chair || v['회장']);
+      var vice = jdViceOf(v);
+      if (chair || vice) out[String(+m[1])] = { chair: chair, vice: vice };
+    });
+    return out;
+  }
+  /* 잠금을 풀 때 같은 비밀번호로 푼 officers.enc.json의 jd2026 · jd2027을 연도별로 담습니다. */
   function applyOfficers(off) {
     var src = off || window.__OFFICERS__;
-    if (!src || !src.jd2026) return;
-    var rows = Array.isArray(src.jd2026.rows) ? src.jd2026.rows : [];
-    var byNum = {};
-    rows.forEach(function (r) {
-      var m = String(r.group || '').match(/^\s*(\d+)/);
-      if (m) byNum[m[1]] = r;
-    });
-    JD_LIST.forEach(function (d) {
-      var r = byNum[d.k];
-      if (!r) return;
-      d.chair = String(r.chair || '');
-      d.vice = String(r.vice || '').replace(/\s*\r?\n\s*/g, ' · ').trim();
-    });
-    if (window.HarvesterJdDocs && window.HarvesterJdDocs.setEncryptedDefaults) {
-      try { window.HarvesterJdDocs.setEncryptedDefaults(src.jd2026); } catch (e) {}
+    JD_OFFICERS = {};
+    if (src && typeof src === 'object') {
+      Object.keys(src).forEach(function (key) {
+        var m = String(key).match(/^jd(20\d{2})$/);
+        if (!m) return;
+        JD_OFFICERS[+m[1]] = jdOfficersMapOf(src[key]);
+      });
     }
+    if (window.HarvesterJdDocs && window.HarvesterJdDocs.setEncryptedDefaults) {
+      try { if (src) window.HarvesterJdDocs.setEncryptedDefaults(src); } catch (e) {}
+    }
+    buildJdList(JD_YEAR);
   }
   window.HarvesterDirectory = { applyOfficers: applyOfficers };
   function jdInfo(x) { return JD_MAP[x._jd] || JD_MAP.nb; }
@@ -140,19 +238,21 @@
   function jdShortOf(x) {
     return (x._jd !== 'nb' && JD_MAP[x._jd]) ? JD_MAP[x._jd].short : '';
   }
-  function jdOf(x) {
+  /* 기준 연도(year)에 따른 전도회 — 연도가 1년 바뀌면 출생연도 경계가 1년 함께 움직입니다. */
+  function jdOf(x, year) {
     var y = x.b ? +x.b.slice(0, 4) : (x.by ? +x.by : 0);
     if (!y) return 'nb';
-    if (y >= 2008) return 'cs';
-    if (y >= 1992) return (x.mg === '기혼' || x.mg === '사별') ? '1' : 'youth';
-    if (y >= 1981) return '1';
-    if (y >= 1976) return '2';
-    if (y >= 1971) return '3';
-    if (y >= 1966) return '4';
-    if (y >= 1961) return '5';
-    if (y >= 1956) return '6';
-    if (y >= 1951) return '7';
-    if (y >= 1946) return '8';
+    var off = (year || JD_YEAR) - JD_BASE_YEAR;
+    if (y >= 2009 + off) return 'cs';
+    if (y >= 1993 + off) return (x.mg === '기혼' || x.mg === '사별') ? '1' : 'youth';
+    if (y >= 1982 + off) return '1';
+    if (y >= 1977 + off) return '2';
+    if (y >= 1972 + off) return '3';
+    if (y >= 1967 + off) return '4';
+    if (y >= 1962 + off) return '5';
+    if (y >= 1957 + off) return '6';
+    if (y >= 1952 + off) return '7';
+    if (y >= 1947 + off) return '8';
     return '9';
   }
 
@@ -167,7 +267,7 @@
     r._hay = [r.n, r.ad, r.sp, r.ld, r.c, r.d, r.g, r.rs, r.rc, r.em, r.mn, r.hr, r.inv, r.rt]
       .map(nospace).filter(Boolean).join('\u0001');
     r._age = ageOf(r);
-    r._jd = jdOf(r);
+    r._jd = jdOf(r, JD_YEAR);
   }
   var FAM = {};
   ROWS.forEach(function (x) {
@@ -436,7 +536,7 @@
     if (S.f.r) fl.push(S.f.r === '__none__' ? '직분 없음' : S.f.r);
     if (S.f.ct === 'y') fl.push('연락처 있음');
     if (S.f.ct === 'n') fl.push('연락처 없음');
-    if (S.f.jd) fl.push(S.f.jd === '__none__' ? '생년월일 미상' : (JD_MAP[S.f.jd] ? JD_MAP[S.f.jd].name : S.f.jd));
+    if (S.f.jd) fl.push(S.f.jd === '__none__' ? '생년월일 미상' : (JD_MAP[S.f.jd] ? JD_MAP[S.f.jd].name + ' · ' + JD_YEAR + '년' : S.f.jd));
     if (S.f.photo === 'y') fl.push('사진 등록됨');
     if (S.f.photo === 'n') fl.push('사진 없음');
     if (fl.length) note.push(fl.join(' · '));
@@ -533,7 +633,7 @@
     fillSelect($('f-ct'), '연락처 전체', [{ v: 'y', l: '연락처 있음' }, { v: 'n', l: '연락처 없음' }]);
     var jc = {};
     ROWS.forEach(function (x) { jc[x._jd] = (jc[x._jd] || 0) + 1; });
-    fillSelect($('f-jd'), '전체 전도회', JD_LIST.filter(function (d) { return jc[d.k]; }).map(function (d) {
+    fillSelect($('f-jd'), '전체 전도회 · ' + JD_YEAR + '년', JD_LIST.filter(function (d) { return jc[d.k]; }).map(function (d) {
       return { v: d.k, l: d.name + ' (' + nf(jc[d.k]) + ')' };
     }));
     syncFilterOptions();
@@ -951,9 +1051,33 @@
     ROWS.forEach(function (x) { if (out[x._jd]) out[x._jd].push(x.i); else out.nb.push(x.i); });
     return out;
   }
+  /* 연도 이동 막대 — ◀ 이전 연도 / 연도 선택 / 다음 연도 ▶ */
+  function jdYearBarHTML() {
+    var opts = '';
+    for (var y = JD_YEAR_MIN; y <= JD_YEAR_MAX; y++) {
+      var lab = y + '년';
+      if (y === 2026) lab += ' (지난해)';
+      else if (y === 2027) lab += ' (현재)';
+      opts += '<option value="' + y + '"' + (y === JD_YEAR ? ' selected' : '') + '>' + lab + '</option>';
+    }
+    var h = '<div class="jdyear" role="group" aria-label="전도회 기준 연도">' +
+      '<button type="button" class="jybtn" data-jdyear="-1"' + (JD_YEAR <= JD_YEAR_MIN ? ' disabled' : '') + ' aria-label="이전 연도">◀ 이전 연도</button>' +
+      '<label class="jysel"><span>기준 연도</span><select id="jdYear" aria-label="전도회 기준 연도 선택">' + opts + '</select></label>' +
+      '<button type="button" class="jybtn" data-jdyear="1"' + (JD_YEAR >= JD_YEAR_MAX ? ' disabled' : '') + ' aria-label="다음 연도">다음 연도 ▶</button>' +
+    '</div>';
+    if (!JD_PASTORS[JD_YEAR] || !JD_OFFICERS[JD_YEAR]) {
+      var py = jdNearestYear(JD_PASTORS, JD_YEAR), oy = jdNearestYear(JD_OFFICERS, JD_YEAR);
+      var src = py && oy && py !== oy ? (py + '·' + oy + '년') : ((py || oy) + '년');
+      h += '<p class="jdnote">' + JD_YEAR + '년 담당교역자·회장단 자료가 아직 없어 <b>' + src + ' 명단</b>을 그대로 보여 줍니다.</p>';
+    } else if (!Object.keys(JD_OFFICERS[JD_YEAR]).length) {
+      h += '<p class="jdnote">' + JD_YEAR + '년 회장·부회장 이름이 아직 등록되지 않아 표시하지 않았습니다.</p>';
+    }
+    return h;
+  }
   function renderJd() {
     var lists = jdLists();
-    var h = '<div class="sec-head"><h2>전도회 · 청년부</h2><p>2026년 전도회 연령 기준 · 총 ' + nf(TOTAL) + '명</p></div>';
+    var h = '<div class="sec-head"><h2>전도회 · 청년부</h2><p>' + JD_YEAR + '년 전도회 연령 기준 · 총 ' + nf(TOTAL) + '명</p></div>';
+    h += jdYearBarHTML();
     h += '<div class="jdgrid">';
     JD_LIST.forEach(function (d) {
       var ids = lists[d.k] || [];
@@ -963,8 +1087,9 @@
           '<span class="jdrow1"><span class="jdname">' + esc(d.name) + '</span>' +
             '<span class="jdn">' + nf(ids.length) + '명</span></span>' +
           '<span class="jdmeta">' + esc(d.band) + (d.years ? ' · ' + esc(d.years) : '') + '</span>' +
-          (d.chair ? '<span class="jdmeta lead">회장 ' + esc(d.chair) + ' · 부회장 ' + esc(d.vice) + '</span>' : '') +
+          (d.chair ? '<span class="jdmeta lead">회장 ' + esc(d.chair) + (d.vice ? ' · 부회장 ' + esc(d.vice) : '') + '</span>' : '') +
           (d.pastor ? '<span class="jdmeta lead">담당 ' + esc(d.pastor) + '</span>' : '') +
+          (d.sponsor ? '<span class="jdmeta sponsor">후원 ' + esc(d.sponsor) + '</span>' : '') +
           (d.memo ? '<span class="jdmeta memo">' + esc(d.memo) + '</span>' : '') +
           '<span class="chev">' + icon('chev') + '</span>' +
         '</button>';
@@ -987,6 +1112,19 @@
     h += '</div>';
     $('v-jd').innerHTML = h;
   }
+  /* 기준 연도 바꾸기 — 분류·검색 필터·모달·인쇄가 모두 이 연도를 따릅니다. */
+  function setJdYear(y) {
+    y = Math.max(JD_YEAR_MIN, Math.min(JD_YEAR_MAX, Math.round(Number(y) || JD_BASE_YEAR)));
+    JD_YEAR = y;
+    buildJdList(y);
+    ROWS.forEach(function (x) { x._jd = jdOf(x, y); });
+    if (S.f.jd && !JD_MAP[S.f.jd]) S.f.jd = '';
+    buildFilterOptions();
+    applyFilters();
+    if (S.view === 'jd') renderJd();
+    STATS = null;
+  }
+  window.HarvesterDirectory.setJdYear = setJdYear;
 
   /* ---------- birthdays ---------- */
   function renderBirth() {
@@ -1518,13 +1656,17 @@
       if (S.f.d) p.push(S.f.d === '__none__' ? '교구 미지정' : S.f.d);
       if (S.f.g) p.push(S.f.g === '__none__' ? '순 미지정' : S.f.g);
       if (S.f.r) p.push(S.f.r);
-      if (S.f.jd) p.push(S.f.jd === '__none__' ? '생년월일 미상' : (JD_MAP[S.f.jd] ? JD_MAP[S.f.jd].name : S.f.jd));
+      if (S.f.jd) {
+        p.push(S.f.jd === '__none__' ? '생년월일 미상' : (JD_MAP[S.f.jd] ? JD_MAP[S.f.jd].name : S.f.jd));
+        if (S.f.jd !== '__none__') p.push(JD_YEAR + '년 기준');
+      }
       if (S.f.photo === 'y') p.push('사진 등록됨');
       if (S.f.photo === 'n') p.push('사진 없음');
       if (S.f.ct === 'y') p.push('연락처 있음');
       if (S.f.ct === 'n') p.push('연락처 없음');
       if (S.onlyFav) p.push('즐겨찾기만');
     } else if (S.view === 'birth') p.push(S.month + '월 생일');
+    else if (S.view === 'jd') p.push(JD_YEAR + '년 기준');
     else if (S.view === 'memo') p.push('즐겨찾기·메모');
     return p.join(' · ');
   }
@@ -1534,12 +1676,16 @@
     var hasMemo = rows.some(function (x) { return (MEMO[x.i] || '').trim(); });
     var input = '<div class="p-title">하베스터 교적부 · 세리토스장로교회</div>' +
       '<div class="p-meta">' + (filterSummary() || '전체 명단') + ' · ' + nf(rows.length) + '명 · 출력 ' + ymd(new Date()) + ' · 교인명부 2026-11-28 기준</div>';
+    var withJd = (S.view === 'jd');
     var head = '<thead><tr><th style="width:5%">#</th><th style="width:9%">이름</th><th style="width:9%">직분</th>' +
-      '<th style="width:16%">공동체 · 교구 · 순</th><th style="width:11%">생년월일</th><th style="width:13%">연락처</th>' +
+      (withJd ? '<th style="width:10%">전도회(' + JD_YEAR + ')</th>' : '') +
+      '<th style="width:' + (withJd ? 13 : 16) + '%">공동체 · 교구 · 순</th><th style="width:11%">생년월일</th><th style="width:13%">연락처</th>' +
       '<th>주소</th>' + (hasMemo ? '<th style="width:12%">메모</th>' : '') + '</tr></thead>';
     var body = '<tbody>' + rows.map(function (x, i) {
       var rel = [x.c, x.d, x.g].filter(Boolean).join(' · ') || '미지정';
+      var jdc = (x._jd && x._jd !== 'nb' && JD_MAP[x._jd]) ? JD_MAP[x._jd].short : '미정';
       return '<tr><td class="num">' + (i + 1) + '</td><td><b>' + esc(x.n) + '</b></td><td>' + esc(x.rs || '') + '</td>' +
+        (withJd ? '<td>' + esc(jdc) + '</td>' : '') +
         '<td>' + esc(rel) + '</td><td>' + esc(x.b ? x.b + ' (' + (x.l || '양') + ')' : (x.by ? x.by + ' (연도만)' : '-')) + '</td>' +
         '<td>' + esc(x.p1 || x.p2 || '-') + '</td><td>' + esc(x.ad || '') + '</td>' +
         (hasMemo ? '<td>' + esc((MEMO[x.i] || '').replace(/\n/g, ' ')) + '</td>' : '') + '</tr>';
@@ -1584,7 +1730,7 @@
   }
   function doCSV() {
     var rows = activeRows();
-    var head = ['이름', '성별', '직분', '교인번호', '생년월일', '음양력', '나이', '전도회', '공동체', '교구', '순', '순장', '배우자', '신앙세대주관계', '연락처1', '연락처2', '이메일', '주소', '등록일', '등록구분', '최종수정일', '최종심방일', '즐겨찾기', '메모'];
+    var head = ['이름', '성별', '직분', '교인번호', '생년월일', '음양력', '나이', '전도회(' + JD_YEAR + '년)', '공동체', '교구', '순', '순장', '배우자', '신앙세대주관계', '연락처1', '연락처2', '이메일', '주소', '등록일', '등록구분', '최종수정일', '최종심방일', '즐겨찾기', '메모'];
     function cell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
     var lines = [head.map(cell).join(',')];
     rows.forEach(function (x) {
@@ -2348,6 +2494,10 @@
         $('onlyFav').setAttribute('aria-pressed', 'false');
         setView('search'); applyFilters(); return;
       }
+      var jdy = t.closest('[data-jdyear]');
+      if (jdy) {
+        setJdYear(JD_YEAR + (+jdy.dataset.jdyear || 0)); return;
+      }
       var jd = t.closest('[data-jd]');
       if (jd) {
         var jk = jd.dataset.jd;
@@ -2432,6 +2582,7 @@
       if (e.target.id === 'vsq') { VSQ = e.target.value; renderVsResults(); return; }
     });
     document.addEventListener('change', function (e) {
+      if (e.target.id === 'jdYear') { setJdYear(e.target.value); return; }
       if (e.target.id === 'icsMonth') { ICS_MONTH = e.target.value === 'all' ? 'all' : +e.target.value; icsCountText(); return; }
       if (e.target.id === 'icsLunar') { ICS_LUNAR = !!e.target.checked; icsCountText(); return; }
       if (e.target.id === 'photoFile') {
