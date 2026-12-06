@@ -11,15 +11,15 @@
 <meta name="apple-mobile-web-app-title" content="CPC 찬양대">
 <meta name="theme-color" content="#152a44">
 <meta name="format-detection" content="telephone=no,address=no,email=no">
-<meta name="description" content="세리토스장로교회 CPC 찬양대 — 팀별 명단·연락처, 주일 결석 체크, 연습 음원">
+<meta name="description" content="세리토스장로교회 CPC 찬양대 — 팀별 명단·연락처, 주일 결석 체크, 공지사항, 사진첩, 연습 음원">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="../hm-logo.jpg">
 <link rel="icon" href="../hm-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261206b">
-<script src="app.js?v=20261206b" defer></script>
+<link rel="stylesheet" href="styles.css?v=20261206c">
+<script src="app.js?v=20261206c" defer></script>
 </head>
 <body class="locked">
 
@@ -28,14 +28,15 @@
   <div class="lock-card">
     <img class="lock-logo" src="../hm-logo.jpg" alt="세리토스장로교회">
     <h1>CPC 찬양대</h1>
-    <p class="lock-sub">대원 입장 코드를 입력해 주세요</p>
+    <p class="lock-sub">들어갈 부서를 고르고 입장 코드를 입력해 주세요</p>
+    <div class="dept-pick" id="deptPick" role="radiogroup" aria-label="부서 선택"></div>
     <form class="lock-form" id="lockForm" autocomplete="off">
       <input id="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
-             placeholder="입장 코드" autocomplete="current-password" aria-label="입장 코드">
+             placeholder="대원 입장 코드" autocomplete="current-password" aria-label="입장 코드">
       <button class="lock-btn" id="lockSubmit" type="submit">열기</button>
       <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
     </form>
-    <p class="lock-foot">명단과 연락처는 암호화되어 있습니다.<br>입장 코드는 이 기기에서만 풀어 읽고 어디에도 저장되지 않습니다.</p>
+    <p class="lock-foot">대원은 자기 부서만 보이고, 공지·사진 올리기는 담당자만 할 수 있습니다.<br>명단과 연락처는 암호화되어 있으며 입장 코드는 이 기기에서만 풀어 읽습니다.</p>
   </div>
 </div>
 
@@ -47,14 +48,14 @@
       <img src="../hm-logo.jpg" alt="" class="brand-logo">
       <div class="brand-text">
         <h1>CPC 찬양대</h1>
-        <p>세리토스장로교회 · 명단 · 결석 체크 · 연습 음원</p>
+        <p id="scopeText">세리토스장로교회 · 명단 · 결석 체크</p>
       </div>
     </div>
     <div class="head-actions">
       <button class="icon-btn" id="refreshBtn" title="새로 고침" aria-label="새로 고침">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
       </button>
-      <button class="icon-btn" id="lockBtn" title="잠그기" aria-label="잠그기">
+      <button class="icon-btn" id="lockBtn" title="부서 변경 / 나가기" aria-label="부서 변경 / 나가기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
       </button>
     </div>
@@ -67,7 +68,7 @@
     </label>
     <div class="tb-actions">
       <button class="btn ghost" id="absBtn">📋 결석자<span class="hide-sm"> 명단</span></button>
-      <button class="btn ghost" id="adminBtn">🔐 담당자<span class="hide-sm">(결석 사유)</span></button>
+      <button class="btn ghost" id="switchBtn">🔒<span class="hide-sm"> 부서 변경</span></button>
     </div>
   </div>
 
@@ -75,7 +76,7 @@
     <span class="admin-chip">🔓 담당자 모드</span>
     <button class="btn tiny" id="adminAbsenceBtn">결석자 표 (사유 포함)</button>
     <button class="btn tiny ghost" id="adminHiddenBtn">숨긴 인원</button>
-    <button class="btn tiny ghost" id="adminExitBtn">해제</button>
+    <button class="btn tiny ghost" id="adminExitBtn">나가기</button>
   </div>
 
   <nav class="tabs" id="tabs" role="tablist"></nav>

@@ -9,20 +9,28 @@
   var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
   var DATA_URL = 'data.enc.json';
   var SS_PASS = 'cpc_choir_pass';
+  var SS_SESSION = 'cpc_choir_session';
+  var PHOTO_BUCKET = 'choir-photos';
+  var ADMIN_SCOPE = '__admin__';
+  var DEPTS = ['1부 찬양대', '2부 찬양대', '3부 찬양대', '경배와 찬양팀'];
 
   var REASONS = ['개인 사정', '건강/병원', '여행/출타', '직장/학업', '가족 행사', '기타'];
   var ROLES = ['', '지휘', '반주', '대장', '총무'];
 
   var state = {
-    pass: '',
+    pass: '',           // 서버 RPC용 입장 코드 (명단 안에 암호화되어 들어 있음)
     data: null,
-    admin: '',          // 메모리에만 보관 (새로 고침 시 해제)
+    role: 'member',     // 'member' | 'admin'
+    scope: '',          // member: 그 부서 이름 / admin: 'all'
+    admin: '',          // 담당자 번호 (메모리에만 보관)
     sunday: '',
     status: {},         // member_id -> row
     practice: [],
     custom: [],
     edits: {},          // 기본 명단 수정 내역 (member_id -> row)
     hidden: {},
+    notices: [],        // 부서별 공지
+    photos: [],         // 부서별 사진
     team: '',
     q: ''
   };
@@ -130,22 +138,81 @@
   }
 
   /* ---------------- 잠금 / 입장 ---------------- */
-  function showLock() {
+  var lockPick = '';   // 잠금 화면에서 고른 부서(또는 관리자)
+
+  function buildLockPick() {
+    var box = $('deptPick');
+    if (!box) return;
+    var html = DEPTS.map(function (name) {
+      return '<button type="button" class="dept" data-scope="' + esc(name) + '" role="radio" aria-checked="false">' + esc(name) + '</button>';
+    }).join('');
+    html += '<button type="button" class="dept admin" data-scope="' + ADMIN_SCOPE + '" role="radio" aria-checked="false">🔐 관리자 (목사님)</button>';
+    box.innerHTML = html;
+    setLockPick(lockPick);
+  }
+
+  function setLockPick(scope) {
+    lockPick = scope || '';
+    var box = $('deptPick');
+    if (box) Array.prototype.forEach.call(box.children, function (b) {
+      var on = b.dataset.scope === lockPick;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    var pw = $('pw');
+    if (pw) {
+      var admin = lockPick === ADMIN_SCOPE;
+      pw.placeholder = admin ? '담당자 번호' : '대원 입장 코드';
+      pw.setAttribute('aria-label', admin ? '담당자 번호' : '대원 입장 코드');
+    }
+  }
+
+  function showLock(msg) {
     document.body.classList.add('locked');
     $('lockScreen').hidden = false;
     $('app').hidden = true;
+    if (msg != null) $('lockMsg').textContent = msg;
     setTimeout(function () { var p = $('pw'); if (p) p.focus(); }, 120);
   }
 
-  async function unlock(pass, silent) {
+  /* 자료는 {slots:{member,admin}} 형식(v2). 어느 암호로 열렸는지 함께 돌려줍니다. */
+  async function decryptAny(payload, pass) {
+    if (payload && payload.slots) {
+      var keys = ['member', 'admin'], i;
+      for (i = 0; i < keys.length; i++) {
+        var slot = payload.slots[keys[i]];
+        if (!slot) continue;
+        try { return { data: await decryptPayload(slot, pass), role: keys[i] }; } catch (e) {}
+      }
+      throw new Error('bad_pass');
+    }
+    return { data: await decryptPayload(payload, pass), role: 'member' };
+  }
+
+  async function unlock(pass, opts) {
+    opts = opts || {};
     var res = await fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' });
     if (!res.ok) throw new Error('명단 자료를 불러오지 못했습니다. (' + res.status + ')');
     var payload = await res.json();
-    var data = await decryptPayload(payload, pass);
+    var out;
+    try { out = await decryptAny(payload, pass); } catch (e) { throw new Error('bad_pass'); }
+    var data = out.data;
     if (!data || !data.teams) throw new Error('명단 자료 형식이 올바르지 않습니다.');
-    state.pass = pass;
+    if (opts.scope === ADMIN_SCOPE && out.role !== 'admin') throw new Error('admin_required');
+
     state.data = data;
-    try { sessionStorage.setItem(SS_PASS, pass); } catch (e) {}
+    state.pass = data.entry_pin || pass;
+    state.role = out.role === 'admin' ? 'admin' : 'member';
+    state.admin = state.role === 'admin' ? pass : '';
+    state.scope = state.role === 'admin' ? 'all' : (opts.scope || '');
+    if (state.role !== 'admin' && !teams().some(function (t) { return t.name === state.scope; })) {
+      state.scope = teams()[0] ? teams()[0].name : '';
+    }
+    state.team = state.role === 'admin' ? '' : teamIdByName(state.scope);
+    try {
+      sessionStorage.setItem(SS_SESSION, JSON.stringify({ pass: pass, scope: opts.scope || '' }));
+      sessionStorage.removeItem(SS_PASS);
+    } catch (e) {}
     enterApp();
   }
 
@@ -162,12 +229,16 @@
   }
 
   function lockApp() {
-    try { sessionStorage.removeItem(SS_PASS); } catch (e) {}
-    state.pass = ''; state.data = null; state.admin = '';
+    try { sessionStorage.removeItem(SS_PASS); sessionStorage.removeItem(SS_SESSION); } catch (e) {}
+    state.pass = ''; state.data = null; state.admin = ''; state.role = 'member'; state.scope = '';
+    state.notices = []; state.photos = [];
     location.reload();
   }
 
   /* ---------------- 원격 자료 ---------------- */
+  function feedTeamArg() {
+    return state.role === 'admin' ? null : (state.scope || null);
+  }
   async function loadRemote(quiet) {
     if (!state.pass) return;
     try {
@@ -176,7 +247,8 @@
         rpc('get_choir_practice_links', { p_entry_pin: state.pass }),
         rpc('get_choir_custom_members', { p_entry_pin: state.pass }),
         rpc('get_choir_hidden_members', { p_entry_pin: state.pass }),
-        rpc('get_choir_member_edits', { p_entry_pin: state.pass })
+        rpc('get_choir_member_edits', { p_entry_pin: state.pass }),
+        rpc('get_choir_feed', { p_entry_pin: state.pass, p_team: feedTeamArg() })
       ]);
       applyStatus(out[0] || []);
       state.practice = out[1] || [];
@@ -185,12 +257,22 @@
       (out[3] || []).forEach(function (r) { state.hidden[r.member_id] = true; });
       state.edits = {};
       (out[4] || []).forEach(function (r) { state.edits[r.member_id] = r; });
+      applyFeed(out[5]);
       render();
       if (!quiet) toast('최신 명단으로 새로 고쳤습니다.');
     } catch (e) {
       if (!quiet) toast(errText(e), true);
       else render();
     }
+  }
+  function applyFeed(j) {
+    state.notices = (j && j.notices) || [];
+    state.photos = (j && j.photos) || [];
+  }
+  async function refreshFeed() {
+    var j = await rpc('get_choir_feed', { p_entry_pin: state.pass, p_team: feedTeamArg() });
+    applyFeed(j);
+    renderTeam();
   }
   function applyStatus(rows) {
     state.status = {};
@@ -200,8 +282,19 @@
   /* ---------------- 데이터 가공 ---------------- */
   function teams() { return (state.data && state.data.teams) || []; }
   function teamById(id) {
-    var t = teams().filter(function (x) { return x.id === id; });
-    return t[0] || teams()[0];
+    var list = visibleTeams();
+    var t = list.filter(function (x) { return x.id === id; });
+    return t[0] || list[0] || teams()[0];
+  }
+  function teamIdByName(name) {
+    var t = teams().filter(function (x) { return x.name === name; });
+    return t[0] ? t[0].id : '';
+  }
+  /* 대원은 자기 부서만 보고 고를 수 있습니다. */
+  function visibleTeams() {
+    if (state.role === 'admin') return teams();
+    var list = teams().filter(function (t) { return t.name === state.scope; });
+    return list.length ? list : (teams()[0] ? [teams()[0]] : []);
   }
   function teamByName(name) {
     var t = teams().filter(function (x) { return x.name === name; });
@@ -303,7 +396,11 @@
     });
     return n;
   }
-  function isAdmin() { return !!state.admin; }
+  function isAdmin() { return state.role === 'admin' && !!state.admin; }
+  function scopeLabel() {
+    if (state.role === 'admin') return '관리자 (목사님) · 찬양대 전체';
+    return (state.scope || '찬양대') + ' · 대원';
+  }
 
   /* ---------------- 렌더 ---------------- */
   function buildSundayOptions() {
@@ -318,7 +415,7 @@
 
   function buildTabs() {
     var nav = $('tabs'), html = '';
-    teams().forEach(function (t) {
+    visibleTeams().forEach(function (t) {
       var n = teamMembers(t).length;
       var a = absenceCount(t.name);
       html += '<button class="tab' + (t.id === state.team ? ' on' : '') + '" role="tab" data-team="' + esc(t.id) + '">' +
@@ -326,8 +423,9 @@
         (a ? '<span class="tab-abs" title="이 주일 결석 ' + a + '명">' + a + '</span>' : '') + '</button>';
     });
     nav.innerHTML = html;
-    if (!state.team || !teams().some(function (t) { return t.id === state.team; })) {
-      state.team = teams()[0] ? teams()[0].id : '';
+    nav.hidden = visibleTeams().length <= 1;
+    if (!state.team || !visibleTeams().some(function (t) { return t.id === state.team; })) {
+      state.team = visibleTeams()[0] ? visibleTeams()[0].id : '';
     }
   }
 
@@ -335,6 +433,10 @@
     buildTabs();
     renderTeam();
     $('adminBar').hidden = !isAdmin();
+    var st = $('scopeText');
+    if (st) st.textContent = scopeLabel() + ' · 명단 · 결석 체크 · 연습 음원';
+    var sw = $('switchBtn');
+    if (sw) sw.title = state.role === 'admin' ? '관리자 모드 나가기' : '부서 변경 / 나가기';
   }
 
   function renderTeam() {
@@ -357,9 +459,12 @@
       '<div class="team-sub">대원 ' + members.length + '명 · 이 주일 결석 ' + absN + '명 · 연습 음원 ' + links.length + '개</div></div>' +
       '<div class="th-tools">' +
       '<button class="btn tiny" data-act="abs-team">📋 결석자' + (absN ? ' ' + absN : '') + '</button>' +
-      '<button class="btn tiny gold" data-act="names">✏️ 이름 수정</button>' +
+      (isAdmin() ? '<button class="btn tiny gold" data-act="names">✏️ 이름 수정</button>' : '') +
       (isAdmin() ? '<button class="btn tiny gold" data-act="add-member">+ 인원 추가</button>' : '') +
       '</div></div>';
+
+    /* 이 방의 공지사항 · 사진첩 */
+    html += renderRoom(team);
 
     /* 임원 */
     var offs = teamOfficers(team);
@@ -446,12 +551,235 @@
     } else {
       html += '<button class="btn-sm primary" data-act="absence" data-mid="' + esc(m.id) + '">주일 결석 체크</button>';
     }
-    html += '<button class="btn-sm gold" data-act="edit-member" data-mid="' + esc(m.id) + '">✏️ 수정</button>';
     if (isAdmin()) {
+      html += '<button class="btn-sm gold" data-act="edit-member" data-mid="' + esc(m.id) + '">✏️ 수정</button>';
       html += '<button class="btn-sm danger" data-act="del-member" data-mid="' + esc(m.id) + '">삭제</button>';
     }
     html += '</div></article>';
     return html;
+  }
+
+  /* ---------------- 방 공지사항 · 사진첩 ---------------- */
+  function fmtDay(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function photoUrl(path) {
+    return SB_URL + '/storage/v1/object/public/' + PHOTO_BUCKET + '/' +
+      String(path || '').split('/').map(encodeURIComponent).join('/');
+  }
+  function teamOptions(sel) {
+    return teams().map(function (t) {
+      return '<option value="' + esc(t.name) + '"' + (t.name === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>';
+    }).join('');
+  }
+  function renderRoom(team) {
+    var notices = state.notices.filter(function (n) { return n.team === team.name; });
+    var photos = state.photos.filter(function (p) { return p.team === team.name; });
+    var html = '<div class="room">';
+
+    html += '<section class="room-card"><div class="room-head"><div><h3>📢 공지사항</h3>' +
+      '<div class="room-sub">' + (notices.length ? notices.length + '개' : '아직 없음') + '</div></div>' +
+      (isAdmin() ? '<button class="btn tiny gold" data-act="add-notice">+ 공지 쓰기</button>' : '') + '</div>';
+    if (!notices.length) {
+      html += '<div class="room-empty">' + (isAdmin() ? '이 부서에 올릴 첫 공지를 써 보세요.' : '아직 올라온 공지가 없습니다.') + '</div>';
+    } else {
+      notices.forEach(function (n) {
+        html += '<article class="nitem" data-act="toggle-notice" data-nid="' + esc(n.id) + '">' +
+          '<div class="ntop">' + (n.pinned ? '<span class="npin">📌</span>' : '') +
+          '<b class="ntitle">' + esc(n.title) + '</b><span class="nwhen">' + esc(fmtDay(n.created_at)) + '</span></div>' +
+          (n.body ? '<div class="nbody">' + esc(n.body) + '</div>' : '') +
+          '<div class="nmeta"><span>' + esc(n.author || '담당자') + ' · ' + esc(fmtWhen(n.created_at)) + '</span>' +
+          (isAdmin() ? '<button class="xbtn" data-act="del-notice" data-nid="' + esc(n.id) + '" aria-label="공지 삭제">✕</button>' : '') +
+          '</div></article>';
+      });
+    }
+    html += '</section>';
+
+    html += '<section class="room-card"><div class="room-head"><div><h3>📷 사진첩</h3>' +
+      '<div class="room-sub">' + (photos.length ? photos.length + '장' : '아직 없음') + '</div></div>' +
+      (isAdmin() ? '<button class="btn tiny gold" data-act="add-photo">+ 사진 올리기</button>' : '') + '</div>';
+    if (!photos.length) {
+      html += '<div class="room-empty">' + (isAdmin() ? '사진을 올리면 대원들이 함께 볼 수 있습니다.' : '아직 올라온 사진이 없습니다.') + '</div>';
+    } else {
+      html += '<div class="pgrid">';
+      photos.forEach(function (p) {
+        html += '<button class="pcell" data-act="view-photo" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.caption || '사진') + '">' +
+          '<img src="' + esc(photoUrl(p.storage_path)) + '" alt="' + esc(p.caption || '사진') + '" loading="lazy" decoding="async">' +
+          (p.caption ? '<span class="pcap">' + esc(p.caption) + '</span>' : '') + '</button>';
+      });
+      html += '</div>';
+    }
+    html += '</section></div>';
+    return html;
+  }
+
+  function openNoticeModal() {
+    if (!isAdmin()) return;
+    var team = teamById(state.team);
+    var html = '<div class="modal-head"><h2>📢 공지 쓰기</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="nm">' + esc(team.name) + '</div><div class="mt">이 부서 대원에게만 보입니다.</div></div>' +
+      '<div class="field"><label for="noTeam">부서</label><select id="noTeam">' + teamOptions(team.name) + '</select></div>' +
+      '<div class="field"><label for="noTitle">제목</label><input id="noTitle" type="text" placeholder="예: 12월 7일 주일 찬양 순서" autocomplete="off"></div>' +
+      '<div class="field"><label for="noBody">내용</label><textarea id="noBody" placeholder="공지 내용을 적어 주세요."></textarea></div>' +
+      '<div class="field"><label for="noAuthor">올린 사람 (선택)</label><input id="noAuthor" type="text" placeholder="예: 담당자" autocomplete="off"></div>' +
+      '<p class="err" id="noErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="noSave">올리기</button></div>';
+    openModal(html);
+    setTimeout(function () { var p = $('noTitle'); if (p) p.focus(); }, 100);
+
+    $('noSave').addEventListener('click', async function () {
+      var btn = this;
+      var title = $('noTitle').value.trim(), body = $('noBody').value.trim();
+      if (!title) { $('noErr').textContent = '제목을 입력해 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '올리는 중…'; $('noErr').textContent = '';
+      try {
+        await rpc('add_choir_notice', {
+          p_admin_pin: state.admin, p_team: $('noTeam').value,
+          p_title: title, p_body: body, p_author: $('noAuthor').value.trim()
+        });
+        closeModal();
+        await refreshFeed();
+        toast('공지를 올렸습니다.');
+      } catch (e) {
+        $('noErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = '올리기';
+      }
+    });
+  }
+
+  async function deleteNotice(nid) {
+    if (!isAdmin()) return;
+    if (!confirm('이 공지를 삭제할까요?')) return;
+    try {
+      await rpc('delete_choir_notice', { p_admin_pin: state.admin, p_id: nid });
+      await refreshFeed();
+      toast('공지를 삭제했습니다.');
+    } catch (e) { toast(errText(e), true); }
+  }
+
+  function compressImage(file, maxSide, quality) {
+    return new Promise(function (resolve) {
+      var fallback = function () {
+        var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase();
+        if (!/^[a-z0-9]{2,5}$/.test(ext)) ext = 'jpg';
+        resolve({ blob: file, type: file.type || 'image/jpeg', ext: ext });
+      };
+      try {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (!w || !h) return fallback();
+            var scale = Math.min(1, maxSide / Math.max(w, h));
+            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+            var cv = document.createElement('canvas');
+            cv.width = cw; cv.height = ch;
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            cv.toBlob(function (blob) {
+              URL.revokeObjectURL(url);
+              if (!blob) return fallback();
+              if (blob.size >= file.size && file.type && /^image\//.test(file.type)) return fallback();
+              resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
+            }, 'image/jpeg', quality);
+          } catch (e) { URL.revokeObjectURL(url); fallback(); }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); fallback(); };
+        img.src = url;
+      } catch (e) { fallback(); }
+    });
+  }
+
+  function uploadPhoto(file, caption, author, teamName) {
+    var team = teamByName(teamName) || teamById(state.team);
+    return compressImage(file, 1600, 0.82).then(function (out) {
+      var path = (team.id || 'x') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + out.ext;
+      return fetch(SB_URL + '/storage/v1/object/' + PHOTO_BUCKET + '/' + path, {
+        method: 'POST',
+        headers: {
+          'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY,
+          'Content-Type': out.type, 'cache-control': '3600', 'x-upsert': 'false'
+        },
+        body: out.blob
+      }).then(function (res) {
+        if (!res.ok) throw new Error('사진을 올리지 못했습니다. (' + res.status + ')');
+        return rpc('add_choir_photo', {
+          p_admin_pin: state.admin, p_team: team.name,
+          p_path: path, p_caption: caption, p_author: author
+        });
+      });
+    });
+  }
+
+  function openPhotoModal() {
+    if (!isAdmin()) return;
+    var team = teamById(state.team);
+    var html = '<div class="modal-head"><h2>📷 사진 올리기</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="nm">' + esc(team.name) + '</div><div class="mt">이 부서 대원에게만 보입니다.</div></div>' +
+      '<div class="field"><label for="phTeam">부서</label><select id="phTeam">' + teamOptions(team.name) + '</select></div>' +
+      '<div class="field"><label for="phFile">사진 고르기</label>' +
+      '<input id="phFile" type="file" accept="image/*"></div>' +
+      '<div class="field"><label for="phCap">설명 (선택)</label><input id="phCap" type="text" placeholder="예: 12월 6일 주일 찬양 후" autocomplete="off"></div>' +
+      '<div class="field"><label for="phAuthor">올린 사람 (선택)</label><input id="phAuthor" type="text" placeholder="예: 담당자" autocomplete="off"></div>' +
+      '<p class="hint">사진은 보기 좋게 줄여서 올라가며, 올린 뒤에는 담당자만 삭제할 수 있습니다.</p>' +
+      '<p class="err" id="phErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="phSave">올리기</button></div>';
+    openModal(html);
+
+    $('phSave').addEventListener('click', async function () {
+      var btn = this;
+      var inp = $('phFile');
+      var f = inp && inp.files && inp.files[0];
+      if (!f) { $('phErr').textContent = '사진을 골라 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '올리는 중…'; $('phErr').textContent = '';
+      try {
+        await uploadPhoto(f, $('phCap').value.trim(), $('phAuthor').value.trim(), $('phTeam').value);
+        closeModal();
+        await refreshFeed();
+        toast('사진을 올렸습니다.');
+      } catch (e) {
+        $('phErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = '올리기';
+      }
+    });
+  }
+
+  function openPhotoView(pid) {
+    var p = state.photos.filter(function (x) { return String(x.id) === String(pid); })[0];
+    if (!p) return;
+    var html = '<div class="modal-head"><h2>사진</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body lb-body">' +
+      '<img class="lb-img" src="' + esc(photoUrl(p.storage_path)) + '" alt="' + esc(p.caption || '사진') + '">' +
+      (p.caption ? '<p class="lb-cap">' + esc(p.caption) + '</p>' : '') +
+      '<p class="lb-meta">' + esc(p.author || '담당자') + ' · ' + esc(fmtWhen(p.created_at)) + '</p></div>' +
+      '<div class="modal-foot">' +
+      (isAdmin() ? '<button class="btn danger" data-act="del-photo" data-pid="' + esc(p.id) + '">삭제</button>' : '') +
+      '<button class="btn grow primary" data-close="1">닫기</button></div>';
+    openModal(html);
+  }
+
+  async function deletePhoto(pid) {
+    if (!isAdmin()) return;
+    if (!confirm('이 사진을 삭제할까요?')) return;
+    try {
+      var path = await rpc('delete_choir_photo', { p_admin_pin: state.admin, p_id: pid });
+      if (path) {
+        var u = SB_URL + '/storage/v1/object/' + PHOTO_BUCKET + '/' + String(path).split('/').map(encodeURIComponent).join('/');
+        fetch(u, { method: 'DELETE', headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY } }).catch(function () {});
+      }
+      closeModal();
+      await refreshFeed();
+      toast('사진을 삭제했습니다.');
+    } catch (e) { toast(errText(e), true); }
   }
 
   /* ---------------- 모달 ---------------- */
@@ -579,8 +907,10 @@
     });
     return rows;
   }
+  function memberTeamName() { return state.role === 'admin' ? '' : (state.scope || ''); }
   function openAbsenceTable(filter, adminRows) {
-    absState.filter = filter || 'all';
+    var myTeam = memberTeamName();
+    absState.filter = myTeam || filter || 'all';
     absState.admin = isAdmin();
     if (absState.admin) {
       if (adminRows) { absState.rows = sortAbsRows(normalizeAdminRows(adminRows)); renderAbsTable(); return; }
@@ -597,28 +927,32 @@
         });
       return;
     }
-    absState.rows = sortAbsRows(localAbsenceRows());
+    absState.rows = sortAbsRows(localAbsenceRows().filter(function (r) { return !myTeam || r.team === myTeam; }));
     renderAbsTable();
   }
 
   function renderAbsTable() {
     var rows = absState.rows, admin = absState.admin, f = absState.filter;
+    var myTeam = memberTeamName();
     var counts = {};
     teams().forEach(function (t) { counts[t.name] = 0; });
     rows.forEach(function (r) { counts[r.team] = (counts[r.team] || 0) + 1; });
 
-    var tabs = '<div class="abs-tabs">' +
-      '<button class="abs-tab' + (f === 'all' ? ' on' : '') + '" data-abs="all">찬양대 전체<span class="c">' + rows.length + '</span></button>';
-    teams().forEach(function (t, i) {
-      tabs += '<button class="abs-tab' + (f === t.name ? ' on' : '') + '" data-abs="' + esc(t.name) + '">' +
-        esc(teamShort(t, i)) + '<span class="c">' + (counts[t.name] || 0) + '</span></button>';
-    });
-    Object.keys(counts).forEach(function (nm) {
-      if (!nm || teams().some(function (t) { return t.name === nm; })) return;
-      tabs += '<button class="abs-tab' + (f === nm ? ' on' : '') + '" data-abs="' + esc(nm) + '">' +
-        esc(nm) + '<span class="c">' + counts[nm] + '</span></button>';
-    });
-    tabs += '</div>';
+    var tabs = '';
+    if (!myTeam) {
+      tabs = '<div class="abs-tabs">' +
+        '<button class="abs-tab' + (f === 'all' ? ' on' : '') + '" data-abs="all">찬양대 전체<span class="c">' + rows.length + '</span></button>';
+      teams().forEach(function (t, i) {
+        tabs += '<button class="abs-tab' + (f === t.name ? ' on' : '') + '" data-abs="' + esc(t.name) + '">' +
+          esc(teamShort(t, i)) + '<span class="c">' + (counts[t.name] || 0) + '</span></button>';
+      });
+      Object.keys(counts).forEach(function (nm) {
+        if (!nm || teams().some(function (t) { return t.name === nm; })) return;
+        tabs += '<button class="abs-tab' + (f === nm ? ' on' : '') + '" data-abs="' + esc(nm) + '">' +
+          esc(nm) + '<span class="c">' + counts[nm] + '</span></button>';
+      });
+      tabs += '</div>';
+    }
 
     var shown = f === 'all' ? rows : rows.filter(function (r) { return r.team === f; });
     var showAt = rows.some(function (r) { return !!r.at; });
@@ -651,11 +985,15 @@
     var sumParts = [];
     teams().forEach(function (t, i) { if (counts[t.name]) sumParts.push(teamShort(t, i) + ' ' + counts[t.name]); });
 
+    var sumLine = myTeam
+      ? '<div class="abs-sum"><b>' + esc(fmtSunday(state.sunday)) + '</b><span class="sep">·</span><b>' + esc(myTeam) + '</b> 결석 <b>' + rows.length + '명</b></div>'
+      : '<div class="abs-sum"><b>' + esc(fmtSunday(state.sunday)) + '</b><span class="sep">·</span>전체 <b>' + rows.length + '명</b>' +
+        (sumParts.length ? '<span class="sep">|</span><span class="sub">' + esc(sumParts.join(' · ')) + '</span>' : '') + '</div>';
+
     var html = '<div class="modal-head"><h2>결석자 명단</h2>' +
       '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body abs-body">' +
-      '<div class="abs-sum"><b>' + esc(fmtSunday(state.sunday)) + '</b><span class="sep">·</span>전체 <b>' + rows.length + '명</b>' +
-      (sumParts.length ? '<span class="sep">|</span><span class="sub">' + esc(sumParts.join(' · ')) + '</span>' : '') + '</div>' +
+      sumLine +
       tabs +
       '<div class="tbl-wrap"><table class="abs-tbl"><thead><tr>' +
       '<th class="c-team">대</th><th class="c-name">이름</th><th class="c-part">파트</th>' +
@@ -1050,31 +1388,44 @@
 
   /* ---------------- 이벤트 ---------------- */
   function bind() {
+    $('deptPick').addEventListener('click', function (e) {
+      var b = e.target.closest('.dept');
+      if (!b) return;
+      setLockPick(b.dataset.scope);
+      $('lockMsg').textContent = '';
+      var pw = $('pw'); if (pw) pw.focus();
+    });
+
     $('lockForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       var pw = $('pw').value.trim();
       var msg = $('lockMsg'), btn = $('lockSubmit');
-      if (!pw) { msg.textContent = '입장 코드를 입력해 주세요.'; return; }
+      if (!lockPick) { msg.textContent = '들어갈 부서를 먼저 골라 주세요.'; return; }
+      if (!pw) { msg.textContent = lockPick === ADMIN_SCOPE ? '담당자 번호를 입력해 주세요.' : '대원 입장 코드를 입력해 주세요.'; return; }
       btn.disabled = true; btn.textContent = '여는 중…'; msg.textContent = '';
       try {
-        await unlock(pw, false);
+        await unlock(pw, { scope: lockPick });
       } catch (err) {
-        msg.textContent = /OperationError|InvalidTag|복호화|decrypt/i.test(String(err && err.name) + ' ' + String(err && err.message))
-          ? '입장 코드가 맞지 않습니다.' : (err && err.message) || '열지 못했습니다.';
+        var m = String((err && err.message) || err);
+        if (m === 'admin_required') {
+          msg.textContent = '관리자(목사님) 모드는 담당자 번호로 들어갑니다. 대원은 부서를 고르고 대원 입장 코드를 넣어 주세요.';
+        } else if (m === 'bad_pass' || /OperationError|InvalidTag|복호화|decrypt/i.test(m)) {
+          msg.textContent = lockPick === ADMIN_SCOPE ? '담당자 번호가 맞지 않습니다.' : '입장 코드가 맞지 않습니다.';
+        } else {
+          msg.textContent = m || '열지 못했습니다.';
+        }
         btn.disabled = false; btn.textContent = '열기';
         $('pw').select();
       }
     });
 
     $('lockBtn').addEventListener('click', lockApp);
+    $('switchBtn').addEventListener('click', lockApp);
     $('refreshBtn').addEventListener('click', function () { loadRemote(false); });
-    $('adminBtn').addEventListener('click', function () { openAdminModal(); });
     $('absBtn').addEventListener('click', function () { openAbsenceTable('all'); });
     $('adminAbsenceBtn').addEventListener('click', function () { openAbsenceTable('all'); });
     $('adminHiddenBtn').addEventListener('click', openHiddenList);
-    $('adminExitBtn').addEventListener('click', function () {
-      state.admin = ''; render(); toast('담당자 모드를 해제했습니다.');
-    });
+    $('adminExitBtn').addEventListener('click', lockApp);
 
     $('sundaySelect').addEventListener('change', function () {
       state.sunday = this.value;
@@ -1111,6 +1462,11 @@
       else if (act === 'play') togglePlay(el.dataset.pid);
       else if (act === 'abs-team') { var ct = teamById(state.team); openAbsenceTable(ct ? ct.name : 'all'); }
       else if (act === 'names') { var nt = teamById(state.team); openNamesModal(nt ? nt.name : ''); }
+      else if (act === 'add-notice') openNoticeModal();
+      else if (act === 'add-photo') openPhotoModal();
+      else if (act === 'del-notice') deleteNotice(el.dataset.nid);
+      else if (act === 'view-photo') openPhotoView(el.dataset.pid);
+      else if (act === 'toggle-notice') el.classList.toggle('open');
     });
 
     $('modalRoot').addEventListener('click', function (e) {
@@ -1124,6 +1480,7 @@
       else if (el.dataset.act === 'unhide') unhideMember(el.dataset.mid);
       else if (el.dataset.act === 'hidden-list') openHiddenList();
       else if (el.dataset.act === 'save-name') saveMemberName(el);
+      else if (el.dataset.act === 'del-photo') deletePhoto(el.dataset.pid);
     });
 
     document.addEventListener('keydown', function (e) {
@@ -1136,12 +1493,14 @@
     bind();
     state.sunday = upcomingSunday();
     buildSundayOptions();
-    var saved = '';
-    try { saved = sessionStorage.getItem(SS_PASS) || ''; } catch (e) {}
-    if (saved) {
-      try { await unlock(saved, true); return; } catch (e) { try { sessionStorage.removeItem(SS_PASS); } catch (e2) {} }
+    buildLockPick();
+    var sess = null;
+    try { sess = JSON.parse(sessionStorage.getItem(SS_SESSION) || 'null'); } catch (e) {}
+    if (sess && sess.pass) {
+      try { await unlock(sess.pass, { scope: sess.scope || '' }); return; }
+      catch (e) { try { sessionStorage.removeItem(SS_SESSION); } catch (e2) {} }
     }
-    showLock();
+    showLock('');
     buildSundayOptions();
   }
 
