@@ -282,9 +282,8 @@
   /* ---------------- 데이터 가공 ---------------- */
   function teams() { return (state.data && state.data.teams) || []; }
   function teamById(id) {
-    var list = visibleTeams();
-    var t = list.filter(function (x) { return x.id === id; });
-    return t[0] || list[0] || teams()[0];
+    var t = teams().filter(function (x) { return x.id === id; });
+    return t[0] || visibleTeams()[0] || teams()[0];
   }
   function teamIdByName(name) {
     var t = teams().filter(function (x) { return x.name === name; });
@@ -354,14 +353,14 @@
       out.push({
         id: m.id, name: m.name, part: m.part, partLabel: partLabel(team, m.part),
         jikbun: m.jikbun, roles: m.roles, phone: m.phone, custom: false,
-        teamName: m.teamName, orig: m.orig
+        teamName: m.teamName, teamId: team.id, orig: m.orig
       });
     });
     state.custom.filter(function (c) { return c.team === team.name; }).forEach(function (c) {
       out.push({
         id: 'c' + c.id, name: c.name, part: c.part, partLabel: partLabel(team, c.part),
         jikbun: c.position || '', roles: c.role ? [c.role] : [], phone: c.phone || '',
-        custom: true, teamName: team.name,
+        custom: true, teamName: team.name, teamId: team.id,
         orig: { team: team.name, part: c.part, name: c.name, jikbun: c.position || '', roles: c.role ? [c.role] : [], phone: c.phone || '' }
       });
     });
