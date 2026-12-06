@@ -931,6 +931,8 @@
         '<div class="rc-head">' +
           '<strong>' + esc(d.fellowship || (it.g + '전도회')) + '</strong>' +
           '<span>· ' + esc(fmtSubmitted(it.submittedAt)) + '</span>' +
+          (str(d.secretary).trim() ? '<span>· 서기 ' + esc(str(d.secretary).trim()) + '</span>' : '') +
+          (str(d.chair).trim() ? '<span>· 회장 ' + esc(str(d.chair).trim()) + '</span>' : '') +
           (it.is_read ? '<span class="badge ok">열람</span>' : '<span class="badge new">새 보고서</span>') +
         '</div>' +
         docSummaryHTML(d) +
