@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261206f';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261206g';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
 
@@ -38,8 +38,15 @@
       .replace(/\\"/g, '"');
   };
 
+  /* JSON 문자열은 \n 이스케이프를 살려야 하므로 따옴표만 바로잡는다 */
+  BS.jsonFix = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u201C\u201D\u201E\u2033\uFF02]/g, '"')
+      .replace(/[\u2018\u2019\u201A\u2032\uFF07]/g, "'");
+  };
+
   BS.parseJSONish = function (raw) {
-    var s = BS.fixText(raw).trim();
+    var s = BS.jsonFix(raw).trim();
     s = s.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
     var a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a > 0 || (a === 0 && b > 0)) s = s.slice(a, b + 1);
