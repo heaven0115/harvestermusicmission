@@ -871,8 +871,9 @@
         '" data-filter="' + g + '">' + g + '전도회</button>';
     }
 
+    var pending = state.loading || state.items === null;
     var body;
-    if (state.loading) {
+    if (pending) {
       body = '<div class="empty"><b>불러오는 중…</b></div>';
     } else if (!shown.length) {
       body = '<div class="empty"><b>제출된 보고서가 없습니다</b>' +
@@ -888,8 +889,8 @@
           '<button type="button" class="btn btn-ghost btn-sm" id="btn-lock">🔒 다시 잠그기</button>' +
         '</div>' +
         '<div class="summary">' +
-          '<span class="sum-chip">전체 <b>' + state.total + '</b>건</span>' +
-          '<span class="sum-chip">미열람 <b>' + state.unread + '</b>건</span>' +
+          '<span class="sum-chip">전체 <b>' + (pending ? '–' : state.total) + '</b>건</span>' +
+          '<span class="sum-chip">미열람 <b>' + (pending ? '–' : state.unread) + '</b>건</span>' +
         '</div>' +
         '<div class="filters">' + chips + '</div>' +
         '<div id="admin-body">' + body + '</div>' +
