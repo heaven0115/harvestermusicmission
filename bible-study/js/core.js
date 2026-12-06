@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261206a';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261206e';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
 
@@ -23,7 +23,8 @@
     if (!z) return '';
     var u = ['B', 'KB', 'MB', 'GB'], i = 0, n = Number(z);
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return (n >= 100 ? Math.round(n) : n.toFixed(n >= 10 ? 0 : 1)).replace(/\.0$/, '') + ' ' + u[i];
+    var s = n >= 100 ? String(Math.round(n)) : n.toFixed(n >= 10 ? 0 : 1);
+    return s.replace(/\.0$/, '') + ' ' + u[i];
   };
 
   /* 아이패드에서 붙여넣을 때 둥근따옴표·리터럴 \n 이 섞여도 읽히도록 */
