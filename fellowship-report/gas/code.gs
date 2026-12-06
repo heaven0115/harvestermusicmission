@@ -32,6 +32,7 @@ function handle_(p) {
       case 'list': out = apiList_(p); break;
       case 'markRead': out = apiMarkRead_(p); break;
       case 'delete': out = apiDelete_(p); break;
+      case 'setup': out = apiSetup_(p); break;
       default: out = { ok: false, code: 'unknown_action', action: action };
     }
     return json_(out);
@@ -68,8 +69,15 @@ function reportsSheet_() {
     sh = ss.insertSheet(T_REPORTS);
     sh.getRange(1, 1, 1, HDR.length).setValues([HDR]).setFontWeight('bold');
     sh.setFrozenRows(1);
+    formatText_(sh);
   }
   return sh;
+}
+
+/* 시트가 "1월 11일" 같은 글자를 날짜로 바꿔 버리지 않도록 데이터 영역을 텍스트로 고정합니다. */
+function formatText_(sh) {
+  var rows = Math.max(sh.getMaxRows() - 1, 1);
+  sh.getRange(2, 1, rows, HDR.length).setNumberFormat('@');
 }
 
 function settingsSheet_() {
@@ -179,6 +187,28 @@ function apiSubmit_(p) {
   return { ok: true, id: id, submittedAt: nowStr_() };
 }
 
+function apiSetup_(p) {
+  if (!adminOk_(p.token)) return authFail_();
+  formatText_(reportsSheet_());
+  return { ok: true, msg: 'reports 시트를 텍스트 형식으로 정리했습니다.' };
+}
+
+/* 셀 값이 날짜로 들어와 있으면 사람이 읽는 글자로 돌려놓습니다. */
+function cellStr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  return String(v == null ? '' : v);
+}
+function cellStamp_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss');
+  return String(v == null ? '' : v);
+}
+function yearOf_(v, fallback) {
+  if (v instanceof Date) return parseInt(Utilities.formatDate(v, TZ, 'yyyy'), 10);
+  var n = parseInt(String(v).replace(/[^0-9]/g, ''), 10);
+  if (!isNaN(n) && n >= 1900 && n <= 2100) return n;
+  return fallback || '';
+}
+
 function apiList_(p) {
   if (!adminOk_(p.token)) return authFail_();
   var sh = reportsSheet_();
@@ -189,22 +219,23 @@ function apiList_(p) {
   for (var i = vals.length - 1; i >= 0; i--) {
     var r = vals[i];
     if (!String(r[0] || '').trim()) continue;
+    var g = parseInt(String(r[2]), 10) || gNum_(String(r[2]).replace(/[^0-9]/g, ''));
     items.push({
       id: String(r[0]),
-      submittedAt: String(r[1] || ''),
-      g: parseInt(String(r[2]), 10) || gNum_(String(r[2]).replace(/[^0-9]/g, '')),
-      fellowship: String(r[2] || ''),
-      author: String(r[6] || ''),
+      submittedAt: cellStamp_(r[1]),
+      g: g,
+      fellowship: g + '전도회',
+      author: cellStr_(r[6]),
       is_read: String(r[19]) === '1' || r[19] === true,
-      read_at: String(r[20] || ''),
+      read_at: cellStamp_(r[20]),
       data: {
-        fellowship: String(r[2] || ''),
-        month: r[3], day: r[4], year: r[5],
-        author: String(r[6] || ''), chair: String(r[7] || ''), secretary: String(r[8] || ''),
-        social: String(r[9] || ''), prayer: String(r[10] || ''), preacher: String(r[11] || ''),
-        place: String(r[12] || ''), attendees: String(r[13] || ''), nextMeeting: String(r[14] || ''),
-        memberNews: String(r[15] || ''), plan: String(r[16] || ''), finance: String(r[17] || ''),
-        etc: String(r[18] || '')
+        fellowship: g + '전도회',
+        month: cellStr_(r[3]), day: cellStr_(r[4]), year: yearOf_(r[5]),
+        author: cellStr_(r[6]), chair: cellStr_(r[7]), secretary: cellStr_(r[8]),
+        social: cellStr_(r[9]), prayer: cellStr_(r[10]), preacher: cellStr_(r[11]),
+        place: cellStr_(r[12]), attendees: cellStr_(r[13]), nextMeeting: cellStr_(r[14]),
+        memberNews: cellStr_(r[15]), plan: cellStr_(r[16]), finance: cellStr_(r[17]),
+        etc: cellStr_(r[18])
       }
     });
   }
