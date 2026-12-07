@@ -12,6 +12,13 @@
   var SS_SESSION = 'cpc_choir_session';
   var PHOTO_BUCKET = 'choir-photos';
   var ADMIN_SCOPE = '__admin__';
+  var MY_NAME_KEY = 'cpc_choir_my_name';
+  var VIEWS = [
+    { id: 'roster', label: '👥 대원 명단' },
+    { id: 'prayer', label: '🙏 기도순서표' },
+    { id: 'snack', label: '🍪 간식 순서표' }
+  ];
+  var PRAYER_QUOTE = '무릎 꿇어 드린 기도가 입술의 찬양으로 열매 맺게 하소서';
   var DEPTS = ['1부 찬양대', '2부 찬양대', '3부 찬양대', '경배와 찬양팀'];
 
   var REASONS = ['개인 사정', '건강/병원', '여행/출타', '직장/학업', '가족 행사', '기타'];
@@ -32,7 +39,14 @@
     notices: [],        // 부서별 공지
     photos: [],         // 부서별 사진
     team: '',
-    q: ''
+    q: '',
+    view: 'roster',     // 'roster' | 'prayer' | 'snack'
+    sched: [],          // 기도순서표 행
+    snack: [],          // 간식 사인업 행
+    schedTeam: '',      // 담당자가 보는 부서
+    sMonth: 'all',      // 기도순서표 월 필터 ('all' | '1'..'12')
+    kMonth: 'soon',     // 간식 순서표 필터 ('soon' | 'YYYY-MM')
+    myName: ''          // 간식 사인업에 쓰는 내 이름
   };
 
   /* ---------------- utils ---------------- */
@@ -231,7 +245,7 @@
   function lockApp() {
     try { sessionStorage.removeItem(SS_PASS); sessionStorage.removeItem(SS_SESSION); } catch (e) {}
     state.pass = ''; state.data = null; state.admin = ''; state.role = 'member'; state.scope = '';
-    state.notices = []; state.photos = [];
+    state.notices = []; state.photos = []; state.sched = []; state.snack = []; state.view = 'roster';
     location.reload();
   }
 
@@ -258,6 +272,7 @@
       state.edits = {};
       (out[4] || []).forEach(function (r) { state.edits[r.member_id] = r; });
       applyFeed(out[5]);
+      await loadDuty();
       render();
       if (!quiet) toast('최신 명단으로 새로 고쳤습니다.');
     } catch (e) {
@@ -268,6 +283,18 @@
   function applyFeed(j) {
     state.notices = (j && j.notices) || [];
     state.photos = (j && j.photos) || [];
+  }
+
+  /* 기도순서표 · 간식 사인업 불러오기 */
+  async function loadDuty() {
+    if (!state.pass) return;
+    var arg = feedTeamArg();
+    try {
+      state.sched = (await rpc('get_choir_duty_schedules', { p_entry_pin: state.pass, p_team: arg, p_kind: null })) || [];
+    } catch (e) {}
+    try {
+      state.snack = (await rpc('get_choir_snack_signups', { p_entry_pin: state.pass, p_team: arg })) || [];
+    } catch (e) {}
   }
   async function refreshFeed() {
     var j = await rpc('get_choir_feed', { p_entry_pin: state.pass, p_team: feedTeamArg() });
@@ -429,13 +456,43 @@
   }
 
   function render() {
+    buildViewTabs();
     buildTabs();
-    renderTeam();
+    var roster = state.view === 'roster';
+    var tabsEl = $('tabs');
+    if (tabsEl) tabsEl.hidden = !roster || visibleTeams().length <= 1;
+    var tb = document.querySelector('.toolbar');
+    if (tb) tb.hidden = !roster;
+    var si = $('searchInput');
+    if (si) {
+      si.placeholder = roster ? '이름 · 파트 검색'
+        : (state.view === 'prayer' ? '이름 검색 (기도 담당자)' : '이름 검색 (간식 신청자)');
+      if (!roster && !si.value) $('searchClear').hidden = true;
+    }
+    if (roster) renderTeam();
+    else if (state.view === 'prayer') renderPrayer();
+    else renderSnack();
     $('adminBar').hidden = !isAdmin();
     var st = $('scopeText');
-    if (st) st.textContent = scopeLabel() + ' · 명단 · 결석 체크 · 연습 음원';
+    if (st) st.textContent = scopeLabel() + ' · ' +
+      (roster ? '명단 · 결석 체크 · 연습 음원' : (state.view === 'prayer' ? '기도순서표' : '간식 순서표'));
     var sw = $('switchBtn');
     if (sw) sw.title = state.role === 'admin' ? '관리자 모드 나가기' : '부서 변경 / 나가기';
+  }
+
+  function buildViewTabs() {
+    var nav = $('viewTabs');
+    if (!nav) return;
+    nav.innerHTML = VIEWS.map(function (v) {
+      var on = state.view === v.id;
+      return '<button class="vtab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-view="' + v.id + '">' + v.label + '</button>';
+    }).join('');
+  }
+
+  function renderContent() {
+    if (state.view === 'roster') renderTeam();
+    else if (state.view === 'prayer') renderPrayer();
+    else renderSnack();
   }
 
   function renderTeam() {
@@ -779,6 +836,615 @@
       await refreshFeed();
       toast('사진을 삭제했습니다.');
     } catch (e) { toast(errText(e), true); }
+  }
+
+  /* =====================================================================
+     기도순서표 · 간식 순서표
+     ===================================================================== */
+  function fmtMD(iso) { var d = parseISO(iso); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
+  function dowOf(iso) { return DOW[parseISO(iso).getDay()]; }
+  function monthNo(iso) { return parseISO(iso).getMonth() + 1; }
+  function monthKeyOf(iso) { var p = String(iso).split('-'); return p[0] + '-' + p[1]; }
+  function cmpDate(a, b) { return a.duty_date < b.duty_date ? -1 : (a.duty_date > b.duty_date ? 1 : 0); }
+  function nameCell(v) { return v ? '<span class="pnm">' + esc(v) + '</span>' : '<span class="pnm none">—</span>'; }
+  function pill(label, v) {
+    return '<span class="sn-pill"><i>' + esc(label) + '</i><b>' + (v ? esc(v) : '—') + '</b></span>';
+  }
+
+  function dutyTeamName() {
+    if (state.role !== 'admin') return state.scope || (teams()[0] ? teams()[0].name : '');
+    if (!state.schedTeam || !teamByName(state.schedTeam)) {
+      state.schedTeam = teamByName('2부 찬양대') ? '2부 찬양대' : (teams()[0] ? teams()[0].name : '');
+    }
+    return state.schedTeam;
+  }
+
+  function teamChooser() {
+    if (state.role !== 'admin') return '';
+    var cur = dutyTeamName();
+    return '<label class="sch-pick"><span>부서</span><select id="schedTeamSel" aria-label="부서 선택">' +
+      teams().map(function (t) {
+        return '<option value="' + esc(t.name) + '"' + (t.name === cur ? ' selected' : '') + '>' + esc(t.name) + '</option>';
+      }).join('') + '</select></label>';
+  }
+
+  function prayerRows(team) {
+    return state.sched.filter(function (r) { return r.kind === 'prayer' && r.team === team; }).sort(cmpDate);
+  }
+
+  function nextDutyRow(rows) {
+    var next = upcomingSunday(), i;
+    for (i = 0; i < rows.length; i++) { if (rows[i].duty_date === next) return { row: rows[i], exact: true }; }
+    for (i = 0; i < rows.length; i++) { if (rows[i].duty_date > next) return { row: rows[i], exact: false }; }
+    return null;
+  }
+
+  function monthChips(rows, cur) {
+    var months = {};
+    rows.forEach(function (r) { months[monthNo(r.duty_date)] = true; });
+    var html = '<button class="chipbtn' + (cur === 'all' ? ' on' : '') + '" data-smonth="all">전체</button>';
+    Object.keys(months).map(Number).sort(function (a, b) { return a - b; }).forEach(function (m) {
+      html += '<button class="chipbtn' + (String(cur) === String(m) ? ' on' : '') + '" data-smonth="' + m + '">' + m + '월</button>';
+    });
+    return html;
+  }
+
+  function sundaysAhead(n) {
+    var base = parseISO(upcomingSunday()), out = [], i, d;
+    for (i = 0; i < n; i++) {
+      d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 7 * i);
+      out.push(isoOf(d));
+    }
+    return out;
+  }
+  function snackChips() {
+    var out = '<button class="chipbtn' + (state.kMonth === 'soon' ? ' on' : '') + '" data-kmonth="soon">다가오는 8주</button>';
+    var now = new Date(), i, d, key, lab;
+    for (i = 0; i < 13; i++) {
+      d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      key = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+      lab = (d.getFullYear() !== now.getFullYear() ? String(d.getFullYear()).slice(2) + '.' : '') + (d.getMonth() + 1) + '월';
+      out += '<button class="chipbtn' + (state.kMonth === key ? ' on' : '') + '" data-kmonth="' + key + '">' + lab + '</button>';
+    }
+    return out;
+  }
+  function snackRowsOf(team, dateISO) {
+    return state.snack.filter(function (r) { return r.team === team && r.sunday_date === dateISO; })
+      .sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? -1 : 1; });
+  }
+
+  /* ---------------- 기도순서표 ---------------- */
+  function renderPrayer() {
+    var panel = $('teamPanel');
+    var team = dutyTeamName();
+    var rows = prayerRows(team);
+    var q = state.q.trim();
+    var shown = rows.filter(function (r) {
+      if (state.sMonth !== 'all' && String(monthNo(r.duty_date)) !== state.sMonth) return false;
+      if (!q) return true;
+      return (r.person_a || '').indexOf(q) >= 0 || (r.person_b || '').indexOf(q) >= 0 || (r.note || '').indexOf(q) >= 0;
+    });
+    var nx = nextDutyRow(rows);
+    var year = rows.length ? String(rows[0].duty_date).slice(0, 4) : String(new Date().getFullYear());
+    var cols = isAdmin() ? 4 : 3;
+    var html = '';
+
+    html += '<section class="sch-card">';
+    html += '<div class="sch-hero"><div class="sh-top"><span class="sh-ico">🙏</span><div>' +
+      '<div class="sh-title">기도순서표</div>' +
+      '<div class="sh-team">' + esc(team) + ' · ' + esc(year) + '년 · ' + rows.length + '주</div></div></div>' +
+      '<div class="sh-quote">' + esc(PRAYER_QUOTE) + '</div></div>';
+
+    if (nx) {
+      html += '<div class="sch-next"><div class="sn-l">' + (nx.exact ? '이번 주일' : '다가오는 주일') + '</div>' +
+        '<div class="sn-d">' + esc(fmtSunday(nx.row.duty_date)) + '</div>' +
+        '<div class="sn-p">' + pill('시작기도', nx.row.person_a) + pill('마침기도', nx.row.person_b) + '</div>' +
+        (nx.row.note ? '<div class="sn-note">' + esc(nx.row.note) + '</div>' : '') + '</div>';
+    }
+
+    html += '<div class="sch-bar">' + teamChooser() +
+      '<div class="chips" id="sMonths">' + monthChips(rows, state.sMonth) + '</div></div>';
+
+    html += '<div class="sch-admin">' +
+      (isAdmin() ? '<button class="btn tiny gold" data-act="sched-add">➕ 순서 추가</button>' +
+        '<button class="btn tiny gold" data-act="sched-bulk">📥 일괄 입력</button>' : '') +
+      '<button class="btn tiny" data-act="sched-pdf">📄 PDF 저장</button></div>';
+
+    if (!shown.length) {
+      html += '<div class="sch-empty">' + (rows.length ? '조건에 맞는 순서가 없습니다.' :
+        ('아직 ' + esc(team) + ' 기도순서표가 등록되지 않았습니다.' +
+          (isAdmin() ? '<br>‘➕ 순서 추가’나 ‘📥 일괄 입력’으로 채울 수 있습니다.' : '<br>담당자가 등록하면 여기에 보입니다.'))) + '</div>';
+    } else {
+      html += '<div class="tbl-wrap"><table class="sch-tbl"><thead><tr>' +
+        '<th class="c-date">날짜</th><th>시작기도 <span>8:00</span></th><th>마침기도 <span>12:00</span></th>' +
+        (isAdmin() ? '<th class="c-act" aria-label="관리"></th>' : '') + '</tr></thead><tbody>';
+      var curM = '';
+      shown.forEach(function (r) {
+        var mName = monthNo(r.duty_date) + '월';
+        if (state.sMonth === 'all' && mName !== curM) {
+          curM = mName;
+          html += '<tr class="m-row"><td colspan="' + cols + '">' + curM + '</td></tr>';
+        }
+        var isNext = nx && nx.row.id === r.id;
+        html += '<tr' + (isNext ? ' class="is-next"' : '') + '>' +
+          '<td class="c-date"><b>' + esc(fmtMD(r.duty_date)) + '</b><span>' + esc(dowOf(r.duty_date)) + '</span>' +
+          (isNext ? '<em>다음</em>' : '') + '</td>' +
+          '<td class="c-per">' + nameCell(r.person_a) + '</td>' +
+          '<td class="c-per">' + nameCell(r.person_b) + '</td>' +
+          (isAdmin() ? '<td class="c-act"><button class="ibtn" data-act="sched-edit" data-id="' + esc(r.id) + '" aria-label="수정">✏️</button>' +
+            '<button class="ibtn del" data-act="sched-del" data-id="' + esc(r.id) + '" aria-label="삭제">🗑️</button></td>' : '') +
+          '</tr>';
+      });
+      html += '</tbody></table></div>' +
+        '<p class="sch-note">기도는 주일 1부 예배(8:00) 시작과 2부 예배(12:00) 마침에 드립니다.</p>';
+    }
+    html += '</section>';
+    panel.innerHTML = html;
+  }
+
+  /* ---------------- 간식 순서표 (대원 사인업) ---------------- */
+  function renderSnack() {
+    var panel = $('teamPanel');
+    var team = dutyTeamName();
+    var q = state.q.trim();
+    var dates;
+    if (state.kMonth === 'soon') dates = sundaysAhead(8);
+    else dates = sundaysAhead(56).filter(function (d) { return monthKeyOf(d) === state.kMonth; });
+
+    var nextSun = upcomingSunday();
+    var nx = snackRowsOf(team, nextSun);
+
+    var html = '';
+    html += '<section class="sch-card">';
+    html += '<div class="sch-hero snack"><div class="sh-top"><span class="sh-ico">🍪</span><div>' +
+      '<div class="sh-title">간식 순서표</div>' +
+      '<div class="sh-team">' + esc(team) + ' · 주일 간식 담당</div></div></div>' +
+      '<div class="sh-quote">내가 먹을 것을 나누면 서로가 넉넉해집니다 — 대원 누구나 직접 신청하고 체크할 수 있어요</div></div>';
+
+    html += '<div class="sch-next"><div class="sn-l">이번 주일</div>' +
+      '<div class="sn-d">' + esc(fmtSunday(nextSun)) + '</div>' +
+      '<div class="sn-p">' + (nx.length
+        ? nx.map(function (r) { return '<span class="sn-pill"><i>' + esc(r.member_name) + '</i>' + (r.menu ? esc(r.menu) : '간식') + '</span>'; }).join('')
+        : '<span class="sn-pill empty">아직 신청이 없습니다</span>') + '</div></div>';
+
+    html += '<div class="sk-me">내 이름 ' +
+      '<button class="chipbtn on" data-act="snack-myname">' + esc(state.myName || '정하기') + ' ✏️</button>' +
+      '<span class="sk-me-tip">신청·취소·완료 체크에 쓰입니다</span></div>';
+
+    html += '<div class="sch-bar"><div class="chips" id="kMonths">' + snackChips() + '</div></div>';
+    html += '<div class="sch-admin"><button class="btn tiny" data-act="sched-pdf">📄 PDF 저장</button></div>';
+
+    var shown = dates.filter(function (d) {
+      if (!q) return true;
+      return snackRowsOf(team, d).some(function (r) {
+        return (r.member_name || '').indexOf(q) >= 0 || (r.menu || '').indexOf(q) >= 0;
+      });
+    });
+
+    if (!shown.length) {
+      html += '<div class="sch-empty">' + (q ? '조건에 맞는 신청이 없습니다.' : '이 기간에는 주일 날짜가 없습니다.') + '</div>';
+    } else {
+      html += '<div class="sk-list">';
+      shown.forEach(function (d) {
+        var rows = snackRowsOf(team, d);
+        var isNext = d === nextSun;
+        html += '<div class="sk-item' + (isNext ? ' is-next' : '') + '">' +
+          '<div class="sk-date"><b>' + esc(fmtMD(d)) + '</b><span>' + esc(dowOf(d)) + '</span>' +
+          (isNext ? '<em>이번 주</em>' : '') + (rows.length ? '<u>' + rows.length + '명</u>' : '') + '</div>' +
+          '<div class="sk-main"><div class="sk-signs">';
+        if (!rows.length) {
+          html += '<span class="sk-none">아직 신청이 없습니다 — 첫 번째로 신청해 보세요.</span>';
+        } else {
+          rows.forEach(function (r) {
+            var mine = !!state.myName && r.member_name === state.myName;
+            html += '<span class="sign' + (r.status === 'done' ? ' done' : '') + (mine ? ' mine' : '') + '">' +
+              '<b>' + esc(r.member_name) + '</b>' +
+              (r.menu ? '<i>' + esc(r.menu) + '</i>' : '') +
+              (r.status === 'done' ? '<u>✓ 준비완료</u>' : '') +
+              (mine && r.status === 'signed' ? '<button class="xbtn ok" data-act="snack-done" data-id="' + esc(r.id) + '" aria-label="완료 체크">✓</button>' : '') +
+              (mine && r.status === 'done' ? '<button class="xbtn" data-act="snack-undo" data-id="' + esc(r.id) + '" aria-label="완료 취소">↺</button>' : '') +
+              (mine ? '<button class="xbtn" data-act="snack-cancel" data-id="' + esc(r.id) + '" aria-label="신청 취소">✕</button>' : '') +
+              (isAdmin() ? '<button class="xbtn" data-act="snack-edit" data-id="' + esc(r.id) + '" aria-label="수정">✏️</button>' +
+                '<button class="xbtn" data-act="snack-del" data-id="' + esc(r.id) + '" aria-label="삭제">🗑️</button>' : '') +
+              '</span>';
+          });
+        }
+        html += '</div><div class="sk-btns">' +
+          '<button class="btn-sm primary" data-act="snack-signup" data-date="' + esc(d) + '">' +
+          (state.myName && rows.some(function (r) { return r.member_name === state.myName; }) ? '메뉴 바꾸기' : '+ 신청') + '</button>' +
+          '</div></div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<p class="sch-note">신청한 대원은 <b>✓</b>로 준비 완료를 표시하고, 필요하면 <b>✕</b>로 취소할 수 있습니다. 모든 대원 화면에 바로 반영됩니다.</p>';
+    html += '</section>';
+    panel.innerHTML = html;
+  }
+
+  /* ---------------- 기도순서표 편집 ---------------- */
+  function openScheduleForm(row) {
+    if (!isAdmin()) {
+      openAdminModal(function () { openScheduleForm(row); }, '담당자 번호를 입력하면 기도순서표를 직접 고칠 수 있습니다.');
+      return;
+    }
+    var team = (row && row.team) || dutyTeamName();
+    var editing = !!row;
+    var html = '<div class="modal-head"><h2>' + (editing ? '✏️ 기도순서 수정' : '➕ 기도순서 추가') + '</h2>' +
+      '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label for="sdTeam">부서</label><select id="sdTeam">' + teamOptions(team) + '</select></div>' +
+      '<div class="field"><label for="sdDate">주일 날짜</label><input id="sdDate" type="date" value="' +
+      esc(editing ? row.duty_date : upcomingSunday()) + '"></div>' +
+      '<div class="field"><label for="sdA">시작기도 (8:00)</label><input id="sdA" type="text" placeholder="이름" autocomplete="off" value="' +
+      esc(editing ? row.person_a : '') + '"></div>' +
+      '<div class="field"><label for="sdB">마침기도 (12:00)</label><input id="sdB" type="text" placeholder="이름" autocomplete="off" value="' +
+      esc(editing ? row.person_b : '') + '"></div>' +
+      '<div class="field"><label for="sdNote">비고 (선택)</label><input id="sdNote" type="text" placeholder="예: 부활절 · 특별새벽예배" autocomplete="off" value="' +
+      esc(editing ? (row.note || '') : '') + '"></div>' +
+      '<p class="hint">저장하면 모든 대원 화면에 바로 반영됩니다.</p>' +
+      '<p class="err" id="sdErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="sdSave">' + (editing ? '저장' : '추가') + '</button></div>';
+    openModal(html);
+
+    $('sdSave').addEventListener('click', async function () {
+      var btn = this;
+      var date = $('sdDate').value;
+      if (!date) { $('sdErr').textContent = '주일 날짜를 골라 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '저장 중…'; $('sdErr').textContent = '';
+      try {
+        await rpc('set_choir_duty_schedule', {
+          p_admin_pin: state.admin, p_id: editing ? row.id : null, p_team: $('sdTeam').value,
+          p_kind: 'prayer', p_duty_date: date,
+          p_person_a: $('sdA').value.trim(), p_person_b: $('sdB').value.trim(), p_note: $('sdNote').value.trim()
+        });
+        state.schedTeam = $('sdTeam').value;
+        closeModal();
+        await loadDuty();
+        render();
+        toast('기도순서를 저장했습니다.');
+      } catch (e) {
+        $('sdErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = editing ? '저장' : '추가';
+      }
+    });
+  }
+
+  function parseBulkRows(text, defYear) {
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var parts = line.split(/\s*[|\t,]\s*/);
+      var raw = parts.shift() || '', y, mo, dd, m;
+      m = raw.match(/^(\d{4})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})$/);
+      if (m) { y = +m[1]; mo = +m[2]; dd = +m[3]; }
+      else {
+        m = raw.match(/(\d{1,2})\s*(?:월|[\/.\-])\s*(\d{1,2})/);
+        if (!m) return;
+        y = defYear || new Date().getFullYear(); mo = +m[1]; dd = +m[2];
+      }
+      if (!(mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31)) return;
+      out.push({
+        date: y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + dd).slice(-2),
+        a: (parts[0] || '').trim(), b: (parts[1] || '').trim(), note: (parts[2] || '').trim()
+      });
+    });
+    return out;
+  }
+
+  function openBulkModal() {
+    if (!isAdmin()) {
+      openAdminModal(openBulkModal, '담당자 번호를 입력하면 일괄 입력을 쓸 수 있습니다.');
+      return;
+    }
+    var team = dutyTeamName();
+    var rows = prayerRows(team);
+    var defYear = rows.length ? Number(String(rows[0].duty_date).slice(0, 4)) : new Date().getFullYear();
+    var sample = (defYear + 1) + '-01-03 | 김성훈 | 정수호\n' + (defYear + 1) + '-01-10 | 이수연 | 박사라\n1월 17일 | 홍길동 | 김철수';
+    var html = '<div class="modal-head"><h2>📥 기도순서 일괄 입력</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label for="bkTeam">부서</label><select id="bkTeam">' + teamOptions(team) + '</select></div>' +
+      '<div class="field"><label for="bkRows">순서 (한 줄에 하나)</label>' +
+      '<textarea id="bkRows" class="mono" placeholder="' + esc(sample) + '"></textarea></div>' +
+      '<p class="hint">형식: <b>날짜 | 시작기도 | 마침기도 | 비고(선택)</b><br>' +
+      '날짜는 <b>2027-01-03</b> 처럼 쓰거나 <b>1월 3일</b>처럼 써도 됩니다(연도 생략 시 올해).</p>' +
+      '<label class="ckline"><input type="checkbox" id="bkReplace"> 기존 순서를 모두 지우고 이 내용으로 새로 채우기</label>' +
+      '<p class="err" id="bkErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="bkSave">저장</button></div>';
+    openModal(html);
+
+    $('bkSave').addEventListener('click', async function () {
+      var btn = this;
+      var list = parseBulkRows($('bkRows').value, defYear);
+      if (!list.length) { $('bkErr').textContent = '날짜를 읽지 못했습니다. 예: 2027-01-03 | 김성훈 | 정수호'; return; }
+      btn.disabled = true; btn.textContent = '저장 중…'; $('bkErr').textContent = '';
+      try {
+        var res = await rpc('bulk_set_choir_duty_schedules', {
+          p_admin_pin: state.admin, p_team: $('bkTeam').value, p_kind: 'prayer',
+          p_rows: list, p_replace: !!$('bkReplace').checked
+        });
+        state.schedTeam = $('bkTeam').value;
+        closeModal();
+        await loadDuty();
+        render();
+        toast('기도순서 ' + ((res && res.count) || list.length) + '건을 저장했습니다.');
+      } catch (e) {
+        $('bkErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = '저장';
+      }
+    });
+  }
+
+  async function deleteSchedule(id) {
+    if (!isAdmin()) return;
+    if (!confirm('이 기도순서를 삭제할까요?')) return;
+    try {
+      await rpc('delete_choir_duty_schedule', { p_admin_pin: state.admin, p_id: id });
+      await loadDuty();
+      render();
+      toast('기도순서를 삭제했습니다.');
+    } catch (e) { toast(errText(e), true); }
+  }
+
+  /* ---------------- 간식 사인업 ---------------- */
+  function memberNames(teamName) {
+    var t = teamByName(teamName);
+    if (!t) return [];
+    return teamMembers(t).map(function (m) { return m.name; }).filter(Boolean);
+  }
+
+  function openMyNameModal() {
+    var team = dutyTeamName();
+    var names = memberNames(team);
+    var html = '<div class="modal-head"><h2>내 이름 정하기</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<p class="hint" style="margin-bottom:10px">간식 신청·취소·완료 체크에 쓰는 이름입니다. 이 기기에만 저장됩니다.</p>' +
+      '<div class="field"><label for="mnPick">명단에서 고르기</label><select id="mnPick"><option value="">— 고르기 —</option>' +
+      names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === state.myName ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="mnName">또는 직접 입력</label><input id="mnName" type="text" placeholder="예: 홍길동" autocomplete="off" value="' + esc(state.myName) + '"></div>' +
+      '<p class="err" id="mnErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="mnSave">저장</button></div>';
+    openModal(html);
+    var pick = $('mnPick');
+    pick.addEventListener('change', function () { if (this.value) $('mnName').value = this.value; });
+    $('mnSave').addEventListener('click', function () {
+      var v = $('mnName').value.trim();
+      if (!v) { $('mnErr').textContent = '이름을 골라 주시거나 입력해 주세요.'; return; }
+      state.myName = v;
+      try { localStorage.setItem(MY_NAME_KEY, v); } catch (e) {}
+      closeModal();
+      render();
+      toast('내 이름을 ‘' + v + '(으)로 정했습니다.');
+    });
+  }
+
+  function openSnackSignup(dateISO, row) {
+    var team = dutyTeamName();
+    if (!team) { toast('부서를 찾지 못했습니다.', true); return; }
+    var names = memberNames(team);
+    var editing = !!row;
+    var who = row ? row.member_name : state.myName;
+    var html = '<div class="modal-head"><h2>🍪 ' + (editing ? '간식 신청 수정' : '간식 신청') + '</h2>' +
+      '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="nm">' + esc(fmtSunday(dateISO)) + '</div>' +
+      '<div class="mt">' + esc(team) + ' · 주일 간식</div></div>' +
+      '<div class="field"><label for="snName">이름</label>' +
+      (names.length ? '<select id="snPick"><option value="">— 명단에서 고르기 —</option>' +
+        names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === who ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+        '</select>' : '') +
+      '<input id="snName" type="text" placeholder="이름" autocomplete="off" value="' + esc(who) + '" style="margin-top:6px"></div>' +
+      '<div class="field"><label for="snMenu">메뉴 · 메모 (선택)</label>' +
+      '<input id="snMenu" type="text" placeholder="예: 김밥, 과일, 커피" autocomplete="off" value="' + esc(row ? row.menu : '') + '"></div>' +
+      (isAdmin() ? '<div class="field"><label for="snStatus">상태</label><select id="snStatus">' +
+        '<option value="signed"' + (row && row.status === 'done' ? '' : ' selected') + '>신청함</option>' +
+        '<option value="done"' + (row && row.status === 'done' ? ' selected' : '') + '>준비 완료</option></select></div>' : '') +
+      '<p class="hint">신청하면 모든 대원 화면에 바로 보이고, 본인 이름으로 취소·완료 체크할 수 있습니다.</p>' +
+      '<p class="err" id="snErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="snSave">' + (editing ? '저장' : '신청') + '</button></div>';
+    openModal(html);
+
+    if ($('snPick')) $('snPick').addEventListener('change', function () { if (this.value) $('snName').value = this.value; });
+
+    $('snSave').addEventListener('click', async function () {
+      var btn = this;
+      var name = $('snName').value.trim();
+      var menu = $('snMenu').value.trim();
+      if (!name) { $('snErr').textContent = '이름을 골라 주시거나 입력해 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '저장 중…'; $('snErr').textContent = '';
+      try {
+        if (isAdmin()) {
+          if (editing) {
+            await rpc('admin_update_choir_snack', {
+              p_admin_pin: state.admin, p_id: row.id, p_member_name: name, p_menu: menu,
+              p_status: $('snStatus') ? $('snStatus').value : null
+            });
+          } else {
+            await rpc('admin_add_choir_snack', {
+              p_admin_pin: state.admin, p_team: team, p_sunday_date: dateISO, p_member_name: name, p_menu: menu
+            });
+          }
+        } else {
+          await rpc('signup_choir_snack', {
+            p_entry_pin: state.pass, p_team: team, p_sunday_date: dateISO, p_member_name: name, p_menu: menu
+          });
+          state.myName = name;
+          try { localStorage.setItem(MY_NAME_KEY, name); } catch (e) {}
+        }
+        closeModal();
+        await loadDuty();
+        render();
+        toast(editing ? '신청 내용을 고쳤습니다.' : (name + ' 님의 간식 신청을 저장했습니다.'));
+      } catch (e) {
+        $('snErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = editing ? '저장' : '신청';
+      }
+    });
+  }
+
+  async function snackStatus(id, status) {
+    if (!state.myName) { openMyNameModal(); return; }
+    try {
+      await rpc('set_choir_snack_status', { p_entry_pin: state.pass, p_id: id, p_member_name: state.myName, p_status: status });
+      await loadDuty();
+      render();
+      toast(status === 'done' ? '준비 완료로 표시했습니다.' : '다시 신청 상태로 돌렸습니다.');
+    } catch (e) { toast(errText(e), true); }
+  }
+
+  async function cancelSnack(id) {
+    if (!confirm('이 간식 신청을 취소할까요?')) return;
+    try {
+      if (isAdmin() && !state.myName) {
+        await rpc('admin_delete_choir_snack', { p_admin_pin: state.admin, p_id: id });
+      } else if (isAdmin()) {
+        await rpc('admin_delete_choir_snack', { p_admin_pin: state.admin, p_id: id });
+      } else {
+        var ok = await rpc('cancel_choir_snack', { p_entry_pin: state.pass, p_id: id, p_member_name: state.myName });
+        if (ok === false) { toast('본인 이름의 신청만 취소할 수 있습니다.', true); return; }
+      }
+      await loadDuty();
+      render();
+      toast('간식 신청을 취소했습니다.');
+    } catch (e) { toast(errText(e), true); }
+  }
+
+  async function adminDeleteSnack(id) {
+    if (!isAdmin()) return;
+    if (!confirm('이 간식 신청을 삭제할까요?')) return;
+    try {
+      await rpc('admin_delete_choir_snack', { p_admin_pin: state.admin, p_id: id });
+      await loadDuty();
+      render();
+      toast('간식 신청을 삭제했습니다.');
+    } catch (e) { toast(errText(e), true); }
+  }
+
+  /* ---------------- 인쇄 · PDF (US Letter) ---------------- */
+  function mmToPt(mm) { return mm * 72 / 25.4; }
+  function b64ToBytes(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function buildLetterPDF(pageImages) {
+    var chunks = [], len = 0;
+    function push(u8) {
+      if (typeof u8 === 'string') u8 = new TextEncoder().encode(u8);
+      chunks.push(u8); len += u8.length;
+    }
+    var offsets = [];
+    function startObj(n) { offsets[n] = len; push(n + ' 0 obj\n'); }
+    function endObj() { push('endobj\n'); }
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    var n = pageImages.length, i, next = 3;
+    var pageObj = [], contObj = [], imgObj = [];
+    for (i = 0; i < n; i++) { pageObj.push(next++); contObj.push(next++); imgObj.push(next++); }
+    startObj(1); push('<< /Type /Catalog /Pages 2 0 R >>\n'); endObj();
+    startObj(2); push('<< /Type /Pages /Kids [' + pageObj.map(function (x) { return x + ' 0 R'; }).join(' ') + '] /Count ' + n + ' >>\n'); endObj();
+    pageImages.forEach(function (pg, k) {
+      var wpt = mmToPt(pg.wmm), hpt = mmToPt(pg.hmm);
+      startObj(pageObj[k]);
+      push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wpt.toFixed(2) + ' ' + hpt.toFixed(2) +
+        '] /Resources << /XObject << /Im0 ' + imgObj[k] + ' 0 R >> /ProcSet [/PDF /ImageC] >> /Contents ' + contObj[k] + ' 0 R >>\n');
+      endObj();
+      var content = 'q\n' + wpt.toFixed(2) + ' 0 0 ' + hpt.toFixed(2) + ' 0 0 cm\n/Im0 Do\nQ\n';
+      var cbytes = new TextEncoder().encode(content);
+      startObj(contObj[k]); push('<< /Length ' + cbytes.length + ' >>\nstream\n'); push(cbytes); push('\nendstream\n'); endObj();
+      var jpeg = b64ToBytes(pg.jpeg.split(',')[1]);
+      startObj(imgObj[k]);
+      push('<< /Type /XObject /Subtype /Image /Width ' + pg.pxW + ' /Height ' + pg.pxH +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+      push(jpeg); push('\nendstream\n'); endObj();
+    });
+    var lastObj = 2 + n * 3, size = lastObj + 1, xrefPos = len;
+    var xref = 'xref\n0 ' + size + '\n0000000000 65535 f \n';
+    for (i = 1; i <= lastObj; i++) xref += String(offsets[i] || 0).padStart(10, '0') + ' 00000 n \n';
+    push(xref);
+    push('trailer\n<< /Size ' + size + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n');
+    var out = new Uint8Array(len), off = 0;
+    chunks.forEach(function (c) { out.set(c, off); off += c.length; });
+    return new Blob([out], { type: 'application/pdf' });
+  }
+  function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+  }
+
+  async function exportSchedPDF(kind) {
+    var btn = document.querySelector('[data-act="sched-pdf"]');
+    if (!window.html2canvas) { window.print(); return; }
+    var team = dutyTeamName();
+    var title = kind === 'prayer' ? '기도순서표' : '간식 순서표';
+    var ths, body;
+    if (kind === 'prayer') {
+      ths = ['날짜', '시작기도 8:00', '마침기도 12:00', '비고'];
+      body = prayerRows(team).map(function (r) {
+        return [fmtMD(r.duty_date) + ' (' + dowOf(r.duty_date) + ')', r.person_a || '', r.person_b || '', r.note || ''];
+      });
+    } else {
+      ths = ['날짜', '담당자', '메뉴 · 메모'];
+      body = [];
+      sundaysAhead(26).forEach(function (d) {
+        var rows = snackRowsOf(team, d);
+        if (!rows.length) { body.push([fmtMD(d) + ' (' + dowOf(d) + ')', '—', '']); return; }
+        rows.forEach(function (r, i) {
+          body.push([i === 0 ? fmtMD(d) + ' (' + dowOf(d) + ')' : '', r.member_name, (r.menu || '') + (r.status === 'done' ? ' ✓' : '')]);
+        });
+      });
+    }
+    var root = $('printRoot');
+    if (!root) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'PDF 만드는 중…'; }
+    try {
+      if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+      root.innerHTML = '';
+      var pages = [], MAXH = 1056, last = null;
+      function newPage() {
+        var p = document.createElement('div');
+        p.className = 'pg';
+        p.innerHTML = '<div class="pg-head"><div class="pg-title">' + esc(team) + ' ' + esc(title) + '</div>' +
+          '<div class="pg-sub">' + (kind === 'prayer' ? esc(PRAYER_QUOTE) : '주일 간식 담당 · 세리토스장로교회 CPC 찬양대') + '</div></div>' +
+          '<table class="pg-t"><thead><tr>' + ths.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr></thead><tbody></tbody></table>' +
+          '<div class="pg-foot">세리토스장로교회 CPC 찬양대 · ' + esc(title) + '</div>';
+        root.appendChild(p);
+        pages.push(p);
+        return p.querySelector('tbody');
+      }
+      last = newPage();
+      body.forEach(function (cells) {
+        var tds = cells.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('');
+        last.insertAdjacentHTML('beforeend', '<tr>' + tds + '</tr>');
+        var pg = last.closest('.pg');
+        if (pg.scrollHeight > MAXH) {
+          last.removeChild(last.lastElementChild);
+          last = newPage();
+          last.insertAdjacentHTML('beforeend', '<tr>' + tds + '</tr>');
+        }
+      });
+      var imgs = [];
+      for (var i = 0; i < pages.length; i++) {
+        var cv = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+        imgs.push({ wmm: 215.9, hmm: 279.4, jpeg: cv.toDataURL('image/jpeg', 0.92), pxW: cv.width, pxH: cv.height });
+      }
+      var blob = buildLetterPDF(imgs);
+      var name = 'CPC찬양대_' + team.replace(/\s+/g, '') + '_' + title + '_' + isoOf(new Date()) + '.pdf';
+      saveBlob(blob, name);
+      toast('PDF를 저장했습니다 · ' + name);
+    } catch (e) {
+      toast('PDF 생성에 실패했습니다: ' + (e && e.message ? e.message : e), true);
+    } finally {
+      root.innerHTML = '';
+      if (btn) { btn.disabled = false; btn.textContent = '📄 PDF 저장'; }
+    }
   }
 
   /* ---------------- 모달 ---------------- */
@@ -1431,6 +2097,17 @@
       refreshStatus().catch(function (e) { toast(errText(e), true); });
     });
 
+    $('viewTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('.vtab'); if (!b) return;
+      if (state.view === b.dataset.view) return;
+      state.view = b.dataset.view;
+      state.q = '';
+      var si0 = $('searchInput');
+      if (si0) { si0.value = ''; $('searchClear').hidden = true; }
+      render();
+      window.scrollTo(0, 0);
+    });
+
     $('tabs').addEventListener('click', function (e) {
       var b = e.target.closest('.tab'); if (!b) return;
       state.team = b.dataset.team;
@@ -1442,10 +2119,34 @@
     si.addEventListener('input', function () {
       state.q = this.value;
       $('searchClear').hidden = !this.value;
-      renderTeam();
+      renderContent();
     });
     $('searchClear').addEventListener('click', function () {
-      state.q = ''; si.value = ''; this.hidden = true; renderTeam(); si.focus();
+      state.q = ''; si.value = ''; this.hidden = true; renderContent(); si.focus();
+    });
+
+    /* 기도순서표/간식 — 부서 선택·월 필터 */
+    $('teamPanel').addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'schedTeamSel') {
+        state.schedTeam = e.target.value;
+        state.sMonth = 'all';
+        render();
+      }
+    });
+
+    $('teamPanel').addEventListener('click', function (e) {
+      var chipM = e.target.closest('[data-smonth]');
+      if (chipM) {
+        state.sMonth = chipM.dataset.smonth;
+        renderPrayer();
+        return;
+      }
+      var chipK = e.target.closest('[data-kmonth]');
+      if (chipK) {
+        state.kMonth = chipK.dataset.kmonth;
+        renderSnack();
+        return;
+      }
     });
 
     $('teamPanel').addEventListener('click', function (e) {
@@ -1466,6 +2167,26 @@
       else if (act === 'del-notice') deleteNotice(el.dataset.nid);
       else if (act === 'view-photo') openPhotoView(el.dataset.pid);
       else if (act === 'toggle-notice') el.classList.toggle('open');
+      else if (act === 'sched-add') openScheduleForm(null);
+      else if (act === 'sched-bulk') openBulkModal();
+      else if (act === 'sched-edit') {
+        var sid = el.dataset.id;
+        var hit = state.sched.filter(function (x) { return String(x.id) === String(sid); })[0];
+        if (hit) openScheduleForm(hit);
+      }
+      else if (act === 'sched-del') deleteSchedule(el.dataset.id);
+      else if (act === 'sched-pdf') exportSchedPDF(state.view === 'snack' ? 'snack' : 'prayer');
+      else if (act === 'snack-signup') openSnackSignup(el.dataset.date, null);
+      else if (act === 'snack-myname') openMyNameModal();
+      else if (act === 'snack-done') snackStatus(el.dataset.id, 'done');
+      else if (act === 'snack-undo') snackStatus(el.dataset.id, 'signed');
+      else if (act === 'snack-cancel') cancelSnack(el.dataset.id);
+      else if (act === 'snack-edit') {
+        var kid = el.dataset.id;
+        var krow = state.snack.filter(function (x) { return String(x.id) === String(kid); })[0];
+        if (krow) openSnackSignup(krow.sunday_date, krow);
+      }
+      else if (act === 'snack-del') adminDeleteSnack(el.dataset.id);
     });
 
     $('modalRoot').addEventListener('click', function (e) {
@@ -1491,6 +2212,7 @@
   async function init() {
     bind();
     state.sunday = upcomingSunday();
+    try { state.myName = localStorage.getItem(MY_NAME_KEY) || ''; } catch (e) {}
     buildSundayOptions();
     buildLockPick();
     var sess = null;

@@ -18,8 +18,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261206e">
-<script src="app.js?v=20261206e" defer></script>
+<link rel="stylesheet" href="styles.css?v=20261207a">
+<script src="vendor/html2canvas.min.js"></script>
+<script src="app.js?v=20261207a" defer></script>
 </head>
 <body class="locked">
 
@@ -79,6 +80,8 @@
     <button class="btn tiny ghost" id="adminExitBtn">나가기</button>
   </div>
 
+  <nav class="viewtabs" id="viewTabs" role="tablist" aria-label="카테고리"></nav>
+
   <nav class="tabs" id="tabs" role="tablist"></nav>
 
   <div class="searchbar">
@@ -95,6 +98,7 @@
   </footer>
 </div>
 
+<div id="printRoot" class="print-root" aria-hidden="true"></div>
 <div id="modalRoot"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
