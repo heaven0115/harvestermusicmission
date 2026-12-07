@@ -459,17 +459,17 @@ table.abs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .sch-note{font-size:11px;color:var(--muted-2);padding:4px 12px 12px;line-height:1.6}
 
 /* 기도순서표 표 */
-.sch-tbl{width:100%;border-collapse:collapse;font-size:13px}
-.sch-tbl th{background:#f6f8fb;color:var(--muted);font-size:11px;font-weight:800;text-align:left;padding:8px 8px}
+.sch-tbl{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.sch-tbl th{background:#f6f8fb;color:var(--muted);font-size:11px;font-weight:800;text-align:left;padding:8px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sch-tbl th span{font-weight:700;color:var(--muted-2)}
 .sch-tbl td{padding:9px 8px;border-top:1px solid var(--line-2);vertical-align:middle}
-.sch-tbl .c-date{width:96px;white-space:nowrap}
+.sch-tbl .c-date{width:104px;white-space:nowrap}
 .sch-tbl .c-date b{font-weight:800}
 .sch-tbl .c-date span{font-size:11px;color:var(--muted-2);margin-left:4px}
 .sch-tbl .c-date em{display:inline-block;margin-left:5px;font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--gold);border-radius:999px;padding:1px 6px}
 .sch-tbl .c-per{font-weight:700;color:var(--navy-2);font-size:13.5px;word-break:break-word}
 .sch-tbl .pnm.none{color:var(--muted-2);font-weight:500}
-.sch-tbl .c-act{width:66px;text-align:right}
+.sch-tbl .c-act{width:64px;text-align:right}
 .sch-tbl tr.is-next td{background:#fffdf5}
 .sch-tbl tr.m-row td{background:#f8fafc;font-size:11px;font-weight:800;color:var(--navy-2);padding:6px 8px}
 .ibtn{border:0;background:transparent;font-size:13px;padding:3px 2px;line-height:1;color:var(--muted)}
