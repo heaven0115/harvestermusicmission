@@ -470,9 +470,12 @@
     perLesson = perLesson || 4;
     var books = (BS.CAT.books || []);
     var det = BS.BKDET || null;
-    var usage = {}, inLesson = {};
+    var usage = {};
+    var prev = {};
     var plan = [];
     c.lessons.forEach(function (l) {
+      var inLesson = {};
+      function norm(t) { return String(t).replace(/\s+\(?\d+\)?$/, ''); }
       var targets = BS.lessonBooks(c, l);
       var cands = [];
       if (targets.length) {
@@ -488,22 +491,31 @@
         }
       }
       cands.sort(function (x, y) {
-        if (y.sc !== x.sc) return y.sc - x.sc;
         var bx = books[x.i], by = books[y.i];
+        var px = prev[norm(bx.t)] ? 1 : 0, py = prev[norm(by.t)] ? 1 : 0;
+        if (px !== py) return px - py;                 /* 바로 앞 과와 다른 책을 먼저 */
+        var ux = usage[norm(bx.t)] || 0, uy = usage[norm(by.t)] || 0;
+        if (ux !== uy) return ux - uy;                 /* 덜 쓴 책을 먼저 */
+        if (y.sc !== x.sc) return y.sc - x.sc;
         if ((bx.z || 0) !== (by.z || 0)) return (by.z || 0) - (bx.z || 0);
         return bx.t.localeCompare(by.t, 'ko');
       });
       var picks = [];
-      for (var k = 0; k < cands.length && picks.length < perLesson; k++) {
-        var b = books[cands[k].i];
-        /* ‘49 베드로전서’와 ‘49 베드로전서 1’처럼 같은 책의 사본은 한 번만 */
-        var key = String(b.t).replace(/\s+\(?\d+\)?$/, '') + '|' + b.g;
-        if (inLesson[key]) continue;
-        if ((usage[key] || 0) >= 2) continue;
-        inLesson[key] = 1;
-        usage[key] = (usage[key] || 0) + 1;
-        picks.push(b);
+      function tryTake(strict) {
+        for (var k = 0; k < cands.length && picks.length < perLesson; k++) {
+          var b = books[cands[k].i];
+          /* ‘49 베드로전서’와 ‘49 베드로전서 1’, 다른 폴더의 같은 책은 한 번만 */
+          var key = norm(b.t);
+          if (inLesson[key]) continue;
+          if (strict && (usage[key] || 0) >= 2) continue;
+          inLesson[key] = 1;
+          usage[key] = (usage[key] || 0) + 1;
+          picks.push(b);
+        }
       }
+      tryTake(true);
+      if (picks.length < 2) tryTake(false);   /* 후보가 적은 과는 같은 책을 다시 연결 */
+      prev = inLesson;
       plan.push({ no: l.no, books: targets, picks: picks });
     });
     return plan;
