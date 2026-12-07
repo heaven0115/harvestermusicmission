@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5B3F">
+<meta name="description" content="주일 출석·결석·심방을 구역별로 체크하고, 미체크자에게 바로 연락하는 무료 교회 사역 도구">
+<title>주일 출석·결석·심방 체크 · 교회 사역 도구 나눔</title>
+<style>
+:root{
+  --paper:#f6f2e9; --card:#fffdf8; --ink:#1d2a23; --ink2:#40514a;
+  --muted:#7c8880; --line:#e7decd; --line2:#f0e9db;
+  --green:#1f5b3f; --green2:#2f7a55; --green-soft:#e8f1ea; --green-ink:#1a4a34;
+  --gold:#a9842c; --gold-soft:#f8f0d8;
+  --red:#a5432f; --red-soft:#fbe9e4;
+  --shadow:0 1px 2px rgba(31,45,36,.05), 0 10px 28px -16px rgba(31,45,36,.28);
+  --r:16px;
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic","맑은 고딕",sans-serif;
+  --serif:"Nanum Myeongjo","AppleMyungjo","Noto Serif KR",Georgia,serif;
+}
+*{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);outline-offset:1px;border-color:var(--green2)}
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  background-image:radial-gradient(900px 420px at 8% -8%,#fff9ec 0%,rgba(255,249,236,0) 62%),radial-gradient(700px 380px at 96% 0%,#eef4ec 0%,rgba(238,244,236,0) 60%);
+  background-attachment:fixed;}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--green)}
+h1,h2,h3,h4{margin:0;font-family:var(--serif);font-weight:700;letter-spacing:-.01em}
+
+/* ── 상단 ── */
+.top{position:sticky;top:0;z-index:40;background:rgba(255,253,248,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit;min-width:0}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 14px -8px rgba(31,91,63,.8)}
+.mark svg{width:22px;height:22px}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+.eyebrow{font-size:11.5px;letter-spacing:.09em;color:var(--gold);font-weight:700;text-transform:uppercase}
+.church{font-family:var(--serif);font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-btns{display:flex;gap:8px;flex:none}
+.btn{border:1px solid transparent;background:var(--green);color:#fff;border-radius:11px;padding:10px 15px;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;transition:.15s;text-decoration:none}
+.btn:hover{background:var(--green2)}
+.btn.soft{background:#fff;color:var(--green-ink);border-color:var(--line)}
+.btn.soft:hover{background:var(--green-soft);border-color:#cfe0d4}
+.btn.ghost{background:transparent;color:var(--ink2);border-color:var(--line)}
+.btn.ghost:hover{background:#fff}
+.btn.sm{padding:8px 12px;font-size:13.5px;border-radius:10px}
+.btn.danger{background:#fff;color:var(--red);border-color:#eccdc5}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.gold{background:var(--gold);color:#fff}
+
+/* ── 히어로 ── */
+main.wrap{padding-top:26px;padding-bottom:64px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;flex-wrap:wrap;margin-bottom:20px}
+.hero h1{font-size:clamp(24px,3.4vw,31px);line-height:1.25}
+.hero p{margin:7px 0 0;color:var(--ink2);font-size:15px}
+.hero-date{display:flex;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+.hero-date label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+.hero-date input,.hero-date select{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px;font-size:14.5px;font-weight:600;min-height:40px}
+
+/* ── 통계 ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.stat .k{font-size:12px;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--serif);font-size:27px;font-weight:700;line-height:1.15;margin-top:2px}
+.stat .v small{font-size:13px;font-family:var(--font);color:var(--muted);font-weight:700;margin-left:2px}
+.stat.ok .v{color:var(--green)}
+.stat.no .v{color:var(--red)}
+.stat.wait .v{color:var(--gold)}
+.stat.rate .v{color:var(--ink)}
+.bar{height:5px;border-radius:99px;background:var(--line2);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green2),var(--green));border-radius:99px;transition:width .35s}
+
+/* ── 툴바 ── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.toolbar{padding:12px;margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;background:#f2ede2;border-radius:11px;padding:3px;gap:2px;flex:none}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:8px 13px;border-radius:8px;font-weight:700;font-size:13.5px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--green-ink);box-shadow:0 1px 3px rgba(31,45,36,.14)}
+.seg button .n{font-size:11.5px;color:var(--muted);margin-left:3px}
+.search{position:relative;flex:1;min-width:170px}
+.search input{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px 10px 34px;font-size:14.5px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.select{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 10px;font-size:14px;font-weight:600;min-height:40px}
+
+.gu-chips{display:flex;gap:7px;flex-wrap:wrap;margin:-2px 0 14px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;font-size:13px;font-weight:700;color:var(--ink2)}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.chip .n{opacity:.7;margin-left:3px;font-size:12px}
+
+/* ── 명단 ── */
+.group{margin-bottom:18px}
+.group-h{display:flex;align-items:center;gap:9px;padding:0 4px 8px}
+.group-h h3{font-size:16px}
+.group-h .cnt{font-size:12.5px;color:var(--muted);font-weight:700}
+.group-h .line{flex:1;height:1px;background:var(--line)}
+.rows{border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
+.row{border-bottom:1px solid var(--line2)}
+.row:last-child{border-bottom:0}
+.row-main{display:flex;align-items:center;gap:12px;padding:11px 14px}
+.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.av{width:38px;height:38px;border-radius:50%;background:var(--green-soft);color:var(--green-ink);display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;border:1px solid #d5e4d9}
+.who .nm{display:flex;flex-direction:column;min-width:0}
+.who strong{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
+.who .meta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .memo-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin-left:5px;vertical-align:middle}
+.state{display:flex;gap:6px;flex:none}
+.st{border:1px solid var(--line);background:#fff;border-radius:10px;min-width:58px;min-height:40px;padding:0 11px;font-size:13.5px;font-weight:800;color:var(--ink2);transition:.12s}
+.st:hover{border-color:#cdd8ce}
+.st.on.ok{background:var(--green);border-color:var(--green);color:#fff}
+.st.on.no{background:var(--red);border-color:var(--red);color:#fff}
+.contact{display:flex;gap:6px;flex:none}
+.ib{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
+.ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
+.ib svg{width:17px;height:17px}
+.ib.memo-on{background:var(--gold-soft);border-color:#e6d5a4;color:#7d6018}
+.row-extra{padding:0 14px 13px;display:none}
+.row.open .row-extra{display:block}
+.reasons{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.reason{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.reason[aria-pressed="true"]{background:var(--red-soft);border-color:#e9c3b9;color:var(--red)}
+.row-extra textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;background:#fff;resize:vertical}
+.row-extra .hint{font-size:11.5px;color:var(--muted);margin-top:5px}
+
+/* 빈 상태 */
+.empty{text-align:center;padding:44px 24px;color:var(--ink2)}
+.empty .big{font-size:34px;margin-bottom:8px}
+.empty h3{font-size:18px;margin-bottom:6px}
+.empty p{margin:0 auto 16px;max-width:420px;font-size:14.5px;color:var(--muted)}
+
+/* 지난 기록 */
+.history{margin-top:22px;padding:18px 18px 8px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-h h2{font-size:18px}
+.card-h .sub{font-size:12.5px;color:var(--muted);font-weight:600}
+.hrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line2);font-size:14px}
+.hrow .d{font-weight:700;min-width:104px;font-size:13.5px}
+.hrow .mini{flex:1;height:8px;background:var(--line2);border-radius:99px;overflow:hidden;min-width:60px}
+.hrow .mini i{display:block;height:100%;background:var(--green2);border-radius:99px}
+.hrow .r{font-weight:800;color:var(--green-ink);min-width:52px;text-align:right;font-size:13.5px}
+.hrow .abs{color:var(--muted);font-size:12.5px;flex:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow.cur .d{color:var(--green)}
+
+/* 푸터 */
+.foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.foot b{color:var(--ink2);font-weight:700}
+
+/* 모달 */
+.overlay{position:fixed;inset:0;background:rgba(24,34,28,.42);backdrop-filter:blur(2px);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.on{display:flex}
+.modal{background:var(--card);border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.5);width:100%;max-width:560px;max-height:88vh;overflow:auto;border:1px solid var(--line)}
+.modal.wide{max-width:660px}
+.modal-h{position:sticky;top:0;background:var(--card);padding:18px 20px 12px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+.modal-h h3{font-size:19px}
+.x{border:0;background:#f2ede2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);font-size:18px;line-height:1}
+.modal-b{padding:16px 20px 22px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff}
+.field input,.field select{min-height:44px}
+.field .row2{display:flex;gap:8px}
+.field .row2 input{flex:1}
+.sec{border-top:1px solid var(--line2);padding-top:16px;margin-top:4px}
+.sec h4{font-size:14.5px;margin-bottom:4px}
+.sec p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.5}
+.sec .acts{display:flex;gap:8px;flex-wrap:wrap}
+.file-input{display:none}
+.modal-b .btn{padding:9px 13px;font-size:13.5px}
+.tips{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink2);line-height:1.7}
+.tips li{margin-bottom:4px}
+kbd{background:#f2ede2;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px;font-family:var(--font)}
+.note{background:var(--green-soft);border:1px solid #d5e4d9;border-radius:12px;padding:11px 13px;font-size:13px;color:var(--green-ink);line-height:1.55}
+
+/* 토스트 */
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#20312a;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 14px 34px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s;z-index:120;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 저장 경고 */
+.banner{display:none;margin-bottom:14px;background:var(--gold-soft);border:1px solid #e6d5a4;border-radius:12px;padding:10px 14px;font-size:13px;color:#6d5314;line-height:1.5}
+.banner.on{display:block}
+
+/* 모바일 */
+@media (max-width:760px){
+  .wrap{padding:0 14px}
+  .top-in{min-height:60px}
+  .church{font-size:17px}
+  main.wrap{padding-top:18px;padding-bottom:52px}
+  .hero{gap:14px}
+  .hero h1{font-size:23px}
+  .hero-date{width:100%;padding:9px 10px}
+  .hero-date label{flex:1;min-width:0}
+  .hero-date input,.hero-date select{width:100%;font-size:14px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:9px}
+  .stat{padding:11px 12px}
+  .stat .v{font-size:23px}
+  .toolbar{padding:10px;gap:9px}
+  .seg{width:100%;justify-content:space-between}
+  .seg button{flex:1;padding:9px 4px;font-size:13px}
+  .search{order:3;width:100%}
+  .row-main{flex-wrap:wrap;gap:9px;padding:10px 12px}
+  .who{flex:1 1 100%}
+  .state{flex:1 1 auto}
+  .st{flex:1;min-width:0;min-height:44px}
+  .contact{gap:6px}
+  .ib{width:42px;height:42px}
+  .row-extra{padding:0 12px 12px}
+  .hrow{flex-wrap:wrap;gap:8px}
+  .hrow .abs{order:4;flex:1 1 100%;white-space:normal}
+  .modal{max-height:92vh;border-radius:18px}
+}
+@media (max-width:400px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .ib{width:38px;height:38px}
+}
+@media print{
+  .top,.toolbar,.gu-chips,.row-extra,.contact,.state,.foot{display:none!important}
+  body{background:#fff}
+  .card,.rows{box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v3.4M10.3 4.7h3.4"/><path d="M4.5 21V10.6L12 5.4l7.5 5.2V21"/><path d="M9.6 21v-4.2a2.4 2.4 0 0 1 4.8 0V21"/>
+        </svg>
+      </span>
+      <span class="brand-txt">
+        <span class="eyebrow">교회 사역 도구 · 무료 나눔</span>
+        <span class="church" id="churchName">은혜샘교회</span>
+      </span>
+    </div>
+    <div class="top-btns">
+      <button class="btn ghost sm" id="btnHelp">사용법</button>
+      <button class="btn soft sm" id="btnData">명단 · 백업</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>주일 출석 · 결석 · 심방 체크</h1>
+      <p id="heroSub">구역별로 한 번에 체크하고, 아직 확인하지 못한 분께 바로 연락하세요.</p>
+    </div>
+    <div class="hero-date">
+      <label>예배일
+        <input type="date" id="dateInput">
+      </label>
+      <label>예배
+        <select id="serviceSel">
+          <option>1부 예배</option>
+          <option selected>2부 예배</option>
+          <option>3부 예배</option>
+          <option>수요 예배</option>
+          <option>금요 기도회</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="banner" id="storageBanner">이 브라우저에서는 자동 저장이 제한됩니다. 입력한 내용을 잃지 않도록 <b>명단 · 백업 → 전체 JSON 백업</b>을 꼭 해 두세요.</div>
+
+  <section class="stats" aria-label="출석 현황">
+    <div class="stat"><div class="k">전체</div><div class="v" id="sTotal">0<small>명</small></div></div>
+    <div class="stat ok"><div class="k">출석</div><div class="v" id="sPresent">0<small>명</small></div></div>
+    <div class="stat no"><div class="k">결석</div><div class="v" id="sAbsent">0<small>명</small></div></div>
+    <div class="stat wait"><div class="k">미체크</div><div class="v" id="sUnset">0<small>명</small></div></div>
+  </section>
+
+  <section class="toolbar card">
+    <div class="seg" role="group" aria-label="상태 필터">
+      <button data-status="all" aria-pressed="true">전체</button>
+      <button data-status="present" aria-pressed="false">출석</button>
+      <button data-status="absent" aria-pressed="false">결석</button>
+      <button data-status="unset" aria-pressed="false">연락 필요</button>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <input type="search" id="searchInput" placeholder="이름 · 직분으로 찾기" aria-label="이름 검색">
+    </div>
+    <select class="select" id="viewSel" aria-label="묶어 보기">
+      <option value="gu">구역별로 보기</option>
+      <option value="sun">순별로 보기</option>
+    </select>
+    <button class="btn soft sm" id="btnAllPresent" title="보이는 분을 모두 출석으로">모두 출석</button>
+  </section>
+
+  <div class="gu-chips" id="guChips"></div>
+
+  <section id="list" aria-live="polite"></section>
+
+  <section class="card history">
+    <div class="card-h">
+      <h2>지난 예배 기록</h2>
+      <span class="sub">최근 8회 · 이 기기에 저장된 기록</span>
+    </div>
+    <div id="history"></div>
+  </section>
+
+  <div class="foot">
+    <div><b>무료 사역 도구 나눔</b> · 서버·가입 없이 이 파일 하나로 동작합니다.</div>
+    <div>입력한 명단은 <b>이 기기의 브라우저</b>에만 저장되며 어디로도 전송되지 않습니다.</div>
+  </div>
+</main>
+
+<!-- 사용법 -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-h">
+      <h3 id="helpTitle">사용법</h3>
+      <button class="x" data-close="helpOverlay" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-b">
+      <ol class="tips">
+        <li>오른쪽 위 <b>명단 · 백업</b>에서 우리 교회 명단을 CSV(엑셀)로 올리면 바로 시작됩니다.</li>
+        <li>예배일을 고르고, 각 분의 <b>출석 / 결석</b>을 누르면 자동으로 저장됩니다.</li>
+        <li>아직 체크하지 않은 분은 <b>연락 필요</b> 탭에 모입니다. 전화·문자 버튼으로 바로 연락하세요.</li>
+        <li><b>결석</b>을 누르면 사유(병원·여행·직장 등)와 심방 메모를 남길 수 있습니다.</li>
+        <li>기기를 바꾸거나 기록을 보관하려면 <b>전체 JSON 백업</b>을 받아 두세요. 새 기기에서 그대로 불러올 수 있습니다.</li>
+      </ol>
+      <div class="note" style="margin-top:14px">
+        이 파일은 인터넷 없이도 열립니다. 이름·연락처는 이 기기 브라우저에만 저장되고, 어떤 서버로도 보내지 않습니다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 명단·백업 -->
+<div class="overlay" id="dataOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="dataTitle">
+    <div class="modal-h">
+      <h3 id="dataTitle">명단 · 백업</h3>
+      <button class="x" data-close="dataOverlay" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-b">
+      <div class="field" style="margin-bottom:18px">
+        <label for="churchInput">교회 이름</label>
+        <div class="row2">
+          <input type="text" id="churchInput" placeholder="우리 교회">
+          <button class="btn sm" id="btnSaveChurch">저장</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>내 명단 올리기</h4>
+        <p>엑셀에서 <b>CSV(UTF-8)</b>로 저장한 명단을 올리세요. 열 이름이 <b>이름, 구역, 순, 직분, 연락처, 메모</b>이면 자동으로 인식합니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnImportRoster">CSV · JSON 올리기</button>
+          <button class="btn ghost" id="btnTemplate">명단 양식(CSV) 받기</button>
+        </div>
+        <input class="file-input" type="file" id="fileRoster" accept=".csv,.json,text/csv,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>내보내기</h4>
+        <p>명단과 예배별 기록을 엑셀에서 열 수 있는 CSV로 받습니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnExportRoster">명단 CSV</button>
+          <button class="btn soft" id="btnExportRecords">출석 기록 CSV</button>
+          <button class="btn" id="btnBackup">전체 JSON 백업</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>백업 불러오기</h4>
+        <p>다른 기기에서 받은 JSON 백업 파일을 그대로 올리면 명단과 기록이 복원됩니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnRestore">JSON 백업 올리기</button>
+        </div>
+        <input class="file-input" type="file" id="fileRestore" accept=".json,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>비우기</h4>
+        <p>예시 데이터(은혜샘교회)를 지우고 우리 교회 명단으로 시작합니다. 기록도 함께 지워지니 먼저 백업을 받아 두세요.</p>
+        <div class="acts">
+          <button class="btn danger" id="btnClearSample">예시 데이터 지우기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div class="overlay" id="confirmOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="max-width:430px">
+    <div class="modal-h">
+      <h3 id="confirmTitle">확인</h3>
+      <button class="x" data-close="confirmOverlay" aria-label="닫기">×</button>
+    </div>
+    <div class="modal-b">
+      <p id="confirmMsg" style="margin:0 0 18px;font-size:14.5px;line-height:1.6;color:var(--ink2)"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" data-close="confirmOverlay">취소</button>
+        <button class="btn danger" id="confirmYes">확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ───────────── 저장소 ───────────── */
+var KEY = "hmm_share_absence_v1";
+var storageOK = true;
+try { localStorage.setItem("__t","1"); localStorage.removeItem("__t"); } catch(e){ storageOK = false; }
+document.getElementById("storageBanner").classList.toggle("on", !storageOK);
+
+/* ───────────── 예시 데이터 (가상 교회) ───────────── */
+function seed(){
+  var P = [
+    ["박성도","1구역","1순","장로","010-0000-0001"],
+    ["김은혜","1구역","1순","권사","010-0000-0002"],
+    ["박하늘","1구역","2순","청년","010-0000-0003"],
+    ["박다온","1구역","2순","고등부","010-0000-0004"],
+    ["이정우","2구역","1순","집사","010-0000-0005"],
+    ["최미라","2구역","1순","집사","010-0000-0006"],
+    ["이서준","2구역","2순","중등부","010-0000-0007"],
+    ["한상엽","3구역","1순","집사","010-0000-0008"],
+    ["윤소망","3구역","1순","성도","010-0000-0009"],
+    ["한지안","3구역","2순","아동부","010-0000-0010"],
+    ["조은결","4구역","1순","장로","010-0000-0011"],
+    ["서말순","4구역","1순","권사","010-0000-0012"],
+    ["김도현","3구역","2순","청년","010-0000-0013"],
+    ["정하람","2구역","2순","청년","010-0000-0014"]
+  ];
+  var people = P.map(function(r,i){
+    return { id:"p"+(i+1), name:r[0], gu:r[1], sun:r[2], role:r[3], phone:r[4], memo:"" };
+  });
+  var last = lastSundayISO();
+  var prev = iso(addDays(parseISO(last),-7));
+  var prev2 = iso(addDays(parseISO(last),-14));
+  var records = {};
+  records[last] = {
+    p3:{status:"absent",reason:"여행",memo:"가족 여행으로 이번 주 결석. 다음 주 귀국 예정."},
+    p7:{status:"absent",reason:"병원",memo:"독감으로 병원 진료. 문자로 안부 전함."},
+    p10:{status:"absent",reason:"가정",memo:"부모님 생신으로 가족 모임."}
+  };
+  records[last].p1={status:"present"}; records[last].p2={status:"present"};
+  records[last].p4={status:"present"}; records[last].p5={status:"present"};
+  records[last].p6={status:"present"}; records[last].p8={status:"present"};
+  records[last].p9={status:"present"}; records[last].p11={status:"present"};
+  records[last].p12={status:"present"}; records[last].p13={status:"present"};
+  records[prev] = {p12:{status:"absent",reason:"병원",memo:"허리 통증으로 병원 방문."}};
+  Object.keys(records[prev]).length; /* noop */
+  records[prev].p1={status:"present"};records[prev].p2={status:"present"};records[prev].p3={status:"present"};
+  records[prev].p4={status:"present"};records[prev].p5={status:"absent",reason:"직장",memo:"주일 근무."};
+  records[prev].p6={status:"present"};records[prev].p7={status:"present"};records[prev].p8={status:"present"};
+  records[prev].p9={status:"present"};records[prev].p10={status:"present"};records[prev].p11={status:"present"};
+  records[prev].p13={status:"present"};records[prev].p14={status:"present"};
+  records[prev2]={};
+  for(var i=1;i<=14;i++){ records[prev2]["p"+i]={status: (i===9? "absent":"present"), reason:(i===9?"여행":""), memo:(i===9?"친정 방문으로 결석.":"")}; }
+  return { app:"share-absence", version:1, church:"은혜샘교회", people:people, records:records, isSample:true };
+}
+
+/* ───────────── 상태 ───────────── */
+var state = load();
+var ui = { status:"all", gu:"all", q:"", view:"gu", open:{} };
+
+function load(){
+  if(storageOK){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var d = JSON.parse(raw);
+        if(d && d.people) return normalize(d);
+      }
+    }catch(e){}
+  }
+  return seed();
+}
+function normalize(d){
+  d.app = "share-absence"; if(!d.records) d.records={}; if(!Array.isArray(d.people)) d.people=[];
+  d.people.forEach(function(p){ p.id = p.id || uid("p"); p.name=p.name||""; p.gu=p.gu||"미지정"; p.sun=p.sun||"1순"; p.role=p.role||""; p.phone=p.phone||""; });
+  return d;
+}
+function save(){
+  if(!storageOK) return;
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ storageOK=false; document.getElementById("storageBanner").classList.add("on"); }
+}
+function uid(pre){ return (pre||"id") + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* ───────────── 날짜 ───────────── */
+function pad(n){ return n<10?"0"+n:""+n; }
+function iso(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function addDays(d,n){ var x=new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+function lastSundayISO(){
+  var d = new Date(); d.setHours(12,0,0,0);
+  var diff = d.getDay(); /* 0=일 */
+  return iso(addDays(d,-diff));
+}
+function parseISO(s){ var a=s.split("-").map(Number); return new Date(a[0],a[1]-1,a[2],12,0,0); }
+function fmtDate(s, withYear){
+  var d = parseISO(s), day=["일","월","화","수","목","금","토"][d.getDay()];
+  return (withYear ? d.getFullYear()+". " : "") + (d.getMonth()+1) + "월 " + d.getDate() + "일 (" + day + ")";
+}
+function relLabel(s){
+  var t = new Date(); t.setHours(12,0,0,0);
+  var diff = Math.round((parseISO(s)-t)/86400000);
+  if(diff===0) return "오늘";
+  if(diff===-7) return "지난주";
+  return "";
+}
+
+/* ───────────── 조회 ───────────── */
+function curDate(){ return document.getElementById("dateInput").value || lastSundayISO(); }
+function recordOf(date){ if(!state.records[date]) state.records[date]={}; return state.records[date]; }
+function stOf(date,id){ var r=recordOf(date)[id]; return r && r.status ? r : null; }
+
+/* ───────────── 렌더 ───────────── */
+var listEl = document.getElementById("list");
+var chipEl = document.getElementById("guChips");
+
+function render(){
+  var date = curDate();
+  var rec = recordOf(date);
+  var people = state.people.slice();
+
+  /* 통계 */
+  var total = people.length, present=0, absent=0;
+  people.forEach(function(p){ var s=rec[p.id]&&rec[p.id].status; if(s==="present")present++; else if(s==="absent")absent++; });
+  var unset = total-present-absent;
+  document.getElementById("sTotal").innerHTML = total+'<small>명</small>';
+  document.getElementById("sPresent").innerHTML = present+'<small>명</small>';
+  document.getElementById("sAbsent").innerHTML = absent+'<small>명</small>';
+  document.getElementById("sUnset").innerHTML = unset+'<small>명</small>';
+
+  /* 구역 칩 */
+  var gus = uniq(people.map(function(p){return p.gu;})).sort(function(a,b){
+    return a.localeCompare(b,"ko",{numeric:true});
+  });
+  chipEl.innerHTML = "";
+  var allChip = document.createElement("button");
+  allChip.className="chip"; allChip.type="button";
+  allChip.setAttribute("aria-pressed", ui.gu==="all" ? "true":"false");
+  allChip.innerHTML = '전체 <span class="n">'+total+'</span>';
+  allChip.addEventListener("click", function(){ ui.gu="all"; render(); });
+  chipEl.appendChild(allChip);
+  gus.forEach(function(g){
+    var n = people.filter(function(p){return p.gu===g;}).length;
+    var c = document.createElement("button");
+    c.className="chip"; c.type="button";
+    c.setAttribute("aria-pressed", ui.gu===g?"true":"false");
+    c.innerHTML = esc(g)+' <span class="n">'+n+'</span>';
+    c.addEventListener("click", function(){ ui.gu = (ui.gu===g?"all":g); render(); });
+    chipEl.appendChild(c);
+  });
+
+  /* 필터 */
+  var q = ui.q.trim().toLowerCase();
+  var rows = people.filter(function(p){
+    if(ui.gu!=="all" && p.gu!==ui.gu) return false;
+    if(q && (p.name+" "+p.role+" "+p.phone+" "+p.gu+" "+p.sun).toLowerCase().indexOf(q)<0) return false;
+    var s = rec[p.id]&&rec[p.id].status;
+    if(ui.status==="present" && s!=="present") return false;
+    if(ui.status==="absent" && s!=="absent") return false;
+    if(ui.status==="unset" && s) return false;
+    return true;
+  });
+
+  listEl.innerHTML = "";
+  if(!state.people.length){
+    listEl.appendChild(emptyState());
+    renderHistory();
+    return;
+  }
+  if(!rows.length){
+    var e = document.createElement("div");
+    e.className="card empty";
+    e.innerHTML = '<div class="big">✓</div><h3>해당하는 분이 없습니다</h3><p>'+
+      (ui.status==="unset" ? "모든 분의 출석을 확인했습니다. 수고하셨습니다." : "검색어나 필터를 바꿔 보세요.")+'</p>';
+    listEl.appendChild(e);
+    renderHistory();
+    return;
+  }
+
+  var key = ui.view==="gu" ? "gu" : "sun";
+  var groups = {}, order = [];
+  rows.forEach(function(p){
+    var k = p[key] || (ui.view==="gu"?"미지정":"1순");
+    if(!groups[k]){ groups[k]=[]; order.push(k); }
+    groups[k].push(p);
+  });
+  order.sort(function(a,b){ return String(a).localeCompare(String(b),"ko",{numeric:true}); });
+
+  order.forEach(function(k){
+    var wrap = document.createElement("div");
+    wrap.className = "group";
+    var gs = groups[k];
+    var gp=0, ga=0;
+    gs.forEach(function(p){ var s=rec[p.id]&&rec[p.id].status; if(s==="present")gp++; else if(s==="absent")ga++; });
+    var head = document.createElement("div");
+    head.className = "group-h";
+    head.innerHTML = '<h3>'+esc(k)+'</h3><span class="cnt">출석 '+gp+' / 결석 '+ga+' / '+gs.length+'명</span><span class="line"></span>';
+    wrap.appendChild(head);
+
+    var box = document.createElement("div");
+    box.className = "rows";
+    gs.sort(function(a,b){
+      var s1=rec[a.id]&&rec[a.id].status, s2=rec[b.id]&&rec[b.id].status;
+      var o1 = s1?1:0, o2 = s2?1:0;
+      if(o1!==o2) return o1-o2; /* 미체크 먼저 */
+      return a.name.localeCompare(b.name,"ko");
+    });
+    gs.forEach(function(p){ box.appendChild(rowEl(p, date)); });
+    wrap.appendChild(box);
+    listEl.appendChild(wrap);
+  });
+
+  renderHistory();
+}
+
+function emptyState(){
+  var d = document.createElement("div");
+  d.className = "card empty";
+  d.innerHTML = '<div class="big">📋</div><h3>아직 명단이 없습니다</h3>'+
+    '<p>엑셀 명단을 CSV로 올리면 바로 출석 체크를 시작할 수 있습니다.</p>'+
+    '<button class="btn" id="emptyImport">명단 올리기</button>';
+  setTimeout(function(){ var b=document.getElementById("emptyImport"); if(b) b.addEventListener("click", function(){ openData(); }); },0);
+  return d;
+}
+
+function rowEl(p, date){
+  var rec = state.records[date] || {};
+  var r = rec[p.id] || {};
+  var status = r.status || "";
+  var el = document.createElement("div");
+  el.className = "row" + (ui.open[p.id] ? " open" : "");
+  el.setAttribute("data-id", p.id);
+
+  var main = document.createElement("div");
+  main.className = "row-main";
+
+  var who = document.createElement("div");
+  who.className = "who";
+  who.innerHTML = '<span class="av">'+esc((p.name||"?").slice(0,1))+'</span>'+
+    '<span class="nm"><strong>'+esc(p.name)+(r.memo?'<span class="memo-dot" aria-label="심방 메모 있음"></span>':'')+'</strong>'+
+    '<span class="meta">'+esc([p.role,p.gu,p.sun].filter(Boolean).join(" · "))+'</span></span>';
+  main.appendChild(who);
+
+  var stWrap = document.createElement("div");
+  stWrap.className = "state";
+  var bOk = document.createElement("button");
+  bOk.type="button"; bOk.className="st ok"+(status==="present"?" on":""); bOk.textContent="출석";
+  bOk.setAttribute("aria-pressed", status==="present"?"true":"false");
+  bOk.addEventListener("click", function(){
+    var rec2 = recordOf(curDate());
+    rec2[p.id] = rec2[p.id] || {};
+    if(rec2[p.id].status==="present"){ delete rec2[p.id].status; }
+    else { rec2[p.id].status="present"; }
+    save(); render();
+  });
+  var bNo = document.createElement("button");
+  bNo.type="button"; bNo.className="st no"+(status==="absent"?" on":""); bNo.textContent="결석";
+  bNo.setAttribute("aria-pressed", status==="absent"?"true":"false");
+  bNo.addEventListener("click", function(){
+    var rec2 = recordOf(curDate());
+    rec2[p.id] = rec2[p.id] || {};
+    if(rec2[p.id].status==="absent"){ delete rec2[p.id].status; }
+    else { rec2[p.id].status="absent"; ui.open[p.id]=true; }
+    save(); render();
+  });
+  stWrap.appendChild(bOk); stWrap.appendChild(bNo);
+  main.appendChild(stWrap);
+
+  var contact = document.createElement("div");
+  contact.className = "contact";
+  contact.appendChild(linkBtn("tel:"+digits(p.phone), "전화", phoneIcon()));
+  contact.appendChild(linkBtn(smsHref(p), "문자", smsIcon()));
+  var mb = document.createElement("button");
+  mb.type="button"; mb.className="ib"+(r.memo?" memo-on":""); mb.title="심방 메모";
+  mb.setAttribute("aria-label","심방 메모");
+  mb.innerHTML = noteIcon();
+  mb.addEventListener("click", function(){
+    ui.open[p.id] = !ui.open[p.id];
+    el.classList.toggle("open", !!ui.open[p.id]);
+  });
+  contact.appendChild(mb);
+  main.appendChild(contact);
+
+  el.appendChild(main);
+
+  /* 확장: 사유 + 메모 */
+  var extra = document.createElement("div");
+  extra.className = "row-extra";
+  var reasons = ["병원","여행","직장","가정","이사","미상"];
+  var rs = document.createElement("div");
+  rs.className = "reasons";
+  reasons.forEach(function(x){
+    var b = document.createElement("button");
+    b.type="button"; b.className="reason"; b.textContent=x;
+    b.setAttribute("aria-pressed", r.reason===x?"true":"false");
+    b.addEventListener("click", function(){
+      var rec2 = recordOf(curDate());
+      rec2[p.id] = rec2[p.id] || {};
+      rec2[p.id].reason = (rec2[p.id].reason===x ? "" : x);
+      if(rec2[p.id].status!=="absent" && rec2[p.id].reason){ rec2[p.id].status = "absent"; }
+      save(); render();
+    });
+    rs.appendChild(b);
+  });
+  extra.appendChild(rs);
+
+  var ta = document.createElement("textarea");
+  ta.placeholder = "심방 메모 — 나눈 이야기, 기도제목, 다음 주에 챙길 일";
+  ta.value = r.memo || "";
+  ta.addEventListener("input", function(){
+    var rec2 = recordOf(curDate());
+    rec2[p.id] = rec2[p.id] || {};
+    rec2[p.id].memo = ta.value;
+    save();
+    var dot = el.querySelector(".memo-dot");
+    if(ta.value && !dot){
+      var nm = el.querySelector(".who strong");
+      if(nm) nm.insertAdjacentHTML("beforeend",'<span class="memo-dot"></span>');
+      mb.classList.add("memo-on");
+    } else if(!ta.value && dot){ dot.remove(); mb.classList.remove("memo-on"); }
+  });
+  extra.appendChild(ta);
+  var hint = document.createElement("div");
+  hint.className="hint";
+  hint.textContent = "이 메모는 " + fmtDate(curDate(), true) + " 기록에 함께 저장됩니다.";
+  extra.appendChild(hint);
+  el.appendChild(extra);
+
+  return el;
+}
+
+function linkBtn(href, label, svg){
+  var a = document.createElement("a");
+  a.className="ib"; a.href=href; a.title=label; a.setAttribute("aria-label",label);
+  a.innerHTML = svg;
+  return a;
+}
+function digits(p){ return String(p||"").replace(/[^0-9+]/g,""); }
+function smsHref(p){
+  var body = "["+state.church+"] "+p.name+"님, 주일예배에 함께하지 못하신 것 같아 연락드립니다. 괜찮으신지 궁금합니다. 다음 주일에 뵙기를 기도합니다.";
+  var num = digits(p.phone);
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  return "sms:"+num+(ios?"&body=":"?body=")+encodeURIComponent(body);
+}
+function phoneIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h2.2l1.4 3.6-1.8 1.2a11.5 11.5 0 0 0 5.1 5.1l1.2-1.8 3.6 1.4v2.2c0 1.5-1.2 2.7-2.7 2.7A14.2 14.2 0 0 1 3.9 6.2c0-1.5 1.2-2.7 2.7-2.7Z"/></svg>'; }
+function smsIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.2c0 3.7-3.8 6.7-8.5 6.7-1 0-2-.1-2.9-.4L4.5 20l1.2-3.4A6.4 6.4 0 0 1 3.5 12.2C3.5 8.5 7.3 5.5 12 5.5s8.5 3 8.5 6.7Z"/></svg>'; }
+function noteIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l4 4v13H6z"/><path d="M9 9h6M9 12.5h6M9 16h3.5"/></svg>'; }
+
+/* ───────────── 지난 기록 ───────────── */
+function renderHistory(){
+  var box = document.getElementById("history");
+  var dates = Object.keys(state.records).filter(function(d){ return Object.keys(state.records[d]||{}).some(function(k){ return state.records[d][k] && state.records[d][k].status; }); });
+  dates.sort().reverse();
+  dates = dates.slice(0,8);
+  box.innerHTML = "";
+  if(!dates.length){
+    box.innerHTML = '<p style="font-size:13.5px;color:var(--muted);padding:6px 0 14px;margin:0">아직 기록이 없습니다. 출석을 체크하면 여기에 쌓입니다.</p>';
+    return;
+  }
+  var cur = curDate();
+  dates.forEach(function(d){
+    var rec = state.records[d]||{};
+    var pr=0, ab=0, names=[];
+    state.people.forEach(function(p){
+      var s = rec[p.id] && rec[p.id].status;
+      if(s==="present") pr++;
+      else if(s==="absent"){ ab++; names.push(p.name); }
+    });
+    var total = state.people.length || 1;
+    var rate = Math.round(pr/total*100);
+    var row = document.createElement("div");
+    row.className = "hrow"+(d===cur?" cur":"");
+    row.innerHTML = '<span class="d">'+esc(fmtDate(d,false))+(relLabel(d)?' <span style="color:var(--gold);font-size:11.5px">'+relLabel(d)+'</span>':'')+'</span>'+
+      '<span class="mini"><i style="width:'+rate+'%"></i></span>'+
+      '<span class="r">'+pr+'/'+total+' · '+rate+'%</span>'+
+      '<span class="abs">'+(names.length? "결석 "+esc(names.slice(0,4).join(", "))+(names.length>4?" 외 "+(names.length-4)+"명":"") : "결석 없음")+'</span>';
+    row.addEventListener("click", function(){
+      document.getElementById("dateInput").value = d;
+      render();
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
+    row.style.cursor = "pointer";
+    box.appendChild(row);
+  });
+}
+
+/* ───────────── 모달 ───────────── */
+function openOverlay(id){ document.getElementById(id).classList.add("on"); document.body.style.overflow="hidden"; }
+function closeOverlay(id){ document.getElementById(id).classList.remove("on"); document.body.style.overflow=""; }
+document.addEventListener("click", function(e){
+  var t = e.target.closest("[data-close]");
+  if(t){ closeOverlay(t.getAttribute("data-close")); }
+  if(e.target.classList && e.target.classList.contains("overlay")){ e.target.classList.remove("on"); document.body.style.overflow=""; }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape"){ document.querySelectorAll(".overlay.on").forEach(function(o){o.classList.remove("on");}); document.body.style.overflow=""; }
+});
+
+var toastTimer;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("on"); }, 2400);
+}
+var confirmCb = null;
+function askConfirm(msg, cb){
+  document.getElementById("confirmMsg").textContent = msg;
+  confirmCb = cb;
+  openOverlay("confirmOverlay");
+}
+document.getElementById("confirmYes").addEventListener("click", function(){
+  closeOverlay("confirmOverlay");
+  var cb = confirmCb; confirmCb=null;
+  if(cb) setTimeout(cb, 60);
+});
+
+/* ───────────── 이벤트 ───────────── */
+document.getElementById("dateInput").addEventListener("change", function(){ ui.open={}; render(); });
+document.getElementById("serviceSel").addEventListener("change", function(){ toast("예배 구분을 바꾸었습니다 · 기록은 예배일 기준으로 저장됩니다"); });
+document.getElementById("searchInput").addEventListener("input", function(e){ ui.q=e.target.value; render(); });
+document.getElementById("viewSel").addEventListener("change", function(e){ ui.view=e.target.value; render(); });
+document.getElementById("btnHelp").addEventListener("click", function(){ openOverlay("helpOverlay"); });
+document.getElementById("btnData").addEventListener("click", openData);
+document.querySelectorAll(".seg button").forEach(function(b){
+  b.addEventListener("click", function(){
+    ui.status = b.getAttribute("data-status");
+    document.querySelectorAll(".seg button").forEach(function(x){ x.setAttribute("aria-pressed", x===b?"true":"false"); });
+    render();
+  });
+});
+document.getElementById("btnAllPresent").addEventListener("click", function(){
+  var date = curDate();
+  var rec = recordOf(date);
+  var n=0;
+  state.people.forEach(function(p){
+    if(ui.gu!=="all" && p.gu!==ui.gu) return;
+    if(rec[p.id] && rec[p.id].status) return;
+    rec[p.id] = rec[p.id] || {}; rec[p.id].status="present"; n++;
+  });
+  save(); render();
+  toast(n? n+"명을 출석으로 표시했습니다" : "새로 표시할 분이 없습니다");
+});
+
+function openData(){
+  document.getElementById("churchInput").value = state.church || "";
+  openOverlay("dataOverlay");
+}
+document.getElementById("btnSaveChurch").addEventListener("click", function(){
+  var v = document.getElementById("churchInput").value.trim();
+  state.church = v || "우리 교회";
+  document.getElementById("churchName").textContent = state.church;
+  document.title = state.church + " · 주일 출석·결석·심방 체크";
+  save(); toast("교회 이름을 저장했습니다");
+});
+
+/* CSV/JSON 명단 */
+document.getElementById("btnImportRoster").addEventListener("click", function(){ document.getElementById("fileRoster").click(); });
+document.getElementById("fileRoster").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var rows;
+      if(/\.json$/i.test(f.name) || text.trim().charAt(0)==="{"){
+        var d = JSON.parse(text);
+        rows = (Array.isArray(d) ? d : (d.people||[])).map(function(x){
+          return { name:x.name||x["이름"], gu:x.gu||x["구역"], sun:x.sun||x["순"], role:x.role||x["직분"], phone:x.phone||x["연락처"]||x["전화"], memo:x.memo||x["메모"]||"" };
+        });
+      } else {
+        rows = csvToPeople(text);
+      }
+      if(!rows.length) throw new Error("empty");
+      var count = replacePeople(rows);
+      closeOverlay("dataOverlay");
+      ui.gu="all"; ui.status="all"; document.getElementById("searchInput").value=""; ui.q="";
+      render();
+      toast(count+"명의 명단을 불러왔습니다");
+    }catch(err){
+      toast("명단을 읽지 못했습니다. 열 이름(이름·구역·순·직분·연락처)을 확인해 주세요.");
+    }
+  });
+  e.target.value="";
+});
+function readFile(f, cb){
+  var r = new FileReader();
+  r.onload = function(){ cb(String(r.result||"")); };
+  r.readAsText(f, "utf-8");
+}
+function csvToPeople(text){
+  var rows = parseCSV(text);
+  if(!rows.length) return [];
+  var head = rows[0].map(function(h){ return h.trim().toLowerCase(); });
+  var map = {};
+  function find(names){ for(var i=0;i<names.length;i++){ var k=head.indexOf(names[i]); if(k>=0) return k; } return -1; }
+  map.name = find(["이름","성명","name"]);
+  map.gu = find(["구역","교구","gu"]);
+  map.sun = find(["순","순번","sun"]);
+  map.role = find(["직분","역할","role"]);
+  map.phone = find(["연락처","전화","휴대폰","전화번호","phone"]);
+  map.memo = find(["메모","비고","note"]);
+  var start = 1;
+  if(map.name < 0){ map = {name:0,gu:1,sun:2,role:3,phone:4,memo:5}; start = 0; }
+  var out = [];
+  for(var i=start;i<rows.length;i++){
+    var r = rows[i];
+    var name = (r[map.name]||"").trim();
+    if(!name) continue;
+    out.push({
+      name:name,
+      gu:(map.gu>=0?(r[map.gu]||"").trim():"") || "1구역",
+      sun:(map.sun>=0?(r[map.sun]||"").trim():"") || "1순",
+      role:(map.role>=0?(r[map.role]||"").trim():""),
+      phone:(map.phone>=0?(r[map.phone]||"").trim():""),
+      memo:(map.memo>=0?(r[map.memo]||"").trim():"")
+    });
+  }
+  return out;
+}
+function replacePeople(rows){
+  var byName = {};
+  state.people.forEach(function(p){ byName[p.name] = p; });
+  state.people = rows.map(function(r){
+    var old = byName[r.name];
+    return {
+      id: old ? old.id : uid("p"),
+      name: r.name,
+      gu: r.gu || "1구역",
+      sun: r.sun || "1순",
+      role: r.role || "",
+      phone: r.phone || "",
+      memo: r.memo || ""
+    };
+  });
+  state.isSample = false;
+  save();
+  return state.people.length;
+}
+document.getElementById("btnTemplate").addEventListener("click", function(){
+  var csv = "\uFEFF이름,구역,순,직분,연락처,메모\n김믿음,1구역,1순,집사,010-0000-0000,\n이소망,1구역,2순,성도,010-0000-0000,\n박사랑,2구역,1순,권사,010-0000-0000,새가족\n";
+  download("명단-양식.csv", csv, "text/csv;charset=utf-8");
+  toast("명단 양식(CSV)을 내려받았습니다");
+});
+document.getElementById("btnExportRoster").addEventListener("click", function(){
+  var rows = [["이름","구역","순","직분","연락처","메모"]];
+  state.people.forEach(function(p){ rows.push([p.name,p.gu,p.sun,p.role,p.phone,p.memo||""]); });
+  download("명단-"+todayStamp()+".csv", "\uFEFF"+toCSV(rows), "text/csv;charset=utf-8");
+  toast("명단 CSV를 내려받았습니다");
+});
+document.getElementById("btnExportRecords").addEventListener("click", function(){
+  var rows = [["예배일","이름","구역","순","상태","사유","심방메모"]];
+  var dates = Object.keys(state.records).sort();
+  dates.forEach(function(d){
+    state.people.forEach(function(p){
+      var r = state.records[d][p.id];
+      if(!r || !r.status) return;
+      rows.push([d,p.name,p.gu,p.sun, r.status==="present"?"출석":"결석", r.reason||"", r.memo||""]);
+    });
+  });
+  if(rows.length===1){ toast("내보낼 기록이 아직 없습니다"); return; }
+  download("출석기록-"+todayStamp()+".csv", "\uFEFF"+toCSV(rows), "text/csv;charset=utf-8");
+  toast("출석 기록 CSV를 내려받았습니다");
+});
+document.getElementById("btnBackup").addEventListener("click", function(){
+  var data = JSON.parse(JSON.stringify(state));
+  data.exportedAt = new Date().toISOString();
+  download("출석체크-백업-"+todayStamp()+".json", JSON.stringify(data,null,2), "application/json");
+  toast("백업 파일을 내려받았습니다");
+});
+document.getElementById("btnRestore").addEventListener("click", function(){ document.getElementById("fileRestore").click(); });
+document.getElementById("fileRestore").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var d = JSON.parse(text);
+      if(!d || !Array.isArray(d.people)) throw new Error("bad");
+      state = normalize(d);
+      save();
+      document.getElementById("churchName").textContent = state.church || "우리 교회";
+      closeOverlay("dataOverlay");
+      render();
+      toast("백업을 복원했습니다 · "+state.people.length+"명");
+    }catch(err){ toast("백업 파일을 읽지 못했습니다"); }
+  });
+  e.target.value="";
+});
+document.getElementById("btnClearSample").addEventListener("click", function(){
+  askConfirm("예시 데이터를 지우고 빈 명단으로 시작할까요? 지금까지의 출석 기록도 함께 지워집니다. (먼저 백업을 권합니다)", function(){
+    state.people = [];
+    state.records = {};
+    state.church = "우리 교회";
+    state.isSample = false;
+    save();
+    document.getElementById("churchName").textContent = state.church;
+    closeOverlay("dataOverlay");
+    render();
+    toast("예시 데이터를 지웠습니다 · 명단을 올려 주세요");
+  });
+});
+
+/* ───────────── 유틸 ───────────── */
+function uniq(a){ var s={},o=[]; a.forEach(function(x){ if(!s[x]){s[x]=1;o.push(x);} }); return o; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/,"");
+  var rows=[], row=[], cur="", q=false;
+  for(var i=0;i<text.length;i++){
+    var c = text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; }
+      else cur+=c;
+    } else {
+      if(c==='"') q=true;
+      else if(c===","){ row.push(cur); cur=""; }
+      else if(c==="\n"){ row.push(cur); rows.push(row); row=[]; cur=""; }
+      else if(c==="\r"){ /* skip */ }
+      else cur+=c;
+    }
+  }
+  if(cur!=="" || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(v){ return String(v).trim()!==""; }); });
+}
+function toCSV(rows){
+  return rows.map(function(r){
+    return r.map(function(v){
+      v = String(v==null?"":v);
+      return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+    }).join(",");
+  }).join("\r\n");
+}
+function todayStamp(){
+  var d=new Date();
+  return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+}
+function download(name, text, mime){
+  var blob = new Blob([text], {type:mime||"text/plain;charset=utf-8"});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+
+/* ───────────── 시작 ───────────── */
+document.getElementById("dateInput").value = lastSundayISO();
+document.getElementById("churchName").textContent = state.church || "우리 교회";
+document.title = (state.church||"우리 교회") + " · 주일 출석·결석·심방 체크";
+if(!state.isSample){
+  document.getElementById("heroSub").textContent = "구역별로 한 번에 체크하고, 아직 확인하지 못한 분께 바로 연락하세요.";
+}
+render();
+})();
+</script>
+</body>
+</html>

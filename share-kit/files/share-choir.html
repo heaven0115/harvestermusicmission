@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5B3F">
+<meta name="description" content="찬양대·소그룹 대원 명단, 주일 출석, 연습곡과 공지를 한 파일에서 관리하는 무료 교회 사역 도구">
+<title>찬양대·소그룹 관리 · 교회 사역 도구 나눔</title>
+<style>
+:root{
+  --paper:#f6f1ea; --card:#fffdf8; --ink:#1d2a23; --ink2:#40514a;
+  --muted:#7c8880; --line:#e7decd; --line2:#f0e9db;
+  --green:#1f5b3f; --green2:#2f7a55; --green-soft:#e8f1ea; --green-ink:#1a4a34;
+  --gold:#a9842c; --gold-soft:#f8f0d8;
+  --red:#a5432f; --red-soft:#fbe9e4;
+  --blue:#3c5c86; --blue-soft:#e9eef6;
+  --shadow:0 1px 2px rgba(31,45,36,.05), 0 10px 28px -16px rgba(31,45,36,.28);
+  --r:16px;
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic","맑은 고딕",sans-serif;
+  --serif:"Nanum Myeongjo","AppleMyungjo","Noto Serif KR",Georgia,serif;
+}
+*{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);outline-offset:1px;border-color:var(--green2)}
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  background-image:radial-gradient(900px 420px at 8% -8%,#fff9ec 0%,rgba(255,249,236,0) 62%),radial-gradient(720px 380px at 96% 0%,#edf3f5 0%,rgba(237,243,245,0) 60%);
+  background-attachment:fixed;}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--green)}
+h1,h2,h3,h4{margin:0;font-family:var(--serif);font-weight:700;letter-spacing:-.01em}
+
+.top{position:sticky;top:0;z-index:40;background:rgba(255,253,248,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit;min-width:0}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 14px -8px rgba(31,91,63,.8)}
+.mark svg{width:22px;height:22px}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+.eyebrow{font-size:11.5px;letter-spacing:.09em;color:var(--gold);font-weight:700;text-transform:uppercase}
+.church{font-family:var(--serif);font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-btns{display:flex;gap:8px;flex:none}
+.btn{border:1px solid transparent;background:var(--green);color:#fff;border-radius:11px;padding:10px 15px;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;transition:.15s;text-decoration:none}
+.btn:hover{background:var(--green2)}
+.btn.soft{background:#fff;color:var(--green-ink);border-color:var(--line)}
+.btn.soft:hover{background:var(--green-soft);border-color:#cfe0d4}
+.btn.ghost{background:transparent;color:var(--ink2);border-color:var(--line)}
+.btn.ghost:hover{background:#fff}
+.btn.sm{padding:8px 12px;font-size:13.5px;border-radius:10px}
+.btn.danger{background:#fff;color:var(--red);border-color:#eccdc5}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.block{width:100%;justify-content:center}
+
+main.wrap{padding-top:26px;padding-bottom:64px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;flex-wrap:wrap;margin-bottom:20px}
+.hero h1{font-size:clamp(24px,3.4vw,31px);line-height:1.25}
+.hero p{margin:7px 0 0;color:var(--ink2);font-size:15px}
+.hero-date{display:flex;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+.hero-date label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.hero-date input,.hero-date select{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px;font-size:14.5px;font-weight:600;min-height:40px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow)}
+.stat .k{font-size:12px;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--serif);font-size:27px;font-weight:700;line-height:1.15;margin-top:2px}
+.stat .v small{font-size:13px;font-family:var(--font);color:var(--muted);font-weight:700;margin-left:2px}
+.stat.ok .v{color:var(--green)} .stat.no .v{color:var(--red)} .stat.wait .v{color:var(--gold)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.toolbar{padding:12px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:7px;flex-wrap:wrap;flex:1}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;font-size:13px;font-weight:700;color:var(--ink2)}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.chip .n{opacity:.72;margin-left:4px;font-size:12px}
+
+.group{margin-bottom:18px}
+.group-h{display:flex;align-items:center;gap:9px;padding:0 4px 8px}
+.group-h h3{font-size:16px}
+.group-h .kind{font-size:11px;font-weight:800;color:var(--gold);background:var(--gold-soft);border:1px solid #e9dba9;border-radius:6px;padding:2px 6px}
+.group-h .cnt{font-size:12.5px;color:var(--muted);font-weight:700}
+.group-h .line{flex:1;height:1px;background:var(--line)}
+.rows{border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line2)}
+.row:last-child{border-bottom:0}
+.av{width:38px;height:38px;border-radius:50%;background:var(--green-soft);color:var(--green-ink);display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;border:1px solid #d5e4d9}
+.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.who .nm{display:flex;flex-direction:column;min-width:0}
+.who strong{font-size:15.5px;font-weight:700}
+.who .meta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.state{display:flex;gap:6px;flex:none}
+.st{border:1px solid var(--line);background:#fff;border-radius:10px;min-width:58px;min-height:40px;padding:0 11px;font-size:13.5px;font-weight:800;color:var(--ink2)}
+.st.on.ok{background:var(--green);border-color:var(--green);color:#fff}
+.st.on.no{background:var(--red);border-color:var(--red);color:#fff}
+.contact{display:flex;gap:6px;flex:none}
+.ib{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
+.ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
+.ib svg{width:17px;height:17px}
+
+/* 연습곡 */
+.songs{margin-top:24px;padding:18px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card-h h2{white-space:nowrap;flex:none}
+.card-h .sub{flex:1 1 auto;text-align:right}
+.card-h h2{font-size:18px}
+.card-h .sub{font-size:12.5px;color:var(--muted);font-weight:600}
+.song{border:1px solid var(--line);border-radius:13px;margin-bottom:10px;overflow:hidden;background:#fff}
+.song-top{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.thumb{width:78px;height:52px;border-radius:9px;background:#e8e3d7 center/cover no-repeat;flex:none;position:relative;overflow:hidden;border:1px solid var(--line)}
+.thumb .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(24,34,28,.28);color:#fff}
+.thumb svg{width:22px;height:22px}
+.song-t{flex:1;min-width:0}
+.song-t strong{display:block;font-size:15px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-t .m{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-act{display:flex;gap:6px;flex:none}
+.song-body{padding:0 12px 12px;display:none}
+.song.open .song-body{display:block}
+.video{position:relative;width:100%;max-width:720px;margin:0 auto;padding-top:min(56.25%,405px);border-radius:10px;overflow:hidden;background:#111}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.song-note{font-size:13px;color:var(--ink2);margin:9px 2px 0;white-space:pre-wrap}
+.song-link{font-size:12px;color:var(--muted);margin:7px 2px 0}
+.song-link a{color:var(--green);font-weight:700}
+.empty-line{font-size:13.5px;color:var(--muted);padding:2px 2px 6px}
+
+/* 곡 추가 */
+.addbox{border:1px dashed #d8cfbe;border-radius:13px;padding:12px;background:#fffef9;margin-top:4px}
+.addbox .row2{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.addbox input{flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14.5px;background:#fff;min-height:42px}
+.addbox .err{color:var(--red);font-size:12.5px;margin-top:-2px;margin-bottom:6px;display:none}
+.addbox .err.on{display:block}
+
+/* 공지 */
+.notices{margin-top:20px;padding:18px}
+.notice{display:flex;gap:10px;padding:11px 0;border-top:1px solid var(--line2);font-size:14px;line-height:1.55}
+.notice:first-of-type{border-top:0}
+.notice .nd{font-size:12px;color:var(--muted);font-weight:700;min-width:64px;flex:none;padding-top:2px}
+.notice .nt{flex:1;white-space:pre-wrap;word-break:break-word}
+.notice .del{border:0;background:transparent;color:#b3a894;font-size:17px;line-height:1;flex:none;padding:0 4px}
+.notice .del:hover{color:var(--red)}
+.notice-form{display:flex;gap:8px;margin-top:12px}
+.notice-form input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14.5px;background:#fff;min-height:42px}
+
+/* 빈 상태 */
+.empty{text-align:center;padding:44px 24px;color:var(--ink2)}
+.empty .big{font-size:34px;margin-bottom:8px}
+.empty h3{font-size:18px;margin-bottom:6px}
+.empty p{margin:0 auto 16px;max-width:420px;font-size:14.5px;color:var(--muted)}
+
+/* 푸터 */
+.foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.foot b{color:var(--ink2)}
+
+/* 모달 */
+.overlay{position:fixed;inset:0;background:rgba(24,34,28,.42);backdrop-filter:blur(2px);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.on{display:flex}
+.modal{background:var(--card);border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.5);width:100%;max-width:560px;max-height:88vh;overflow:auto;border:1px solid var(--line)}
+.modal.wide{max-width:660px}
+.modal-h{position:sticky;top:0;background:var(--card);padding:18px 20px 12px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+.modal-h h3{font-size:19px}
+.x{border:0;background:#f2ede2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);font-size:18px;line-height:1}
+.modal-b{padding:16px 20px 22px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff}
+.field input,.field select{min-height:44px}
+.field .row2{display:flex;gap:8px}
+.field .row2 input{flex:1}
+.sec{border-top:1px solid var(--line2);padding-top:16px;margin-top:4px}
+.sec h4{font-size:14.5px;margin-bottom:4px}
+.sec p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.5}
+.sec .acts{display:flex;gap:8px;flex-wrap:wrap}
+.file-input{display:none}
+.modal-b .btn{padding:9px 13px;font-size:13.5px}
+.tips{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink2);line-height:1.7}
+.tips li{margin-bottom:4px}
+.note{background:var(--green-soft);border:1px solid #d5e4d9;border-radius:12px;padding:11px 13px;font-size:13px;color:var(--green-ink);line-height:1.55}
+.member-line{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.member-line:last-child{border-bottom:0}
+.member-line .mt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-line .tag{font-size:11.5px;color:var(--muted);font-weight:700}
+.mini-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.mini-btn.del{color:var(--red);border-color:#eccdc5}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#20312a;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 14px 34px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s;z-index:120;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.banner{display:none;margin-bottom:14px;background:var(--gold-soft);border:1px solid #e6d5a4;border-radius:12px;padding:10px 14px;font-size:13px;color:#6d5314;line-height:1.5}
+.banner.on{display:block}
+
+@media (max-width:760px){
+  .wrap{padding:0 14px}
+  .top-in{min-height:60px}
+  .church{font-size:17px}
+  main.wrap{padding-top:18px;padding-bottom:52px}
+  .hero h1{font-size:23px}
+  .hero-date{width:100%;padding:9px 10px}
+  .hero-date label{flex:1;min-width:0}
+  .hero-date input,.hero-date select{width:100%;font-size:14px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:9px}
+  .stat{padding:11px 12px}
+  .stat .v{font-size:23px}
+  .row{flex-wrap:wrap;gap:9px;padding:10px 12px}
+  .who{flex:1 1 100%}
+  .state{flex:1 1 auto}
+  .st{flex:1;min-width:0;min-height:44px}
+  .ib{width:42px;height:42px}
+  .songs,.notices{padding:14px}
+  .thumb{width:64px;height:44px}
+  .modal{max-height:92vh;border-radius:18px}
+}
+@media print{ .top,.toolbar,.addbox,.state,.contact,.foot,.song-act{display:none!important} body{background:#fff} .card,.rows{box-shadow:none} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V6.5l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>
+        </svg>
+      </span>
+      <span class="brand-txt">
+        <span class="eyebrow">교회 사역 도구 · 무료 나눔</span>
+        <span class="church" id="churchName">은혜샘교회</span>
+      </span>
+    </div>
+    <div class="top-btns">
+      <button class="btn ghost sm" id="btnHelp">사용법</button>
+      <button class="btn soft sm" id="btnData">명단 · 백업</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>찬양대 · 소그룹 관리</h1>
+      <p>파트와 팀별 대원, 주일 출석, 연습곡과 공지를 한곳에서 챙깁니다.</p>
+    </div>
+    <div class="hero-date">
+      <label>예배 · 연습일
+        <input type="date" id="dateInput">
+      </label>
+      <label>구분
+        <select id="serviceSel">
+          <option selected>주일 찬양</option>
+          <option>수요 연습</option>
+          <option>토요 연습</option>
+          <option>소그룹 모임</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="banner" id="storageBanner">이 브라우저에서는 자동 저장이 제한됩니다. <b>명단 · 백업 → 전체 JSON 백업</b>을 꼭 해 두세요.</div>
+
+  <section class="stats" aria-label="출석 현황">
+    <div class="stat"><div class="k">전체 대원</div><div class="v" id="sTotal">0<small>명</small></div></div>
+    <div class="stat ok"><div class="k">출석</div><div class="v" id="sPresent">0<small>명</small></div></div>
+    <div class="stat no"><div class="k">결석</div><div class="v" id="sAbsent">0<small>명</small></div></div>
+    <div class="stat wait"><div class="k">미체크</div><div class="v" id="sUnset">0<small>명</small></div></div>
+  </section>
+
+  <section class="toolbar card">
+    <div class="chips" id="teamChips"></div>
+    <button class="btn soft sm" id="btnAddMember">+ 대원 추가</button>
+  </section>
+
+  <section id="list" aria-live="polite"></section>
+
+  <section class="card songs">
+    <div class="card-h">
+      <h2>연습곡</h2>
+      <span class="sub">유튜브 링크를 넣으면 이 화면에서 바로 재생됩니다</span>
+    </div>
+    <div id="songList"></div>
+    <div class="addbox">
+      <div class="row2">
+        <input type="text" id="songTitle" placeholder="곡 제목 (예: 나는 주만 높이리)" aria-label="곡 제목">
+        <input type="text" id="songUrl" placeholder="유튜브 링크 붙여넣기" aria-label="유튜브 링크" inputmode="url">
+      </div>
+      <div class="err" id="songErr">유튜브 주소를 확인해 주세요. (예: https://youtu.be/...)</div>
+      <div class="row2" style="margin-bottom:8px">
+        <input type="text" id="songNote" placeholder="메모 — 파트 연습 포인트, 조성, 악보 링크" aria-label="곡 메모">
+      </div>
+      <button class="btn block" id="btnAddSong">연습곡 등록</button>
+    </div>
+  </section>
+
+  <section class="card notices">
+    <div class="card-h">
+      <h2>공지사항</h2>
+      <span class="sub">이 기기에 저장됩니다</span>
+    </div>
+    <div id="noticeList"></div>
+    <div class="notice-form">
+      <input type="text" id="noticeInput" placeholder="공지 — 연습 시간, 준비물, 특송 일정" aria-label="공지 내용">
+      <button class="btn sm" id="btnAddNotice">등록</button>
+    </div>
+  </section>
+
+  <div class="foot">
+    <div><b>무료 사역 도구 나눔</b> · 서버·가입 없이 이 파일 하나로 동작합니다.</div>
+    <div>대원 명단과 기록은 <b>이 기기의 브라우저</b>에만 저장됩니다.</div>
+  </div>
+</main>
+
+<!-- 사용법 -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-h"><h3 id="helpTitle">사용법</h3><button class="x" data-close="helpOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <ol class="tips">
+        <li><b>명단 · 백업</b>에서 우리 교회 대원 명단을 CSV로 올리거나, <b>+ 대원 추가</b>로 한 명씩 넣습니다.</li>
+        <li>파트·팀 탭을 고르고 <b>출석 / 결석</b>을 누르면 그 날짜로 저장됩니다.</li>
+        <li><b>연습곡</b>에 곡 제목과 유튜브 링크를 넣으면 카드가 생기고, 재생 버튼을 누르면 이 화면에서 바로 재생됩니다.</li>
+        <li><b>공지사항</b>은 대원들과 나눌 내용을 적어 두는 곳입니다. 필요하면 화면을 그대로 캡처해 보내세요.</li>
+        <li>기기를 바꿀 때는 <b>전체 JSON 백업</b>을 받아 새 기기에서 불러오면 그대로 복원됩니다.</li>
+      </ol>
+      <div class="note" style="margin-top:14px">유튜브 재생에는 인터넷이 필요합니다. 그 외 명단·출석·공지는 인터넷 없이도 동작합니다.</div>
+    </div>
+  </div>
+</div>
+
+<!-- 대원 추가/수정 -->
+<div class="overlay" id="memberOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="memberTitle" style="max-width:460px">
+    <div class="modal-h"><h3 id="memberTitle">대원 추가</h3><button class="x" data-close="memberOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <div class="field"><label for="mName">이름</label><input type="text" id="mName" placeholder="홍길동"></div>
+      <div class="field"><label for="mTeam">파트 · 팀</label><select id="mTeam"></select></div>
+      <div class="field"><label for="mRole">직분 · 역할 (선택)</label><input type="text" id="mRole" placeholder="집사 · 파트장"></div>
+      <div class="field"><label for="mPhone">연락처</label><input type="text" id="mPhone" placeholder="010-0000-0000" inputmode="text"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" data-close="memberOverlay">취소</button>
+        <button class="btn" id="btnSaveMember">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 명단·백업 -->
+<div class="overlay" id="dataOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="dataTitle">
+    <div class="modal-h"><h3 id="dataTitle">명단 · 백업</h3><button class="x" data-close="dataOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <div class="field" style="margin-bottom:18px">
+        <label for="churchInput">교회 이름</label>
+        <div class="row2"><input type="text" id="churchInput" placeholder="우리 교회"><button class="btn sm" id="btnSaveChurch">저장</button></div>
+      </div>
+
+      <div class="sec">
+        <h4>내 명단 올리기</h4>
+        <p>엑셀에서 <b>CSV(UTF-8)</b>로 저장해 올리세요. 열 이름이 <b>이름, 파트, 직분, 연락처</b>이면 자동으로 인식합니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnImportRoster">CSV · JSON 올리기</button>
+          <button class="btn ghost" id="btnTemplate">명단 양식(CSV) 받기</button>
+        </div>
+        <input class="file-input" type="file" id="fileRoster" accept=".csv,.json,text/csv,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>파트 · 팀</h4>
+        <p>파트나 소그룹 팀을 추가합니다. 대원은 파트 · 팀 하나에 속합니다.</p>
+        <div class="acts">
+          <input type="text" id="teamInput" placeholder="새 팀 이름 (예: 소프라노, 청년 소그룹)" style="flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;background:#fff">
+          <button class="btn soft" id="btnAddTeam">팀 추가</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>대원 명단 <span id="memberCount" style="color:var(--muted);font-weight:600"></span></h4>
+        <div id="memberAdminList" style="margin-bottom:4px"></div>
+      </div>
+
+      <div class="sec">
+        <h4>내보내기 · 백업</h4>
+        <p>대원 명단, 출석 기록을 CSV로, 전체 내용을 JSON으로 받습니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnExportRoster">대원 명단 CSV</button>
+          <button class="btn soft" id="btnExportAtt">출석 기록 CSV</button>
+          <button class="btn" id="btnBackup">전체 JSON 백업</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>백업 불러오기</h4>
+        <p>다른 기기에서 받은 JSON 백업을 올리면 명단·출석·연습곡·공지가 함께 복원됩니다.</p>
+        <div class="acts"><button class="btn soft" id="btnRestore">JSON 백업 올리기</button></div>
+        <input class="file-input" type="file" id="fileRestore" accept=".json,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>비우기</h4>
+        <p>예시 데이터(은혜샘교회)를 지우고 우리 교회 대원으로 시작합니다. 기록도 함께 지워집니다.</p>
+        <div class="acts"><button class="btn danger" id="btnClearSample">예시 데이터 지우기</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div class="overlay" id="confirmOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="max-width:430px">
+    <div class="modal-h"><h3 id="confirmTitle">확인</h3><button class="x" data-close="confirmOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <p id="confirmMsg" style="margin:0 0 18px;font-size:14.5px;line-height:1.6;color:var(--ink2)"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" data-close="confirmOverlay">취소</button>
+        <button class="btn danger" id="confirmYes">확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+
+var KEY = "hmm_share_choir_v1";
+var storageOK = true;
+try{ localStorage.setItem("__t","1"); localStorage.removeItem("__t"); }catch(e){ storageOK=false; }
+document.getElementById("storageBanner").classList.toggle("on", !storageOK);
+
+/* ───────── 예시 데이터 ───────── */
+function seed(){
+  var teams = [
+    {id:"t1", name:"소프라노", kind:"찬양대"},
+    {id:"t2", name:"알토", kind:"찬양대"},
+    {id:"t3", name:"테너", kind:"찬양대"},
+    {id:"t4", name:"베이스", kind:"찬양대"},
+    {id:"t5", name:"청년 소그룹", kind:"소그룹"}
+  ];
+  var M = [
+    ["김은혜","t1","권사","010-0000-0002"],
+    ["최미라","t1","집사","010-0000-0006"],
+    ["박다온","t1","고등부","010-0000-0004"],
+    ["윤소망","t2","성도","010-0000-0009"],
+    ["박하늘","t2","청년","010-0000-0003"],
+    ["서말순","t2","권사","010-0000-0012"],
+    ["이정우","t3","집사","010-0000-0005"],
+    ["한상엽","t3","집사","010-0000-0008"],
+    ["박성도","t4","장로","010-0000-0001"],
+    ["조은결","t4","장로","010-0000-0011"],
+    ["정하람","t5","청년","010-0000-0014"],
+    ["김도현","t5","청년","010-0000-0013"]
+  ];
+  var members = M.map(function(r,i){ return {id:"m"+(i+1), name:r[0], teamId:r[1], role:r[2], phone:r[3]}; });
+  var last = lastSundayISO(), prev = addDaysStr(last,-7);
+  var att = {};
+  att[last] = {m1:"present",m2:"present",m3:"present",m4:"present",m5:"absent",m6:"present",m7:"present",m8:"present",m9:"present",m10:"present",m11:"absent",m12:"present"};
+  att[prev] = {m1:"present",m2:"present",m3:"present",m4:"present",m5:"present",m6:"present",m7:"present",m8:"absent",m9:"present",m10:"present",m11:"present",m12:"present"};
+  return {
+    app:"share-choir", version:1, church:"은혜샘교회", teams:teams, members:members, attendance:att,
+    songs:[
+      {id:"s1", title:"나는 주만 높이리", url:"https://www.youtube.com/watch?v=RFNK_DbTCMU", note:"1절 알토 — ‘주만’에서 숨 짧게 끊지 않기. 후렴은 2파트로.", at:Date.now()-86400000*3},
+      {id:"s2", title:"주 은혜임을", url:"https://www.youtube.com/watch?v=7kuBu5Qa3PA", note:"조성 G. 도입 4마디는 반주만. 테너 멜로디 확인.", at:Date.now()-86400000*10}
+    ],
+    notices:[
+      {id:"n1", text:"이번 주 토요일 연습은 오후 4시, 본당입니다. 악보와 연필 꼭 챙겨 오세요.", at:Date.now()-86400000*2},
+      {id:"n2", text:"12월 셋째 주 특송 곡 투표는 수요 연습 후에 받겠습니다.", at:Date.now()-86400000*6}
+    ],
+    isSample:true
+  };
+}
+function lastSundayISO(){
+  var d=new Date(); d.setHours(12,0,0,0);
+  return iso(addDays(d,-d.getDay()));
+}
+function addDaysStr(s,n){ return iso(addDays(parseISO(s),n)); }
+
+/* ───────── 상태 ───────── */
+var state = load();
+var ui = { team:"all", open:{}, editing:null };
+
+function load(){
+  if(storageOK){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var d = JSON.parse(raw);
+        if(d && Array.isArray(d.members)) return normalize(d);
+      }
+    }catch(e){}
+  }
+  return seed();
+}
+function normalize(d){
+  d.app="share-choir";
+  d.teams = Array.isArray(d.teams)&&d.teams.length ? d.teams : [{id:"t1",name:"소프라노",kind:"찬양대"}];
+  d.members = Array.isArray(d.members)?d.members:[];
+  d.members.forEach(function(m){ m.id=m.id||uid("m"); m.name=m.name||""; m.teamId=m.teamId||d.teams[0].id; m.phone=m.phone||""; m.role=m.role||""; });
+  d.attendance = d.attendance||{}; d.songs = d.songs||[]; d.notices = d.notices||[];
+  return d;
+}
+function save(){
+  if(!storageOK) return;
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ storageOK=false; document.getElementById("storageBanner").classList.add("on"); }
+}
+function uid(p){ return (p||"id")+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function pad(n){ return n<10?"0"+n:""+n; }
+function iso(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function addDays(d,n){ var x=new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+function parseISO(s){ var a=s.split("-").map(Number); return new Date(a[0],a[1]-1,a[2],12,0,0); }
+function fmtDate(s){ var d=parseISO(s), day=["일","월","화","수","목","금","토"][d.getDay()]; return (d.getMonth()+1)+"월 "+d.getDate()+"일 ("+day+")"; }
+
+function curDate(){ return document.getElementById("dateInput").value || lastSundayISO(); }
+function attOf(date){ if(!state.attendance[date]) state.attendance[date]={}; return state.attendance[date]; }
+function teamById(id){ for(var i=0;i<state.teams.length;i++){ if(state.teams[i].id===id) return state.teams[i]; } return null; }
+
+/* ───────── 렌더 ───────── */
+function render(){
+  var date = curDate(), att = attOf(date);
+  var total = state.members.length, pr=0, ab=0;
+  state.members.forEach(function(m){ var s=att[m.id]; if(s==="present")pr++; else if(s==="absent")ab++; });
+  document.getElementById("sTotal").innerHTML = total+'<small>명</small>';
+  document.getElementById("sPresent").innerHTML = pr+'<small>명</small>';
+  document.getElementById("sAbsent").innerHTML = ab+'<small>명</small>';
+  document.getElementById("sUnset").innerHTML = (total-pr-ab)+'<small>명</small>';
+
+  /* 팀 칩 */
+  var chips = document.getElementById("teamChips");
+  chips.innerHTML = "";
+  chips.appendChild(chip("전체", "all", total));
+  state.teams.forEach(function(t){
+    var n = state.members.filter(function(m){ return m.teamId===t.id; }).length;
+    chips.appendChild(chip(t.name, t.id, n));
+  });
+
+  /* 명단 */
+  var list = document.getElementById("list");
+  list.innerHTML = "";
+  if(!state.members.length){
+    var e = document.createElement("div");
+    e.className = "card empty";
+    e.innerHTML = '<div class="big">🎵</div><h3>아직 대원 명단이 없습니다</h3><p>파트 · 팀을 만들고 대원을 한 명씩 추가하거나, 엑셀 명단을 CSV로 올려 주세요.</p><button class="btn" id="emptyAdd">대원 추가</button>';
+    list.appendChild(e);
+    setTimeout(function(){ var b=document.getElementById("emptyAdd"); if(b) b.addEventListener("click", function(){ openMember(null); }); },0);
+    renderSongs(); renderNotices();
+    return;
+  }
+
+  var teams = state.teams.filter(function(t){ return ui.team==="all" || t.id===ui.team; });
+  var shown = 0;
+  teams.forEach(function(t){
+    var ms = state.members.filter(function(m){ return m.teamId===t.id; });
+    if(!ms.length) return;
+    shown++;
+    var wrap = document.createElement("div"); wrap.className="group";
+    var gp=0, ga=0;
+    ms.forEach(function(m){ var s=att[m.id]; if(s==="present")gp++; else if(s==="absent")ga++; });
+    var head = document.createElement("div"); head.className="group-h";
+    head.innerHTML = '<h3>'+esc(t.name)+'</h3><span class="kind">'+esc(t.kind||"팀")+'</span><span class="cnt">출석 '+gp+' · 결석 '+ga+' · '+ms.length+'명</span><span class="line"></span>';
+    wrap.appendChild(head);
+    var box = document.createElement("div"); box.className="rows";
+    ms.sort(function(a,b){
+      var s1=att[a.id]?1:0, s2=att[b.id]?1:0;
+      if(s1!==s2) return s1-s2;
+      return a.name.localeCompare(b.name,"ko");
+    });
+    ms.forEach(function(m){ box.appendChild(rowEl(m, date)); });
+    wrap.appendChild(box);
+    list.appendChild(wrap);
+  });
+  if(!shown){
+    var e2 = document.createElement("div"); e2.className="card empty";
+    e2.innerHTML = '<div class="big">👥</div><h3>이 팀에는 아직 대원이 없습니다</h3><p>+ 대원 추가에서 이 팀을 골라 등록하세요.</p>';
+    list.appendChild(e2);
+  }
+
+  renderSongs(); renderNotices();
+}
+
+function chip(label, id, n){
+  var b = document.createElement("button");
+  b.className="chip"; b.type="button";
+  b.setAttribute("aria-pressed", ui.team===id?"true":"false");
+  b.innerHTML = esc(label)+' <span class="n">'+n+'</span>';
+  b.addEventListener("click", function(){ ui.team=id; render(); });
+  return b;
+}
+
+function rowEl(m, date){
+  var att = state.attendance[date] || {};
+  var s = att[m.id] || "";
+  var el = document.createElement("div"); el.className="row";
+  el.innerHTML = '<div class="who"><span class="av">'+esc((m.name||"?").slice(0,1))+'</span>'+
+    '<span class="nm"><strong>'+esc(m.name)+'</strong><span class="meta">'+esc([m.role, (teamById(m.teamId)||{}).name].filter(Boolean).join(" · "))+'</span></span></div>';
+  var state_ = document.createElement("div"); state_.className="state";
+  var bOk = document.createElement("button");
+  bOk.type="button"; bOk.className="st ok"+(s==="present"?" on":""); bOk.textContent="출석";
+  bOk.setAttribute("aria-pressed", s==="present"?"true":"false");
+  bOk.addEventListener("click", function(){
+    var a = attOf(curDate());
+    if(a[m.id]==="present") delete a[m.id]; else a[m.id]="present";
+    save(); render();
+  });
+  var bNo = document.createElement("button");
+  bNo.type="button"; bNo.className="st no"+(s==="absent"?" on":""); bNo.textContent="결석";
+  bNo.setAttribute("aria-pressed", s==="absent"?"true":"false");
+  bNo.addEventListener("click", function(){
+    var a = attOf(curDate());
+    if(a[m.id]==="absent") delete a[m.id]; else a[m.id]="absent";
+    save(); render();
+  });
+  state_.appendChild(bOk); state_.appendChild(bNo);
+  el.appendChild(state_);
+
+  var contact = document.createElement("div"); contact.className="contact";
+  contact.appendChild(linkBtn("tel:"+digits(m.phone),"전화",phoneIcon()));
+  contact.appendChild(linkBtn(smsHref(m),"문자",smsIcon()));
+  el.appendChild(contact);
+  return el;
+}
+function linkBtn(href,label,svg){ var a=document.createElement("a"); a.className="ib"; a.href=href; a.title=label; a.setAttribute("aria-label",label); a.innerHTML=svg; return a; }
+function digits(p){ return String(p||"").replace(/[^0-9+]/g,""); }
+function smsHref(m){
+  var body = "["+state.church+"] "+m.name+"님, 찬양대 연습·주일 찬양 일정 안내드립니다. 확인 부탁드립니다.";
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  return "sms:"+digits(m.phone)+(ios?"&body=":"?body=")+encodeURIComponent(body);
+}
+function phoneIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h2.2l1.4 3.6-1.8 1.2a11.5 11.5 0 0 0 5.1 5.1l1.2-1.8 3.6 1.4v2.2c0 1.5-1.2 2.7-2.7 2.7A14.2 14.2 0 0 1 3.9 6.2c0-1.5 1.2-2.7 2.7-2.7Z"/></svg>'; }
+function smsIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.2c0 3.7-3.8 6.7-8.5 6.7-1 0-2-.1-2.9-.4L4.5 20l1.2-3.4A6.4 6.4 0 0 1 3.5 12.2C3.5 8.5 7.3 5.5 12 5.5s8.5 3 8.5 6.7Z"/></svg>'; }
+function playIcon(){ return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'; }
+
+/* ───────── 연습곡 ───────── */
+function ytId(u){
+  if(!u) return "";
+  var s = String(u).trim();
+  var m = s.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
+  if(m) return m[1];
+  if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return "";
+}
+function renderSongs(){
+  var box = document.getElementById("songList");
+  box.innerHTML = "";
+  if(!state.songs.length){
+    box.innerHTML = '<p class="empty-line">아직 등록한 연습곡이 없습니다. 아래에 유튜브 링크를 넣어 보세요.</p>';
+    return;
+  }
+  state.songs.slice().sort(function(a,b){ return (b.at||0)-(a.at||0); }).forEach(function(s){
+    var id = ytId(s.url);
+    var el = document.createElement("div");
+    el.className = "song" + (ui.open[s.id] ? " open" : "");
+    var thumbStyle = id ? ' style="background-image:url(https://i.ytimg.com/vi/'+id+'/mqdefault.jpg)"' : "";
+    el.innerHTML = '<div class="song-top">'+
+      '<button class="thumb" type="button" aria-label="재생"' + thumbStyle + '><span class="play">'+playIcon()+'</span></button>'+
+      '<div class="song-t"><strong>'+esc(s.title)+'</strong><span class="m">'+esc(s.note|| (id?"유튜브 연습 영상":"링크 없음"))+'</span></div>'+
+      '<div class="song-act"><button class="mini-btn del" type="button" aria-label="곡 삭제">삭제</button></div>'+
+      '</div>'+
+      '<div class="song-body">'+(id
+        ? '<div class="video"><iframe src="https://www.youtube.com/embed/'+id+'?rel=0" title="'+esc(s.title)+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>'
+        : '<p class="empty-line">재생할 수 있는 유튜브 링크가 없습니다. 곡을 지우고 다시 등록해 주세요.</p>')+
+        (s.note?'<p class="song-note">'+esc(s.note)+'</p>':'')+
+        (id?'<p class="song-link">영상이 재생되지 않으면 <a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener">유튜브에서 열기 ↗</a></p>':'')+
+      '</div>';
+    var thumbBtn = el.querySelector(".thumb");
+    thumbBtn.addEventListener("click", function(){
+      ui.open[s.id] = !ui.open[s.id];
+      if(ui.open[s.id]){
+        el.classList.add("open");
+        /* 다른 열린 곡은 닫아 소리 겹침 방지 */
+      } else {
+        el.classList.remove("open");
+        var fr = el.querySelector("iframe");
+        if(fr) fr.src = fr.src; /* 재생 중지 */
+      }
+    });
+    el.querySelector(".del").addEventListener("click", function(){
+      askConfirm("‘"+s.title+"’ 곡을 목록에서 지울까요?", function(){
+        state.songs = state.songs.filter(function(x){ return x.id!==s.id; });
+        delete ui.open[s.id];
+        save(); renderSongs();
+        toast("곡을 지웠습니다");
+      });
+    });
+    box.appendChild(el);
+  });
+}
+document.getElementById("btnAddSong").addEventListener("click", function(){
+  var t = document.getElementById("songTitle").value.trim();
+  var u = document.getElementById("songUrl").value.trim();
+  var n = document.getElementById("songNote").value.trim();
+  var err = document.getElementById("songErr");
+  if(!t){ err.textContent="곡 제목을 적어 주세요."; err.classList.add("on"); document.getElementById("songTitle").focus(); return; }
+  if(!ytId(u)){ err.textContent="유튜브 주소를 확인해 주세요. (예: https://youtu.be/...)"; err.classList.add("on"); document.getElementById("songUrl").focus(); return; }
+  err.classList.remove("on");
+  state.songs.push({id:uid("s"), title:t, url:u, note:n, at:Date.now()});
+  document.getElementById("songTitle").value=""; document.getElementById("songUrl").value=""; document.getElementById("songNote").value="";
+  save(); renderSongs();
+  toast("연습곡을 등록했습니다");
+});
+
+/* ───────── 공지 ───────── */
+function renderNotices(){
+  var box = document.getElementById("noticeList");
+  box.innerHTML = "";
+  if(!state.notices.length){
+    box.innerHTML = '<p class="empty-line">등록된 공지가 없습니다.</p>';
+    return;
+  }
+  state.notices.slice().sort(function(a,b){ return (b.at||0)-(a.at||0); }).forEach(function(n){
+    var el = document.createElement("div");
+    el.className="notice";
+    var d = new Date(n.at||Date.now());
+    el.innerHTML = '<span class="nd">'+(d.getMonth()+1)+"/"+d.getDate()+'</span><span class="nt">'+esc(n.text)+'</span><button class="del" type="button" aria-label="삭제">×</button>';
+    el.querySelector(".del").addEventListener("click", function(){
+      state.notices = state.notices.filter(function(x){ return x.id!==n.id; });
+      save(); renderNotices();
+    });
+    box.appendChild(el);
+  });
+}
+document.getElementById("btnAddNotice").addEventListener("click", addNotice);
+document.getElementById("noticeInput").addEventListener("keydown", function(e){ if(e.key==="Enter") addNotice(); });
+function addNotice(){
+  var i = document.getElementById("noticeInput");
+  var v = i.value.trim(); if(!v) return;
+  state.notices.push({id:uid("n"), text:v, at:Date.now()});
+  i.value=""; save(); renderNotices();
+  toast("공지를 등록했습니다");
+}
+
+/* ───────── 대원 추가/수정 ───────── */
+function openMember(id){
+  ui.editing = id || null;
+  document.getElementById("memberTitle").textContent = id ? "대원 수정" : "대원 추가";
+  var sel = document.getElementById("mTeam");
+  sel.innerHTML = "";
+  state.teams.forEach(function(t){
+    var o = document.createElement("option"); o.value=t.id; o.textContent=t.name+(t.kind?" · "+t.kind:"");
+    sel.appendChild(o);
+  });
+  var m = id ? state.members.filter(function(x){return x.id===id;})[0] : null;
+  document.getElementById("mName").value = m ? m.name : "";
+  document.getElementById("mRole").value = m ? m.role||"" : "";
+  document.getElementById("mPhone").value = m ? m.phone||"" : "";
+  sel.value = m ? m.teamId : (ui.team!=="all" ? ui.team : state.teams[0].id);
+  openOverlay("memberOverlay");
+  setTimeout(function(){ document.getElementById("mName").focus(); }, 120);
+}
+document.getElementById("btnAddMember").addEventListener("click", function(){ openMember(null); });
+document.getElementById("btnSaveMember").addEventListener("click", function(){
+  var name = document.getElementById("mName").value.trim();
+  if(!name){ toast("이름을 적어 주세요"); document.getElementById("mName").focus(); return; }
+  var data = {
+    name:name,
+    teamId: document.getElementById("mTeam").value,
+    role: document.getElementById("mRole").value.trim(),
+    phone: document.getElementById("mPhone").value.trim()
+  };
+  if(ui.editing){
+    var m = state.members.filter(function(x){return x.id===ui.editing;})[0];
+    if(m){ m.name=data.name; m.teamId=data.teamId; m.role=data.role; m.phone=data.phone; }
+    toast("대원 정보를 저장했습니다");
+  } else {
+    data.id = uid("m");
+    state.members.push(data);
+    toast(name+" 님을 추가했습니다");
+  }
+  save(); closeOverlay("memberOverlay"); render();
+});
+
+/* ───────── 데이터 모달 ───────── */
+function openData(){
+  document.getElementById("churchInput").value = state.church||"";
+  renderMemberAdmin();
+  openOverlay("dataOverlay");
+}
+function renderMemberAdmin(){
+  var box = document.getElementById("memberAdminList");
+  document.getElementById("memberCount").textContent = "("+state.members.length+"명)";
+  box.innerHTML = "";
+  state.members.slice().sort(function(a,b){
+    var ta=(teamById(a.teamId)||{}).name||"", tb=(teamById(b.teamId)||{}).name||"";
+    return ta.localeCompare(tb,"ko") || a.name.localeCompare(b.name,"ko");
+  }).forEach(function(m){
+    var el = document.createElement("div"); el.className="member-line";
+    el.innerHTML = '<span class="mt">'+esc(m.name)+' <span class="tag">'+esc((teamById(m.teamId)||{}).name||"팀 없음")+(m.role?" · "+esc(m.role):"")+'</span></span>'+
+      '<button class="mini-btn" type="button">수정</button><button class="mini-btn del" type="button">삭제</button>';
+    var bs = el.querySelectorAll("button");
+    bs[0].addEventListener("click", function(){ closeOverlay("dataOverlay"); setTimeout(function(){ openMember(m.id); }, 80); });
+    bs[1].addEventListener("click", function(){
+      askConfirm(m.name+" 님을 명단에서 지울까요? 출석 기록도 함께 지워집니다.", function(){
+        state.members = state.members.filter(function(x){return x.id!==m.id;});
+        Object.keys(state.attendance).forEach(function(d){ delete state.attendance[d][m.id]; });
+        save(); renderMemberAdmin(); render();
+        toast("명단에서 지웠습니다");
+      });
+    });
+    box.appendChild(el);
+  });
+}
+document.getElementById("btnAddTeam").addEventListener("click", function(){
+  var i = document.getElementById("teamInput");
+  var v = i.value.trim(); if(!v){ toast("팀 이름을 적어 주세요"); return; }
+  if(state.teams.some(function(t){return t.name===v;})){ toast("같은 이름의 팀이 있습니다"); return; }
+  state.teams.push({id:uid("t"), name:v, kind:"팀"});
+  i.value=""; save(); renderMemberAdmin(); render();
+  toast("팀을 추가했습니다");
+});
+document.getElementById("btnSaveChurch").addEventListener("click", function(){
+  var v = document.getElementById("churchInput").value.trim();
+  state.church = v || "우리 교회";
+  document.getElementById("churchName").textContent = state.church;
+  document.title = state.church + " · 찬양대·소그룹 관리";
+  save(); toast("교회 이름을 저장했습니다");
+});
+document.getElementById("btnData").addEventListener("click", openData);
+document.getElementById("btnHelp").addEventListener("click", function(){ openOverlay("helpOverlay"); });
+
+/* 명단 CSV */
+document.getElementById("btnImportRoster").addEventListener("click", function(){ document.getElementById("fileRoster").click(); });
+document.getElementById("fileRoster").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var rows;
+      if(/\.json$/i.test(f.name) || text.trim().charAt(0)==="{"){
+        var d = JSON.parse(text);
+        rows = (Array.isArray(d)?d:(d.members||[])).map(function(x){
+          return {name:x.name||x["이름"], team:x.team||x["파트"]||x["팀"], role:x.role||x["직분"], phone:x.phone||x["연락처"]};
+        });
+      } else rows = csvToMembers(text);
+      if(!rows.length) throw new Error("empty");
+      var n = replaceMembers(rows);
+      closeOverlay("dataOverlay");
+      ui.team="all"; render();
+      toast(n+"명의 대원 명단을 불러왔습니다");
+    }catch(err){ toast("명단을 읽지 못했습니다. 열 이름(이름·파트·직분·연락처)을 확인해 주세요."); }
+  });
+  e.target.value="";
+});
+function readFile(f, cb){ var r=new FileReader(); r.onload=function(){ cb(String(r.result||"")); }; r.readAsText(f,"utf-8"); }
+function csvToMembers(text){
+  var rows = parseCSV(text); if(!rows.length) return [];
+  var head = rows[0].map(function(h){return h.trim().toLowerCase();});
+  function find(a){ for(var i=0;i<a.length;i++){ var k=head.indexOf(a[i]); if(k>=0) return k; } return -1; }
+  var map = {name:find(["이름","성명","name"]), team:find(["파트","팀","소그룹","team","part"]), role:find(["직분","역할","role"]), phone:find(["연락처","전화","휴대폰","phone"])};
+  var start=1;
+  if(map.name<0){ map={name:0,team:1,role:2,phone:3}; start=0; }
+  var out=[];
+  for(var i=start;i<rows.length;i++){
+    var r=rows[i]; var nm=(r[map.name]||"").trim(); if(!nm) continue;
+    out.push({name:nm, team:(map.team>=0?(r[map.team]||"").trim():"")||"소프라노", role:(map.role>=0?(r[map.role]||"").trim():""), phone:(map.phone>=0?(r[map.phone]||"").trim():"")});
+  }
+  return out;
+}
+function replaceMembers(rows){
+  var byName = {};
+  state.members.forEach(function(m){ byName[m.name]=m; });
+  var newMembers = [];
+  rows.forEach(function(r){
+    var t = state.teams.filter(function(x){ return x.name===r.team; })[0];
+    if(!t){ t = {id:uid("t"), name:r.team||"팀", kind:"팀"}; state.teams.push(t); }
+    var old = byName[r.name];
+    newMembers.push({ id: old?old.id:uid("m"), name:r.name, teamId:t.id, role:r.role||"", phone:r.phone||"" });
+  });
+  state.members = newMembers;
+  state.isSample = false;
+  save();
+  return state.members.length;
+}
+document.getElementById("btnTemplate").addEventListener("click", function(){
+  var csv = "\uFEFF이름,파트,직분,연락처\n김믿음,소프라노,집사,010-0000-0000\n이소망,알토,성도,010-0000-0000\n박사랑,테너,청년,010-0000-0000\n";
+  download("찬양대-명단-양식.csv", csv, "text/csv;charset=utf-8");
+  toast("명단 양식(CSV)을 내려받았습니다");
+});
+document.getElementById("btnExportRoster").addEventListener("click", function(){
+  var rows=[["이름","파트","직분","연락처"]];
+  state.members.forEach(function(m){ rows.push([m.name, (teamById(m.teamId)||{}).name||"", m.role||"", m.phone||""]); });
+  download("찬양대-명단-"+stamp()+".csv", "\uFEFF"+toCSV(rows), "text/csv;charset=utf-8");
+  toast("대원 명단 CSV를 내려받았습니다");
+});
+document.getElementById("btnExportAtt").addEventListener("click", function(){
+  var rows=[["날짜","이름","파트","상태"]];
+  Object.keys(state.attendance).sort().forEach(function(d){
+    state.members.forEach(function(m){
+      var s = state.attendance[d][m.id]; if(!s) return;
+      rows.push([d, m.name, (teamById(m.teamId)||{}).name||"", s==="present"?"출석":"결석"]);
+    });
+  });
+  if(rows.length===1){ toast("내보낼 기록이 아직 없습니다"); return; }
+  download("찬양대-출석기록-"+stamp()+".csv", "\uFEFF"+toCSV(rows), "text/csv;charset=utf-8");
+  toast("출석 기록 CSV를 내려받았습니다");
+});
+document.getElementById("btnBackup").addEventListener("click", function(){
+  var data = JSON.parse(JSON.stringify(state));
+  data.exportedAt = new Date().toISOString();
+  download("찬양대-백업-"+stamp()+".json", JSON.stringify(data,null,2), "application/json");
+  toast("백업 파일을 내려받았습니다");
+});
+document.getElementById("btnRestore").addEventListener("click", function(){ document.getElementById("fileRestore").click(); });
+document.getElementById("fileRestore").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var d = JSON.parse(text);
+      if(!d || (!Array.isArray(d.members) && !Array.isArray(d.people))) throw new Error("bad");
+      if(!d.members && d.people){ d.members = d.people; d.teams = d.teams||[{id:"t1",name:"소프라노",kind:"찬양대"}]; }
+      state = normalize(d); save();
+      document.getElementById("churchName").textContent = state.church||"우리 교회";
+      closeOverlay("dataOverlay"); render();
+      toast("백업을 복원했습니다 · "+state.members.length+"명");
+    }catch(err){ toast("백업 파일을 읽지 못했습니다"); }
+  });
+  e.target.value="";
+});
+document.getElementById("btnClearSample").addEventListener("click", function(){
+  askConfirm("예시 데이터를 지우고 빈 명단으로 시작할까요? 출석·연습곡·공지도 함께 지워집니다.", function(){
+    state.teams=[{id:"t1",name:"소프라노",kind:"찬양대"},{id:"t2",name:"알토",kind:"찬양대"},{id:"t3",name:"테너",kind:"찬양대"},{id:"t4",name:"베이스",kind:"찬양대"}];
+    state.members=[]; state.attendance={}; state.songs=[]; state.notices=[];
+    state.church="우리 교회"; state.isSample=false;
+    save();
+    document.getElementById("churchName").textContent=state.church;
+    closeOverlay("dataOverlay"); render();
+    toast("예시 데이터를 지웠습니다");
+  });
+});
+
+/* ───────── 모달·토스트 ───────── */
+function openOverlay(id){ document.getElementById(id).classList.add("on"); document.body.style.overflow="hidden"; }
+function closeOverlay(id){ document.getElementById(id).classList.remove("on"); document.body.style.overflow=""; }
+document.addEventListener("click", function(e){
+  var t = e.target.closest("[data-close]");
+  if(t) closeOverlay(t.getAttribute("data-close"));
+  if(e.target.classList && e.target.classList.contains("overlay")){ e.target.classList.remove("on"); document.body.style.overflow=""; }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape"){ document.querySelectorAll(".overlay.on").forEach(function(o){o.classList.remove("on");}); document.body.style.overflow=""; }
+});
+var toastTimer;
+function toast(msg){
+  var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("on");},2400);
+}
+var confirmCb=null;
+function askConfirm(msg, cb){
+  document.getElementById("confirmMsg").textContent=msg; confirmCb=cb; openOverlay("confirmOverlay");
+}
+document.getElementById("confirmYes").addEventListener("click", function(){
+  closeOverlay("confirmOverlay"); var cb=confirmCb; confirmCb=null; if(cb) setTimeout(cb,60);
+});
+
+/* ───────── 유틸 ───────── */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/,"");
+  var rows=[],row=[],cur="",q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else { if(c==='"') q=true; else if(c===","){row.push(cur);cur="";} else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";} else if(c==="\r"){} else cur+=c; }
+  }
+  if(cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(v){return String(v).trim()!=="";}); });
+}
+function toCSV(rows){ return rows.map(function(r){ return r.map(function(v){ v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(","); }).join("\r\n"); }
+function stamp(){ var d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()); }
+function download(name, text, mime){
+  var blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob); var a=document.createElement("a");
+  a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },500);
+}
+
+/* ───────── 시작 ───────── */
+document.getElementById("dateInput").value = lastSundayISO();
+document.getElementById("churchName").textContent = state.church || "우리 교회";
+document.title = (state.church||"우리 교회") + " · 찬양대·소그룹 관리";
+document.getElementById("dateInput").addEventListener("change", function(){ render(); });
+render();
+})();
+</script>
+</body>
+</html>

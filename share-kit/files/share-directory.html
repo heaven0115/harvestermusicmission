@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5B3F">
+<meta name="description" content="교인과 가구를 등록하고 부서·구역별로 찾아보는 무료 교회 교적부. 엑셀(CSV)과 JSON으로 백업합니다.">
+<title>교회 교적부 · 교회 사역 도구 나눔</title>
+<style>
+:root{
+  --paper:#f6f2e8; --card:#fffdf8; --ink:#1d2a23; --ink2:#40514a;
+  --muted:#7c8880; --line:#e7decd; --line2:#f0e9db;
+  --green:#1f5b3f; --green2:#2f7a55; --green-soft:#e8f1ea; --green-ink:#1a4a34;
+  --gold:#a9842c; --gold-soft:#f8f0d8;
+  --red:#a5432f; --red-soft:#fbe9e4;
+  --shadow:0 1px 2px rgba(31,45,36,.05), 0 10px 28px -16px rgba(31,45,36,.28);
+  --r:16px;
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic","맑은 고딕",sans-serif;
+  --serif:"Nanum Myeongjo","AppleMyungjo","Noto Serif KR",Georgia,serif;
+}
+*{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--green2);outline-offset:2px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);outline-offset:1px;border-color:var(--green2)}
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  background-image:radial-gradient(900px 420px at 6% -8%,#fff9ec 0%,rgba(255,249,236,0) 62%),radial-gradient(680px 360px at 97% 0%,#eef4ec 0%,rgba(238,244,236,0) 60%);
+  background-attachment:fixed;}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--green)}
+h1,h2,h3,h4{margin:0;font-family:var(--serif);font-weight:700;letter-spacing:-.01em}
+
+.top{position:sticky;top:0;z-index:40;background:rgba(255,253,248,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 14px -8px rgba(31,91,63,.8)}
+.mark svg{width:22px;height:22px}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+.eyebrow{font-size:11.5px;letter-spacing:.09em;color:var(--gold);font-weight:700}
+.church{font-family:var(--serif);font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-btns{display:flex;gap:8px;flex:none}
+.btn{border:1px solid transparent;background:var(--green);color:#fff;border-radius:11px;padding:10px 15px;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:6px;transition:.15s;text-decoration:none}
+.btn:hover{background:var(--green2)}
+.btn.soft{background:#fff;color:var(--green-ink);border-color:var(--line)}
+.btn.soft:hover{background:var(--green-soft);border-color:#cfe0d4}
+.btn.ghost{background:transparent;color:var(--ink2);border-color:var(--line)}
+.btn.ghost:hover{background:#fff}
+.btn.sm{padding:8px 12px;font-size:13.5px;border-radius:10px}
+.btn.danger{background:#fff;color:var(--red);border-color:#eccdc5}
+.btn.danger:hover{background:var(--red-soft)}
+
+main.wrap{padding-top:26px;padding-bottom:64px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px}
+.hero h1{font-size:clamp(24px,3.4vw,31px);line-height:1.25}
+.hero p{margin:7px 0 0;color:var(--ink2);font-size:15px}
+.hero-right{display:flex;gap:8px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow)}
+.stat .k{font-size:12px;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--serif);font-size:26px;font-weight:700;line-height:1.2;margin-top:2px}
+.stat .v small{font-size:13px;font-family:var(--font);color:var(--muted);font-weight:700;margin-left:2px}
+.stat.bd .v{color:var(--gold)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.toolbar{padding:12px;margin-bottom:14px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.search{position:relative;flex:1;min-width:190px}
+.search input{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px 10px 34px;font-size:14.5px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.select{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 10px;font-size:14px;font-weight:600;min-height:40px}
+.seg{display:inline-flex;background:#f2ede2;border-radius:11px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:8px 13px;border-radius:8px;font-weight:700;font-size:13.5px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--green-ink);box-shadow:0 1px 3px rgba(31,45,36,.14)}
+
+/* 생일 */
+.bday-card{margin-bottom:16px;padding:16px 18px;background:linear-gradient(140deg,#fffaf0,#fffdf8);border:1px solid #ecdfbe;border-radius:var(--r);box-shadow:var(--shadow)}
+.bday-h{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+.bday-h h2{font-size:17px}
+.bday-h .sub{font-size:12.5px;color:var(--muted);font-weight:600}
+.bday-list{display:flex;gap:9px;overflow-x:auto;padding-bottom:3px}
+.bday{flex:none;background:#fff;border:1px solid #eee2c6;border-radius:13px;padding:10px 13px;min-width:158px;display:flex;align-items:center;gap:10px}
+.bday .cake{width:34px;height:34px;border-radius:50%;background:var(--gold-soft);display:grid;place-items:center;font-size:17px;flex:none}
+.bday b{display:block;font-size:14.5px}
+.bday .d{font-size:12px;color:var(--muted);font-weight:600}
+.bday .dd{font-size:11.5px;font-weight:800;color:#8a6a1c;background:var(--gold-soft);border-radius:6px;padding:2px 6px;margin-left:auto}
+.bday .snd{border:0;background:transparent;color:var(--gold);font-size:16px;padding:0 2px}
+
+/* 명단 */
+.list-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 8px}
+.list-h h2{font-size:17px}
+.list-h .sub{font-size:12.5px;color:var(--muted);font-weight:600}
+.rows{border-radius:var(--r);border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);overflow:hidden}
+.thead{display:grid;grid-template-columns:1.35fr .95fr .8fr .95fr .65fr 1.05fr 118px;gap:10px;padding:10px 16px;background:#f9f5ec;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.03em}
+.row{display:grid;grid-template-columns:1.35fr .95fr .8fr .95fr .65fr 1.05fr 118px;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line2);align-items:center;font-size:14px;cursor:pointer}
+.row:hover{background:#fffdf4}
+.row:last-child{border-bottom:0}
+.cell-n{display:flex;align-items:center;gap:10px;min-width:0}
+.av{width:34px;height:34px;border-radius:50%;background:var(--green-soft);color:var(--green-ink);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;border:1px solid #d5e4d9}
+.nm{min-width:0}
+.nm b{display:block;font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm span{font-size:11.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg{display:inline-block;font-size:11.5px;font-weight:700;color:var(--green-ink);background:var(--green-soft);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.tg.muted{background:#f2ede2;color:var(--ink2)}
+.cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;color:var(--ink2)}
+.row-acts{display:flex;gap:5px;justify-content:flex-end}
+.ib{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
+.ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
+.ib svg{width:15px;height:15px}
+
+/* 가구별 */
+.hh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.hh{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.hh-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;padding-bottom:9px;border-bottom:1px solid var(--line2)}
+.hh-h b{font-family:var(--serif);font-size:15.5px}
+.hh-h span{font-size:11.5px;color:var(--muted);font-weight:700}
+.hh-m{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}
+.hh-m .rel{font-size:11px;color:var(--muted);background:#f4efe4;border-radius:5px;padding:1px 5px}
+.hh-m .ph{margin-left:auto;color:var(--muted);font-size:12px}
+
+.empty{text-align:center;padding:44px 24px;color:var(--ink2)}
+.empty .big{font-size:34px;margin-bottom:8px}
+.empty h3{font-size:18px;margin-bottom:6px}
+.empty p{margin:0 auto 16px;max-width:430px;font-size:14.5px;color:var(--muted)}
+
+.foot{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.foot b{color:var(--ink2)}
+
+/* 모달 */
+.overlay{position:fixed;inset:0;background:rgba(24,34,28,.42);backdrop-filter:blur(2px);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.on{display:flex}
+.modal{background:var(--card);border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.5);width:100%;max-width:560px;max-height:88vh;overflow:auto;border:1px solid var(--line)}
+.modal.wide{max-width:680px}
+.modal-h{position:sticky;top:0;background:var(--card);padding:18px 20px 12px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+.modal-h h3{font-size:19px}
+.x{border:0;background:#f2ede2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);font-size:18px;line-height:1}
+.modal-b{padding:16px 20px 22px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff}
+.field input,.field select{min-height:44px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.detail-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.detail-top .av{width:54px;height:54px;font-size:20px}
+.detail-top h4{font-size:20px;font-family:var(--serif)}
+.detail-top p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:14px;margin-bottom:16px}
+.dgrid .k{font-size:11.5px;color:var(--muted);font-weight:700;display:block}
+.dgrid .v{font-weight:600}
+.dmemo{background:#fbf7ee;border:1px solid var(--line2);border-radius:11px;padding:10px 12px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:var(--ink2);margin-bottom:14px}
+.sec{border-top:1px solid var(--line2);padding-top:16px;margin-top:4px}
+.sec h4{font-size:14.5px;margin-bottom:4px}
+.sec p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.5}
+.sec .acts{display:flex;gap:8px;flex-wrap:wrap}
+.file-input{display:none}
+.modal-b .btn{padding:9px 13px;font-size:13.5px}
+.tips{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink2);line-height:1.7}
+.tips li{margin-bottom:4px}
+.note{background:var(--green-soft);border:1px solid #d5e4d9;border-radius:12px;padding:11px 13px;font-size:13px;color:var(--green-ink);line-height:1.55}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#20312a;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 14px 34px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s;z-index:120;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.banner{display:none;margin-bottom:14px;background:var(--gold-soft);border:1px solid #e6d5a4;border-radius:12px;padding:10px 14px;font-size:13px;color:#6d5314;line-height:1.5}
+.banner.on{display:block}
+
+@media (max-width:860px){
+  .thead{display:none}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:12px 14px;position:relative;padding-right:98px}
+  .cell-n{flex:1 1 100%}
+  .row-acts{position:absolute;right:12px;top:11px}
+  .cell{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap}
+  .cell[data-k="나이"],.cell[data-k="연락처"]{display:none}
+  .cell[data-k="직분"]::before,.cell[data-k="구역"]::before{content:"·";color:#c3b9a4;font-weight:400}
+}
+@media (max-width:760px){
+  .wrap{padding:0 14px}
+  .top-in{min-height:60px}
+  .church{font-size:17px}
+  main.wrap{padding-top:18px;padding-bottom:52px}
+  .hero h1{font-size:23px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:9px}
+  .stat{padding:11px 12px}
+  .stat .v{font-size:22px}
+  .toolbar{padding:10px;gap:8px}
+  .search{order:-1;flex:1 1 100%}
+  .select{flex:1;min-width:0}
+  .seg{width:100%}
+  .seg button{flex:1}
+  .bday-card{padding:14px}
+  .bday-list{display:grid;grid-template-columns:1fr;gap:8px;overflow:visible}
+  .bday{min-width:0}
+  .two,.three{grid-template-columns:1fr}
+  .dgrid{grid-template-columns:1fr 1fr}
+  .modal{max-height:92vh;border-radius:18px}
+}
+@media print{
+  .top,.toolbar,.bday-card,.foot,.row-acts,.hero-right,.banner{display:none!important}
+  body{background:#fff}
+  .card,.rows,.hh{box-shadow:none}
+  .row{grid-template-columns:1.4fr 1fr .8fr 1fr .6fr 1.1fr;padding:7px 10px;font-size:12px;cursor:default}
+  .thead{grid-template-columns:1.4fr 1fr .8fr 1fr .6fr 1.1fr}
+  .row-acts{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 5.5h7a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 5.5h-7a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/>
+        </svg>
+      </span>
+      <span class="brand-txt">
+        <span class="eyebrow">교회 사역 도구 · 무료 나눔</span>
+        <span class="church" id="churchName">은혜샘교회</span>
+      </span>
+    </div>
+    <div class="top-btns">
+      <button class="btn ghost sm" id="btnHelp">사용법</button>
+      <button class="btn soft sm" id="btnData">명단 · 백업</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>교회 교적부</h1>
+      <p>교인과 가구를 등록하고, 부서·구역별로 찾아봅니다. 생일도 놓치지 않습니다.</p>
+    </div>
+    <div class="hero-right">
+      <button class="btn soft sm" id="btnPrint">인쇄 · PDF</button>
+      <button class="btn sm" id="btnAdd">＋ 교인 등록</button>
+    </div>
+  </section>
+
+  <div class="banner" id="storageBanner">이 브라우저에서는 자동 저장이 제한됩니다. <b>명단 · 백업 → 전체 JSON 백업</b>을 꼭 해 두세요.</div>
+
+  <section class="stats" aria-label="교적 현황">
+    <div class="stat"><div class="k">교인</div><div class="v" id="sPeople">0<small>명</small></div></div>
+    <div class="stat"><div class="k">가구</div><div class="v" id="sHH">0<small>가구</small></div></div>
+    <div class="stat bd"><div class="k">이번 달 생일</div><div class="v" id="sBday">0<small>명</small></div></div>
+    <div class="stat"><div class="k">부서</div><div class="v" id="sDept">0<small>개</small></div></div>
+  </section>
+
+  <section class="card toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <input type="search" id="searchInput" placeholder="이름 · 가구 · 연락처로 찾기" aria-label="검색">
+    </div>
+    <select class="select" id="deptSel" aria-label="부서"><option value="all">부서 전체</option></select>
+    <select class="select" id="guSel" aria-label="구역"><option value="all">구역 전체</option></select>
+    <select class="select" id="felSel" aria-label="전도회"><option value="all">전도회 전체</option></select>
+    <div class="seg" role="group" aria-label="보기 방식">
+      <button data-view="list" aria-pressed="true">명단</button>
+      <button data-view="hh" aria-pressed="false">가구별</button>
+    </div>
+  </section>
+
+  <section id="bdayCard"></section>
+
+  <div class="list-h">
+    <h2 id="listTitle">교인 명단</h2>
+    <span class="sub" id="listCount"></span>
+  </div>
+
+  <section id="content" aria-live="polite"></section>
+
+  <div class="foot">
+    <div><b>무료 사역 도구 나눔</b> · 서버·가입 없이 이 파일 하나로 동작합니다.</div>
+    <div>교적 정보는 <b>이 기기의 브라우저</b>에만 저장되며 어디로도 전송되지 않습니다.</div>
+  </div>
+</main>
+
+<!-- 사용법 -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-h"><h3 id="helpTitle">사용법</h3><button class="x" data-close="helpOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <ol class="tips">
+        <li><b>명단 · 백업</b>에서 엑셀 명단을 CSV로 올리면 한 번에 등록됩니다. 열 이름은 <b>이름, 가구, 관계, 생년월일, 연락처, 직분, 부서, 구역, 전도회, 메모</b>입니다.</li>
+        <li><b>＋ 교인 등록</b>으로 한 명씩 추가할 수 있습니다. 가구 이름을 같게 적으면 한 가구로 묶입니다.</li>
+        <li>부서·구역을 고르거나 이름으로 검색해 찾습니다. <b>가구별</b> 보기로 가정 단위 명단을 봅니다.</li>
+        <li>다가오는 생일은 위쪽에 자동으로 모입니다. 축하 문자도 바로 보낼 수 있습니다.</li>
+        <li>기기를 바꿀 때는 <b>전체 JSON 백업</b>을 받아 새 기기에서 불러오세요. 엑셀로 관리하려면 명단 CSV를 받으면 됩니다.</li>
+      </ol>
+      <div class="note" style="margin-top:14px">교적 정보는 민감한 개인정보입니다. 이 파일을 남에게 보낼 때는 <b>명단 · 백업 → 예시 데이터 지우기</b>로 내용을 비운 뒤 보내 주세요.</div>
+    </div>
+  </div>
+</div>
+
+<!-- 교인 등록/수정 -->
+<div class="overlay" id="personOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="personTitle">
+    <div class="modal-h"><h3 id="personTitle">교인 등록</h3><button class="x" data-close="personOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <div class="two">
+        <div class="field"><label for="fName">이름 *</label><input type="text" id="fName" placeholder="홍길동"></div>
+        <div class="field"><label for="fRole">직분</label><input type="text" id="fRole" placeholder="성도 · 집사 · 권사 · 장로" list="roleList">
+          <datalist id="roleList"><option>성도</option><option>집사</option><option>권사</option><option>장로</option><option>목사</option><option>전도사</option></datalist>
+        </div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="fHH">가구 (세대)</label><input type="text" id="fHH" placeholder="홍길동 가정"></div>
+        <div class="field"><label for="fRel">관계</label><input type="text" id="fRel" placeholder="세대주 · 배우자 · 아들 · 딸" list="relList">
+          <datalist id="relList"><option>세대주</option><option>배우자</option><option>아들</option><option>딸</option><option>부</option><option>모</option><option>조부</option><option>조모</option><option>기타</option></datalist>
+        </div>
+      </div>
+      <div class="three">
+        <div class="field"><label for="fBirth">생년월일</label><input type="text" id="fBirth" placeholder="1968-03-12" inputmode="text"></div>
+        <div class="field"><label for="fPhone">연락처</label><input type="text" id="fPhone" placeholder="010-0000-0000" inputmode="text"></div>
+        <div class="field"><label for="fGu">구역</label><input type="text" id="fGu" placeholder="1구역" list="guList"></div>
+      </div>
+      <div class="three">
+        <div class="field"><label for="fDept">부서</label><input type="text" id="fDept" placeholder="장년부" list="deptList"></div>
+        <div class="field"><label for="fFel">전도회 (선택)</label><input type="text" id="fFel" placeholder="1남전도회" list="felList"></div>
+        <div class="field"><label for="fEmail">이메일 (선택)</label><input type="text" id="fEmail" placeholder="name@example.com" inputmode="email"></div>
+      </div>
+      <div class="field"><label for="fMemo">메모</label><textarea id="fMemo" rows="3" placeholder="기도제목, 심방 기록, 가족 사항"></textarea></div>
+      <datalist id="deptList"></datalist>
+      <datalist id="guList"></datalist>
+      <datalist id="felList"></datalist>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button class="btn ghost" data-close="personOverlay">취소</button>
+        <button class="btn" id="btnSavePerson">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 교인 상세 -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" style="max-width:480px">
+    <div class="modal-h"><h3 id="detailTitle">교인 정보</h3><button class="x" data-close="detailOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- 명단·백업 -->
+<div class="overlay" id="dataOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="dataTitle">
+    <div class="modal-h"><h3 id="dataTitle">명단 · 백업</h3><button class="x" data-close="dataOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <div class="field" style="margin-bottom:18px">
+        <label for="churchInput">교회 이름</label>
+        <div style="display:flex;gap:8px"><input type="text" id="churchInput" placeholder="우리 교회" style="flex:1"><button class="btn sm" id="btnSaveChurch">저장</button></div>
+      </div>
+
+      <div class="sec">
+        <h4>내 명단 올리기</h4>
+        <p>엑셀에서 <b>CSV(UTF-8)</b>로 저장해 올리세요. 열 이름이 <b>이름, 가구, 관계, 생년월일, 연락처, 직분, 부서, 구역, 전도회, 메모</b>이면 자동으로 인식합니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnImport">CSV · JSON 올리기</button>
+          <button class="btn ghost" id="btnTemplate">명단 양식(CSV) 받기</button>
+        </div>
+        <input class="file-input" type="file" id="fileImport" accept=".csv,.json,text/csv,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>내보내기</h4>
+        <p>지금 보고 있는 명단을 CSV로 받아 엑셀에서 관리합니다.</p>
+        <div class="acts">
+          <button class="btn soft" id="btnExportCSV">명단 CSV</button>
+          <button class="btn" id="btnBackup">전체 JSON 백업</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>백업 불러오기</h4>
+        <p>다른 기기에서 받은 JSON 백업을 올리면 교적이 그대로 복원됩니다.</p>
+        <div class="acts"><button class="btn soft" id="btnRestore">JSON 백업 올리기</button></div>
+        <input class="file-input" type="file" id="fileRestore" accept=".json,application/json">
+      </div>
+
+      <div class="sec">
+        <h4>비우기</h4>
+        <p>예시 데이터(은혜샘교회)를 지우고 우리 교회 교적으로 시작합니다. 먼저 백업을 권합니다.</p>
+        <div class="acts"><button class="btn danger" id="btnClearSample">예시 데이터 지우기</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div class="overlay" id="confirmOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="max-width:430px">
+    <div class="modal-h"><h3 id="confirmTitle">확인</h3><button class="x" data-close="confirmOverlay" aria-label="닫기">×</button></div>
+    <div class="modal-b">
+      <p id="confirmMsg" style="margin:0 0 18px;font-size:14.5px;line-height:1.6;color:var(--ink2)"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" data-close="confirmOverlay">취소</button>
+        <button class="btn danger" id="confirmYes">확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+
+var KEY = "hmm_share_directory_v1";
+var storageOK = true;
+try{ localStorage.setItem("__t","1"); localStorage.removeItem("__t"); }catch(e){ storageOK=false; }
+document.getElementById("storageBanner").classList.toggle("on", !storageOK);
+
+/* ───────── 예시 데이터 ───────── */
+function seed(){
+  var P = [
+    ["박성도","박성도 가정","세대주","1965-07-21","010-0000-0001","장로","장년부","1구역","2019년부터 시무 장로. 새벽 기도회 인도.","1남전도회"],
+    ["김은혜","박성도 가정","배우자","1968-03-12","010-0000-0002","권사","장년부","1구역","1구역 구역장. 심방 일정은 화요일 오후가 좋음.","2여전도회"],
+    ["박하늘","박성도 가정","딸","2001-05-30","010-0000-0003","청년","청년부","1구역","대학 4학년. 찬양대 알토.",""],
+    ["박다온","박성도 가정","아들","2006-09-14","010-0000-0004","학생","고등부","1구역","내년 대입. 수요일은 학원.",""],
+    ["이정우","이정우 가정","세대주","1972-11-03","010-0000-0005","집사","장년부","2구역","재정부. 헌금 계수 봉사.","1남전도회"],
+    ["최미라","이정우 가정","배우자","1975-02-18","010-0000-0006","집사","장년부","2구역","주일 식사 준비팀.","2여전도회"],
+    ["이서준","이정우 가정","아들","2009-12-02","010-0000-0007","학생","중등부","2구역","",""],
+    ["한상엽","한상엽 가정","세대주","1984-04-09","010-0000-0008","집사","장년부","3구역","찬양대 테너. 음향 봉사.","2남전도회"],
+    ["윤소망","한상엽 가정","배우자","1986-08-25","010-0000-0009","성도","장년부","3구역","초신자 양육반 수료.","1여전도회"],
+    ["한지안","한상엽 가정","딸","2015-06-11","010-0000-0010","학생","아동부","3구역","",""],
+    ["조은결","조은결 가정","세대주","1958-01-27","010-0000-0011","장로","시니어부","4구역","원로 장로. 거동이 불편해 안부 전화를 자주 드림.","2남전도회"],
+    ["서말순","조은결 가정","배우자","1960-10-05","010-0000-0012","권사","시니어부","4구역","4구역 권사회 회장.","1여전도회"],
+    ["김도현","김도현","세대주","1996-03-22","010-0000-0013","청년","청년부","3구역","1인 가구. 직장이 멀어 주일 오후 예배만 참석.",""],
+    ["정하람","정하람","세대주","1999-12-18","010-0000-0014","청년","청년부","2구역","청년부 총무. 생일이 다가옴.",""]
+  ];
+  return {
+    app:"share-directory", version:1, church:"은혜샘교회", isSample:true,
+    people: P.map(function(r,i){
+      return { id:"d"+(i+1), name:r[0], hh:r[1], rel:r[2], birth:r[3], phone:r[4], role:r[5], dept:r[6], gu:r[7], memo:r[8], fel:r[9]||"", email:"" };
+    })
+  };
+}
+
+/* ───────── 상태 ───────── */
+var state = load();
+var ui = { q:"", dept:"all", gu:"all", fel:"all", view:"list" };
+
+function load(){
+  if(storageOK){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){ var d = JSON.parse(raw); if(d && Array.isArray(d.people)) return normalize(d); }
+    }catch(e){}
+  }
+  return seed();
+}
+function normalize(d){
+  d.app="share-directory";
+  d.people = Array.isArray(d.people)?d.people:[];
+  d.people.forEach(function(p){
+    p.id=p.id||uid("d"); p.name=p.name||""; p.hh=p.hh||(p.name+" 가정"); p.rel=p.rel||"";
+    p.birth=normBirth(p.birth||""); p.phone=p.phone||""; p.role=p.role||""; p.dept=p.dept||""; p.gu=p.gu||""; p.memo=p.memo||""; p.email=p.email||""; p.fel=p.fel||"";
+  });
+  return d;
+}
+function save(){
+  if(!storageOK) return;
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ storageOK=false; document.getElementById("storageBanner").classList.add("on"); }
+}
+function uid(p){ return (p||"id")+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+/* ───────── 날짜 ───────── */
+function pad(n){ return n<10?"0"+n:""+n; }
+function normBirth(s){
+  if(!s) return "";
+  var m = String(s).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if(m) return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
+  m = String(s).match(/(\d{4})(\d{2})(\d{2})/);
+  if(m) return m[1]+"-"+m[2]+"-"+m[3];
+  return String(s);
+}
+function birthParts(s){ if(!s) return null; var a=s.split("-"); if(a.length<3) return null; return {y:+a[0],m:+a[1],d:+a[2]}; }
+function fmtBirth(s){ var b=birthParts(s); return b ? b.y+". "+b.m+"월 "+b.d+"일" : "—"; }
+function ageOf(s){
+  var b=birthParts(s); if(!b) return null;
+  var t=new Date(); var age=t.getFullYear()-b.y;
+  if(t.getMonth()+1<b.m || (t.getMonth()+1===b.m && t.getDate()<b.d)) age--;
+  return age>=0?age:null;
+}
+function daysToBirthday(s){
+  var b=birthParts(s); if(!b) return null;
+  var t=new Date(); t.setHours(0,0,0,0);
+  var y=t.getFullYear();
+  var next=new Date(y,b.m-1,b.d);
+  if(next<t){ next=new Date(y+1,b.m-1,b.d); }
+  var diff=Math.round((next-t)/86400000);
+  if(diff===0) return 0;
+  var thisYear=new Date(y,b.m-1,b.d);
+  if(thisYear<t && Math.round((t-thisYear)/86400000)<=7) return -Math.round((t-thisYear)/86400000); /* 지난 생일 */
+  return diff;
+}
+function dLabel(n){
+  if(n===0) return "오늘";
+  if(n<0) return Math.abs(n)+"일 전";
+  return "D-"+n;
+}
+
+/* ───────── 렌더 ───────── */
+function render(){
+  var people = state.people;
+  var hhs = {};
+  people.forEach(function(p){ hhs[p.hh]=1; });
+  var month = new Date().getMonth()+1;
+  var bdayMonth = people.filter(function(p){ var b=birthParts(p.birth); return b && b.m===month; });
+  var depts = uniq(people.map(function(p){return p.dept;}).filter(Boolean));
+  var gus = uniq(people.map(function(p){return p.gu;}).filter(Boolean));
+  var fels = uniq(people.map(function(p){return p.fel;}).filter(Boolean));
+
+  document.getElementById("sPeople").innerHTML = people.length+'<small>명</small>';
+  document.getElementById("sHH").innerHTML = Object.keys(hhs).length+'<small>가구</small>';
+  document.getElementById("sBday").innerHTML = bdayMonth.length+'<small>명</small>';
+  document.getElementById("sDept").innerHTML = depts.length+'<small>개</small>';
+
+  /* 필터 옵션 */
+  fillSelect("deptSel", depts, ui.dept, "부서 전체");
+  fillSelect("guSel", gus, ui.gu, "구역 전체");
+  fillSelect("felSel", fels, ui.fel, "전도회 전체");
+  fillDatalists(depts, gus, fels);
+
+  renderBirthdays(people);
+  renderList(people);
+}
+
+function fillSelect(id, values, cur, allLabel){
+  var s = document.getElementById(id);
+  var want = values.slice().sort(function(a,b){ return a.localeCompare(b,"ko",{numeric:true}); });
+  var sig = want.join("|");
+  if(s.getAttribute("data-sig")!==sig){
+    s.innerHTML = '<option value="all">'+allLabel+'</option>';
+    want.forEach(function(v){ var o=document.createElement("option"); o.value=v; o.textContent=v; s.appendChild(o); });
+    s.setAttribute("data-sig", sig);
+  }
+  s.value = values.indexOf(cur)>=0 ? cur : "all";
+  ui[id==="deptSel"?"dept":(id==="felSel"?"fel":"gu")] = s.value;
+}
+function fillDatalists(depts, gus, fels){
+  var dl = document.getElementById("deptList"); dl.innerHTML="";
+  depts.forEach(function(v){ var o=document.createElement("option"); o.value=v; dl.appendChild(o); });
+  var gl = document.getElementById("guList"); gl.innerHTML="";
+  gus.forEach(function(v){ var o=document.createElement("option"); o.value=v; gl.appendChild(o); });
+  var fl = document.getElementById("felList"); fl.innerHTML="";
+  fels.forEach(function(v){ var o=document.createElement("option"); o.value=v; fl.appendChild(o); });
+}
+
+function renderBirthdays(people){
+  var box = document.getElementById("bdayCard");
+  var list = people.map(function(p){ return {p:p, d:daysToBirthday(p.birth)}; })
+    .filter(function(x){ return x.d!==null && x.d>=0 && x.d<=45; })
+    .sort(function(a,b){ return a.d-b.d; })
+    .slice(0,8);
+  var recent = people.map(function(p){ return {p:p, d:daysToBirthday(p.birth)}; })
+    .filter(function(x){ return x.d!==null && x.d<0 && x.d>=-7; })
+    .sort(function(a,b){ return b.d-a.d; });
+  if(!list.length && !recent.length){ box.innerHTML=""; return; }
+  var el = document.createElement("div");
+  el.className="bday-card";
+  var html = '<div class="bday-h"><h2>🎂 다가오는 생일</h2><span class="sub">지난 7일 · 앞으로 45일</span></div><div class="bday-list">';
+  recent.slice(0,2).forEach(function(x){
+    var age = ageOf(x.p.birth);
+    html += '<div class="bday"><span class="cake">🎉</span><div><b>'+esc(x.p.name)+'</b><span class="d">'+fmtBirth(x.p.birth)+(age!==null?" · 만 "+age+"세":"")+'</span></div><span class="dd">'+dLabel(x.d)+'</span></div>';
+  });
+  list.forEach(function(x){
+    var age = ageOf(x.p.birth);
+    var turning = (age!==null && x.d>0) ? (age+1) : age;
+    html += '<div class="bday"><span class="cake">🎂</span><div><b>'+esc(x.p.name)+'</b>'+
+      '<span class="d">'+fmtBirth(x.p.birth)+(turning!==null?" · 만 "+turning+"세":"")+'</span></div>'+
+      '<span class="dd">'+dLabel(x.d)+'</span></div>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+  box.innerHTML=""; box.appendChild(el);
+}
+
+function renderList(people){
+  var q = ui.q.trim().toLowerCase();
+  var rows = people.filter(function(p){
+    if(ui.dept!=="all" && p.dept!==ui.dept) return false;
+    if(ui.gu!=="all" && p.gu!==ui.gu) return false;
+    if(ui.fel!=="all" && p.fel!==ui.fel) return false;
+    if(q){
+      var hay = (p.name+" "+p.hh+" "+p.phone+" "+p.role+" "+p.dept+" "+p.gu+" "+p.fel+" "+p.memo).toLowerCase();
+      if(hay.indexOf(q)<0) return false;
+    }
+    return true;
+  });
+  rows.sort(function(a,b){
+    var ha=(a.hh||""), hb=(b.hh||"");
+    if(ha!==hb) return ha.localeCompare(hb,"ko");
+    var ra=(a.rel==="세대주"?0:1), rb=(b.rel==="세대주"?0:1);
+    if(ra!==rb) return ra-rb;
+    return a.name.localeCompare(b.name,"ko");
+  });
+
+  document.getElementById("listTitle").textContent = ui.view==="hh" ? "가구별 명단" : "교인 명단";
+  document.getElementById("listCount").textContent = rows.length+"명";
+
+  var box = document.getElementById("content");
+  box.innerHTML = "";
+  if(!state.people.length){
+    box.appendChild(emptyState());
+    return;
+  }
+  if(!rows.length){
+    var e=document.createElement("div"); e.className="card empty";
+    e.innerHTML='<div class="big">🔎</div><h3>해당하는 교인이 없습니다</h3><p>검색어나 부서·구역 필터를 바꿔 보세요.</p>';
+    box.appendChild(e); return;
+  }
+
+  if(ui.view==="hh"){
+    var groups = {}, order=[];
+    rows.forEach(function(p){ if(!groups[p.hh]){ groups[p.hh]=[]; order.push(p.hh); } groups[p.hh].push(p); });
+    order.sort(function(a,b){ return a.localeCompare(b,"ko"); });
+    var grid = document.createElement("div"); grid.className="hh-grid";
+    order.forEach(function(h){
+      var ms = groups[h];
+      var head = ms.filter(function(m){ return m.rel==="세대주"; })[0] || ms[0];
+      var card = document.createElement("div"); card.className="hh";
+      var inner = '<div class="hh-h"><b>'+esc(h)+'</b><span>'+ms.length+'명</span></div>';
+      ms.sort(function(a,b){ var ra=(a.rel==="세대주"?0:1), rb=(b.rel==="세대주"?0:1); return ra-rb || a.name.localeCompare(b.name,"ko"); });
+      ms.forEach(function(m){
+        var age = ageOf(m.birth);
+        inner += '<div class="hh-m"><span class="av" style="width:26px;height:26px;font-size:11.5px">'+esc((m.name||"?").slice(0,1))+'</span>'+
+          '<b style="font-weight:600">'+esc(m.name)+'</b>'+
+          (m.rel?'<span class="rel">'+esc(m.rel)+'</span>':'')+
+          '<span class="ph">'+(age!==null? "만 "+age+"세" : "")+'</span></div>';
+      });
+      card.innerHTML = inner;
+      card.style.cursor="pointer";
+      card.addEventListener("click", function(){ ui.q = h; document.getElementById("searchInput").value=h; ui.view="list"; setView("list"); });
+      grid.appendChild(card);
+    });
+    box.appendChild(grid);
+    return;
+  }
+
+  var wrap = document.createElement("div"); wrap.className="rows";
+  var head = document.createElement("div"); head.className="thead";
+  head.innerHTML = '<span>이름</span><span>부서</span><span>직분</span><span>구역</span><span>나이</span><span>연락처</span><span style="text-align:right">연락</span>';
+  wrap.appendChild(head);
+  rows.forEach(function(p){
+    var age = ageOf(p.birth);
+    var el = document.createElement("div"); el.className="row";
+    el.innerHTML =
+      '<div class="cell-n"><span class="av">'+esc((p.name||"?").slice(0,1))+'</span><span class="nm"><b>'+esc(p.name)+'</b><span>'+esc(p.hh||"")+(p.rel?' · '+esc(p.rel):'')+'</span></span></div>'+
+      '<div class="cell" data-k="부서">'+(p.dept? '<span class="tg">'+esc(p.dept)+'</span>' : '<span class="tg muted">미지정</span>')+'</div>'+
+      '<div class="cell" data-k="직분">'+esc(p.role||"—")+'</div>'+
+      '<div class="cell" data-k="구역">'+esc(p.gu||"—")+'</div>'+
+      '<div class="cell" data-k="나이">'+(age!==null? "만 "+age+"세" : "—")+'</div>'+
+      '<div class="cell" data-k="연락처">'+esc(p.phone||"—")+'</div>'+
+      '<div class="row-acts">'+
+        '<a class="ib" href="tel:'+digits(p.phone)+'" aria-label="전화" title="전화" onclick="event.stopPropagation()">'+phoneIcon()+'</a>'+
+        '<a class="ib" href="'+smsHref(p)+'" aria-label="문자" title="문자" onclick="event.stopPropagation()">'+smsIcon()+'</a>'+
+      '</div>';
+    el.addEventListener("click", function(){ openDetail(p.id); });
+    wrap.appendChild(el);
+  });
+  box.appendChild(wrap);
+}
+
+function emptyState(){
+  var d=document.createElement("div"); d.className="card empty";
+  d.innerHTML='<div class="big">📖</div><h3>아직 교적이 없습니다</h3><p>엑셀 명단을 CSV로 올리거나, 교인을 한 명씩 등록해 시작하세요.</p>'+
+    '<button class="btn" id="emptyAdd">교인 등록</button>';
+  setTimeout(function(){ var b=document.getElementById("emptyAdd"); if(b) b.addEventListener("click", function(){ openPerson(null); }); },0);
+  return d;
+}
+
+/* ───────── 상세 ───────── */
+function openDetail(id){
+  var p = state.people.filter(function(x){return x.id===id;})[0];
+  if(!p) return;
+  var age = ageOf(p.birth);
+  var d = daysToBirthday(p.birth);
+  var body = document.getElementById("detailBody");
+  body.innerHTML =
+    '<div class="detail-top"><span class="av">'+esc((p.name||"?").slice(0,1))+'</span>'+
+      '<div><h4>'+esc(p.name)+'</h4><p>'+esc([p.rel,p.hh].filter(Boolean).join(" · "))+'</p></div></div>'+
+    '<div class="dgrid">'+
+      '<div><span class="k">부서</span><span class="v">'+esc(p.dept||"—")+'</span></div>'+
+      '<div><span class="k">직분</span><span class="v">'+esc(p.role||"—")+'</span></div>'+
+      '<div><span class="k">구역</span><span class="v">'+esc(p.gu||"—")+'</span></div>'+
+      '<div><span class="k">전도회</span><span class="v">'+esc(p.fel||"—")+'</span></div>'+
+      '<div><span class="k">생년월일</span><span class="v">'+fmtBirth(p.birth)+(age!==null?" (만 "+age+"세)":"")+'</span></div>'+
+      '<div><span class="k">연락처</span><span class="v">'+esc(p.phone||"—")+'</span></div>'+
+      '<div><span class="k">생일</span><span class="v">'+(d!==null? dLabel(d) : "—")+'</span></div>'+
+    '</div>'+
+    (p.memo?'<div class="dmemo">'+esc(p.memo)+'</div>':'')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'+
+      (p.phone? '<a class="btn sm" href="tel:'+digits(p.phone)+'">전화 걸기</a>':'')+
+      (p.phone? '<a class="btn soft sm" href="'+smsHref(p)+'">문자 보내기</a>':'')+
+      '<button class="btn ghost sm" id="detailEdit">수정</button>'+
+      '<button class="btn danger sm" id="detailDel">삭제</button>'+
+    '</div>'+
+    '<div class="note">이 정보는 이 기기의 브라우저에만 저장됩니다. 다른 기기로 옮기려면 <b>명단 · 백업</b>에서 JSON 백업을 받으세요.</div>';
+  document.getElementById("detailEdit").addEventListener("click", function(){ closeOverlay("detailOverlay"); setTimeout(function(){ openPerson(p.id); },80); });
+  document.getElementById("detailDel").addEventListener("click", function(){
+    askConfirm(p.name+" 님을 교적에서 삭제할까요? 되돌릴 수 없습니다.", function(){
+      state.people = state.people.filter(function(x){return x.id!==p.id;});
+      save(); closeOverlay("detailOverlay"); render();
+      toast("교적에서 삭제했습니다");
+    });
+  });
+  openOverlay("detailOverlay");
+}
+
+/* ───────── 등록/수정 ───────── */
+function openPerson(id){
+  ui.editing = id||null;
+  var p = id ? state.people.filter(function(x){return x.id===id;})[0] : null;
+  document.getElementById("personTitle").textContent = p ? "교인 수정" : "교인 등록";
+  document.getElementById("fName").value = p?p.name:"";
+  document.getElementById("fRole").value = p?p.role||"":"";
+  document.getElementById("fHH").value = p?p.hh||"":"";
+  document.getElementById("fRel").value = p?p.rel||"":"";
+  document.getElementById("fBirth").value = p?p.birth||"":"";
+  document.getElementById("fPhone").value = p?p.phone||"":"";
+  document.getElementById("fGu").value = p?p.gu||"":"";
+  document.getElementById("fDept").value = p?p.dept||"":"";
+  document.getElementById("fEmail").value = p?p.email||"":"";
+  document.getElementById("fFel").value = p?p.fel||"":"";
+  document.getElementById("fMemo").value = p?p.memo||"":"";
+  openOverlay("personOverlay");
+  setTimeout(function(){ document.getElementById("fName").focus(); },120);
+}
+document.getElementById("btnAdd").addEventListener("click", function(){ openPerson(null); });
+document.getElementById("btnSavePerson").addEventListener("click", function(){
+  var name = document.getElementById("fName").value.trim();
+  if(!name){ toast("이름을 적어 주세요"); document.getElementById("fName").focus(); return; }
+  var birthRaw = document.getElementById("fBirth").value.trim();
+  var birth = normBirth(birthRaw);
+  var bm = birth.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(birthRaw && (!bm || +bm[2]<1 || +bm[2]>12 || +bm[3]<1 || +bm[3]>31 || +bm[1]<1900 || +bm[1]>2100)){
+    toast("생년월일은 1968-03-12 형식으로 적어 주세요"); document.getElementById("fBirth").focus(); return;
+  }
+  var data = {
+    name:name,
+    hh: document.getElementById("fHH").value.trim() || (name+" 가정"),
+    rel: document.getElementById("fRel").value.trim(),
+    birth: birth,
+    phone: document.getElementById("fPhone").value.trim(),
+    role: document.getElementById("fRole").value.trim(),
+    dept: document.getElementById("fDept").value.trim(),
+    gu: document.getElementById("fGu").value.trim(),
+    fel: document.getElementById("fFel").value.trim(),
+    email: document.getElementById("fEmail").value.trim(),
+    memo: document.getElementById("fMemo").value.trim()
+  };
+  if(ui.editing){
+    var p = state.people.filter(function(x){return x.id===ui.editing;})[0];
+    Object.keys(data).forEach(function(k){ p[k]=data[k]; });
+    toast("교인 정보를 저장했습니다");
+  } else {
+    data.id = uid("d");
+    state.people.push(data);
+    toast(name+" 님을 등록했습니다");
+  }
+  state.isSample = false;
+  save(); closeOverlay("personOverlay"); render();
+});
+
+/* ───────── 보기 전환 ───────── */
+document.querySelectorAll(".seg [data-view]").forEach(function(b){
+  b.addEventListener("click", function(){ setView(b.getAttribute("data-view")); });
+});
+function setView(v){
+  ui.view = v;
+  document.querySelectorAll(".seg [data-view]").forEach(function(x){ x.setAttribute("aria-pressed", x.getAttribute("data-view")===v?"true":"false"); });
+  render();
+}
+document.getElementById("searchInput").addEventListener("input", function(e){ ui.q=e.target.value; render(); });
+document.getElementById("deptSel").addEventListener("change", function(e){ ui.dept=e.target.value; render(); });
+document.getElementById("guSel").addEventListener("change", function(e){ ui.gu=e.target.value; render(); });
+document.getElementById("felSel").addEventListener("change", function(e){ ui.fel=e.target.value; render(); });
+document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
+
+/* ───────── 데이터 ───────── */
+document.getElementById("btnData").addEventListener("click", function(){
+  document.getElementById("churchInput").value = state.church||"";
+  openOverlay("dataOverlay");
+});
+document.getElementById("btnHelp").addEventListener("click", function(){ openOverlay("helpOverlay"); });
+document.getElementById("btnSaveChurch").addEventListener("click", function(){
+  var v = document.getElementById("churchInput").value.trim();
+  state.church = v||"우리 교회";
+  document.getElementById("churchName").textContent = state.church;
+  document.title = state.church + " · 교회 교적부";
+  save(); toast("교회 이름을 저장했습니다");
+});
+document.getElementById("btnImport").addEventListener("click", function(){ document.getElementById("fileImport").click(); });
+document.getElementById("fileImport").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var rows;
+      if(/\.json$/i.test(f.name) || text.trim().charAt(0)==="{"){
+        var d = JSON.parse(text);
+        rows = (Array.isArray(d)?d:(d.people||[])).map(function(x){
+          return { name:x.name||x["이름"], hh:x.hh||x["가구"], rel:x.rel||x["관계"], birth:x.birth||x["생년월일"], phone:x.phone||x["연락처"], role:x.role||x["직분"], dept:x.dept||x["부서"], gu:x.gu||x["구역"], memo:x.memo||x["메모"] };
+        });
+      } else rows = csvToPeople(text);
+      if(!rows.length) throw new Error("empty");
+      var n = replacePeople(rows);
+      ui.q=""; ui.dept="all"; ui.gu="all"; document.getElementById("searchInput").value="";
+      closeOverlay("dataOverlay"); render();
+      toast(n+"명의 교적을 불러왔습니다");
+    }catch(err){ toast("명단을 읽지 못했습니다. 열 이름을 확인해 주세요."); }
+  });
+  e.target.value="";
+});
+function readFile(f, cb){ var r=new FileReader(); r.onload=function(){ cb(String(r.result||"")); }; r.readAsText(f,"utf-8"); }
+function csvToPeople(text){
+  var rows = parseCSV(text); if(!rows.length) return [];
+  var head = rows[0].map(function(h){return h.trim().toLowerCase();});
+  function find(a){ for(var i=0;i<a.length;i++){ var k=head.indexOf(a[i]); if(k>=0) return k; } return -1; }
+  var map = {
+    name:find(["이름","성명","name"]), hh:find(["가구","세대","가정","household"]), rel:find(["관계","relation"]),
+    birth:find(["생년월일","생일","birth"]), phone:find(["연락처","전화","휴대폰","phone"]),
+    role:find(["직분","role"]), dept:find(["부서","department","dept"]), gu:find(["구역","교구","gu"]), fel:find(["전도회","fellowship"]), memo:find(["메모","비고","note","memo"])
+  };
+  var start=1;
+  if(map.name<0){ map={name:0,hh:1,rel:2,birth:3,phone:4,role:5,dept:6,gu:7,fel:8,memo:9}; start=0; }
+  var out=[];
+  for(var i=start;i<rows.length;i++){
+    var r=rows[i]; var nm=(r[map.name]||"").trim(); if(!nm) continue;
+    out.push({
+      name:nm,
+      hh:(map.hh>=0?(r[map.hh]||"").trim():"") || (nm+" 가정"),
+      rel:(map.rel>=0?(r[map.rel]||"").trim():"") || "세대주",
+      birth:normBirth(map.birth>=0?(r[map.birth]||"").trim():""),
+      phone:map.phone>=0?(r[map.phone]||"").trim():"",
+      role:map.role>=0?(r[map.role]||"").trim():"",
+      dept:map.dept>=0?(r[map.dept]||"").trim():"",
+      gu:map.gu>=0?(r[map.gu]||"").trim():"",
+      fel:map.fel>=0?(r[map.fel]||"").trim():"",
+      memo:map.memo>=0?(r[map.memo]||"").trim():""
+    });
+  }
+  return out;
+}
+function replacePeople(rows){
+  var byName={};
+  state.people.forEach(function(p){ byName[p.name]=p; });
+  state.people = rows.map(function(r){
+    var old = byName[r.name];
+    return { id: old?old.id:uid("d"), name:r.name, hh:r.hh||(r.name+" 가정"), rel:r.rel||"", birth:normBirth(r.birth||""), phone:r.phone||"", role:r.role||"", dept:r.dept||"", gu:r.gu||"", fel:r.fel||"", memo:r.memo||"", email:(old&&old.email)||"" };
+  });
+  state.isSample=false; save();
+  return state.people.length;
+}
+document.getElementById("btnTemplate").addEventListener("click", function(){
+  var csv = "\uFEFF이름,가구,관계,생년월일,연락처,직분,부서,구역,전도회,메모\n김믿음,김믿음 가정,세대주,1975-04-03,010-0000-0000,집사,장년부,1구역,1남전도회,\n이소망,김믿음 가정,배우자,1977-08-19,010-0000-0000,성도,장년부,1구역,2여전도회,\n박사랑,박사랑,세대주,1998-11-25,010-0000-0000,청년,청년부,2구역,,\n";
+  download("교적-양식.csv", csv, "text/csv;charset=utf-8");
+  toast("교적 양식(CSV)을 내려받았습니다");
+});
+document.getElementById("btnExportCSV").addEventListener("click", function(){
+  var rows=[["이름","가구","관계","생년월일","연락처","직분","부서","구역","전도회","메모"]];
+  state.people.forEach(function(p){ rows.push([p.name,p.hh,p.rel,p.birth,p.phone,p.role,p.dept,p.gu,p.fel||"",p.memo||""]); });
+  download("교회-교적-"+stamp()+".csv", "\uFEFF"+toCSV(rows), "text/csv;charset=utf-8");
+  toast("교적 CSV를 내려받았습니다");
+});
+document.getElementById("btnBackup").addEventListener("click", function(){
+  var data = JSON.parse(JSON.stringify(state));
+  data.exportedAt = new Date().toISOString();
+  download("교적-백업-"+stamp()+".json", JSON.stringify(data,null,2), "application/json");
+  toast("백업 파일을 내려받았습니다");
+});
+document.getElementById("btnRestore").addEventListener("click", function(){ document.getElementById("fileRestore").click(); });
+document.getElementById("fileRestore").addEventListener("change", function(e){
+  var f = e.target.files && e.target.files[0]; if(!f) return;
+  readFile(f, function(text){
+    try{
+      var d = JSON.parse(text);
+      if(!d || !Array.isArray(d.people)) throw new Error("bad");
+      state = normalize(d); save();
+      document.getElementById("churchName").textContent = state.church||"우리 교회";
+      closeOverlay("dataOverlay"); render();
+      toast("백업을 복원했습니다 · "+state.people.length+"명");
+    }catch(err){ toast("백업 파일을 읽지 못했습니다"); }
+  });
+  e.target.value="";
+});
+document.getElementById("btnClearSample").addEventListener("click", function(){
+  askConfirm("예시 데이터를 지우고 빈 교적으로 시작할까요? 지금까지 입력한 내용도 함께 지워집니다. (먼저 백업을 권합니다)", function(){
+    state.people=[]; state.church="우리 교회"; state.isSample=false;
+    save();
+    document.getElementById("churchName").textContent=state.church;
+    closeOverlay("dataOverlay"); render();
+    toast("예시 데이터를 지웠습니다 · 교인을 등록해 주세요");
+  });
+});
+
+/* ───────── 모달·토스트 ───────── */
+function openOverlay(id){ document.getElementById(id).classList.add("on"); document.body.style.overflow="hidden"; }
+function closeOverlay(id){ document.getElementById(id).classList.remove("on"); document.body.style.overflow=""; }
+document.addEventListener("click", function(e){
+  var t = e.target.closest("[data-close]");
+  if(t) closeOverlay(t.getAttribute("data-close"));
+  if(e.target.classList && e.target.classList.contains("overlay")){ e.target.classList.remove("on"); document.body.style.overflow=""; }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape"){ document.querySelectorAll(".overlay.on").forEach(function(o){o.classList.remove("on");}); document.body.style.overflow=""; }
+});
+var toastTimer;
+function toast(msg){
+  var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("on");},2400);
+}
+var confirmCb=null;
+function askConfirm(msg, cb){ document.getElementById("confirmMsg").textContent=msg; confirmCb=cb; openOverlay("confirmOverlay"); }
+document.getElementById("confirmYes").addEventListener("click", function(){
+  closeOverlay("confirmOverlay"); var cb=confirmCb; confirmCb=null; if(cb) setTimeout(cb,60);
+});
+
+/* ───────── 유틸 ───────── */
+function uniq(a){ var s={},o=[]; a.forEach(function(x){ if(!s[x]){s[x]=1;o.push(x);} }); return o; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function digits(p){ return String(p||"").replace(/[^0-9+]/g,""); }
+function smsHref(p){
+  var body = "["+state.church+"] "+p.name+"님, 안녕하세요. 교회에서 안부 연락드립니다.";
+  if(daysToBirthday(p.birth)===0) body = "["+state.church+"] "+p.name+"님, 생일을 진심으로 축하합니다! 주님의 사랑 안에서 복된 한 해 되시기를 기도합니다.";
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  return "sms:"+digits(p.phone)+(ios?"&body=":"?body=")+encodeURIComponent(body);
+}
+function phoneIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h2.2l1.4 3.6-1.8 1.2a11.5 11.5 0 0 0 5.1 5.1l1.2-1.8 3.6 1.4v2.2c0 1.5-1.2 2.7-2.7 2.7A14.2 14.2 0 0 1 3.9 6.2c0-1.5 1.2-2.7 2.7-2.7Z"/></svg>'; }
+function smsIcon(){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.2c0 3.7-3.8 6.7-8.5 6.7-1 0-2-.1-2.9-.4L4.5 20l1.2-3.4A6.4 6.4 0 0 1 3.5 12.2C3.5 8.5 7.3 5.5 12 5.5s8.5 3 8.5 6.7Z"/></svg>'; }
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/,"");
+  var rows=[],row=[],cur="",q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else { if(c==='"') q=true; else if(c===","){row.push(cur);cur="";} else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";} else if(c==="\r"){} else cur+=c; }
+  }
+  if(cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(v){return String(v).trim()!=="";}); });
+}
+function toCSV(rows){ return rows.map(function(r){ return r.map(function(v){ v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(","); }).join("\r\n"); }
+function stamp(){ var d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()); }
+function download(name, text, mime){
+  var blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob); var a=document.createElement("a");
+  a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },500);
+}
+
+/* ───────── 시작 ───────── */
+document.getElementById("churchName").textContent = state.church || "우리 교회";
+document.title = (state.church||"우리 교회") + " · 교회 교적부";
+render();
+})();
+</script>
+</body>
+</html>
