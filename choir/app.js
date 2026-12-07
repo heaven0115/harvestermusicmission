@@ -1094,7 +1094,7 @@
       '<div class="field"><label for="amRole">임원 역할</label><select id="amRole">' +
       ROLES.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r || '없음') + '</option>'; }).join('') +
       '</select></div>' +
-      '<div class="field"><label for="amPhone">연락처</label><input id="amPhone" type="tel" placeholder="예: (714) 555-1234" autocomplete="off"></div>' +
+      '<div class="field"><label for="amPhone">연락처</label><input id="amPhone" type="text" inputmode="text" placeholder="예: (714) 555-1234" autocomplete="off"></div>' +
       '<p class="hint">' + (editing
         ? '저장하면 클라우드에 보관되어 모든 기기에 함께 나타납니다.'
         : '추가한 인원은 모든 기기에 함께 나타나며, 담당자만 삭제할 수 있습니다.') + '</p>' +
