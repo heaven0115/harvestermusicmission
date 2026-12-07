@@ -210,7 +210,12 @@
           node.querySelectorAll('.s-head, h2, p, .verse, .lines, .reflist, .s-foot'),
           function (e) {
             var r = e.getBoundingClientRect();
-            return { top: Math.round((r.top - base) * 2), h2: e.tagName === 'H2' };
+            return {
+              top: Math.round((r.top - base) * 2),
+              bottom: Math.round((r.bottom - base) * 2),
+              h2: e.tagName === 'H2',
+              foot: e.className === 's-foot'
+            };
           });
         return window.html2canvas(node, {
           scale: 2, backgroundColor: '#ffffff', useCORS: true,
@@ -239,30 +244,42 @@
   };
 
   /* 캔버스를 Letter 페이지로 잘라 넣기
-     — 모든 쪽에 상단 48pt · 하단 54pt 여백을 두고, 글줄·제목이 잘리지 않도록 요소 경계에서 자른다.
-     시트(sheet) 자체의 위 패딩이 64px(48pt)라 첫 쪽은 그 여백을 그대로 쓰고 상단을 더 밀지 않는다. */
-  var TOP_PT = 48;                  // 이어지는 쪽 위 여백
+     — 모든 쪽에 상단 48pt · 하단 54pt 여백을 두고, 글줄·제목·바닥글이 잘리지 않도록 요소 경계에서 자른다.
+     시트(sheet)의 위 패딩(64px = 48pt)은 잘라 내고 모든 쪽을 같은 48pt에서 시작하므로,
+     첫 쪽과 이어지는 쪽의 위 여백이 같고 마지막 쪽 아래 여백도 시트 아래 패딩(54pt)으로 유지된다. */
+  var TOP_PT = 48;                  // 모든 쪽 위 여백
   var BOT_PT = 54;                  // 모든 쪽 아래 여백
   var BODY_PT = 792 - TOP_PT - BOT_PT;   // 690pt — 한 쪽에 들어가는 본문 높이
   var KEEP_BELOW_H2 = 120;          // 제목 아래 이만큼은 제목과 함께 넘긴다(제목만 남는 것 방지)
+  var KEEP_ABOVE_FOOT = 90;         // 바닥글 위 이만큼은 바닥글과 함께 넘긴다(바닥글만 남는 쪽 방지)
 
   function addCanvas(pdf, canvas, marks, isFirst, setNotFirst) {
     var pxPerPt = canvas.width / 612;                    // 612pt = 8.5in
-    var bodyPx = BODY_PT * pxPerPt;                      // 이어지는 쪽 본문 높이
-    var headPx = (TOP_PT + BODY_PT) * pxPerPt;           // 시트 첫 쪽(시트 위 패딩 포함)
+    var bodyPx = BODY_PT * pxPerPt;                      // 한 쪽 본문 높이
+    var topPx = TOP_PT * pxPerPt;                        // 시트 위 패딩 = 잘라 낼 높이
     var H = canvas.height;
-    var y = 0;
+    var inkBottom = 0;                                   // 마지막으로 인쇄된 내용의 아래 끝
+    for (var k = 0; k < (marks || []).length; k++) {
+      if (marks[k].bottom > inkBottom) inkBottom = marks[k].bottom;
+    }
+    if (!inkBottom) inkBottom = H;
+
+    var y = topPx;                                       // 시트 위 패딩부터 시작
     var guard = 0;
     while (y < H && guard++ < 80) {
-      var atSheetTop = y === 0;
-      var cap = Math.round(atSheetTop ? headPx : bodyPx);
+      if (inkBottom - y <= 4) break;                     // 남은 것이 시트 아래 패딩뿐
+      var cap = Math.round(bodyPx);
       var remaining = H - y;
-      var take = Math.min(cap, remaining);
-      if (remaining > cap) {
+      var take, last = false;
+      if (inkBottom - y <= cap) {
+        take = Math.min(cap, remaining);                 // 남은 내용이 한 쪽에 다 들어감
+        last = true;
+      } else {
         take = pickBreak(marks || [], y, cap);
         if (!take) take = findBreak(canvas, y, cap, marks || []);
         take = Math.min(Math.max(1, take), cap);
       }
+      if (take < 2) break;
       var slice = document.createElement('canvas');
       slice.width = canvas.width;
       slice.height = take;
@@ -274,8 +291,9 @@
       if (!isFirst()) pdf.addPage('letter', 'portrait');
       setNotFirst();
       var hPt = take / pxPerPt;
-      pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, atSheetTop ? 0 : TOP_PT, 612, hPt, undefined, 'FAST');
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, TOP_PT, 612, hPt, undefined, 'FAST');
       y += take;
+      if (last) break;
     }
   }
 
@@ -283,8 +301,13 @@
   function pickBreak(marks, fromY, cap) {
     var best = 0;
     var headingRel = -1e9;
+    var footTop = -1;
     for (var i = 0; i < marks.length; i++) {
-      var m = marks[i];
+      if (marks[i].foot && footTop < 0) footTop = marks[i].top;
+    }
+    for (var j = 0; j < marks.length; j++) {
+      var m = marks[j];
+      if (m.foot) continue;              // 바닥글 자체에서는 자르지 않는다
       var rel = m.top - fromY;
       if (rel > cap) break;              // marks are in document order
       if (rel <= 0) continue;
@@ -292,12 +315,13 @@
       if (rel < cap * 0.55) continue;    // 쪽을 지나치게 비우지 않음
       if (rel > cap - 8) continue;       // 다음 쪽에 놓아도 의미 없는 자리
       if (!m.h2 && rel - headingRel < KEEP_BELOW_H2) continue;  // 제목 바로 뒤 문단은 함께 넘김
+      if (footTop > 0 && rel + fromY > footTop - KEEP_ABOVE_FOOT) continue;  // 바닥글만 남는 자리
       best = rel;
     }
     return best;
   }
 
-  /* 경계를 못 찾았을 때: 흰 줄에서 자르되 제목 위/아래를 가로지르지 않는다 */
+  /* 경계를 못 찾았을 때: 흰 줄에서 자르되 제목·바닥글을 가로지르지 않는다 */
   function findBreak(canvas, fromY, cap, marks) {
     var ctx = canvas.getContext('2d');
     var maxY = Math.min(canvas.height, fromY + cap);
@@ -320,6 +344,10 @@
   function nearHeading(marks, absY) {
     for (var i = 0; i < marks.length; i++) {
       var m = marks[i];
+      if (m.foot) {
+        if (m.top <= absY + 8 && absY - m.top < KEEP_ABOVE_FOOT) return true;
+        continue;
+      }
       if (!m.h2) continue;
       var r = m.top;
       if (r <= absY + 6 && absY - r < KEEP_BELOW_H2 + 10) return true;
