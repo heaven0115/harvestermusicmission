@@ -363,7 +363,7 @@
         '<form id="reg-form" autocomplete="on" novalidate style="margin-top:16px">' +
           '<div class="form-grid">' +
             field('이름', '<input class="input" name="name" id="rg-name" value="' + esc(draft.name || '') + '" placeholder="홍길동" autocomplete="name" required>', true) +
-            field('생년월일', '<input class="input" name="birth" id="rg-birth" value="' + esc(draft.birth || '') + '" placeholder="1948-03-15" inputmode="numeric">') +
+            field('생년월일', '<input class="input" name="birth" id="rg-birth" value="' + esc(draft.birth || '') + '" placeholder="1948-03-15" inputmode="text">') +
             field('출석 교회', '<input class="input" name="church" id="rg-church" value="' + esc(draft.church || '') + '" placeholder="세리토스 장로교회">', false, 'span-2') +
             field('주소 (Street)', '<input class="input" name="street" id="rg-street" value="' + esc(draft.street || '') + '" placeholder="17803 Martha Pl" autocomplete="address-line1">', false, 'span-2') +
             field('City', '<input class="input" name="city" id="rg-city" value="' + esc(draft.city || '') + '" placeholder="Cerritos" autocomplete="address-level2">') +
