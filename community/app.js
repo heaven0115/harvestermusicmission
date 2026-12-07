@@ -1271,6 +1271,7 @@
       '<div class="grab"></div>' + html + '</div></div>';
   }
   function closeModal() {
+    if (syncJob.on) syncJob.stop = true;
     $('modalRoot').innerHTML = '';
     if (photoBack) {
       var back = photoBack;
