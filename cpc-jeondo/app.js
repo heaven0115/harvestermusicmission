@@ -939,8 +939,8 @@
           selectField('음양력', 'e_l', x.l || '양', lunarOptions(x.l || '양')) +
         '</div>' +
         '<div class="edgrid">' +
-          field('연락처 1', 'e_p1', x.p1 || '', { inputmode: 'tel' }) +
-          field('연락처 2', 'e_p2', x.p2 || '', { inputmode: 'tel' }) +
+          field('연락처 1', 'e_p1', x.p1 || '', { inputmode: 'text' }) +
+          field('연락처 2', 'e_p2', x.p2 || '', { inputmode: 'text' }) +
         '</div>' +
         field('이메일', 'e_em', x.em || '', { wide: true, inputmode: 'email' }) +
         field('주소', 'e_ad', x.ad || '', { area: true, rows: 2 }) +
@@ -1077,7 +1077,7 @@
         '<div class="edgrid">' + field('이름', 'a_n', '') + selectField('성별', 'a_s', '남', sexOptions('남')) + '</div>' +
         '<div class="edgrid">' + field('직분', 'a_rs', '', { ph: '예: 집사' }) + selectField('소속 전도회 (' + S.year + '년)', 'a_jd', jdSel, jdOptions(jdSel)) + '</div>' +
         '<div class="edgrid">' + field('생년월일', 'a_b', '', { ph: '1990-05-04 · 연도만 1990', inputmode: 'numeric' }) + selectField('음양력', 'a_l', '양', lunarOptions('양')) + '</div>' +
-        '<div class="edgrid">' + field('연락처 1', 'a_p1', '', { inputmode: 'tel' }) + field('연락처 2', 'a_p2', '', { inputmode: 'tel' }) + '</div>' +
+        '<div class="edgrid">' + field('연락처 1', 'a_p1', '', { inputmode: 'text' }) + field('연락처 2', 'a_p2', '', { inputmode: 'text' }) + '</div>' +
         field('주소', 'a_ad', '', { area: true, rows: 2 }) +
         '<div class="edgrid">' + field('공동체', 'a_c', '', { ph: '믿음공동체' }) + field('교구', 'a_d', '', { ph: '1교구' }) + '</div>' +
         '<div class="edgrid">' + field('순', 'a_g', '', { ph: '1순' }) + field('헌금번호 (가족 묶음)', 'a_mn', '', { inputmode: 'numeric' }) + '</div>' +
