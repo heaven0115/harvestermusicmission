@@ -117,6 +117,7 @@ main.wrap{padding-top:26px;padding-bottom:64px}
 .ib{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
 .ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
 .ib svg{width:17px;height:17px}
+.ib.off{opacity:.35;cursor:default;background:#f7f4ec}
 .ib.memo-on{background:var(--gold-soft);border-color:#e6d5a4;color:#7d6018}
 .row-extra{padding:0 14px 13px;display:none}
 .row.open .row-extra{display:block}
@@ -741,8 +742,12 @@ function rowEl(p, date){
 }
 
 function linkBtn(href, label, svg){
-  var a = document.createElement("a");
-  a.className="ib"; a.href=href; a.title=label; a.setAttribute("aria-label",label);
+  var noNum = (href==="tel:" || href.indexOf("sms:&")===0 || href.indexOf("sms:?")===0);
+  var a = document.createElement(noNum ? "span" : "a");
+  a.className = "ib" + (noNum ? " off" : "");
+  if(!noNum) a.href = href;
+  a.title = noNum ? "연락처 없음" : label;
+  a.setAttribute("aria-label", noNum ? "연락처 없음" : label);
   a.innerHTML = svg;
   return a;
 }

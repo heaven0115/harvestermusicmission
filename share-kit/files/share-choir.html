@@ -97,6 +97,7 @@ main.wrap{padding-top:26px;padding-bottom:64px}
 .ib{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
 .ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
 .ib svg{width:17px;height:17px}
+.ib.off{opacity:.35;cursor:default;background:#f7f4ec}
 
 /* 연습곡 */
 .songs{margin-top:24px;padding:18px}
@@ -617,7 +618,16 @@ function rowEl(m, date){
   el.appendChild(contact);
   return el;
 }
-function linkBtn(href,label,svg){ var a=document.createElement("a"); a.className="ib"; a.href=href; a.title=label; a.setAttribute("aria-label",label); a.innerHTML=svg; return a; }
+function linkBtn(href, label, svg){
+  var noNum = (href==="tel:" || href.indexOf("sms:&")===0 || href.indexOf("sms:?")===0);
+  var a = document.createElement(noNum ? "span" : "a");
+  a.className = "ib" + (noNum ? " off" : "");
+  if(!noNum) a.href = href;
+  a.title = noNum ? "연락처 없음" : label;
+  a.setAttribute("aria-label", noNum ? "연락처 없음" : label);
+  a.innerHTML = svg;
+  return a;
+}
 function digits(p){ return String(p||"").replace(/[^0-9+]/g,""); }
 function smsHref(m){
   var body = "["+state.church+"] "+m.name+"님, 찬양대 연습·주일 찬양 일정 안내드립니다. 확인 부탁드립니다.";

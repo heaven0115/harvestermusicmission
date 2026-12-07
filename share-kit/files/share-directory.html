@@ -107,6 +107,7 @@ main.wrap{padding-top:26px;padding-bottom:64px}
 .ib{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2);text-decoration:none}
 .ib:hover{background:var(--green-soft);border-color:#cfe0d4;color:var(--green-ink)}
 .ib svg{width:15px;height:15px}
+.ib.off{opacity:.35;cursor:default;background:#f7f4ec}
 
 /* 가구별 */
 .hh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
@@ -653,10 +654,7 @@ function renderList(people){
       '<div class="cell" data-k="구역">'+esc(p.gu||"—")+'</div>'+
       '<div class="cell" data-k="나이">'+(age!==null? "만 "+age+"세" : "—")+'</div>'+
       '<div class="cell" data-k="연락처">'+esc(p.phone||"—")+'</div>'+
-      '<div class="row-acts">'+
-        '<a class="ib" href="tel:'+digits(p.phone)+'" aria-label="전화" title="전화" onclick="event.stopPropagation()">'+phoneIcon()+'</a>'+
-        '<a class="ib" href="'+smsHref(p)+'" aria-label="문자" title="문자" onclick="event.stopPropagation()">'+smsIcon()+'</a>'+
-      '</div>';
+      '<div class="row-acts">'+contactBtn(p,"tel")+contactBtn(p,"sms")+'</div>';
     el.addEventListener("click", function(){ openDetail(p.id); });
     wrap.appendChild(el);
   });
@@ -921,6 +919,12 @@ document.getElementById("confirmYes").addEventListener("click", function(){
 function uniq(a){ var s={},o=[]; a.forEach(function(x){ if(!s[x]){s[x]=1;o.push(x);} }); return o; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function digits(p){ return String(p||"").replace(/[^0-9+]/g,""); }
+function contactBtn(p, kind){
+  var num = digits(p.phone);
+  if(!num) return '<span class="ib off" title="연락처 없음" aria-label="연락처 없음">'+(kind==="tel"?phoneIcon():smsIcon())+'</span>';
+  if(kind==="tel") return '<a class="ib" href="tel:'+num+'" aria-label="전화" title="전화" onclick="event.stopPropagation()">'+phoneIcon()+'</a>';
+  return '<a class="ib" href="'+smsHref(p)+'" aria-label="문자" title="문자" onclick="event.stopPropagation()">'+smsIcon()+'</a>';
+}
 function smsHref(p){
   var body = "["+state.church+"] "+p.name+"님, 안녕하세요. 교회에서 안부 연락드립니다.";
   if(daysToBirthday(p.birth)===0) body = "["+state.church+"] "+p.name+"님, 생일을 진심으로 축하합니다! 주님의 사랑 안에서 복된 한 해 되시기를 기도합니다.";
