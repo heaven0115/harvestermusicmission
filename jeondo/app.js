@@ -546,7 +546,7 @@
       '</div>' +
       '<div class="field-row' + (hasNote ? ' three' : '') + '">' +
       '<input type="text" class="inp" data-bind="' + k + '.' + roleKey + '.name" value="' + esc(data.name) + '" placeholder="이름 (직분)">' +
-      '<input type="tel" class="inp" data-bind="' + k + '.' + roleKey + '.phone" value="' + esc(data.phone) + '" placeholder="전화번호">' +
+      '<input type="text" inputmode="text" class="inp" data-bind="' + k + '.' + roleKey + '.phone" value="' + esc(data.phone) + '" placeholder="전화번호">' +
       (hasNote ? '<input type="text" class="inp" data-bind="' + k + '.' + roleKey + '.note" value="' + esc(data.note || '') + '" placeholder="메모 (시간/특이사항)">' : '') +
       '</div></div>';
     return html;

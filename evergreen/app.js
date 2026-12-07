@@ -368,8 +368,8 @@
             field('주소 (Street)', '<input class="input" name="street" id="rg-street" value="' + esc(draft.street || '') + '" placeholder="17803 Martha Pl" autocomplete="address-line1">', false, 'span-2') +
             field('City', '<input class="input" name="city" id="rg-city" value="' + esc(draft.city || '') + '" placeholder="Cerritos" autocomplete="address-level2">') +
             field('State / Zip', '<div style="display:flex;gap:8px"><input class="input" name="state" id="rg-state" value="' + esc(draft.state || 'CA') + '" placeholder="CA" style="max-width:96px" autocomplete="address-level1"><input class="input" name="zip" id="rg-zip" value="' + esc(draft.zip || '') + '" placeholder="90703" inputmode="numeric" autocomplete="postal-code"></div>') +
-            field('전화번호', '<input class="input" name="phone" id="rg-phone" value="' + esc(draft.phone || '') + '" placeholder="562-555-0100" inputmode="tel" autocomplete="tel" required>', true) +
-            field('비상연락처', '<input class="input" name="emergency" id="rg-emergency" value="' + esc(draft.emergency || '') + '" placeholder="자녀 전화번호" inputmode="tel">') +
+            field('전화번호', '<input class="input" name="phone" id="rg-phone" value="' + esc(draft.phone || '') + '" placeholder="562-555-0100" inputmode="text" autocomplete="tel" required>', true) +
+            field('비상연락처', '<input class="input" name="emergency" id="rg-emergency" value="' + esc(draft.emergency || '') + '" placeholder="자녀 전화번호" inputmode="text">') +
             '<div class="field span-2">' +
               '<div class="label">특별활동(반) 선택 <span class="req">*</span> <span class="muted small">하나만 선택해 주세요</span></div>' +
               '<div class="class-grid" id="rg-classes">' +
