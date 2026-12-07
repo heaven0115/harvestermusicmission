@@ -22,6 +22,7 @@
     var html = '';
     html += '<div class="card">' +
       '<div class="card-h"><h2>📖 ' + BS.esc(c.name) + '</h2><div class="sp"></div>' +
+        '<button type="button" class="btn btn-sm btn-gold" data-act="auto-refs" title="각 과의 성경 본문을 읽고 그 권의 주석·강해만 골라 답습니다">🎯 참고도서 자동 연결</button>' +
         '<button type="button" class="btn btn-sm" data-act="course-info">과정 정보</button>' +
         '<button type="button" class="btn btn-sm" data-act="new-course">＋ 새 과정</button>' +
       '</div>' +
@@ -222,6 +223,48 @@
     BS.toast('“' + c.name + '” 과정을 만들었습니다 · ' + c.weeks + '과', 'ok');
   };
 
+  /* ---------------- 본문에 맞는 참고도서 자동 연결 ---------------- */
+  studio.autoRefsDialog = function () {
+    var c = BS.activeCourse();
+    if (!c) return;
+    if (!BS.CAT) { BS.toast('원드라이브 서재를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.', 'err'); return; }
+    var plan = BS.planAutoRefs(c, 4);
+    var cb = BS.courseBooks(c);
+    var total = plan.reduce(function (n, r) { return n + r.picks.length; }, 0);
+    if (!total) {
+      BS.toast('본문에서 성경 권을 찾지 못했습니다 — 각 과의 “성경 본문”을 “베드로전서 1:1–12”처럼 적어 주세요.', 'err');
+      return;
+    }
+    var rows = plan.map(function (r) {
+      return '<div class="ref"><div class="rt"><b>' + r.no + '과 · ' + BS.esc(((BS.activeCourse().lessons.filter(function (x) { return Number(x.no) === Number(r.no); })[0] || {}).passage || '')) + '</b>' +
+        '<span>' + (r.books.length ? '권: ' + BS.esc(r.books.join(' · ')) : '권 미확인') + '</span></div></div>' +
+        '<ul class="reflist" style="margin:0 0 10px 2px">' + r.picks.map(function (b) {
+          return '<li>' + BS.esc(b.t) + ' <span class="muted">(' + BS.esc([b.g, b.s].filter(Boolean).join(' · ')) + ')</span></li>';
+        }).join('') + '</ul>';
+    }).join('');
+    BS.modal(
+      '<h3>🎯 참고도서 자동 연결</h3>' +
+      '<p class="hint" style="margin-bottom:10px">각 과의 성경 본문을 읽어 <b>그 성경 권의 책만</b> 골랐습니다. ' +
+      (cb.length ? '과정 권: <b>' + BS.esc(cb.join(' · ')) + '</b> · ' : '') +
+      '모두 <b>' + total + '권</b>. 아래 목록으로 이 과정의 참고도서를 바꿉니다.</p>' +
+      '<div style="max-height:46vh;overflow:auto;padding-right:4px">' + rows + '</div>' +
+      '<div class="row"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-act="auto-refs-apply">이 목록으로 연결</button></div>',
+      { sticky: true }
+    );
+    studio._plan = plan;
+  };
+
+  studio.applyAutoRefs = function () {
+    var c = BS.activeCourse();
+    if (!c || !studio._plan) return;
+    var n = BS.applyAutoRefs(c, studio._plan);
+    studio._plan = null;
+    BS.closeModal();
+    studio.render();
+    BS.toast(n + '권을 본문에 맞게 연결했습니다.', 'ok');
+  };
+
   studio.courseInfoDialog = function () {
     var c = BS.activeCourse();
     if (!c) return;
@@ -233,7 +276,8 @@
         '<div class="field"><label class="fl" for="ci-weeks">주차 수 (늘리면 빈 과가 추가됩니다)</label><input type="number" id="ci-weeks" min="1" max="52" value="' + c.weeks + '"></div>' +
       '</div>' +
       '<div class="field"><label class="fl" for="ci-desc">과정 소개</label><textarea id="ci-desc" rows="4">' + BS.esc(c.desc) + '</textarea></div>' +
-      '<div class="row"><button type="button" class="btn btn-danger" data-act="ci-delete" style="margin-right:auto">이 과정 삭제</button>' +
+      '<div class="row">' +
+      (BS.isBuiltin(c) ? '<button type="button" class="btn" data-act="ci-reset" style="margin-right:auto">완성본 원래대로</button>' : '<button type="button" class="btn btn-danger" data-act="ci-delete" style="margin-right:auto">이 과정 삭제</button>') +
       '<button type="button" class="btn" data-act="modal-close">취소</button>' +
       '<button type="button" class="btn btn-primary" data-act="ci-save">저장</button></div>',
       { sticky: true }
@@ -427,6 +471,14 @@
     if (!t) return;
     var act = t.getAttribute('data-act');
     switch (act) {
+      case 'auto-refs': studio.autoRefsDialog(); break;
+      case 'auto-refs-apply': studio.applyAutoRefs(); break;
+      case 'ci-reset':
+        if (confirm('이 완성본 과정을 처음 상태로 되돌릴까요? (직접 고친 내용은 사라집니다)')) {
+          var cc = BS.activeCourse();
+          if (BS.resetBuiltin(cc)) { studio.render(); BS.toast('완성본을 원래대로 되돌렸습니다.', 'ok'); }
+        }
+        break;
       case 'new-course': studio.newCourseDialog(); break;
       case 'nc-save': studio.saveNewCourse(); break;
       case 'course-info': studio.courseInfoDialog(); break;

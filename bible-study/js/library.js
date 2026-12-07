@@ -7,7 +7,8 @@
   var lib = BS.library = {};
   var GROUP_ORDER = ['스캔 북 모음', '설교주석용파일 폴더', '주석전체', '일반서적 낱권들'];
   var GROUP_CLASS = { '스캔 북 모음': 'g0', '설교주석용파일 폴더': 'g1', '주석전체': 'g2', '일반서적 낱권들': 'g3' };
-  var BOOK_CHIPS = ['전체', '창세기', '시편', '이사야', '에스더', '마태복음', '마가복음', '누가복음', '요한복음', '로마서', '요한계시록', '구약', '신약'];
+  /* 성경 권 칩 — 66권 전체. ‘본문’은 지금 편집 중인 과의 본문 권만 보여 준다 */
+  var BOOK_CHIPS = ['전체', '본문', '구약', '신약'].concat(BS.CANON || []);
   var PAGE = 60;
 
   function el(id) { return document.getElementById(id); }
@@ -154,6 +155,11 @@
     if (sub) {
       subKey = sub;
     }
+    var want = [];
+    if (book === '본문') {
+      var c = BS.activeCourse(), l = BS.activeLessonObj();
+      want = BS.lessonBooks(c, l);
+    }
     for (var i = 0; i < books.length; i++) {
       var e = books[i];
       if (group !== '전체' && e.g !== group) continue;
@@ -161,7 +167,23 @@
         var key = (group === '전체' ? e.g + ' · ' : '') + (e.s || '기타');
         if (key !== subKey) continue;
       }
-      if (book !== '전체' && e.b !== book) continue;
+      if (book === '본문') {
+        if (!want.length) continue;
+        var eb0 = (BS.BKDET && BS.BKDET[i]) || BS.entryBooks(e);
+        var okw = false;
+        for (var w = 0; w < want.length; w++) if (eb0.indexOf(want[w]) !== -1) okw = true;
+        if (!okw) continue;
+      } else if (book === '구약' || book === '신약') {
+        var eb1 = (BS.BKDET && BS.BKDET[i]) || BS.entryBooks(e);
+        var okT = false;
+        for (var v = 0; v < eb1.length; v++) {
+          if ((book === '구약') === BS.isOldTestament(eb1[v])) okT = true;
+        }
+        if (!okT) continue;
+      } else if (book !== '전체') {
+        var eb2 = (BS.BKDET && BS.BKDET[i]) || BS.entryBooks(e);
+        if (eb2.indexOf(book) === -1) continue;
+      }
       if (toks.length) {
         var hay = idx[i], ok = true;
         for (var t = 0; t < toks.length; t++) { if (hay.indexOf(toks[t]) === -1) { ok = false; break; } }
@@ -207,7 +229,8 @@
       var e = BS.CAT.books[show[i]];
       var badges = '<span class="tag ' + (GROUP_CLASS[e.g] || '') + '">' + BS.esc(shortGroup(e.g)) + '</span>';
       if (e.s && e.s !== '기타') badges += '<span class="tag">' + BS.esc(e.s.length > 26 ? e.s.slice(0, 26) + '…' : e.s) + '</span>';
-      if (e.b) badges += '<span class="tag b">' + BS.esc(e.b) + '</span>';
+      var pb = BS.primaryBook(e);
+      if (pb) badges += '<span class="tag b">' + BS.esc(pb) + '</span>';
       if (e.a) badges += '<span class="tag">' + BS.esc(e.a.length > 14 ? e.a.slice(0, 14) + '…' : e.a) + '</span>';
       if (e.x && e.x !== 'pdf') badges += '<span class="tag">' + BS.esc(e.x.toUpperCase()) + '</span>';
       if (e.z) badges += '<span class="tag sz">' + BS.fmtSize(e.z) + '</span>';

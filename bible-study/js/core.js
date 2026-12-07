@@ -5,8 +5,9 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261206h';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261207a';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
+  BS.BUILTIN_OV_KEY = 'cpc.bibleStudio.builtin.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
 
   /* ---------------- 공용 도구 ---------------- */
@@ -25,6 +26,172 @@
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
     var s = n >= 100 ? String(Math.round(n)) : n.toFixed(n >= 10 ? 0 : 1);
     return s.replace(/\.0$/, '') + ' ' + u[i];
+  };
+
+  /* ============================================================
+     성경 66권 인식 — 제목 문자열 부분일치(예: ‘살아가는’ → ‘아가’)로
+     엉뚱한 권의 책이 붙던 문제를 없애기 위한 토큰 단위 인식기
+     ============================================================ */
+  var CANON_SRC = [
+    ['창세기', '창세기|창세|genesis|gen'],
+    ['출애굽기', '출애굽기|출애굽|탈출기|exodus|exod|exo'],
+    ['레위기', '레위기|레위|leviticus|lev'],
+    ['민수기', '민수기|민수|numbers|num'],
+    ['신명기', '신명기|신명|deuteronomy|deut|deu'],
+    ['여호수아', '여호수아|수|joshua|josh|jos'],
+    ['사사기', '사사기|삿|judges|judg|jdg'],
+    ['룻기', '룻기|룻|ruth|rut'],
+    ['사무엘상', '사무엘상|삼상|1사무엘|1samuel|1sam|1sa'],
+    ['사무엘하', '사무엘하|삼하|2사무엘|2samuel|2sam|2sa'],
+    ['열왕기상', '열왕기상|왕상|1열왕|1kings|1kgs|1kg'],
+    ['열왕기하', '열왕기하|왕하|2열왕|2kings|2kgs|2kg'],
+    ['역대상', '역대상|대상|1역대|1chronicles|1chron|1chr'],
+    ['역대하', '역대하|대하|2역대|2chronicles|2chron|2chr'],
+    ['에스라', '에스라|스|ezra|ezr'],
+    ['느헤미야', '느헤미야|느|nehemiah|neh'],
+    ['에스더', '에스더|에|esther|esth|est'],
+    ['욥기', '욥기|욥|job'],
+    ['시편', '시편|시|psalms|psalm|psa|ps'],
+    ['잠언', '잠언|잠|proverbs|prov|pro'],
+    ['전도서', '전도서|전도|전|ecclesiastes|eccl|ecc'],
+    ['아가', '아가서|아가|songofsongs|songofsolomon|canticles|song'],
+    ['이사야', '이사야|사|isaiah|isa'],
+    ['예레미야', '예레미야|렘|jeremiah|jer'],
+    ['예레미야애가', '예레미야애가|애가|애|lamentations|lam'],
+    ['에스겔', '에스겔|겔|ezekiel|ezek|eze'],
+    ['다니엘', '다니엘|단|daniel|dan'],
+    ['호세아', '호세아|호|hosea|hos'],
+    ['요엘', '요엘|욜|joel|joe'],
+    ['아모스', '아모스|암|amos|amo'],
+    ['오바댜', '오바댜|옵|obadiah|obad|oba'],
+    ['요나', '요나|욘|jonah|jon'],
+    ['미가', '미가|미|micah|mic'],
+    ['나훔', '나훔|나|nahum|nah'],
+    ['하박국', '하박국|합|habakkuk|hab'],
+    ['스바냐', '스바냐|습|zephaniah|zeph|zep'],
+    ['학개', '학개|학|haggai|hag'],
+    ['스가랴', '스가랴|슥|zechariah|zech|zec'],
+    ['말라기', '말라기|말|malachi|mal'],
+    ['마태복음', '마태복음|마태|마|matthew|matt|mat|mt'],
+    ['마가복음', '마가복음|마가|막|mark|mk'],
+    ['누가복음', '누가복음|누가|눅|luke|luk|lk'],
+    ['요한복음', '요한복음|요한|요|john|jhn|jn'],
+    ['사도행전', '사도행전|행|acts|act'],
+    ['로마서', '로마서|롬|romans|rom'],
+    ['고린도전서', '고린도전서|고전|1고린도|1corinthians|1cor'],
+    ['고린도후서', '고린도후서|고후|2고린도|2corinthians|2cor'],
+    ['갈라디아서', '갈라디아서|갈라디아|갈|galatians|gal'],
+    ['에베소서', '에베소서|에베소|엡|ephesians|eph'],
+    ['빌립보서', '빌립보서|빌립보|빌|philippians|phil|php'],
+    ['골로새서', '골로새서|골로새|골|colossians|col'],
+    ['데살로니가전서', '데살로니가전서|살전|1데살로니가|1thessalonians|1thess|1th'],
+    ['데살로니가후서', '데살로니가후서|살후|2데살로니가|2thessalonians|2thess|2th'],
+    ['디모데전서', '디모데전서|딤전|1디모데|1timothy|1tim|1ti'],
+    ['디모데후서', '디모데후서|딤후|2디모데|2timothy|2tim|2ti'],
+    ['디도서', '디도서|딛|titus|tit'],
+    ['빌레몬서', '빌레몬서|빌레몬|몬|philemon|phlm|phm'],
+    ['히브리서', '히브리서|히브리|히|hebrews|heb'],
+    ['야고보서', '야고보서|야고보|약|james|jas'],
+    ['베드로전서', '베드로전서|벧전|1베드로|1peter|1pet|1pe'],
+    ['베드로후서', '베드로후서|벧후|2베드로|2peter|2pet|2pe'],
+    ['요한일서', '요한일서|요일|1요한|1john|1jn'],
+    ['요한이서', '요한이서|요이|2요한|2john|2jn'],
+    ['요한삼서', '요한삼서|요삼|3요한|3john|3jn'],
+    ['유다서', '유다서|유다|유|jude|jud'],
+    ['요한계시록', '요한계시록|계시록|계|revelation|rev']
+  ];
+
+  var CANON = [], ALIAS = {}, ALIAS_KEYS = [], ORDER = {};
+  CANON_SRC.forEach(function (row, i) {
+    CANON.push(row[0]);
+    ORDER[row[0]] = i;
+    row[1].split('|').forEach(function (a) {
+      a = a.toLowerCase();
+      if (!ALIAS[a]) ALIAS[a] = row[0];
+      ALIAS_KEYS.push(a);
+    });
+  });
+  ALIAS_KEYS.sort(function (a, b) { return b.length - a.length; });
+
+  BS.CANON = CANON;
+  BS.bookIndex = function (name) { return ORDER[name] == null ? 99 : ORDER[name]; };
+  BS.isOldTestament = function (name) { return ORDER[name] < 39; };
+
+  /* 한 제목 안에서 두 권을 함께 가리키는 표기들 */
+  var COMBOS = [
+    [/베드로\s*전\s*[·,.~\-–]?\s*후서?/g, ['베드로전서', '베드로후서']],
+    [/벧전\s*[·,.~\-–]?\s*후/g, ['베드로전서', '베드로후서']],
+    [/고린도\s*전\s*[·,.~\-–]?\s*후서?/g, ['고린도전서', '고린도후서']],
+    [/고전\s*[·,.~\-–]?\s*후/g, ['고린도전서', '고린도후서']],
+    [/데살로니가\s*전\s*[·,.~\-–]?\s*후서?/g, ['데살로니가전서', '데살로니가후서']],
+    [/살전\s*[·,.~\-–]?\s*후/g, ['데살로니가전서', '데살로니가후서']],
+    [/디모데\s*전\s*[·,.~\-–]?\s*후서?/g, ['디모데전서', '디모데후서']],
+    [/딤전\s*[·,.~\-–]?\s*후/g, ['디모데전서', '디모데후서']],
+    [/요한\s*일\s*[·,.]?\s*이\s*[·,.]?\s*삼서?/g, ['요한일서', '요한이서', '요한삼서']],
+    [/사무엘\s*상\s*[·,.~\-–]?\s*하/g, ['사무엘상', '사무엘하']],
+    [/열왕기\s*상\s*[·,.~\-–]?\s*하/g, ['열왕기상', '열왕기하']],
+    [/역대\s*상\s*[·,.~\-–]?\s*하/g, ['역대상', '역대하']],
+    [/1\s*[\-–~,·]\s*2\s*peter/g, ['베드로전서', '베드로후서']],
+    [/1\s*[\-–~,·]\s*2\s*(thess|timothy|corinthians|john|kings|samuel)/g, ['__numbered__']]
+  ];
+
+  var TOKEN_EXTRA = /^[0-9]*(장|편)?(서|복음)?(상|하)?$/;
+
+  function bookOfToken(tok) {
+    if (!tok) return null;
+    if (ALIAS[tok]) return ALIAS[tok];
+    for (var i = 0; i < ALIAS_KEYS.length; i++) {
+      var a = ALIAS_KEYS[i];
+      if (a.length < 2) continue;
+      if (tok.indexOf(a) !== 0) continue;
+      var rest = tok.slice(a.length);
+      if (rest && TOKEN_EXTRA.test(rest) && rest.length <= 4) return ALIAS[a];
+    }
+    return null;
+  }
+
+  /* 성경 권 이름을 정확히 찾아낸다. 예) ‘베드로전후서’ → [베드로전서, 베드로후서],
+     ‘[옥한흠] 산상수훈(마태복음)’ → [마태복음] (‘살아가는’의 ‘아가’ 같은 오인 없음) */
+  BS.detectBooks = function (text) {
+    if (!text) return [];
+    var s = String(text).toLowerCase();
+    var out = [];
+    function push(n) { if (n && out.indexOf(n) < 0) out.push(n); }
+    COMBOS.forEach(function (c) {
+      s = s.replace(c[0], function () { c[1].forEach(push); return ' '; });
+    });
+    var toks = s.split(/[^0-9a-z가-힣]+/);
+    for (var i = 0; i < toks.length; i++) {
+      var b = bookOfToken(toks[i]);
+      if (b) push(b);
+    }
+    return out;
+  };
+
+  /* 서재 한 권의 ‘실제’ 성경 권 — 제목에서 찾고, 없으면 색인 태그를 쓴다 */
+  BS.entryBooks = function (e) {
+    var det = BS.detectBooks(e.t);
+    if (!det.length) det = BS.detectBooks(e.p || '');
+    if (!det.length && e.b && ORDER[e.b] != null) det = [e.b];
+    return det;
+  };
+
+  BS.primaryBook = function (e) {
+    var d = BS.entryBooks(e);
+    return d.length ? d[0] : (e.b || '');
+  };
+
+  /* 참고도서 후보 점수 — 주석·강해·성경공부 교재를 앞세우고 사전·문법은 뒤로 */
+  BS.bookScore = function (t) {
+    var s = 0;
+    if (/성경공부|성경 공부|교재|워크북|workbook|study guide/i.test(t)) s += 7;
+    if (/주석|강해|해설|exposition|commentary/i.test(t)) s += 4;
+    if (/설교/.test(t)) s += 2;
+    if (/신학|theology/i.test(t)) s += 2;
+    if (/ESV|NICNT|NIVAC|BST|BECNT|TNTC|WBC|PNTC|Pillar|카리스|호크마|100주년|옥스퍼드|Interpretation|NTT/i.test(t)) s += 3;
+    if (/사전|문법|어휘|원어|히브리어|헬라어|아람어|개론|언어학/.test(t)) s -= 5;
+    if (/찬양|악보|묵상|365|달력|일기|만화|동화/.test(t)) s -= 4;
+    return s;
   };
 
   /* 아이패드에서 붙여넣을 때 둥근따옴표·리터럴 \n 이 섞여도 읽히도록 */
@@ -129,12 +296,55 @@
     clearTimeout(saveTimer);
     var run = function () {
       try {
+        var user = [], bi = {};
+        S.courses.forEach(function (c) {
+          if (BS.isBuiltin(c)) bi[c.id] = c; else user.push(c);
+        });
         localStorage.setItem(BS.LS_KEY, JSON.stringify({
-          v: 1, courses: S.courses, activeCourseId: S.activeCourseId, activeLesson: S.activeLesson
+          v: 1, courses: user, activeCourseId: S.activeCourseId, activeLesson: S.activeLesson
         }));
+        if (Object.keys(bi).length) localStorage.setItem(BS.BUILTIN_OV_KEY, JSON.stringify(bi));
       } catch (e) { BS.toast('저장 공간이 부족합니다 — 백업을 받아 두세요.', 'err'); }
     };
     if (now) run(); else saveTimer = setTimeout(run, 250);
+  };
+
+  /* ---------------- 내장 완성본 과정 ---------------- */
+  BS.isBuiltin = function (c) { return !!c && String(c.id).indexOf('bi-') === 0; };
+
+  BS.injectBuiltins = function () {
+    var defs = window.BS_BUILTIN_COURSES || [];
+    if (!defs.length) return;
+    var ov = {};
+    try { ov = JSON.parse(localStorage.getItem(BS.BUILTIN_OV_KEY) || '{}') || {}; } catch (e) { ov = {}; }
+    var mine = {};
+    S.courses.forEach(function (c) { if (BS.isBuiltin(c)) mine[c.id] = c; });
+    S.courses = S.courses.filter(function (c) { return !BS.isBuiltin(c); });
+    var built = defs.map(function (d) {
+      if (mine[d.id]) return mine[d.id];
+      if (ov[d.id]) return ov[d.id];
+      return JSON.parse(JSON.stringify(d));
+    });
+    S.courses = built.concat(S.courses);
+  };
+
+  BS.resetBuiltin = function (c) {
+    var defs = window.BS_BUILTIN_COURSES || [];
+    for (var i = 0; i < defs.length; i++) {
+      if (defs[i].id !== c.id) continue;
+      var fresh = JSON.parse(JSON.stringify(defs[i]));
+      try {
+        var ov = JSON.parse(localStorage.getItem(BS.BUILTIN_OV_KEY) || '{}') || {};
+        delete ov[c.id];
+        localStorage.setItem(BS.BUILTIN_OV_KEY, JSON.stringify(ov));
+      } catch (e) { /* 무시 */ }
+      for (var j = 0; j < S.courses.length; j++) if (S.courses[j].id === c.id) S.courses[j] = fresh;
+      S.activeCourseId = fresh.id;
+      S.activeLesson = 1;
+      BS.save(true);
+      return fresh;
+    }
+    return null;
   };
 
   BS.load = function () {
@@ -163,6 +373,7 @@
   /* ---------------- 서재(카탈로그) ---------------- */
   BS.CAT = null;
   BS.IDX = null;
+  BS.BKDET = null;
 
   BS.loadCatalog = function () {
     BS.busy(true);
@@ -172,11 +383,14 @@
         BS.CAT = d;
         var books = d.books || [];
         var idx = new Array(books.length);
+        var bkd = new Array(books.length);
         for (var i = 0; i < books.length; i++) {
           var e = books[i];
           idx[i] = ((e.t || '') + ' ' + (e.s || '') + ' ' + (e.a || '') + ' ' + (e.b || '') + ' ' + (e.g || '') + ' ' + (e.p || '')).toLowerCase();
+          bkd[i] = BS.entryBooks(e);
         }
         BS.IDX = idx;
+        BS.BKDET = bkd;
         BS.busy(false);
         var sub = document.getElementById('brand-sub');
         if (sub) sub.textContent = '원드라이브 서재 ' + BS.num(books.length) + '권 · 4개 폴더';
@@ -234,6 +448,85 @@
     if (hint) hint.textContent = no + '과 참고도서 ' + lesson.refs.length + '권 · ＋ 를 누르면 계속 담깁니다';
   };
 
+  /* ---------------- 본문에 맞는 참고도서 자동 연결 --------------
+     과정명·과별 본문에서 성경 권을 정확히 읽어, 그 권의 책만 후보로 삼는다.
+     (예전에는 제목 부분일치라 ‘베드로 전후서’ 과에 마태복음 책이 붙었다) */
+  BS.courseBooks = function (c) {
+    if (!c) return [];
+    var b = BS.detectBooks(c.name || '');
+    if (!b.length) b = BS.detectBooks(c.desc || '');
+    return b;
+  };
+
+  BS.lessonBooks = function (c, l) {
+    var b = BS.detectBooks((l && l.passage) || '');
+    if (!b.length) b = BS.detectBooks((l && l.title) || '');
+    if (!b.length) b = BS.courseBooks(c);
+    return b;
+  };
+
+  BS.planAutoRefs = function (c, perLesson) {
+    if (!c || !BS.CAT) return [];
+    perLesson = perLesson || 4;
+    var books = (BS.CAT.books || []);
+    var det = BS.BKDET || null;
+    var usage = {}, inLesson = {};
+    var plan = [];
+    c.lessons.forEach(function (l) {
+      var targets = BS.lessonBooks(c, l);
+      var cands = [];
+      if (targets.length) {
+        for (var i = 0; i < books.length; i++) {
+          var e = books[i];
+          var eb = det ? det[i] : BS.entryBooks(e);
+          if (!eb.length) continue;
+          var hit = 0;
+          for (var t = 0; t < targets.length; t++) if (eb.indexOf(targets[t]) !== -1) hit = 1;
+          if (!hit) continue;               /* 다른 권의 책은 절대 넣지 않는다 */
+          var wide = eb.length > 3 ? -3 : (eb.length === 1 ? 2 : 0);
+          cands.push({ i: i, sc: BS.bookScore(e.t) + wide });
+        }
+      }
+      cands.sort(function (x, y) {
+        if (y.sc !== x.sc) return y.sc - x.sc;
+        var bx = books[x.i], by = books[y.i];
+        if ((bx.z || 0) !== (by.z || 0)) return (by.z || 0) - (bx.z || 0);
+        return bx.t.localeCompare(by.t, 'ko');
+      });
+      var picks = [];
+      for (var k = 0; k < cands.length && picks.length < perLesson; k++) {
+        var b = books[cands[k].i];
+        /* ‘49 베드로전서’와 ‘49 베드로전서 1’처럼 같은 책의 사본은 한 번만 */
+        var key = String(b.t).replace(/\s+\(?\d+\)?$/, '') + '|' + b.g;
+        if (inLesson[key]) continue;
+        if ((usage[key] || 0) >= 2) continue;
+        inLesson[key] = 1;
+        usage[key] = (usage[key] || 0) + 1;
+        picks.push(b);
+      }
+      plan.push({ no: l.no, books: targets, picks: picks });
+    });
+    return plan;
+  };
+
+  BS.refFromBook = function (b) {
+    return { t: b.t, g: b.g, s: b.s || '', p: b.p || '', u: BS.bookUrl(b), x: b.x || '', z: b.z || 0 };
+  };
+
+  BS.applyAutoRefs = function (c, plan) {
+    if (!c || !plan) return 0;
+    var n = 0;
+    plan.forEach(function (row) {
+      var l = null;
+      for (var i = 0; i < c.lessons.length; i++) if (Number(c.lessons[i].no) === Number(row.no)) l = c.lessons[i];
+      if (!l) return;
+      l.refs = row.picks.map(BS.refFromBook);
+      n += l.refs.length;
+    });
+    BS.save(true);
+    return n;
+  };
+
   /* ---------------- 과정 만들기 ---------------- */
   BS.newCourse = function (name, target, weeks, desc) {
     weeks = Math.max(1, Math.min(52, Number(weeks) || 4));
@@ -249,7 +542,7 @@
 
   /* ---------------- 첫 실행 표본 과정 ---------------- */
   BS.seedCourses = function () {
-    if (S.courses.length) return;
+    if (S.courses.some(function (c) { return !BS.isBuiltin(c); })) return;
     var c = {
       id: 'seed-' + BS.uid(),
       name: '이사야 핵심 4주 성경공부',
@@ -315,19 +608,19 @@
     if (!c || String(c.id).indexOf('seed') !== 0) return;
     var marker = localStorage.getItem(BS.SEED_MARK);
     if (marker) return;
+    /* 제목 부분일치 대신 ‘이사야’ 권으로 정확히 인식된 책만 고른다 */
     var picks = [];
-    var want = ['이사야', '성경신학', '주석'];
     var books = (BS.CAT && BS.CAT.books) || [];
-    for (var w = 0; w < want.length && picks.length < 4; w++) {
-      for (var i = 0; i < books.length && picks.length < 4; i++) {
-        var b = books[i];
-        if (picks.indexOf(b) !== -1) continue;
-        if (b.t.indexOf(want[w]) === -1) continue;
-        if (b.t.length > 70) continue;
-        if (picks.filter(function (x) { return x.g === b.g; }).length > 2) continue;
-        picks.push(b);
-      }
+    var cand = [];
+    for (var i = 0; i < books.length; i++) {
+      var b = books[i];
+      var det = BS.entryBooks(b);
+      if (det.length !== 1 || det[0] !== '이사야') continue;
+      if (b.t.length > 70) continue;
+      cand.push({ b: b, sc: BS.bookScore(b.t) });
     }
+    cand.sort(function (x, y) { return y.sc - x.sc; });
+    for (var k = 0; k < cand.length && picks.length < 4; k++) picks.push(cand[k].b);
     if (!picks.length) return;
     var lsn = c.lessons[0];
     lsn.refs = picks.map(function (b) {
@@ -434,7 +727,9 @@
   /* ---------------- 부팅 ---------------- */
   function boot() {
     BS.load();
-    if (!S.courses.length) BS.seedCourses();
+    if (!S.courses.some(function (c) { return !BS.isBuiltin(c); })) BS.seedCourses();
+    BS.injectBuiltins();
+    if (!S.activeCourseId) S.activeCourseId = S.courses.length ? S.courses[0].id : null;
 
     document.addEventListener('click', function (e) {
       var t = e.target.closest('[data-act]');
