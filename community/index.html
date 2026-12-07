@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>CPC 공동체 | 세리토스장로교회</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CPC 공동체">
+<meta name="theme-color" content="#152a44">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="description" content="세리토스장로교회 CPC 공동체 — 믿음·소망·사랑·생명·미배정 명단, 주일 출석·결석 체크, 결석자 문자, 공지사항, 찬양음원">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../hm-logo.jpg">
+<link rel="icon" href="../hm-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css?v=20261207a">
+<script src="app.js?v=20261207a" defer></script>
+</head>
+<body class="locked">
+
+<!-- ============ 잠금 화면 ============ -->
+<div class="lock" id="lockScreen">
+  <div class="lock-card">
+    <img class="lock-logo" src="../hm-logo.jpg" alt="세리토스장로교회">
+    <h1>CPC 공동체</h1>
+    <p class="lock-sub">들어갈 공동체를 고르고 입장 코드를 입력해 주세요</p>
+    <div class="dept-pick" id="deptPick" role="radiogroup" aria-label="공동체 선택"></div>
+    <form class="lock-form" id="lockForm" autocomplete="off">
+      <input id="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+             placeholder="입장 코드" autocomplete="current-password" aria-label="입장 코드">
+      <button class="lock-btn" id="lockSubmit" type="submit">열기</button>
+      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+    </form>
+    <p class="lock-foot">공동체장은 자기 공동체만 보이고, 공지·찬양 올리기와 명단 고치기는 관리자만 할 수 있습니다.<br>명단과 연락처는 암호화되어 있으며 입장 코드는 이 기기에서만 풀어 읽습니다.</p>
+  </div>
+</div>
+
+<!-- ============ 앱 ============ -->
+<div class="app" id="app" hidden>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="../hm-logo.jpg" alt="" class="brand-logo">
+      <div class="brand-text">
+        <h1>CPC 공동체</h1>
+        <p id="scopeText">세리토스장로교회 · 명단 · 출석 체크</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button class="icon-btn" id="refreshBtn" title="새로 고침" aria-label="새로 고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+      <button class="icon-btn" id="lockBtn" title="방 변경 / 나가기" aria-label="방 변경 / 나가기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label class="sun-wrap">
+      <span class="sun-label">주일</span>
+      <select id="sundaySelect" class="sun-select" aria-label="주일 날짜"></select>
+    </label>
+    <div class="tb-actions">
+      <button class="btn" id="absBtn">📋 결석자 · 문자</button>
+      <button class="btn" id="switchBtn">🔒 방 변경</button>
+    </div>
+  </div>
+
+  <div class="adminbar" id="adminBar" hidden>
+    <span class="admin-chip">🔓 관리자 모드</span>
+    <button class="btn tiny" id="adminAddBtn">+ 교인 추가</button>
+    <button class="btn tiny ghost" id="adminHiddenBtn">숨긴 가정</button>
+    <button class="btn tiny ghost" id="adminExitBtn">나가기</button>
+  </div>
+
+  <nav class="tabs" id="roomTabs" role="tablist" aria-label="공동체 방"></nav>
+  <nav class="ftabs" id="fnTabs" role="tablist" aria-label="기능"></nav>
+
+  <div class="searchbar" id="searchBar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+    <input id="searchInput" type="search" placeholder="이름 · 전화번호 · 직분 검색" autocomplete="off" aria-label="이름 또는 전화번호 검색">
+    <button class="clear" id="searchClear" hidden aria-label="검색 지우기">✕</button>
+  </div>
+
+  <main id="panel" class="panel"></main>
+
+  <footer class="foot">
+    <p>세리토스장로교회 CPC 공동체 · <span id="storeState">명단 불러오는 중</span></p>
+    <p class="tiny">명단·연락처는 암호화되어 있으며, 결석 사유의 상세 메모는 관리자만 볼 수 있습니다.</p>
+  </footer>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+</body>
+</html>

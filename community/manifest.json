@@ -1,0 +1,26 @@
+{
+  "name": "CPC 공동체 — 세리토스장로교회",
+  "short_name": "CPC 공동체",
+  "description": "세리토스장로교회 CPC 공동체 — 믿음·소망·사랑·생명·미배정 명단, 주일 출석·결석 체크, 결석자 문자, 공지사항, 찬양음원",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f5f8",
+  "theme_color": "#152a44",
+  "icons": [
+    {
+      "src": "../hm-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "../hm-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
