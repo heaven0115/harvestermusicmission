@@ -37,7 +37,7 @@
     --leather:#2c1c11; --leather-2:#432c18; --leather-3:#1d120b;
     --brass:#d8ab63; --brass-2:#e7c88e; --brass-soft:#3d3020;
     --red:#e28e7a; --blue:#93b9cb; --green:#a3c39a;
-    --fill:#a5754a; --fill-2:#c08a55; --on-fill:#171009;
+    --fill:#a5754a; --fill-2:#c08a55; --on-fill:#fbf2e3;
     --btn-grad:linear-gradient(180deg,#a5754a,#7f5630);
     --tab-on:#e3bb7d;
     --glow:rgba(255,220,170,.05);
@@ -188,8 +188,8 @@ html[data-wide] .stack{display:grid;grid-template-columns:1fr 1fr;gap:15px;align
 .round:active{background:var(--paper-3)}
 .glasses{display:flex;gap:4px;flex:1;justify-content:center;min-width:0}
 .glass{
-  position:relative;flex:1 1 0;max-width:22px;height:26px;border:1.5px solid var(--line-2);
-  border-radius:3px 3px 6px 6px;background:var(--paper-4);overflow:hidden;
+  position:relative;flex:1 1 0;max-width:21px;height:28px;border:1.5px solid var(--line-2);
+  border-radius:3px 3px 7px 7px;background:var(--paper-4);overflow:hidden;
 }
 .glass::after{
   content:'';position:absolute;left:0;right:0;bottom:0;height:0;
@@ -384,12 +384,13 @@ details.acc summary .em{font-size:14px}
 /* ── tab bar ──────────────────────────────── */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:30;
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
   background:var(--paper-2);
   border-top:1px solid var(--line-2);
   padding:6px 3px calc(6px + env(safe-area-inset-bottom));
   box-shadow:0 -8px 24px -18px rgba(60,40,20,.6);
 }
+.tabbar-in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;max-width:680px;margin:0 auto}
+html[data-wide] .tabbar-in{max-width:720px}
 .tab{
   appearance:none;background:transparent;border:none;display:flex;flex-direction:column;align-items:center;
   gap:3px;min-width:0;padding:4px 0 3px;color:var(--ink-3);cursor:pointer;border-radius:10px;position:relative;
@@ -438,12 +439,14 @@ details.acc summary .em{font-size:14px}
 <main id="main" role="tabpanel"></main>
 
 <nav class="tabbar" role="tablist" aria-label="플래너 탭">
+ <div class="tabbar-in">
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="today" aria-selected="true"><span class="ico">📅</span><span class="lbl">오늘</span></button>
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="routine" aria-selected="false"><span class="ico">💪</span><span class="lbl">루틴</span></button>
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="food" aria-selected="false"><span class="ico">🛒</span><span class="lbl">식단·장보기</span></button>
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="ledger" aria-selected="false"><span class="ico">💰</span><span class="lbl">가계부</span></button>
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="notes" aria-selected="false"><span class="ico">📝</span><span class="lbl">노트</span></button>
   <button type="button" class="tab" role="tab" data-act="tab" data-tab="backup" aria-selected="false"><span class="ico">💾</span><span class="lbl">백업·안내</span></button>
+ </div>
 </nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -722,7 +725,7 @@ function renderRoutine(){
   });
   H += '</div>';
 
-  H += '<div class="sec-head" style="margin-top:2px;margin-bottom:5px"><h2 style="font-size:12.5px">'+WEEK[dowIdx]+'요일 루틴</h2><span class="hint ko">'+(items.length? (done===items.length? '모두 완료':'진행 중') : '비어 있음')+'</span></div>';
+  H += '<div class="sec-head" style="margin-top:2px;margin-bottom:5px"><h2 style="font-size:12.5px">'+WEEK[dowIdx]+'요일 루틴</h2><span class="hint ko">'+(items.length? (done===items.length? '모두 완료' : (done? '진행 중':'시작 전')) : '비어 있음')+'</span></div>';
 
   if(items.length){
     H += '<ul class="list">';
@@ -842,7 +845,7 @@ function renderLedger(){
         var lbl = dd? (Number(r.date.slice(5,7))+'월 '+Number(r.date.slice(8,10))+'일 ('+WEEK[dd.getDay()]+')') : '날짜 없음';
         var dayRows = rows.filter(function(x){return x.date===r.date;});
         var dsum = dayRows.reduce(function(a,x){ return a + (x.type==='in'? num(x.amount) : -num(x.amount)); },0);
-        H += '<div class="dgroup">'+lbl+'<span class="sum">'+(dsum>=0?'+':'')+won(dsum).replace('+','')+'</span></div>';
+        H += '<div class="dgroup">'+lbl+'<span class="sum">'+(dsum>0? '+'+won(dsum) : won(dsum))+'</span></div>';
       }
       H += '<div class="lrow">'+
            '<span class="lcat">'+esc(r.cat||'기타')+'</span>'+
