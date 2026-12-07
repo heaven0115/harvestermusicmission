@@ -206,14 +206,17 @@
       chain = chain.then(function () {
         status('PDF ' + (i + 1) + '/' + items.length + '장 렌더링…');
         var base = node.getBoundingClientRect().top;
-        var breaks = Array.prototype.map.call(node.querySelectorAll('h2'), function (h) {
-          return Math.round((h.getBoundingClientRect().top - base) * 2);
-        });
+        var marks = Array.prototype.map.call(
+          node.querySelectorAll('.s-head, h2, p, .verse, .lines, .reflist, .s-foot'),
+          function (e) {
+            var r = e.getBoundingClientRect();
+            return { top: Math.round((r.top - base) * 2), h2: e.tagName === 'H2' };
+          });
         return window.html2canvas(node, {
           scale: 2, backgroundColor: '#ffffff', useCORS: true,
           width: LETTER_W, windowWidth: LETTER_W, scrollX: 0, scrollY: 0
         }).then(function (canvas) {
-          addCanvas(pdf, canvas, breaks, function () { return first; }, function () { first = false; });
+          addCanvas(pdf, canvas, marks, function () { return first; }, function () { first = false; });
         });
       });
     });
@@ -235,19 +238,30 @@
     function status(t) { var s = el('exp-status'); if (s) s.textContent = t; }
   };
 
-  /* 캔버스를 Letter 페이지로 잘라 넣기 (흰 줄에서 자름) */
-  function addCanvas(pdf, canvas, breaks, isFirst, setNotFirst) {
-    var pxPerPt = canvas.width / 612;         // 612pt = 8.5in
-    var pageH = Math.round(792 * pxPerPt);    // 792pt = 11in
+  /* 캔버스를 Letter 페이지로 잘라 넣기
+     — 모든 쪽에 상단 48pt · 하단 54pt 여백을 두고, 글줄·제목이 잘리지 않도록 요소 경계에서 자른다.
+     시트(sheet) 자체의 위 패딩이 64px(48pt)라 첫 쪽은 그 여백을 그대로 쓰고 상단을 더 밀지 않는다. */
+  var TOP_PT = 48;                  // 이어지는 쪽 위 여백
+  var BOT_PT = 54;                  // 모든 쪽 아래 여백
+  var BODY_PT = 792 - TOP_PT - BOT_PT;   // 690pt — 한 쪽에 들어가는 본문 높이
+  var KEEP_BELOW_H2 = 120;          // 제목 아래 이만큼은 제목과 함께 넘긴다(제목만 남는 것 방지)
+
+  function addCanvas(pdf, canvas, marks, isFirst, setNotFirst) {
+    var pxPerPt = canvas.width / 612;                    // 612pt = 8.5in
+    var bodyPx = BODY_PT * pxPerPt;                      // 이어지는 쪽 본문 높이
+    var headPx = (TOP_PT + BODY_PT) * pxPerPt;           // 시트 첫 쪽(시트 위 패딩 포함)
     var H = canvas.height;
     var y = 0;
     var guard = 0;
-    while (y < H && guard++ < 40) {
+    while (y < H && guard++ < 80) {
+      var atSheetTop = y === 0;
+      var cap = Math.round(atSheetTop ? headPx : bodyPx);
       var remaining = H - y;
-      var take = Math.min(pageH, remaining);
-      if (remaining > pageH) {
-        var cut = sectionBreak(breaks || [], y, pageH);
-        take = cut ? cut : findBreak(canvas, y, pageH, pxPerPt);
+      var take = Math.min(cap, remaining);
+      if (remaining > cap) {
+        take = pickBreak(marks || [], y, cap);
+        if (!take) take = findBreak(canvas, y, cap, marks || []);
+        take = Math.min(Math.max(1, take), cap);
       }
       var slice = document.createElement('canvas');
       slice.width = canvas.width;
@@ -260,28 +274,38 @@
       if (!isFirst()) pdf.addPage('letter', 'portrait');
       setNotFirst();
       var hPt = take / pxPerPt;
-      pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, 612, hPt, undefined, 'FAST');
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, atSheetTop ? 0 : TOP_PT, 612, hPt, undefined, 'FAST');
       y += take;
     }
   }
 
-  /* 절 제목(h2) 앞에서 끊을 수 있으면 그 자리에서, 아니면 흰 줄에서 자른다 */
-  function sectionBreak(breaks, fromY, pageH) {
+  /* 요소(문단·제목·목록 등) 경계에서 자를 자리를 고른다. 제목은 새 쪽 첫머리로 넘긴다. */
+  function pickBreak(marks, fromY, cap) {
     var best = 0;
-    for (var i = 0; i < breaks.length; i++) {
-      var b = breaks[i];
-      if (b > fromY + pageH * 0.58 && b <= fromY + pageH - 10 && b > best) best = b;
+    var headingRel = -1e9;
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var rel = m.top - fromY;
+      if (rel > cap) break;              // marks are in document order
+      if (rel <= 0) continue;
+      if (m.h2) headingRel = rel;
+      if (rel < cap * 0.55) continue;    // 쪽을 지나치게 비우지 않음
+      if (rel > cap - 8) continue;       // 다음 쪽에 놓아도 의미 없는 자리
+      if (!m.h2 && rel - headingRel < KEEP_BELOW_H2) continue;  // 제목 바로 뒤 문단은 함께 넘김
+      best = rel;
     }
-    return best ? best - fromY : 0;
+    return best;
   }
 
-  function findBreak(canvas, fromY, pageH, pxPerPt) {
+  /* 경계를 못 찾았을 때: 흰 줄에서 자르되 제목 위/아래를 가로지르지 않는다 */
+  function findBreak(canvas, fromY, cap, marks) {
     var ctx = canvas.getContext('2d');
-    var maxY = Math.min(canvas.height, fromY + pageH);
-    var minY = fromY + Math.round(pageH * 0.72);
+    var maxY = Math.min(canvas.height, fromY + cap);
+    var minY = fromY + Math.round(cap * 0.72);
     var best = maxY;
     try {
       for (var y = maxY; y > minY; y -= 6) {
+        if (nearHeading(marks, y)) continue;   // y is an absolute canvas row
         var row = ctx.getImageData(0, y, canvas.width, 1).data;
         var white = true;
         for (var x = 0; x < row.length; x += 16) {
@@ -291,6 +315,16 @@
       }
     } catch (e) { /* getImageData 실패 시 그냥 자름 */ }
     return Math.max(1, best - fromY);
+  }
+
+  function nearHeading(marks, absY) {
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      if (!m.h2) continue;
+      var r = m.top;
+      if (r <= absY + 6 && absY - r < KEEP_BELOW_H2 + 10) return true;
+    }
+    return false;
   }
 
   /* ---------------- Word (.docx, US Letter) ---------------- */
