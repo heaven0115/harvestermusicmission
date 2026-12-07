@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261207c';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261207d';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.BUILTIN_OV_KEY = 'cpc.bibleStudio.builtin.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
@@ -734,7 +734,7 @@
       }
       return n;
     });
-    S.courses = courses.concat(S.courses);
+    S.courses = S.courses.filter(BS.isBuiltin).concat(courses, S.courses.filter(function (c) { return !BS.isBuiltin(c); }));
     S.activeCourseId = courses[0].id;
     S.activeLesson = 1;
     BS.save(true);
