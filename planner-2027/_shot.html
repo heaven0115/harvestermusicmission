@@ -15,7 +15,7 @@
   var w=parseInt(p.get('w')||'390',10), h=parseInt(p.get('h')||'844',10);
   var f=document.getElementById('f');
   f.width=w; f.height=h;
-  f.src='index.html?shot='+Date.now();
+  f.src=(p.get('src')||'index.html')+'?shot='+Date.now();
 </script>
 </body>
 </html>
