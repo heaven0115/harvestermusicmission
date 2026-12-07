@@ -926,7 +926,7 @@
     });
     var nx = nextDutyRow(rows);
     var year = rows.length ? String(rows[0].duty_date).slice(0, 4) : String(new Date().getFullYear());
-    var cols = isAdmin() ? 4 : 3;
+    var cols = isAdmin() ? 5 : 4;
     var html = '';
 
     html += '<section class="sch-card">';
@@ -956,7 +956,8 @@
           (isAdmin() ? '<br>‘➕ 순서 추가’나 ‘📥 일괄 입력’으로 채울 수 있습니다.' : '<br>담당자가 등록하면 여기에 보입니다.'))) + '</div>';
     } else {
       html += '<div class="tbl-wrap"><table class="sch-tbl"><thead><tr>' +
-        '<th class="c-date">날짜</th><th>시작기도 <span>8:00</span></th><th>마침기도 <span>12:00</span></th>' +
+        '<th class="c-date">날짜</th><th class="c-p">시작기도 <span>8:00</span></th><th class="c-p">마침기도 <span>12:00</span></th>' +
+        '<th class="c-note">비고</th>' +
         (isAdmin() ? '<th class="c-act" aria-label="관리"></th>' : '') + '</tr></thead><tbody>';
       var curM = '';
       shown.forEach(function (r) {
@@ -971,6 +972,7 @@
           (isNext ? '<em>다음</em>' : '') + '</td>' +
           '<td class="c-per">' + nameCell(r.person_a) + '</td>' +
           '<td class="c-per">' + nameCell(r.person_b) + '</td>' +
+          '<td class="c-note">' + (r.note ? esc(r.note) : '') + '</td>' +
           (isAdmin() ? '<td class="c-act"><button class="ibtn" data-act="sched-edit" data-id="' + esc(r.id) + '" aria-label="수정">✏️</button>' +
             '<button class="ibtn del" data-act="sched-del" data-id="' + esc(r.id) + '" aria-label="삭제">🗑️</button></td>' : '') +
           '</tr>';

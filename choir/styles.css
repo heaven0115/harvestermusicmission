@@ -336,6 +336,7 @@ table.abs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .toast.bad{background:#8f3029}
 
 @media (max-width:600px){
+  .sch-tbl .c-note{display:none}
   .abs-tbl .c-jik,.abs-tbl .c-at{display:none}
   .abs-tbl .c-team{width:42px}
   .abs-tbl .c-part{width:58px}
@@ -470,6 +471,8 @@ table.abs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .sch-tbl .c-per{font-weight:700;color:var(--navy-2);font-size:13.5px;word-break:break-word}
 .sch-tbl .pnm.none{color:var(--muted-2);font-weight:500}
 .sch-tbl .c-act{width:64px;text-align:right}
+.sch-tbl .c-p{width:26%}
+.sch-tbl .c-note{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sch-tbl tr.is-next td{background:#fffdf5}
 .sch-tbl tr.m-row td{background:#f8fafc;font-size:11px;font-weight:800;color:var(--navy-2);padding:6px 8px}
 .ibtn{border:0;background:transparent;font-size:13px;padding:3px 2px;line-height:1;color:var(--muted)}
