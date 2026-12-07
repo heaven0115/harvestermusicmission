@@ -15,6 +15,7 @@
   var w=parseInt(p.get('w')||'390',10), h=parseInt(p.get('h')||'844',10);
   var f=document.getElementById('f');
   f.width=w; f.height=h;
+  f.setAttribute('scrolling','no');
   f.addEventListener('load', function(){
     try{
       var d=f.contentDocument, st=d.createElement('style');
