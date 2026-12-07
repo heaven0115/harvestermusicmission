@@ -1695,7 +1695,7 @@
         { name: 'name', label: '이름 (직분 포함)', type: 'text', required: true, placeholder: '예: 김하늘 성도' },
         { name: 'date', label: '등록일', type: 'date', value: todayISO(), required: true },
         { name: 'barnabas', label: '바나바 (인도자)', type: 'text', list: 'rosterNames', placeholder: '예: 순장 이름' },
-        { name: 'phone', label: '연락처', type: 'tel', placeholder: '010-0000-0000' }
+        { name: 'phone', label: '연락처', type: 'text', placeholder: '010-0000-0000' }
       ],
       submit: '새가족 등록',
       onSubmit: function (v) {
