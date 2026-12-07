@@ -127,6 +127,73 @@ section{padding:42px 0}
 .note.gold{background:var(--gold-soft);border-color:#e8d8a6;color:#6f5316}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#f4efe4;border:1px solid var(--line);border-radius:5px;padding:1px 5px;word-break:break-all}
 
+/* 5단계 그림 가이드 */
+.guide-toggle{width:100%;justify-content:center;margin-top:14px;gap:7px}
+.guide-toggle .chev{width:15px;height:15px;transition:transform .18s}
+.guide-toggle.open .chev{transform:rotate(180deg)}
+.guide{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 26px 8px}
+.guide-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line2)}
+.guide-head h3{font-size:21px}
+.guide-head p:not(.legend){margin-top:7px;font-size:14px;color:var(--ink2);max-width:640px;line-height:1.7}
+.legend{display:inline-flex;align-items:center;gap:7px;background:var(--gold-soft);border:1px solid #e8d8a6;color:#6f5316;border-radius:99px;padding:6px 11px;font-size:11.5px;font-weight:800;white-space:nowrap;margin:0}
+.legend i{width:15px;height:15px;border-radius:50%;background:var(--gold);flex:none;display:grid;place-items:center;color:#fff;font-style:normal;font-size:9px;font-weight:800}
+.g-step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;padding:22px 0;border-bottom:1px dashed var(--line)}
+.g-step:last-of-type{border-bottom:0}
+.g-body{min-width:0}
+.g-num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-family:var(--font);font-size:12.5px;font-weight:800;margin-right:8px;vertical-align:-4px}
+.g-body h4{font-size:16.5px;line-height:1.45}
+.g-body p{margin-top:8px;font-size:13.8px;color:var(--ink2);line-height:1.7}
+.g-body p b{color:var(--ink)}
+.g-body p + p{margin-top:6px}
+.g-tips{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 0 20px;border-top:1px solid var(--line2)}
+.g-tips .note{margin-top:0}
+
+/* 가이드 목업 그림 */
+.mock{background:#fffdf8;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 12px 26px -22px rgba(31,45,36,.55);min-width:0}
+.mock-top{display:flex;align-items:center;gap:4px;background:#f2ecdd;border-bottom:1px solid var(--line);padding:7px 9px}
+.mock-top i{width:6px;height:6px;border-radius:50%;background:#d6cab1;flex:none}
+.mock-url{margin-left:6px;flex:1;min-width:0;background:#fffdf8;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock-body{padding:11px 12px 13px;font-size:10.5px;color:var(--ink2)}
+.mk-bar{display:flex;align-items:center;gap:7px;padding-bottom:8px;margin-bottom:9px;border-bottom:1px solid var(--line2);font-size:10px}
+.mk-logo{width:15px;height:15px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:8px;font-weight:800;flex:none}
+.mk-nav{display:flex;gap:7px;font-weight:700;color:var(--ink2);min-width:0;overflow:hidden}
+.mk-nav.right{margin-left:auto;color:var(--muted)}
+.mk-title{font-size:11px;font-weight:800;color:var(--ink);margin:0 0 6px}
+.mk-line{height:6px;border-radius:4px;background:#eee5d5;margin:5px 0}
+.mk-line.w70{width:70%}
+.mk-line.w50{width:50%}
+.mk-field{font-size:9.5px;color:var(--muted);margin-top:8px;font-weight:700}
+.mk-input{display:flex;align-items:center;border:1px solid #d9cfb9;border-radius:7px;background:#fff;padding:5px 8px;font-size:10.5px;color:var(--ink2);margin-top:4px;min-height:26px}
+.mk-radio{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:10px;color:var(--ink2)}
+.mk-radio em{font-style:normal;color:var(--gold);font-weight:800;font-size:9.5px}
+.mk-radio:before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--green2);flex:none;background:var(--green2);box-shadow:inset 0 0 0 2px #fff}
+.mk-btn{display:inline-flex;align-items:center;gap:5px;background:var(--green);color:#fff;border-radius:7px;padding:5px 10px;font-size:10px;font-weight:800;white-space:nowrap}
+.mk-btn.ghost{background:#fff;color:var(--ink2);border:1px solid var(--line)}
+.mk-cta{display:flex;gap:6px;align-items:center;margin-top:10px}
+.mk-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+.mk-repo{display:flex;gap:9px;font-size:10px;font-weight:700;color:var(--ink2);border-bottom:1px solid var(--line2);padding-bottom:7px;margin-bottom:9px;overflow:hidden}
+.mk-tab.on{border-bottom:2px solid var(--gold);color:var(--ink)}
+.mk-linkline{font-size:10px;font-weight:800;color:var(--green-ink);background:var(--green-soft);border:1px solid #d5e4d9;border-radius:7px;padding:5px 8px;display:inline-block}
+.mk-drop{margin-top:9px;border:1px dashed #d3c8b0;border-radius:8px;padding:9px 8px;text-align:center;background:#fdfbf5}
+.mk-drop-lab{display:block;font-size:9.5px;color:var(--muted)}
+.mk-file{display:inline-flex;align-items:center;gap:5px;margin-top:7px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:10px;font-weight:800;color:var(--ink)}
+.mk-split{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}
+.mk-side{display:flex;flex-direction:column;gap:2px;font-size:9.5px;color:var(--ink2);border-right:1px solid var(--line2);padding-right:6px}
+.mk-side span{padding:2px 5px;border-radius:4px}
+.mk-side .on{background:var(--gold-soft);color:#6f5316;font-weight:800}
+.mk-main{min-width:0}
+.mk-two{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.mk-banner{background:var(--green-soft);border:1px solid #cfe0d4;border-radius:8px;padding:8px 9px;font-size:10px;color:var(--green-ink);line-height:1.5}
+.mk-banner b{display:inline-block;margin-top:2px;font-size:10px;word-break:break-all}
+.mk-share{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.mk-chip{background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:9.5px;font-weight:800;color:var(--ink2)}
+.mk-hit{position:relative;outline:2px solid var(--gold);outline-offset:2px;border-radius:7px;box-shadow:0 0 0 5px rgba(168,133,47,.13)}
+.mk-hit:after{content:attr(data-n);position:absolute;top:-8px;right:-8px;width:15px;height:15px;border-radius:50%;background:var(--gold);color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;box-shadow:0 2px 6px -2px rgba(120,90,20,.6);z-index:2}
+@media (max-width:900px){
+  .g-step{grid-template-columns:1fr}
+  .g-tips{grid-template-columns:1fr}
+}
+
 /* 데이터 안내 */
 .privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
 .pcard{background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -169,9 +236,17 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
   .tool-foot{padding:14px 18px 18px}
   .share-box{padding:26px 22px;border-radius:18px}
   .nav-in{min-height:58px}
+  .guide{padding:18px 15px 6px}
+  .guide-head h3{font-size:19px}
+  .guide-head p:not(.legend){font-size:13.5px}
+  .mock-body{padding:10px}
+  .mk-split{grid-template-columns:1fr}
+  .mk-side{display:none}
+  .mk-hit:after{top:-7px;right:-6px}
+  .footer .foot-visits{font-size:12px}
 }
 @media print{
-  .nav,.hero-actions,.tool-foot,.share-box{display:none}
+  .nav,.hero-actions,.tool-foot,.share-box,.guide-toggle,.guide{display:none}
   body{background:#fff}
 }
 </style>
@@ -374,6 +449,125 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
             <li>그 주소를 단톡방에 공유합니다. 성도님들은 각자 폰에서 열어 쓰시면 됩니다.</li>
           </ol>
           <div class="note gold">이 방식은 <b>각자 자기 폰에 입력이 저장</b>됩니다(같은 링크, 서로 다른 기록). 한곳에 모이는 공용 버전이 필요하시면 무료 Supabase 연결이 필요한데, 10분이면 됩니다 — 아래 나눔 안내로 알려 주시면 세팅 순서를 보내 드립니다.</div>
+          <button type="button" class="btn soft guide-toggle" id="guideToggle" aria-expanded="false" aria-controls="setupGuide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.2h18"/><path d="M7.5 13h3.4M7.5 16h6"/><circle cx="17" cy="14.2" r="2.1"/></svg>
+            <span class="lbl">따라 하기 쉬운 5단계 그림 가이드 보기</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="guide" id="setupGuide" hidden>
+        <div class="guide-head">
+          <div>
+            <h3>GitHub에 올려 링크로 나누기 — 5단계</h3>
+            <p>컴퓨터나 아이패드·폰의 브라우저에서 그대로 따라 하시면 됩니다. <b>노란 테두리와 번호</b>가 그 단계에서 누를 곳입니다. 한 번만 해 두면, 다음부터는 <b>3단계(파일 올리기)</b>만 반복하시면 됩니다.</p>
+          </div>
+          <p class="legend"><i>1</i>노란 표시 = 누를 곳 (번호 순서대로)</p>
+        </div>
+
+        <div class="g-step">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span class="mock-url">github.com</span></div>
+            <div class="mock-body">
+              <div class="mk-bar"><span class="mk-logo">GH</span><span class="mk-nav"><span>Product</span><span>Solutions</span><span>Pricing</span></span><span class="mk-nav right">Sign in</span></div>
+              <p class="mk-title">Let’s build from here</p>
+              <div class="mk-line w70"></div>
+              <div class="mk-line w50"></div>
+              <div class="mk-cta"><span class="mk-btn mk-hit" data-n="1">Sign up</span><span class="mk-btn ghost">Sign in</span></div>
+            </div>
+          </div>
+          <div class="g-body">
+            <h4><span class="g-num">1</span>GitHub 무료 계정 만들기</h4>
+            <p>브라우저 주소창에 <code>github.com</code> 을 치고 들어가, 오른쪽 위 <b>Sign up</b>을 누릅니다. 이메일·비밀번호·사용자 이름(영문·숫자)을 넣고, 메일로 온 인증번호를 확인하면 끝입니다. <b>무료(Free) 플랜이면 충분합니다.</b></p>
+            <p>여기서 정한 <b>사용자 이름이 앞으로 주소의 앞부분</b>이 됩니다. (<code>https://사용자이름.github.io/…</code>) 이미 계정이 있으시면 <b>Sign in</b>으로 들어가시면 됩니다.</p>
+          </div>
+        </div>
+
+        <div class="g-step">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span class="mock-url">github.com/new</span></div>
+            <div class="mock-body">
+              <div class="mk-bar"><span class="mk-logo">GH</span><span class="mk-nav"><span class="mk-btn ghost mk-hit" data-n="1">+ ▾</span></span><span class="mk-nav right">New repository</span></div>
+              <p class="mk-title">Create a new repository</p>
+              <div class="mk-field">Repository name</div>
+              <div class="mk-input"><span>church-tools</span></div>
+              <div class="mk-radio">Public <em>무료 계정은 Public</em></div>
+              <div class="mk-foot"><span class="mk-btn mk-hit" data-n="2">Create repository</span></div>
+            </div>
+          </div>
+          <div class="g-body">
+            <h4><span class="g-num">2</span>새 저장소 만들기</h4>
+            <p>로그인한 화면 오른쪽 위 <b>+</b> 를 누르고 <b>New repository</b>를 고릅니다. <b>Repository name</b>에 영문 이름을 넣습니다(예: <code>church-tools</code>). 아래에서 <b>Public</b>을 고르고 맨 아래 <b>Create repository</b>를 누릅니다.</p>
+            <p>무료 계정에서는 <b>Public</b>으로 만들어야 홈페이지 주소가 생깁니다. 저장소 이름이 주소의 뒷부분이 됩니다.</p>
+          </div>
+        </div>
+
+        <div class="g-step">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span class="mock-url">github.com/아이디/church-tools</span></div>
+            <div class="mock-body">
+              <div class="mk-repo"><span class="mk-tab on">Code</span><span class="mk-tab">Issues</span><span class="mk-tab">Pull requests</span><span class="mk-tab">Settings</span></div>
+              <span class="mk-linkline mk-hit" data-n="1">uploading an existing file</span>
+              <div class="mk-drop">
+                <span class="mk-drop-lab">받은 파일을 여기로 끌어다 놓으세요</span>
+                <span class="mk-file mk-hit" data-n="2">📄 index.html</span>
+              </div>
+              <div class="mk-foot"><span class="mk-btn">Commit changes</span></div>
+            </div>
+          </div>
+          <div class="g-body">
+            <h4><span class="g-num">3</span>받은 파일 올리기 (이름은 <code>index.html</code>로)</h4>
+            <p>새로 만든 저장소 화면에서 <b>uploading an existing file</b> 을 누르고, 나눔방에서 받은 <b>.html 파일</b>을 끌어다 놓거나 골라 줍니다. 파일 이름을 <b><code>index.html</code></b> 로 바꾼 뒤, 아래 <b>Commit changes</b>를 누르면 올라갑니다.</p>
+            <p>아이폰·아이패드에서는 파일 앱에 저장한 파일을 <b>“파일 선택”</b>으로 고르시면 됩니다.</p>
+          </div>
+        </div>
+
+        <div class="g-step">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span class="mock-url">github.com/아이디/church-tools/settings/pages</span></div>
+            <div class="mock-body">
+              <div class="mk-repo"><span class="mk-tab">Code</span><span class="mk-tab">Issues</span><span class="mk-tab on">Settings</span></div>
+              <div class="mk-split">
+                <div class="mk-side"><span>General</span><span class="on">Pages</span><span>Actions</span><span>Options</span></div>
+                <div class="mk-main">
+                  <p class="mk-title">GitHub Pages</p>
+                  <div class="mk-field">Source</div>
+                  <div class="mk-input">Deploy from a branch</div>
+                  <div class="mk-two">
+                    <div><div class="mk-field">Branch</div><div class="mk-input mk-hit" data-n="1">main</div></div>
+                    <div><div class="mk-field">Folder</div><div class="mk-input mk-hit" data-n="2">/ (root)</div></div>
+                  </div>
+                  <div class="mk-foot"><span class="mk-btn mk-hit" data-n="3">Save</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="g-body">
+            <h4><span class="g-num">4</span>GitHub Pages 켜기</h4>
+            <p>저장소 위쪽 <b>Settings</b> → 왼쪽 메뉴 <b>Pages</b> 로 들어갑니다. <b>Source</b>는 <b>Deploy from a branch</b>, <b>Branch</b>는 <b>main</b>, 폴더는 <b>/ (root)</b> 를 고르고 <b>Save</b> 를 누릅니다.</p>
+            <p>1~2분 뒤 같은 화면 위쪽에 <b>“Your site is live at …”</b> 초록 안내가 뜹니다. 처음엔 안 보일 수 있으니 화면을 새로고침해 보세요.</p>
+          </div>
+        </div>
+
+        <div class="g-step">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span class="mock-url">github.com/아이디/church-tools/settings/pages</span></div>
+            <div class="mock-body">
+              <div class="mk-banner mk-hit" data-n="1">Your site is live at<br><b>https://아이디.github.io/church-tools/</b></div>
+              <div class="mk-share"><span class="mk-chip">📋 주소 복사</span><span class="mk-chip">💬 단톡방에 붙여넣기</span></div>
+            </div>
+          </div>
+          <div class="g-body">
+            <h4><span class="g-num">5</span>주소를 복사해 단톡방에 공유</h4>
+            <p>초록 안내에 있는 <b>주소</b>를 길게 눌러 복사한 뒤, 단톡방에 붙여넣어 보내면 끝입니다. 성도님들은 각자 폰에서 그 링크를 열어 쓰시면 됩니다.</p>
+            <p>나중에 파일을 고칠 때는 3단계처럼 다시 올리기만 하면 같은 주소에 바로 반영됩니다.</p>
+          </div>
+        </div>
+
+        <div class="g-tips">
+          <div class="note gold"><b>실수 방지 ① 파일 이름은 <code>index.html</code></b><br>이름을 <code>index.html</code>로 두면 주소가 깔끔해집니다 — <code>https://아이디.github.io/church-tools/</code> 만으로 열립니다. 다른 이름이면 주소 끝에 파일 이름이 붙습니다.</div>
+          <div class="note"><b>실수 방지 ② 무료 계정 = Public 저장소</b><br>교인 개인정보(교적·연락처)가 든 파일은 올리지 마시고, 도구의 <b>‘예시 데이터 지우기’</b>로 비운 파일을 올려 주세요. 링크를 아는 사람은 누구나 열 수 있습니다.</div>
         </div>
       </div>
 
@@ -415,6 +609,30 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
     </div>
   </div>
 </footer>
+
+<script>
+(function () {
+  'use strict'
+  var btn = document.getElementById('guideToggle');
+  var panel = document.getElementById('setupGuide');
+  if (!btn || !panel) return;
+  var lbl = btn.querySelector('.lbl');
+  var openText = '그림 가이드 접기';
+  var shutText = lbl ? lbl.textContent : '';
+
+  btn.addEventListener('click', function () {
+    var open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.classList.toggle('open', open);
+    if (lbl) lbl.textContent = open ? openText : shutText;
+    if (open) {
+      try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { panel.scrollIntoView(); }
+    }
+  });
+})();
+</script>
 
 <script>
 (function () {
