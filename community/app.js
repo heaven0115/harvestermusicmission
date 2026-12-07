@@ -9,6 +9,9 @@
   var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
   var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
   var DATA_URL = 'data.enc.json';
+  var DIR_PHOTOS_URL = 'dirphotos.enc.json';      // 교적부 사진을 공동체 교인 id 로 다시 담아 암호화한 파일
+  var SB_STORAGE = SB_URL + '/storage/v1/object/community-photos';
+  var SB_PUBLIC = SB_URL + '/storage/v1/object/public/community-photos';
   var SS_SESSION = 'cpc_community_session_v1';
   var SS_SUNDAY = 'cpc_community_sunday_v1';
   var LS_LOCAL = 'cpc_community_local_v1';
@@ -43,7 +46,10 @@
     edits: {},
     hidden: {},
     notices: [],
-    praise: []
+    praise: [],
+    photos: {},              // member key -> 사진 URL | '__deleted__' (서버·이 기기)
+    dirPhotos: {},           // member key -> 교적부 사진 dataURL
+    dirPhotoState: 'idle'   // idle | loading | ready | fail
   };
 
   /* ---------------- utils ---------------- */
@@ -81,6 +87,79 @@
       throw new Error('bad_pass');
     }
     return { data: await decryptPayload(payload, pass), role: 'member' };
+  }
+
+  /* ---------------- 교인 사진 ----------------
+     교적부(../directory/)의 photos.enc.json 은 사진을 명부 행 번호로 담고 있어 공동체 교인 id
+     (m-001…)와 바로 맞지 않고, 교적부 자체 비밀번호로 잠겨 있습니다. 그래서 입장 코드로 열리는
+     dirphotos.enc.json 하나만 받습니다. 사진 본문은 한 번만 암호화하고 열쇠만 코드별로 감싸 둔
+     봉투 형식(v3)이고, 예전 슬롯 형식(v1·v2)도 그대로 읽을 수 있게 둡니다. */
+  async function photoDerive(pw, slot) {
+    var enc = new TextEncoder();
+    var km = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64bytes(slot.salt), iterations: slot.iter || 310000, hash: 'SHA-256' },
+      km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  }
+  async function decryptPhotoStore(payload, pass) {
+    if (!payload) return null;
+    if (payload.kw) {
+      var order = ['member', 'admin'], i;
+      for (i = 0; i < order.length; i++) {
+        var slot = payload.kw[order[i]];
+        if (!slot) continue;
+        try {
+          var kek = await photoDerive(pass, slot);
+          var raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64bytes(slot.iv), tagLength: 128 }, kek, b64bytes(slot.ct));
+          var dk = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
+          var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64bytes(payload.iv), tagLength: 128 }, dk, b64bytes(payload.ct));
+          return JSON.parse(new TextDecoder().decode(plain));
+        } catch (e) {}
+      }
+      return null;
+    }
+    var out = await decryptAny(payload, pass);
+    return out.data;
+  }
+  async function loadDirPhotos(pass) {
+    if (state.dirPhotoState === 'ready' || state.dirPhotoState === 'loading') return;
+    state.dirPhotoState = 'loading';
+    try {
+      var res = await fetch(DIR_PHOTOS_URL + '?v=20261207a', { credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var obj = await decryptPhotoStore(await res.json(), pass);
+      var src = (obj && obj.photos) || {};
+      var photos = {};
+      Object.keys(src).forEach(function (k) {
+        if (typeof src[k] === 'string' && src[k]) photos[String(k)] = src[k];
+      });
+      state.dirPhotos = photos;
+      state.dirPhotoState = 'ready';
+    } catch (e) {
+      state.dirPhotos = {};
+      state.dirPhotoState = 'fail';
+    }
+    render();
+  }
+  function photoKey(m) { return String(m && m.custom ? m.rawId : (m && m.id)); }
+  function photoURLOf(m) {
+    var key = photoKey(m), p = state.photos[key];
+    if (p === '__deleted__') return '';
+    if (p) return p;
+    return state.dirPhotos[key] || '';
+  }
+  function photoSourceOf(m) {
+    var key = photoKey(m), p = state.photos[key];
+    if (p === '__deleted__') return 'deleted';
+    if (p) return 'server';
+    if (state.dirPhotos[key]) return 'dir';
+    return 'none';
+  }
+  function initialOf(name) {
+    var s = String(name || '').trim();
+    if (!s) return '?';
+    var ch = s.charAt(0);
+    return /[a-z]/.test(ch) ? ch.toUpperCase() : ch;
   }
 
   function isoOf(d) {
@@ -232,7 +311,8 @@
       edits: Object.keys(db.edits || {}).map(function (k) { return db.edits[k]; }),
       hidden: Object.keys(db.hidden || {}).map(function (k) { return { member_id: k }; }),
       notices: db.notices || [],
-      praise: db.praise || []
+      praise: db.praise || [],
+      photos: db.photos || {}
     };
   }
 
@@ -377,8 +457,113 @@
       var db = localDB();
       db.praise = (db.praise || []).filter(function (p) { return String(p.id) !== String(id); });
       localSave(db);
+    },
+    async setMemberPhoto(key, url) {
+      if (state.mode === 'cloud') {
+        await rpc('set_community_member_photo', { p_pin: rpcPin(), p_member_id: String(key), p_photo_url: url });
+        return;
+      }
+      var db = localDB();
+      db.photos = db.photos || {};
+      db.photos[key] = url;
+      localSave(db);
+    },
+    async deleteMemberPhoto(key) {
+      if (state.mode === 'cloud') {
+        await rpc('delete_community_member_photo', { p_pin: rpcPin(), p_member_id: String(key) });
+        return;
+      }
+      var db = localDB();
+      if (db.photos) delete db.photos[key];
+      localSave(db);
     }
   };
+
+  /* ---------------- 사진 저장소(Supabase Storage) ---------------- */
+  function storagePathOf(url) {
+    var base = SB_PUBLIC + '/', u = String(url || '');
+    if (u.indexOf(base) !== 0) return '';
+    var path = u.slice(base.length).split('?')[0].split('#')[0];
+    try { return decodeURIComponent(path); } catch (e) { return path; }
+  }
+  function storageDelete(url) {
+    var path = storagePathOf(url);
+    if (!path) return Promise.resolve(false);
+    var url2 = SB_STORAGE + '/' + path.split('/').map(encodeURIComponent).join('/');
+    return fetch(url2, {
+      method: 'DELETE',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY },
+      cache: 'no-store'
+    }).then(function (res) { return res.ok; }).catch(function () { return false; });
+  }
+  function storageUpload(path, blob, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', SB_STORAGE + '/' + path.split('/').map(encodeURIComponent).join('/'));
+      xhr.setRequestHeader('apikey', SB_KEY);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + SB_KEY);
+      xhr.setRequestHeader('Content-Type', 'image/jpeg');
+      xhr.setRequestHeader('cache-control', 'public, max-age=31536000');
+      if (xhr.upload && onProgress) {
+        xhr.upload.onprogress = function (e) {
+          if (e.lengthComputable) onProgress(Math.max(1, Math.round(e.loaded / e.total * 100)));
+        };
+      }
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(SB_PUBLIC + '/' + path.split('/').map(encodeURIComponent).join('/'));
+        else reject(new Error('사진을 올리지 못했습니다. (' + xhr.status + ')'));
+      };
+      xhr.onerror = function () { reject(new Error('사진을 올리지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
+      xhr.ontimeout = function () { reject(new Error('사진 올리기가 오래 걸려 멈췄습니다.')); };
+      xhr.timeout = 60000;
+      xhr.send(blob);
+    });
+  }
+  /* 긴 변 max px · JPEG quality 로 줄입니다. (아이폰 HEIC도 Safari가 JPEG로 넘겨 줍니다) */
+  function resizeToBlob(file, max, quality) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var scale = Math.min(1, max / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          URL.revokeObjectURL(url);
+          if (cv.toBlob) {
+            cv.toBlob(function (b) {
+              if (b) resolve(b); else reject(new Error('사진을 변환하지 못했습니다.'));
+            }, 'image/jpeg', quality);
+          } else {
+            reject(new Error('이 브라우저에서는 사진을 줄일 수 없습니다.'));
+          }
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('이 사진은 열 수 없습니다. JPG로 다시 시도해 주세요.'));
+      };
+      img.src = url;
+    });
+  }
+  function blobToDataURL(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error('사진을 저장하지 못했습니다.')); };
+      r.readAsDataURL(blob);
+    });
+  }
+  function dataURLtoBlob(dataUrl) {
+    var parts = String(dataUrl || '').split(','), mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+    var bin = atob(parts[1] || ''), n = bin.length, u8 = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: mime });
+  }
 
   /* ---------------- 피드 정규화 ---------------- */
   function idOf(r) { return r ? (r.member_id != null ? r.member_id : (r.memberId != null ? r.memberId : r.mid)) : ''; }
@@ -468,6 +653,12 @@
     });
     state.notices = (j.notices || []).map(normNotice).filter(Boolean);
     state.praise = (j.praise || []).map(normPraise).filter(Boolean);
+    state.photos = {};
+    var ph = j.photos || {};
+    Object.keys(ph).forEach(function (k) {
+      var v = ph[k];
+      if (typeof v === 'string' && v) state.photos[String(k)] = v;
+    });
   }
 
   async function loadFeed(opts) {
@@ -696,6 +887,7 @@
     if (state.role === 'admin' && opts.scope && opts.scope !== ADMIN_SCOPE) {
       toast('관리자 번호로 열었습니다. 5개 방을 모두 볼 수 있습니다.');
     }
+    loadDirPhotos(pass);
   }
 
   function enterApp() {
@@ -717,6 +909,7 @@
     state.pass = ''; state.data = null; state.admin = ''; state.role = 'member'; state.scope = '';
     state.att = {}; state.custom = []; state.edits = {}; state.hidden = {}; state.notices = []; state.praise = [];
     state.mode = 'local'; state.probed = false;
+    state.photos = {}; state.dirPhotos = {}; state.dirPhotoState = 'idle';
     location.reload();
   }
 
@@ -774,6 +967,16 @@
     buildFnTabs();
     var bar = $('adminBar');
     if (bar) bar.hidden = !isAdmin();
+    var psb = $('adminPhotoSyncBtn');
+    if (psb) {
+      var pend = 0;
+      if (isAdmin()) Object.keys(state.dirPhotos).forEach(function (k) { if (!state.photos[k]) pend++; });
+      psb.hidden = !(isAdmin() && state.dirPhotoState === 'ready');
+      psb.textContent = '📷 교적부 사진 동기화' + (pend ? ' (' + pend + ')' : '');
+      psb.title = state.dirPhotoState === 'ready'
+        ? '교적부 사진을 공동체 서버에 올려 모든 기기에서 보이게 합니다.'
+        : '교적부 사진을 불러오는 중입니다.';
+    }
     var st = $('scopeText');
     if (st) st.textContent = scopeLabel() + ' · 명단 · 출석 체크';
     var ss = $('storeState');
@@ -845,6 +1048,18 @@
     return out;
   }
 
+  function avatarHTML(m, extra) {
+    var url = photoURLOf(m);
+    var key = photoKey(m);
+    var has = !!url;
+    var kind = photoSourceOf(m);
+    return '<button type="button" class="pav' + (has ? ' has' : '') + (extra ? ' ' + extra : '') + '" data-act="photo" data-mid="' + esc(m.id) + '"' +
+      ' aria-label="' + esc(m.name) + ' 사진 보기·관리" title="' + (kind === 'dir' ? '교적부 사진' : kind === 'server' ? '공동체 사진' : kind === 'deleted' ? '사진 지움' : '사진 없음') + '">' +
+      (has ? '<img src="' + esc(url) + '" alt="" loading="lazy" data-photo-key="' + esc(key) + '">'
+           : '<span class="pini" aria-hidden="true">' + esc(initialOf(m.name)) + '</span>') +
+      '<span class="pcam" aria-hidden="true">📷</span></button>';
+  }
+
   function cardHTML(m) {
     var rec = state.att[m.id];
     var att = rec && rec.status === 'attend';
@@ -853,10 +1068,12 @@
     var href = telHref(m.phone);
     var meta = [m.district, m.sun, m.jikbun].filter(Boolean).map(esc).join(' · ');
     var html = '<article class="mcard' + (att ? ' is-attend' : abs ? ' is-absent' : '') + '" data-mid="' + esc(m.id) + '">';
+    html += '<div class="mhead">' + avatarHTML(m) + '<div class="mhbody">';
     html += '<div class="mname">' + esc(m.name) +
       (m.role ? '<span class="chip role">' + esc(m.role) + '</span>' : '') +
       (m.custom ? '<span class="chip new">추가</span>' : '') + '</div>';
     html += '<div class="meta">' + meta + '</div>';
+    html += '</div></div>';
     html += href ? '<a class="mphone" href="' + href + '">' + esc(m.phone) + '</a>'
                  : '<span class="mphone none">연락처 없음</span>';
     html += '<div class="att-row">';
@@ -908,7 +1125,8 @@
     var tel = telHref(m.phone);
     var sms = smsHref(m.phone, body);
     var html = '<article class="acard" data-mid="' + esc(m.id) + '">';
-    html += '<div class="top"><span class="aname">' + esc(m.name) + '</span>' +
+    html += '<div class="top">' + avatarHTML(m, 'sm') +
+      '<span class="aname">' + esc(m.name) + '</span>' +
       '<span class="chip abs">' + esc(rec.reason || '연락 필요') + '</span>' +
       '<button class="xbtn" style="margin-left:auto" data-act="absent" data-mid="' + esc(m.id) + '" aria-label="결석 사유 변경">✏️</button></div>';
     html += '<div class="ameta">' + [m.district, m.sun, m.jikbun, m.role].filter(Boolean).map(esc).join(' · ') + '</div>';
@@ -1052,7 +1270,14 @@
     $('modalRoot').innerHTML = '<div class="modal-bg" data-close="1"><div class="modal" role="dialog" aria-modal="true">' +
       '<div class="grab"></div>' + html + '</div></div>';
   }
-  function closeModal() { $('modalRoot').innerHTML = ''; }
+  function closeModal() {
+    $('modalRoot').innerHTML = '';
+    if (photoBack) {
+      var back = photoBack;
+      photoBack = null;
+      setTimeout(function () { openMemberForm(back.member, back.draft); }, 0);
+    }
+  }
 
   /* ---------------- 출석 / 결석 ---------------- */
   async function mark(m, rec) {
@@ -1130,24 +1355,34 @@
       '<datalist id="sunList">' + Object.keys(ss).map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>';
   }
 
-  function openMemberForm(member) {
+  function avatarStatic(m, cls) {
+    var url = photoURLOf(m);
+    return '<span class="pav static' + (url ? ' has' : '') + (cls ? ' ' + cls : '') + '" aria-hidden="true">' +
+      (url ? '<img src="' + esc(url) + '" alt="">' : '<span class="pini">' + esc(initialOf(m.name)) + '</span>') + '</span>';
+  }
+
+  function openMemberForm(member, draft) {
     if (!isAdmin()) return;
     var editing = !!member;
     var key = editing ? state.community : state.community;
+    var d = draft || null;
     var html = '<div class="modal-head"><h2>' + (editing ? '✏️ 교인 정보 수정' : '교인 추가') + '</h2>' +
       '<button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
-      (editing ? '<div class="target-box"><div class="nm">' + esc(member.name) + '</div><div class="mt">' +
+      (editing ? '<div class="target-box"><div class="nm">' + esc(d ? d.name : member.name) + '</div><div class="mt">' +
         (member.custom ? '관리자가 추가한 가정입니다.' : '기본 명단 가정입니다. 고친 내용은 모든 기기에 함께 반영됩니다.') + '</div></div>' : '') +
+      (editing ? '<div class="pform">' + avatarStatic(member) +
+        '<div class="pfbody"><b>교인 사진</b><span>' + photoSrcText(photoSourceOf(member)) + '</span></div>' +
+        '<button type="button" class="btn-sm" data-act="photo-form" data-mid="' + esc(member.id) + '">📷 사진</button></div>' : '') +
       '<div class="field"><label for="mfCommunity">공동체</label><select id="mfCommunity">' +
-      ROOMS.map(function (k) { return '<option value="' + esc(k) + '"' + (k === key ? ' selected' : '') + '>' + esc(commName(k)) + '</option>'; }).join('') +
+      ROOMS.map(function (k) { return '<option value="' + esc(k) + '"' + (k === (d ? d.community : key) ? ' selected' : '') + '>' + esc(commName(k)) + '</option>'; }).join('') +
       '</select></div>' +
       '<div class="field" id="mfGeo1"><label for="mfDistrict">교구</label><input id="mfDistrict" type="text" list="distList" placeholder="예: 1교구" autocomplete="off"></div>' +
       '<div class="field" id="mfGeo2"><label for="mfSun">순</label><input id="mfSun" type="text" list="sunList" placeholder="예: 3순" autocomplete="off"></div>' +
       '<div class="field"><label for="mfName">이름 (직분 포함)</label><input id="mfName" type="text" placeholder="예: 홍길동 집사 / 김영희 집사" autocomplete="off"></div>' +
       '<div class="field"><label for="mfPhone">연락처</label><input id="mfPhone" type="text" inputmode="text" placeholder="예: (714) 555-1234" autocomplete="off"></div>' +
       '<div class="field"><label for="mfRole">역할</label><select id="mfRole">' +
-      ROLES.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r || '없음') + '</option>'; }).join('') +
+      ROLES.map(function (r) { return '<option value="' + esc(r) + '"' + (d && d.role === r ? ' selected' : '') + '>' + esc(r || '없음') + '</option>'; }).join('') +
       '</select></div>' + datalistHTML() +
       '<p class="hint">미배정으로 옮기면 교구·순은 비워 둡니다. 이름에 직분(집사·권사·장로)을 함께 쓰면 카드에 표시됩니다.</p>' +
       '<p class="err" id="mfErr"></p></div>' +
@@ -1156,11 +1391,12 @@
     openModal(html);
 
     if (editing) {
-      $('mfDistrict').value = member.district || '';
-      $('mfSun').value = member.sun || '';
-      $('mfName').value = member.name || '';
-      $('mfPhone').value = member.phone || '';
-      $('mfRole').value = member.role || '';
+      var v = d || member;
+      $('mfDistrict').value = v.district || '';
+      $('mfSun').value = v.sun || '';
+      $('mfName').value = v.name || '';
+      $('mfPhone').value = v.phone || '';
+      $('mfRole').value = v.role || '';
     }
     function refreshGeo() {
       var un = $('mfCommunity').value === '미배정';
@@ -1245,6 +1481,172 @@
       openHiddenList();
       toast('명단에 복원했습니다.');
     } catch (e) { toast(errText(e), true); }
+  }
+
+  /* ---------------- 교인 사진 보기 · 올리기 · 삭제 ---------------- */
+  var photoBack = null;   // 교인 수정 창에서 사진 창을 열었을 때, 닫으면 되돌아갈 자리
+  function photoSrcText(src) {
+    if (src === 'server') return '공동체 서버에 올린 사진입니다.';
+    if (src === 'dir') return '교적부에 있는 사진입니다.';
+    if (src === 'deleted') return '사진을 지운 상태입니다. 교적부 사진도 보이지 않습니다.';
+    return '아직 사진이 없습니다.';
+  }
+  function openPhotoModal(mid, back) {
+    var m = memberById(state.community, mid);
+    if (!m) return;
+    photoBack = back || null;
+    var url = photoURLOf(m), src = photoSourceOf(m);
+    var place = [commName(state.community), m.district, m.sun].filter(Boolean).join(' · ');
+    var html = '<div class="modal-head"><h2>📷 교인 사진</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="ptarget"><b>' + esc(m.name) + '</b><span>' + esc(place) + '</span></div>' +
+      '<div class="pframe' + (url ? ' has' : '') + '" id="pFrame">' +
+        (url ? '<img src="' + esc(url) + '" alt="' + esc(m.name) + ' 사진">' : '<span class="pini big" aria-hidden="true">' + esc(initialOf(m.name)) + '</span>') +
+      '</div>' +
+      '<p class="psrc" id="pSrc">' + photoSrcText(src) + '</p>' +
+      '<div class="pbar" id="pBar" hidden><span></span></div>' +
+      '<p class="pstat" id="pStat" role="status" aria-live="polite"></p>' +
+      '<p class="hint">사진을 바꾸면 이 공동체 모두에게 보입니다. 올릴 때 긴 변 1200px JPEG로 줄여 저장합니다.' +
+        (state.mode === 'local' ? ' 지금은 서버에 연결되지 않아 이 기기에만 저장됩니다.' : '') + '</p>' +
+      '<p class="err" id="pErr"></p></div>' +
+      '<div class="modal-foot">' +
+      '<button class="btn ghost" id="pDel"' + (url ? '' : ' disabled') + '>🗑 사진 삭제</button>' +
+      '<button class="btn primary grow" id="pPick">📷 사진 올리기/바꾸기</button></div>' +
+      '<input type="file" id="pFile" accept="image/*" hidden>';
+    openModal(html);
+    $('pPick').addEventListener('click', function () {
+      var f = $('pFile');
+      try { f.value = ''; } catch (e) {}
+      f.click();
+    });
+    $('pFile').addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      if (file) uploadMemberPhoto(m, file);
+    });
+    $('pDel').addEventListener('click', function () { if (photoURLOf(m)) deleteMemberPhoto(m); });
+  }
+
+  async function uploadMemberPhoto(m, file) {
+    var key = photoKey(m), back = photoBack;
+    var pick = $('pPick'), del = $('pDel'), bar = $('pBar'), stat = $('pStat'), err = $('pErr');
+    var old = state.photos[key];
+    function prog(p, msg) {
+      if (bar) { bar.hidden = false; var sp = bar.firstElementChild; if (sp) sp.style.width = Math.max(2, Math.min(100, p)) + '%'; }
+      if (stat) stat.textContent = msg || '';
+    }
+    if (err) err.textContent = '';
+    if (pick) { pick.disabled = true; pick.textContent = '올리는 중…'; }
+    if (del) del.disabled = true;
+    try {
+      prog(4, '사진을 준비하고 있습니다…');
+      if (state.mode === 'cloud') {
+        var blob = await resizeToBlob(file, 1200, 0.85);
+        var path = key + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        prog(15, '사진을 올리는 중…');
+        var url = await storageUpload(path, blob, function (p) {
+          prog(15 + Math.round(p * 0.65), '사진을 올리는 중… ' + p + '%');
+        });
+        prog(85, '공동체에 알리는 중…');
+        try {
+          await Api.setMemberPhoto(key, url);
+        } catch (e) {
+          await storageDelete(url);
+          throw e;
+        }
+        state.photos[key] = url;
+        if (old && old !== '__deleted__' && old !== url) await storageDelete(old);
+      } else {
+        var small = await resizeToBlob(file, 360, 0.8);
+        var dataUrl = await blobToDataURL(small);
+        await Api.setMemberPhoto(key, dataUrl);
+        state.photos[key] = dataUrl;
+      }
+      prog(100, '사진을 저장했습니다.');
+      renderPanel();
+      openPhotoModal(m.id, back);
+      toast(m.name + ' 사진을 저장했습니다.');
+    } catch (e) {
+      if (err) err.textContent = errText(e);
+      if (stat) stat.textContent = '';
+      if (bar) bar.hidden = true;
+      if (pick) { pick.disabled = false; pick.textContent = '📷 사진 올리기/바꾸기'; }
+      if (del) del.disabled = !photoURLOf(m);
+    }
+  }
+
+  async function deleteMemberPhoto(m) {
+    var key = photoKey(m), back = photoBack;
+    var url = state.photos[key];
+    var hasDir = !!state.dirPhotos[key];
+    var msg = '‘' + m.name + '’ 사진을 삭제할까요?' +
+      (hasDir ? '\n교적부에 있는 기본 사진도 이 공동체에서는 보이지 않게 됩니다.' : '');
+    if (!confirm(msg)) return;
+    var pick = $('pPick'), del = $('pDel'), stat = $('pStat'), err = $('pErr');
+    if (err) err.textContent = '';
+    if (del) { del.disabled = true; del.textContent = '지우는 중…'; }
+    if (pick) pick.disabled = true;
+    try {
+      if (state.mode === 'cloud' && url && url !== '__deleted__') await storageDelete(url);
+      if (hasDir) await Api.setMemberPhoto(key, '__deleted__');
+      else if (url && url !== '__deleted__') await Api.deleteMemberPhoto(key);
+      else await Api.setMemberPhoto(key, '__deleted__');
+      state.photos[key] = '__deleted__';
+      renderPanel();
+      openPhotoModal(m.id, back);
+      toast(m.name + ' 사진을 삭제했습니다.');
+    } catch (e) {
+      if (err) err.textContent = errText(e);
+      if (del) { del.disabled = false; del.textContent = '🗑 사진 삭제'; }
+      if (pick) pick.disabled = false;
+      if (stat) stat.textContent = '';
+    }
+  }
+
+  /* 관리자 — 교적부 사진을 서버로 한 번에 올려 일반 입장 코드 기기에서도 보이게 합니다. */
+  var syncJob = { on: false, stop: false };
+  async function syncDirPhotos() {
+    if (!isAdmin() || state.dirPhotoState !== 'ready') return;
+    var keys = Object.keys(state.dirPhotos).filter(function (k) {
+      var p = state.photos[k];
+      return p !== '__deleted__' && !p;
+    });
+    if (!keys.length) { toast('교적부 사진이 이미 모두 서버에 올라가 있습니다.'); return; }
+    if (!confirm('교적부 사진 ' + keys.length + '장을 서버에 올릴까요?\n한 장에 2초쯤 걸리고, 도중에 창을 닫으면 멈춥니다.')) return;
+    syncJob = { on: true, stop: false };
+    var html = '<div class="modal-head"><h2>📷 교적부 사진 서버 동기화</h2></div>' +
+      '<div class="modal-body">' +
+      '<p class="hint" style="margin:0 0 10px">교적부 사진을 공동체 서버에 올리고 있습니다. 창을 닫아도 이미 올린 사진은 남습니다.</p>' +
+      '<div class="pbar" id="sBar"><span></span></div>' +
+      '<p class="pstat" id="sStat">0 / ' + keys.length + '</p>' +
+      '<p class="err" id="sErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" id="sStop">그만두기</button></div>';
+    openModal(html);
+    $('sStop').addEventListener('click', function () { syncJob.stop = true; closeModal(); });
+    var ok = 0, fail = 0;
+    for (var i = 0; i < keys.length; i++) {
+      if (syncJob.stop) break;
+      var key = keys[i];
+      try {
+        var blob = dataURLtoBlob(state.dirPhotos[key]);
+        var path = key + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        var url = await storageUpload(path, blob);
+        try { await Api.setMemberPhoto(key, url); }
+        catch (e) { await storageDelete(url); throw e; }
+        state.photos[key] = url;
+        ok++;
+      } catch (e) { fail++; }
+      if ($('sBar')) {
+        $('sBar').firstElementChild.style.width = Math.round((i + 1) / keys.length * 100) + '%';
+        $('sStat').textContent = (i + 1) + ' / ' + keys.length + ' · 올림 ' + ok + (fail ? ' · 실패 ' + fail : '');
+      }
+      if (i % 5 === 4) renderPanel();
+    }
+    syncJob.on = false;
+    if ($('sStat')) $('sStat').textContent = '끝났습니다 · 올림 ' + ok + (fail ? ' · 실패 ' + fail : '');
+    renderPanel();
+    if ($('sStop')) $('sStop').textContent = '닫기';
+    render();
+    toast('교적부 사진 ' + ok + '장을 서버에 올렸습니다.' + (fail ? ' (' + fail + '장 실패)' : ''));
   }
 
   /* ---------------- 공지 ---------------- */
@@ -1421,6 +1823,8 @@
     $('adminAddBtn').addEventListener('click', function () { openMemberForm(null); });
     $('adminHiddenBtn').addEventListener('click', openHiddenList);
     $('adminExitBtn').addEventListener('click', lockApp);
+    var psb = $('adminPhotoSyncBtn');
+    if (psb) psb.addEventListener('click', syncDirPhotos);
 
     $('sundaySelect').addEventListener('change', function () {
       state.sunday = this.value;
@@ -1468,6 +1872,7 @@
       else if (act === 'add-praise') openPraiseModal();
       else if (act === 'del-praise') deletePraise(el.dataset.pid);
       else if (act === 'play') togglePlay(el.dataset.pid);
+      else if (act === 'photo') openPhotoModal(mid);
       else if (act === 'edit-sms') openSmsTemplateModal();
     });
 
@@ -1481,6 +1886,21 @@
         $('tplText').dispatchEvent(new Event('input'));
       } else if (el.dataset.act === 'restore') {
         restoreMember(el.dataset.mid);
+      } else if (el.dataset.act === 'photo-form') {
+        var pm = memberById(state.community, el.dataset.mid);
+        if (pm) {
+          openPhotoModal(pm.id, {
+            member: pm,
+            draft: {
+              community: $('mfCommunity').value,
+              district: $('mfCommunity').value === '미배정' ? '' : $('mfDistrict').value,
+              sun: $('mfCommunity').value === '미배정' ? '' : $('mfSun').value,
+              name: $('mfName').value,
+              phone: $('mfPhone').value,
+              role: $('mfRole').value
+            }
+          });
+        }
       }
     });
 
