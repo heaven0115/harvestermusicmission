@@ -532,6 +532,7 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px
 }
 
 @media (max-width:430px){
+  .sch-tbl th span{display:none}
   .sch-hero{padding:14px 13px 12px}
   .sh-title{font-size:16px}
   .sch-next{margin:10px 10px 0;padding:10px 12px}
