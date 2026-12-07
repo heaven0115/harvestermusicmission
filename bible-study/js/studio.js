@@ -48,6 +48,15 @@
     '</div>';
 
     html += '<div id="st-editor">' + editorHtml(c, l) + '</div>';
+    if (!BS.isBuiltin(c) && BS.courseFilled(c) === 0) {
+      var bi = S.courses.filter(BS.isBuiltin)[0];
+      if (bi) {
+        html = '<div class="card" style="border-color:#d8c08a;background:#fffaf0">' +
+          '<div class="card-h" style="border-bottom:none"><h2 style="font-size:15px">📚 완성된 교재가 준비되어 있습니다</h2><div class="sp"></div>' +
+          '<button type="button" class="btn btn-sm btn-gold" data-act="open-builtin" data-id="' + bi.id + '">완성본 열기 →</button></div>' +
+          '<p class="hint" style="margin:0;padding:0 2px 4px">“' + BS.esc(bi.name) + '” — ' + bi.weeks + '과 전체가 채워져 있고, 과마다 본문에 맞는 참고도서가 연결되어 있습니다. 지금 이 과정은 아직 비어 있습니다.</p></div>' + html;
+      }
+    }
     box.innerHTML = html;
     bind(c, l);
     studio.applyScales();
@@ -472,6 +481,12 @@
     var act = t.getAttribute('data-act');
     switch (act) {
       case 'auto-refs': studio.autoRefsDialog(); break;
+      case 'open-builtin':
+        S.activeCourseId = t.getAttribute('data-id');
+        S.activeLesson = 1;
+        BS.save(true);
+        studio.render();
+        break;
       case 'auto-refs-apply': studio.applyAutoRefs(); break;
       case 'ci-reset':
         if (confirm('이 완성본 과정을 처음 상태로 되돌릴까요? (직접 고친 내용은 사라집니다)')) {

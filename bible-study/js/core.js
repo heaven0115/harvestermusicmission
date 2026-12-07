@@ -5,7 +5,7 @@
   'use strict';
 
   var BS = window.BS = window.BS || {};
-  BS.CATALOG_URL = 'books-catalog.json?v=20261207b';
+  BS.CATALOG_URL = 'books-catalog.json?v=20261207c';
   BS.LS_KEY = 'cpc.bibleStudio.v1';
   BS.BUILTIN_OV_KEY = 'cpc.bibleStudio.builtin.v1';
   BS.SEED_MARK = 'cpc.bibleStudio.seeded';
@@ -311,6 +311,13 @@
 
   /* ---------------- 내장 완성본 과정 ---------------- */
   BS.isBuiltin = function (c) { return !!c && String(c.id).indexOf('bi-') === 0; };
+
+  BS.courseFilled = function (c) {
+    if (!c) return 0;
+    return (c.lessons || []).filter(function (l) {
+      return (l.title || '').trim() || (l.intro || '').trim() || (l.study || '').trim();
+    }).length;
+  };
 
   BS.injectBuiltins = function () {
     var defs = window.BS_BUILTIN_COURSES || [];
@@ -742,6 +749,13 @@
     if (!S.courses.some(function (c) { return !BS.isBuiltin(c); })) BS.seedCourses();
     BS.injectBuiltins();
     if (!S.activeCourseId) S.activeCourseId = S.courses.length ? S.courses[0].id : null;
+    /* 사용자가 만들어 둔 과정이 비어 있으면 내장 완성본을 바로 보여 준다 */
+    var act = null;
+    for (var ai = 0; ai < S.courses.length; ai++) if (S.courses[ai].id === S.activeCourseId) act = S.courses[ai];
+    if (act && !BS.isBuiltin(act) && BS.courseFilled(act) === 0) {
+      var built0 = S.courses.filter(BS.isBuiltin)[0];
+      if (built0) { S.activeCourseId = built0.id; S.activeLesson = 1; }
+    }
 
     document.addEventListener('click', function (e) {
       var t = e.target.closest('[data-act]');
