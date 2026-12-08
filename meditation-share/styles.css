@@ -710,3 +710,44 @@ html[data-theme="dark"] .verses .daymark{color:var(--gold);background:color-mix(
 .verse.today:not(.cur){background:color-mix(in srgb,var(--gold) 7%,transparent);box-shadow:inset 2.5px 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}
 .verse.today:not(.cur) .vn{color:#8a6d10}
 html[data-theme="dark"] .verse.today:not(.cur) .vn{color:var(--gold)}
+
+/* ── 아이패드·아이폰 안전 여백 & 입력칸 확대 방지 ──────────
+   · 아이패드(가로·세로, 분할 화면)에서 좌우가 화면 끝에 붙어 잘려 보이지 않게
+     세이프 에어리어만큼 여백을 더 준다.
+   · iOS는 16px 미만 입력칸을 누르면 화면을 확대한 채로 두어 좌우가 잘린다.
+     입력칸 글자를 16px로 맞춰 그 확대가 일어나지 않게 한다. */
+.topbar{
+  padding-left:calc(22px + env(safe-area-inset-left,0px));
+  padding-right:calc(22px + env(safe-area-inset-right,0px));
+}
+.body{
+  padding-left:env(safe-area-inset-left,0px);
+  padding-right:env(safe-area-inset-right,0px);
+}
+.topbtns{min-width:0}
+.side{min-width:0}
+@media (max-width:900px){
+  .topbar{
+    padding-left:calc(12px + env(safe-area-inset-left,0px));
+    padding-right:calc(12px + env(safe-area-inset-right,0px));
+  }
+  .side{padding-left:calc(14px + env(safe-area-inset-left,0px))}
+}
+@supports (-webkit-touch-callout:none){
+  input,select,textarea{font-size:16px!important}
+}
+
+/* ── 오늘의 매일성경 앱 바로가기 ───────────────────────── */
+.dailybar .dtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.dailybar .dailyjump{flex:1 1 220px}
+.dlink{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  font-size:11.5px;font-weight:800;text-decoration:none;white-space:nowrap;
+  color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));
+  background:var(--card);border-radius:99px;padding:3px 10px;
+}
+.dlink:hover{background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none}
+html[data-theme="dark"] .dlink:hover{color:#04140f}
+@media (max-width:560px){
+  .dlink{font-size:11px;padding:2px 8px}
+}

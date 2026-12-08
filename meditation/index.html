@@ -8,7 +8,7 @@
 <meta name="description" content="한 글자씩 마음에 담는 말씀 — 개역한글 66권 필사, 성경 묵상 메모, 묵상 공유, 그리고 내 PDF 서재 13,764권과 설교 404편에서 답을 찾는 성경 궁금증 Q&amp;A.">
 <meta name="theme-color" content="#eef2f8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230F172A'/%3E%3Cpath d='M10 8h12v16l-6-4-6 4z' fill='%23C9A227'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261208d">
+<link rel="stylesheet" href="styles.css?v=20261208e">
 </head>
 <body data-view="write">
 <a class="skip" href="#stage">본문으로 건너뛰기</a>
@@ -88,11 +88,14 @@
         </div>
 
         <div class="dailybar" id="dailyBar" hidden>
-          <button type="button" class="dailyjump" id="dailyJump" title="오늘의 매일성경 본문으로 이동">
-            <span class="dico" aria-hidden="true">📅</span>
-            <span class="dtxt"><b>오늘의 매일성경</b><span class="ddot">·</span><span id="dailyLabel">—</span><span class="ddot">·</span><span id="dailyPassage">—</span></span>
-            <span class="dgo">본문 열기 →</span>
-          </button>
+          <div class="dtop">
+            <button type="button" class="dailyjump" id="dailyJump" title="오늘의 매일성경 본문으로 이동">
+              <span class="dico" aria-hidden="true">📅</span>
+              <span class="dtxt"><b>오늘의 매일성경</b><span class="ddot">·</span><span id="dailyLabel">—</span><span class="ddot">·</span><span id="dailyPassage">—</span></span>
+              <span class="dgo">본문 열기 →</span>
+            </button>
+            <a class="dlink" href="../daily-word/" target="_blank" rel="noopener" title="오늘의 매일성경 앱(팟캐스트·묵상) 열기">오늘의 매일성경 앱 열기 ↗</a>
+          </div>
           <p class="dmed" id="dailyMed" hidden></p>
         </div>
 

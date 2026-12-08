@@ -887,3 +887,12 @@ body.modal-open { overflow: hidden; }
   .foot-btn { font-size: .8rem; padding: 8px 11px; }
   .btn-contact { width: 100%; }
 }
+
+/* ── 말씀 묵상 앱 바로가기 ──────────────────────────────── */
+.mp-link {
+  border-color: #bfdbcb;
+  background: linear-gradient(180deg, #f4faf7 0%, #e9f4ee 100%);
+}
+.mp-link:hover { background: #e3f1e9; border-color: #a9cfba; }
+.mp-link .pl-icon { font-size: 1.25rem; }
+.mp-link .pl-text strong { color: var(--green-800); }
