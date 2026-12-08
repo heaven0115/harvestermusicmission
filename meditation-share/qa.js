@@ -1,8 +1,9 @@
 /* =========================================================
    하베스터 말씀 묵상 · 성도 배포용 · qa.js
-   성경 궁금증 Q&A — 선택한 성경 본문 + 지난 설교 목록(제목·본문·날짜) 근거
-   + (선택) 무료 Gemini API 키로 출처 달린 종합 답변.
-   서버·유료 API 없음. 책 색인 기능과 설교 원고 전문 열람 기능은 넣지 않았습니다.
+   성경 궁금증 Q&A — 선택한 성경 본문(장/절)을 기준으로,
+   (선택) 무료 Gemini API 키로 성경 전체 문맥과 건전한 해석을 바탕으로 한
+   AI 성경 해설 답변을 만들어 줍니다.
+   서버·유료 API 없음. 개인용 서재 열람 기능은 넣지 않았습니다.
    ========================================================= */
 (function () {
   'use strict';
@@ -13,47 +14,11 @@
   var esc = HM.esc;
   var LS_AI = 'hm_med_share_gemini';
 
-  var arch = null;          // {items:[...]} 지난 설교 목록
-  var archPromise = null;
-  var last = { q: '', ref: null, sermons: [], ai: '', aiErr: '', aiAt: 0, busy: false, searched: false };
-  var BOOKS = [];
-
-  var STOP = ('무엇 어떻게 왜 어떤 그 이 저 것 수 있 없 하는 하면 하나 대한 관해 관련 대해 성경 말씀 구절 장 절 편 질문 알려 줘 주세요 무슨 어디 때 위해 그리고 또 더 좀 제 내 나 너 우리 인가 입니까 까요 나요 에서 으로 에게 은 는 가 을 를 의 와 과 도 만 해 한다 한 된 되는 있는 있다 대답 설명 이해 도움 좋을 좋은 찾아 찾아줘 볼 보면 싶어 궁금 그것 이것 저것 또한 통해 대한지').split(/\s+/);
-  var STOP_MAP = {}; STOP.forEach(function (w) { STOP_MAP[w] = 1; });
-
-  var SYN = {
-    '부활': ['부활', '생명', '무덤'],
-    '은혜': ['은혜', '용서', '자비'],
-    '믿음': ['믿음', '신앙', '신뢰'],
-    '고난': ['고난', '환난', '시험', '고통', '핍박'],
-    '죄': ['죄', '회개', '용서', '속죄'],
-    '기도': ['기도', '간구', '중보'],
-    '성령': ['성령', '성신', '보혜사'],
-    '구원': ['구원', '속죄', '복음'],
-    '사랑': ['사랑', '계명'],
-    '소망': ['소망', '기다림', '약속'],
-    '지혜': ['지혜', '분별'],
-    '심판': ['심판', '재림'],
-    '종말': ['종말', '재림', '계시록'],
-    '언약': ['언약', '계약', '약속'],
-    '율법': ['율법', '계명', '모세'],
-    '복음': ['복음', '전도', '선교'],
-    '성찬': ['성찬', '만찬'],
-    '교회': ['교회', '공동체', '성도'],
-    '가정': ['가정', '부부', '자녀', '부모'],
-    '전도': ['전도', '선교', '증인']
-  };
+  var last = { q: '', ref: null, ai: '', aiErr: '', aiAt: 0, busy: false, searched: false };
 
   /* ── 유틸 ─────────────────────────────────────────────── */
   function toast(m) { HM.toast(m); }
-  function fmtDate(d) {
-    if (!d) return '';
-    var p = String(d).split('-');
-    if (p.length < 3) return d;
-    return p[0] + '. ' + (+p[1]) + '. ' + (+p[2]) + '.';
-  }
-  function setStatus(html) { $('#qaStatus').innerHTML = html; }
-  function volume() { return (arch && arch.items || []).length; }
+  function setStatus(html) { var el = $('#qaStatus'); if (el) el.innerHTML = html; }
 
   function currentRef() {
     if (!HM.bible) return null;
@@ -74,7 +39,6 @@
     HM.bible.books.forEach(function (bk, i) { if (bk.t === 'nt') html += '<option value="' + i + '">' + esc(bk.n) + '</option>'; });
     html += '</optgroup>';
     $('#qBook').innerHTML = html;
-    BOOKS = HM.bible.books.map(function (b) { return b.n; }).sort(function (a, b) { return b.length - a.length; });
     syncRefFromCurrent();
   }
 
@@ -109,118 +73,9 @@
     $('#qQuestion').focus();
   });
 
-  /* ── 지난 설교 목록 ───────────────────────────────────── */
-  function ensureArchive() {
-    if (arch && arch.items) return Promise.resolve(true);
-    if (archPromise) return archPromise;
-    setStatus('<span class="spinner"></span>지난 설교 목록을 불러오는 중…');
-    archPromise = fetch('../archive/index.json', { cache: 'force-cache' })
-      .then(function (r) { if (!r.ok) throw new Error('archive ' + r.status); return r.json(); })
-      .then(function (d) {
-        arch = d;
-        setStatus('지난 설교 <b>' + volume() + '편</b>을 불러왔어요. 질문을 적고 <b>말씀에서 찾기</b>를 누르세요.');
-        return true;
-      })
-      .catch(function (e) {
-        arch = arch || { items: [] };
-        setStatus('지난 설교 목록을 불러오지 못했어요. 성경 본문만으로 찾아 드립니다. (' + esc(e.message) + ')');
-        return false;
-      })
-      .then(function (ok) { archPromise = null; return ok; });
-    return archPromise;
-  }
-
-  /* ── 낱말 뽑기 ────────────────────────────────────────── */
-  function tokenize(q) {
-    var raw = String(q || '').toLowerCase();
-    var s = raw.replace(/[^\uac00-\ud7a3a-z0-9\s]/g, ' ');
-    var seen = {};
-    s.split(/\s+/).forEach(function (t) {
-      if (t.length < 2 || STOP_MAP[t]) return;
-      seen[t] = 1;
-      if (t.length >= 4 && !STOP_MAP[t.slice(0, 2)]) seen[t.slice(0, 2)] = 1;
-    });
-    Object.keys(SYN).forEach(function (k) {
-      if (raw.indexOf(k) >= 0) SYN[k].forEach(function (x) { if (x.length > 1) seen[x] = 1; });
-    });
-    return Object.keys(seen);
-  }
-
-  /* ── 설교 고르기 ──────────────────────────────────────── */
-  function bookIndex(name) {
-    var list = (HM.bible && HM.bible.books) || [];
-    for (var i = 0; i < list.length; i++) if (list[i].n === name) return i;
-    return -1;
-  }
-
-  function parseScripture(s) {
-    s = String(s || '').replace(/\s+/g, ' ').trim();
-    if (!s) return null;
-    var best = null;
-    for (var i = 0; i < BOOKS.length; i++) {
-      if (s.indexOf(BOOKS[i]) === 0) { best = BOOKS[i]; break; }
-    }
-    if (!best) return null;
-    var rest = s.slice(best.length);
-    var cm = /(\d+)\s*(?:장|편)/.exec(rest);
-    if (!cm) return null;
-    var after = rest.slice(cm.index + cm[0].length);
-    var vm = /(\d+)(?:\s*[-–~]\s*(\d+))?\s*절/.exec(after);
-    var v1 = vm ? +vm[1] : 0, v2 = vm ? (vm[2] ? +vm[2] : v1) : 0;
-    return { book: best, c: +cm[1], v1: v1, v2: v2 };
-  }
-
-  function rankSermons(q, ref) {
-    var items = (arch && arch.items) || [];
-    if (!items.length) return [];
-    var tokens = tokenize(q);
-    var refName = ref && HM.bible ? HM.bookName(ref.b) : '';
-    var scored = [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i], ps = parseScripture(it.scripture), s = 0;
-      if (ps) {
-        if (refName && ps.book === refName) s += 10;
-        if (ref && ps.book === refName && ps.c === ref.c) s += 9;
-        if (ref && ref.v && ps.book === refName && ps.c === ref.c && ps.v1 && ref.v >= ps.v1 && ref.v <= ps.v2) s += 5;
-        for (var j = 0; j < tokens.length; j++) {
-          if (ps.book.indexOf(tokens[j]) >= 0 || tokens[j].indexOf(ps.book) >= 0) s += 2;
-        }
-      }
-      var title = (it.title || '').toLowerCase();
-      if (title) {
-        for (var k = 0; k < tokens.length; k++) if (title.indexOf(tokens[k]) >= 0) s += 2.2;
-      }
-      if (s > 0) {
-        if (it.year === 2026) s += 0.6;
-        scored.push({ it: it, ps: ps, s: s });
-      }
-    }
-    scored.sort(function (a, b) { return b.s - a.s || String(b.it.date).localeCompare(String(a.it.date)); });
-    var out = [], seen = {};
-    for (var n = 0; n < scored.length && out.length < 5; n++) {
-      var sig = (scored[n].it.title || '') + '|' + scored[n].it.scripture;
-      if (seen[sig]) continue;
-      seen[sig] = 1;
-      out.push(scored[n]);
-    }
-    return out;
-  }
-
-  function highlight(text, tokens) {
-    var out = esc(text);
-    tokens.slice(0, 8).forEach(function (t) {
-      if (t.length < 2) return;
-      try {
-        var re = new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        out = out.replace(re, function (m) { return '<mark>' + m + '</mark>'; });
-      } catch (e) { }
-    });
-    return out;
-  }
-
   /* ── 화면 그리기 ──────────────────────────────────────── */
   function resultsHtml() {
-    var ref = last.ref, q = last.q;
+    var ref = last.ref;
     var html = '';
 
     if (ref && HM.bible) {
@@ -236,52 +91,36 @@
     }
 
     if (last.searched) {
-      html += '<div class="rescard ai" id="aiCard"><h3>🤖 AI 종합 답변 <span class="sub">성경 본문·지난 설교 근거 · 무료 Gemini</span></h3>' + aiInner() + '</div>';
-    }
-
-    if (last.sermons.length) {
-      html += '<div class="rescard"><h3>🎙️ 지난 설교 <span class="sub">' + last.sermons.length + '편</span></h3>' +
-        '<p class="lead">같은 본문·주제로 전한 설교입니다. 기준 본문을 바꿔 이어서 찾아보세요.</p><div class="src-list">';
-      last.sermons.forEach(function (x, i) {
-        var it = x.it;
-        html += '<div class="src" data-sermon="' + esc(it.id) + '">' +
-          '<div class="src-top"><span class="src-title">' + highlight(it.title || '(제목 없음)', tokenize(q)) + '</span><span class="src-rank">' + (i + 1) + '</span></div>' +
-          '<div class="src-meta"><span class="chip">' + esc(it.service || '설교') + '</span><span>' + fmtDate(it.date) + '</span><span class="chip">' + esc(it.scripture) + '</span></div>' +
-          '<div class="src-acts"><button type="button" data-sermon-ref="' + esc(it.scripture) + '">이 본문으로 기준 바꾸기</button></div>' +
-          '</div>';
-      });
-      html += '</div></div>';
-    } else if (q) {
-      html += '<div class="rescard"><h3>🎙️ 지난 설교</h3><p class="qanote">이 본문·주제로 전한 설교는 아직 없어요. 성경 본문을 근거로 답해 드립니다.</p></div>';
-    }
-
-    if (q) {
-      html += '<div class="rescard"><h3>다음에 할 일</h3><div class="src-acts">' +
-        '<button type="button" id="qaSaveMemo">📝 성경 묵상 메모로 저장</button>' +
-        '<button type="button" id="qaCopy2">📋 질문 + 본문·설교 근거 복사</button>' +
-        '<button type="button" id="qaAgain">🔎 다시 찾기</button></div>' +
-        '<p class="tiny" style="margin-top:8px">복사한 내용은 카카오톡 나에게 보내기나 메모에 붙여 두면 다시 읽기 좋습니다.</p></div>';
+      html += '<div class="rescard ai" id="aiCard"><h3>🤖 AI 종합 답변 <span class="sub">성경 본문·AI 성경 해설 · 무료 Gemini</span></h3>' + aiInner() + '</div>';
     }
     return html;
   }
 
+  function actionsHtml(withCopy) {
+    return '<div class="src-acts" style="margin-top:10px">' +
+      '<button type="button" id="aiAgain">답변 다시 만들기</button>' +
+      (withCopy ? '<button type="button" id="qaCopy2">📋 복사</button>' : '') +
+      (last.ref ? '<button type="button" id="qaSaveMemo">📝 묵상 메모로 저장</button>' : '') +
+      '</div>';
+  }
+
   function aiInner() {
-    if (last.busy) return '<p class="aibody"><span class="spinner"></span>성경 본문과 설교를 바탕으로 답변을 쓰는 중입니다…</p>';
+    if (last.busy) return '<p class="aibody"><span class="spinner"></span>성경 본문을 바탕으로 AI 해설을 쓰는 중입니다…</p>';
     if (last.ai) return '<div class="aibody">' + mdLite(last.ai) + '</div>' +
-      '<div class="src-acts" style="margin-top:10px"><button type="button" id="aiAgain">답변 다시 만들기</button>' +
-      '<span class="tiny">Gemini · 내 키로 호출 · 이 브라우저에만 저장</span></div>';
-    if (last.aiErr) return '<p class="aibody">' + esc(last.aiErr) + '</p><div class="src-acts"><button type="button" id="aiAgain">다시 시도</button></div>';
+      actionsHtml(true) +
+      '<span class="tiny">Gemini · 내 키로 호출 · 이 브라우저에만 저장</span>';
+    if (last.aiErr) return '<p class="aibody">' + esc(last.aiErr) + '</p>' + actionsHtml(true);
     if (!hasKey()) {
-      return '<p class="aibody">무료 Gemini API 키를 넣으면, 위 성경 본문과 지난 설교를 근거로 <b>출처가 달린 종합 답변</b>을 만들어 드립니다.</p>' +
+      return '<p class="aibody">무료 Gemini API 키를 넣으면, 선택한 성경 본문을 바탕으로 <b>성경 해설 답변</b>을 만들어 드립니다.</p>' +
         '<div class="src-acts"><button type="button" id="aiOpenKey">키 넣기</button><span class="tiny">0원 · aistudio.google.com/apikey</span></div>';
     }
-    return '<p class="aibody">아래 <b>말씀에서 찾기</b>를 누르면 성경 본문과 지난 설교를 근거로 답변을 만듭니다.</p>';
+    return '<p class="aibody">아래 <b>말씀에서 찾기</b>를 누르면 성경 본문을 바탕으로 AI 해설을 만듭니다.</p>';
   }
 
   function welcomeHtml() {
     return '<div class="rescard">' +
       '<h3>🔎 성경 궁금증 Q&amp;A</h3>' +
-      '<p class="lead">읽다가 궁금한 구절을 고르고 질문을 적어 보세요. 선택한 성경 본문과 지난 설교에서 근거를 찾아 드립니다.</p>' +
+      '<p class="lead">읽다가 궁금한 구절을 고르고 질문을 적어 보세요. 선택한 성경 본문을 기준으로, Gemini가 성경 전체 문맥과 건전한 해석을 바탕으로 쉽게 설명해 드립니다.</p>' +
       '<div class="src-acts"><button type="button" id="aiOpenKey">키 넣기</button>' +
       '<button type="button" id="qaUseCurrent2">지금 읽는 본문으로 시작</button>' +
       '<span class="tiny">AI 답변은 무료 Gemini 키를 넣으면 됩니다 (0원)</span></div>' +
@@ -307,16 +146,14 @@
     var q = $('#qQuestion').value.trim();
     var ref = currentRef();
     if (!q && !ref) { toast('질문을 적거나 기준 본문을 골라 주세요.'); $('#qQuestion').focus(); return; }
-    if (!q) q = '';
     last.q = q; last.ref = ref; last.ai = ''; last.aiErr = ''; last.searched = true;
-    setStatus('<span class="spinner"></span>성경 본문과 지난 설교에서 찾는 중…');
-    ensureArchive().then(function () {
-      last.sermons = rankSermons(q, ref);
-      render();
-      if (hasKey()) { askAI(); }
-      setStatus('설교 <b>' + last.sermons.length + '편</b>을 찾았습니다.' +
-        (hasKey() ? '' : ' AI 답변은 무료 Gemini 키를 넣으면 됩니다.'));
-    });
+    render();
+    if (hasKey()) {
+      setStatus('<span class="spinner"></span>성경 본문을 바탕으로 AI 해설을 쓰는 중…');
+      askAI();
+    } else {
+      setStatus('기준 본문을 불러왔어요. 무료 Gemini 키를 넣으면 <b>AI 성경 해설</b>도 볼 수 있습니다.');
+    }
   }
 
   $('#qaAsk').addEventListener('click', ask);
@@ -351,35 +188,24 @@
         lines.push('[기준 구절] ' + refText(r));
         for (var v = Math.max(1, r.v - 1); v <= Math.min(total, r.v + 1); v++) lines.push(v + '절 ' + HM.verseText(r.b, r.c, v));
       }
-      lines.push('');
-    }
-    if (last.sermons.length) {
-      lines.push('[지난 설교 — 이 교회에서 전한 설교]');
-      last.sermons.forEach(function (x, i) {
-        var it = x.it;
-        lines.push('설교 ' + (i + 1) + '. ' + it.date + ' ' + (it.service || '') + ' / ' + it.scripture + (it.title ? ' / ' + it.title : ''));
-      });
-    } else {
-      lines.push('[지난 설교] 이 본문·주제로 전한 설교는 없습니다. 성경 본문만으로 답한다.');
     }
     return lines.join('\n');
   }
 
   function prompt(q) {
     return [
-      '너는 세리토스장로교회 성도들의 성경 묵상을 돕는 신학 조수다. 아래 성경 본문은 개역한글 본문이고, 지난 설교는 이 교회에서 전한 설교다.',
+      '너는 세리토스장로교회 성도들의 성경 묵상을 돕는 신학 조수다. 아래 성경 본문은 개역한글 본문이다.',
       '',
       '질문: ' + (q || '이 본문의 뜻을 쉽게 풀어 주세요.'),
       '',
       contextText(),
       '',
       '답변 지침:',
-      '1) 위 성경 본문을 첫 근거로 삼고, 말할 때는 절 번호(예: 3절)를 밝힌다.',
-      '2) 지난 설교는 제목·본문·날짜만 주어진다. 설교 내용을 지어내지 말고, 설교는 [설교 2]처럼 위치를 밝혀 참고로만 언급한다.',
-      '3) 성경 다른 곳을 인용할 때는 책·장·절을 정확히 적는다. 본문에 없는 해석은 "일반적인 해석으로는"처럼 구분해 말한다.',
-      '4) 확실하지 않은 인물·연대·인용문은 지어내지 않고 "확인 필요"라고 쓴다.',
-      '5) 3~5단락, 900자 안팎. 핵심 정리 → 본문 풀이 → 오늘 삶에 어떻게 적용할지 순서.',
-      '6) 한국어로 쉽고 담백하게, 성도가 혼자 읽어도 이해되도록 쓴다. 인사말과 자기소개는 넣지 않는다.'
+      '1) 선택한 성경 본문(장/절)을 중심으로, 네가 성경 전체 문맥과 건전한 성경 해석을 바탕으로 직접 찾아 쉽고 정확하게 설명하고 적용해 준다. 본문을 말할 때는 절 번호(예: 3절)를 밝힌다.',
+      '2) 성경 다른 곳을 인용할 때는 책·장·절을 정확히 적는다. 본문에 없는 해석은 "일반적인 해석으로는"처럼 구분해 말한다.',
+      '3) 확실하지 않은 인물·연대·인용문은 지어내지 않고 "확인 필요"라고 쓴다.',
+      '4) 3~5단락, 900자 안팎. 핵심 정리 → 본문 풀이 → 오늘 삶에 어떻게 적용할지 순서.',
+      '5) 한국어로 쉽고 담백하게, 성도가 혼자 읽어도 이해되도록 쓴다. 인사말과 자기소개는 넣지 않는다.'
     ].join('\n');
   }
 
@@ -450,6 +276,12 @@
     return page('', 0);
   }
 
+  // 일시 오류로 보고 다음 후보 모델을 시도할 HTTP 상태와 메시지.
+  // 404(모델 은퇴·없음), 429(무료 한도), 500/502/503/504(서버 오류·high demand)는
+  // 그 모델만 잠깐 막힌 것일 수 있으므로 바로 포기하지 않는다.
+  var RETRY_CODES = { 404: 1, 408: 1, 429: 1, 500: 1, 502: 1, 503: 1, 504: 1 };
+  var DEMAND_RE = /high demand|overloaded|over capacity|spikes in demand/i;
+
   function askAI() {
     var key = getKey();
     if (!key) { render(); return; }
@@ -457,11 +289,13 @@
     render();
     var q = last.q;
     var done = false;
+    var saw429 = false, sawDemand = false;
 
     function finishErr(msg) {
       if (done) return;
       done = true; last.busy = false; last.aiErr = msg;
       render();
+      setStatus('AI 해설을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     }
 
     function run(models) {
@@ -473,8 +307,14 @@
     function attempt(i, list) {
       if (done) return;
       if (i >= list.length) {
-        finishErr('지금 이 키로 답변할 수 있는 Gemini 모델을 찾지 못했어요.' +
-          (last.aiErr ? ' (' + last.aiErr + ')' : '') + ' ' + KEY_ERR);
+        if (sawDemand) {
+          finishErr('Gemini 서버가 지금 일시적으로 붐비고 있어요(503 high demand). 모든 후보 모델이 붐볐습니다. 잠시 뒤 다시 시도해 주세요.');
+        } else if (saw429) {
+          finishErr('무료 사용 한도를 넘었어요. 모든 후보 모델이 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.');
+        } else {
+          finishErr('지금 이 키로 답변할 수 있는 Gemini 모델을 찾지 못했어요.' +
+            (last.aiErr ? ' (' + last.aiErr + ')' : '') + ' ' + KEY_ERR);
+        }
         return;
       }
       var url = AI_BASE + '/models/' + list[i] + ':generateContent?key=' + encodeURIComponent(key);
@@ -490,12 +330,18 @@
           if (done) return;
           if (!r.ok) {
             var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            if (r.status === 429) { finishErr('무료 사용 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.'); return; }
             if (r.status === 400 || r.status === 403) {
               if (/api[ _-]?key|API_KEY|unregistered|permission|denied/i.test(msg)) { finishErr(KEY_ERR + ' (' + msg + ')'); return; }
               last.aiErr = msg; attempt(i + 1, list); return;
             }
-            if (r.status === 404) { last.aiErr = msg; attempt(i + 1, list); return; }
+            if (RETRY_CODES[r.status] || DEMAND_RE.test(msg)) {
+              if (r.status === 429) saw429 = true;
+              if (r.status === 503 || DEMAND_RE.test(msg)) sawDemand = true;
+              last.aiErr = 'HTTP ' + r.status + ' ' + msg + ' (' + list[i] + ')';
+              try { console.warn('[Gemini] ' + list[i] + ' 실패 → 다음 모델 시도:', last.aiErr); } catch (e) { }
+              attempt(i + 1, list);
+              return;
+            }
             finishErr('AI 답변을 받지 못했어요. (' + msg + ')');
             return;
           }
@@ -511,7 +357,7 @@
           last.ai = text.trim();
           last.aiAt = Date.now();
           render();
-          setStatus('설교 <b>' + last.sermons.length + '편</b>과 성경 본문을 근거로 답변을 만들었습니다.');
+          setStatus('성경 본문을 바탕으로 AI 해설을 만들었습니다.');
         });
       }).catch(function (e) {
         if (done) return;
@@ -545,14 +391,7 @@
         chapterLines(last.ref, 3000).forEach(function (l) { lines.push(l); });
       }
     }
-    lines.push('');
-    lines.push('[지난 설교]');
-    if (!last.sermons.length) lines.push('(이 본문·주제로 전한 설교 없음)');
-    last.sermons.forEach(function (x, i) {
-      var it = x.it;
-      lines.push((i + 1) + '. ' + it.date + ' ' + (it.service || '') + ' · ' + it.scripture + (it.title ? ' · ' + it.title : ''));
-    });
-    if (last.ai) { lines.push(''); lines.push('[AI 종합 답변 — Gemini]'); lines.push(last.ai); }
+    if (last.ai) { lines.push(''); lines.push('[AI 성경 해설 — Gemini]'); lines.push(last.ai); }
     return lines.join('\n');
   }
 
@@ -575,7 +414,6 @@
     var t = e.target;
     if (t.closest('#qaCopy2')) { copyEvidence(); return; }
     if (t.closest('#qaSaveMemo')) { saveToMemo(); return; }
-    if (t.closest('#qaAgain')) { ask(); return; }
     if (t.closest('#aiAgain')) { askAI(); return; }
     if (t.closest('#aiOpenKey')) {
       var d = $('#keyBox'); d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -583,18 +421,6 @@
     }
     if (t.closest('#qaUseCurrent2')) {
       syncRefFromCurrent(); $('#qQuestion').focus(); toast('지금 읽는 본문으로 맞췄어요.'); return;
-    }
-    var br = t.closest('[data-sermon-ref]');
-    if (br) {
-      var ps = parseScripture(br.dataset.sermonRef);
-      var idx = ps ? bookIndex(ps.book) : -1;
-      if (ps && idx >= 0) {
-        $('#qBook').value = String(idx);
-        fillRefChapters(idx, ps.c);
-        $('#qVerse').value = String(ps.v1 || 0);
-        toast('기준 본문을 ' + br.dataset.sermonRef + '(으)로 바꿨어요.');
-      }
-      return;
     }
   });
 
@@ -632,7 +458,6 @@
       var busy = $('#qQuestion').value.trim();
       if (!busy) syncRefFromCurrent();
       $('#qaResults').innerHTML = welcomeHtml();
-      ensureArchive();
     }
   }
 

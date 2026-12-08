@@ -569,6 +569,12 @@
     return page('', 0);
   }
 
+  // 일시 오류로 보고 다음 후보 모델을 시도할 HTTP 상태와 메시지.
+  // 404(모델 은퇴·없음), 429(무료 한도), 500/502/503/504(서버 오류·high demand)는
+  // 그 모델만 잠깐 막힌 것일 수 있으므로 바로 포기하지 않는다.
+  var RETRY_CODES = { 404: 1, 408: 1, 429: 1, 500: 1, 502: 1, 503: 1, 504: 1 };
+  var DEMAND_RE = /high demand|overloaded|over capacity|spikes in demand/i;
+
   function askAI() {
     var key = getKey();
     if (!key) { render(); return; }
@@ -576,6 +582,7 @@
     render();
     var q = last.q;
     var done = false;
+    var saw429 = false, sawDemand = false;
 
     function finishErr(msg) {
       if (done) return;
@@ -592,8 +599,14 @@
     function attempt(i, list) {
       if (done) return;
       if (i >= list.length) {
-        finishErr('지금 이 키로 답변할 수 있는 Gemini 모델을 찾지 못했어요.' +
-          (last.aiErr ? ' (' + last.aiErr + ')' : '') + ' ' + KEY_ERR);
+        if (sawDemand) {
+          finishErr('Gemini 서버가 지금 일시적으로 붐비고 있어요(503 high demand). 모든 후보 모델이 붐볐습니다. 잠시 뒤 다시 시도해 주세요.');
+        } else if (saw429) {
+          finishErr('무료 사용 한도를 넘었어요. 모든 후보 모델이 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.');
+        } else {
+          finishErr('지금 이 키로 답변할 수 있는 Gemini 모델을 찾지 못했어요.' +
+            (last.aiErr ? ' (' + last.aiErr + ')' : '') + ' ' + KEY_ERR);
+        }
         return;
       }
       var url = AI_BASE + '/models/' + list[i] + ':generateContent?key=' + encodeURIComponent(key);
@@ -609,12 +622,18 @@
           if (done) return;
           if (!r.ok) {
             var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            if (r.status === 429) { finishErr('무료 사용 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.'); return; }
             if (r.status === 400 || r.status === 403) {
               if (/api[ _-]?key|API_KEY|unregistered|permission|denied/i.test(msg)) { finishErr(KEY_ERR + ' (' + msg + ')'); return; }
               last.aiErr = msg; attempt(i + 1, list); return;
             }
-            if (r.status === 404) { last.aiErr = msg; attempt(i + 1, list); return; }
+            if (RETRY_CODES[r.status] || DEMAND_RE.test(msg)) {
+              if (r.status === 429) saw429 = true;
+              if (r.status === 503 || DEMAND_RE.test(msg)) sawDemand = true;
+              last.aiErr = 'HTTP ' + r.status + ' ' + msg + ' (' + list[i] + ')';
+              try { console.warn('[Gemini] ' + list[i] + ' 실패 → 다음 모델 시도:', last.aiErr); } catch (e) { }
+              attempt(i + 1, list);
+              return;
+            }
             finishErr('AI 답변을 받지 못했어요. (' + msg + ')');
             return;
           }
