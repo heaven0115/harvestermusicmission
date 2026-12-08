@@ -333,6 +333,79 @@
     return todayStr();
   }
 
+  /* ── 방문자 수 (성도 배포용 방문 기록 · Supabase) ─────────
+     · 한국시간 기준 하루 첫 방문이면 기록(record_meditation_visit),
+       같은 날 다시 열면 조회(get_meditation_stats)만 합니다. */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+
+  function sbRpc(name, params) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(params || {})
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(SB_URL + '/rest/v1/rpc/' + name, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (e) { data = txt; } }
+        if (!res.ok) {
+          var err = new Error('rpc_failed');
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
+    });
+  }
+
+  function showVisitStats(d) {
+    if (!d || typeof d !== 'object') return false;
+    if (d.today_visits == null && d.total_visits == null) return false;
+    var badge = $('#visitBadge');
+    if (!badge) return false;
+    $('#visitToday').textContent = Number(d.today_visits || 0).toLocaleString('ko-KR');
+    $('#visitTotal').textContent = Number(d.total_visits || 0).toLocaleString('ko-KR');
+    badge.hidden = false;
+    return true;
+  }
+
+  function refreshVisitStats() {
+    sbRpc('get_meditation_stats', { p_date: koreaToday() }).then(showVisitStats).catch(function () { });
+  }
+
+  function trackVisit() {
+    var date = koreaToday();
+    var key = 'hm_med_share_visited_' + date;
+    var seen = false;
+    try { seen = localStorage.getItem(key) === '1'; } catch (e) { seen = false; }
+
+    sbRpc(seen ? 'get_meditation_stats' : 'record_meditation_visit', { p_date: date })
+      .then(function (d) {
+        if (showVisitStats(d) && !seen) {
+          try { localStorage.setItem(key, '1'); } catch (e) { }
+        }
+      })
+      .catch(function () {
+        // 기록이 막히면(이미 오늘 기록된 경우 등) 조회만 다시 시도합니다.
+        sbRpc('get_meditation_stats', { p_date: date }).then(showVisitStats).catch(function () {
+          var badge = $('#visitBadge');
+          if (badge) badge.hidden = true;
+        });
+      });
+  }
+
   function buildBookIndex() {
     if (BOOK_INDEX || !BIBLE) return BOOK_INDEX;
     var list = [], seen = {};
@@ -1142,6 +1215,10 @@
 
   function boot() {
     applyTheme(); applySound(); applyMini(); renderStreak(); updateMemoBadge();
+    trackVisit();
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refreshVisitStats();
+    });
     $$('.seg button').forEach(function (x) {
       var on = x.dataset.test === state.test;
       x.classList.toggle('on', on);

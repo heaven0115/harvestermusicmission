@@ -332,6 +332,58 @@
     return todayStr();
   }
 
+  /* ── 성도 배포용 방문자 수 (조회 전용 · Supabase) ─────────
+     · 이 앱(개인용)을 열어도 방문자 수가 올라가지 않도록 기록하지 않고
+       get_meditation_stats로 성도 배포용 방문 현황만 보여줍니다. */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+
+  function sbRpc(name, params) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(params || {})
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(SB_URL + '/rest/v1/rpc/' + name, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (e) { data = txt; } }
+        if (!res.ok) {
+          var err = new Error('rpc_failed');
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
+    });
+  }
+
+  function showVisitStats(d) {
+    if (!d || typeof d !== 'object') return false;
+    if (d.today_visits == null && d.total_visits == null) return false;
+    var badge = $('#visitBadge');
+    if (!badge) return false;
+    $('#visitToday').textContent = Number(d.today_visits || 0).toLocaleString('ko-KR');
+    $('#visitTotal').textContent = Number(d.total_visits || 0).toLocaleString('ko-KR');
+    badge.hidden = false;
+    return true;
+  }
+
+  function refreshVisitStats() {
+    sbRpc('get_meditation_stats', { p_date: koreaToday() }).then(showVisitStats).catch(function () { });
+  }
+
   function buildBookIndex() {
     if (BOOK_INDEX || !BIBLE) return BOOK_INDEX;
     var list = [], seen = {};
@@ -1146,6 +1198,10 @@
 
   function boot() {
     applyTheme(); applySound(); applyMini(); renderStreak(); updateMemoBadge();
+    refreshVisitStats();
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refreshVisitStats();
+    });
     $$('.seg button').forEach(function (x) {
       var on = x.dataset.test === state.test;
       x.classList.toggle('on', on);

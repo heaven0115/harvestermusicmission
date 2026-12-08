@@ -136,6 +136,22 @@ html[data-theme="dark"] .pill.streak{background:linear-gradient(160deg,#2b2113,#
 .pill.streak b{font-weight:800}
 .pill[aria-pressed="true"].pill:not(.streak){border-color:color-mix(in srgb,var(--accent) 42%,var(--line))}
 
+/* ── 방문자 수 배지 (성도 배포용 방문 현황) ─────────────── */
+.visit-badge{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
+  margin-left:auto;padding:7px 12px;border-radius:999px;
+  background:linear-gradient(160deg,#fff6e8,#ffeccd);border:1px solid #f3d9a8;
+  color:#8a5b10;font-size:12.5px;font-weight:700;letter-spacing:-.01em;
+  white-space:nowrap;box-shadow:var(--shadow-sm);
+}
+.visit-badge[hidden]{display:none}
+.visit-badge strong{font-weight:800;color:#6b4400}
+html[data-theme="dark"] .visit-badge{background:linear-gradient(160deg,#2b2113,#302613);border-color:#4b3c1d;color:#f3d49a}
+html[data-theme="dark"] .visit-badge strong{color:#ffd98a}
+@media (max-width:900px){
+  .visit-badge{order:2;gap:5px;padding:6px 10px;font-size:11.5px}
+}
+
 /* ── 바깥 배치 ─────────────────────────────────────────── */
 .body{
   display:grid;grid-template-columns:272px minmax(0,1fr);
