@@ -47,3 +47,10 @@ meditation-share/
 
 - `index.html`의 `styles.css?v=`, `app.js?v=`, `qa.js?v=`를 함께 올려야 방문자 화면에 바로 반영됩니다.
 - `../meditation/`은 목사님 개인용입니다. 이 폴더를 고쳐도 개인용 앱은 바뀌지 않고, 그 반대도 같습니다.
+
+## 방문자 수 (2026-12-08 추가)
+
+상단 헤더에 **`👥 오늘 N명 · 누적 N명`** 배지가 있습니다. 한국시간(`Asia/Seoul`) 날짜 기준입니다.
+
+- 하루 처음 방문하면 `record_meditation_visit`(RPC)로 +1 기록하고, 그 브라우저에서는 `localStorage` 키 `hm_med_share_visited_{YYYY-MM-DD}`로 같은 날 재방문을 표시합니다. 같은 날 다시 열면 `get_meditation_stats`로 조회만 합니다.
+- 백엔드: Supabase `ucjatlhehtxsynvjvrwb`(cpc-fellowship)의 `public.meditation_stats` + RPC 2개. 표 구조와 함수 정의는 `schema-visits.sql`에 있습니다. 테이블 직접 접근은 `revoke`로 막고 RPC로만 씁니다.

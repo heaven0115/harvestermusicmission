@@ -51,3 +51,8 @@ meditation/
 - `index.html`의 `styles.css?v=`, `app.js?v=`, `qa.js?v=`를 함께 올려야 사용자 화면에 바로 반영됩니다.
 - `portal-nav.js?v=20261207b` — 하위 앱 공통 이동 바. `</body>` 직전 한 줄을 지우지 마세요.
 - 저장소를 공개로 두고 있으므로 이 앱에는 개인 메모를 넣지 않습니다. 기록은 방문자 브라우저에만 남습니다.
+
+## 성도 배포용 방문자 수 (2026-12-08 추가)
+
+상단 헤더에 **`👥 오늘 N명 · 누적 N명`** 배지가 있습니다. **성도 배포용 앱(`../meditation-share/`)의 방문자 수**이며, 이 개인용 앱을 열어도 숫자가 올라가지 않습니다(기록 없이 `get_meditation_stats` 조회만 함). 화면으로 돌아오면 자동으로 다시 읽습니다.
+- 백엔드·날짜 기준은 `../meditation-share/README.md`와 `../meditation-share/schema-visits.sql`을 보세요.
