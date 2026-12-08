@@ -58,11 +58,16 @@ p{margin:0}
 .hero h1 em{font-style:normal;color:var(--green);white-space:nowrap}
 .lead{margin-top:16px;max-width:640px;font-size:17.5px;color:var(--ink2);line-height:1.75}
 .lead b{color:var(--ink);font-weight:700}
-.sig{display:flex;align-items:center;gap:11px;margin-top:26px;color:var(--ink2);font-size:14px}
+.sig{display:flex;align-items:center;flex-wrap:wrap;gap:11px;row-gap:9px;margin-top:26px;color:var(--ink2);font-size:14px}
 .seal{width:38px;height:38px;border-radius:50%;border:1.5px solid #d3c39a;color:var(--gold);display:grid;place-items:center;
   font-family:var(--serif);font-size:16px;font-weight:700;background:#fffdf5}
 .sig b{color:var(--ink);font-weight:800}
 .sig .sep{color:#c9bfa8}
+.sig-mail{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;background:#fff;border:1px solid #dbe7dc;
+  color:var(--green-ink);font-size:13px;font-weight:800;text-decoration:none;max-width:100%;line-height:1.5;
+  box-shadow:0 4px 14px -12px rgba(31,91,63,.7);transition:.16s}
+.sig-mail:hover{background:var(--green-soft);border-color:#cfe0d4;transform:translateY(-1px)}
+.sig-mail svg{width:15px;height:15px;flex:none;color:var(--green2)}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .btn{border:1px solid transparent;background:var(--green);color:#fff;border-radius:12px;padding:13px 20px;font-weight:800;font-size:15px;
   display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:.16s;box-shadow:0 10px 24px -16px rgba(31,91,63,.9)}
@@ -211,6 +216,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;back
 .share-box p{margin-top:12px;font-size:15px;color:#d6e5da;max-width:640px;line-height:1.7}
 .share-box .quote{font-family:var(--serif);font-size:16.5px;color:#fff;margin:18px 0 0;line-height:1.75;border-left:2px solid rgba(255,255,255,.35);padding-left:16px}
 .share-box .sig2{margin-top:20px;font-size:13px;color:#b9d2c1}
+.share-contact{margin-top:20px}
+.share-contact p{margin-top:0;font-size:13.5px;color:#bdd3c4}
+.share-contact .btn{margin-top:13px;background:#fff;color:var(--green-ink);box-shadow:0 16px 32px -24px #000}
+.share-contact .btn:hover{background:#eef5ef;color:var(--green)}
 
 /* 푸터 */
 footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);font-size:12.5px}
@@ -290,6 +299,10 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
       <div class="sig">
         <span class="seal" aria-hidden="true">牧</span>
         <span><b>유효석 목사</b> <span class="sep">·</span> 세리토스 장로교회 <span class="sep">·</span> HarvesterMusic</span>
+        <a class="sig-mail" href="mailto:heaven0115@gmail.com?subject=%5B%EA%B5%90%ED%9A%8C%20%EC%82%AC%EC%97%AD%20%EB%8F%84%EA%B5%AC%20%EB%82%98%EB%88%94%EB%B0%A9%5D%20%EB%AC%B8%EC%9D%98" title="메일로 문의하기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m3.6 7 7.3 6.1a1.7 1.7 0 0 0 2.2 0L20.4 7"/></svg>
+          <span>heaven0115@gmail.com</span>
+        </a>
       </div>
       <div class="hero-actions">
         <a class="btn" href="#tools">
@@ -594,7 +607,13 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
         <p>이 도구들은 교회 사역을 돕기 위해 만든 것이고, 값을 받지 않고 나눕니다. 필요하신 분께 그대로 건네 주셔도 됩니다.</p>
         <p class="quote">“우리가 가진 것을 나누는 일이 사역의 시작이라 믿습니다.<br>이 작은 도구가 어떤 교회의 주일 아침을 조금 더 넉넉하게 하기를 바랍니다.”</p>
         <div class="sig2">유효석 목사 · 세리토스 장로교회 · HarvesterMusic</div>
-        <p style="margin-top:18px;font-size:13.5px;color:#bdd3c4">기능 제안, 오류, 함께 쓰는 버전(Supabase) 세팅 문의는 이 나눔방 링크를 받으신 경로(카톡·문자·메일)로 알려 주시면 안내드리겠습니다. 개인 연락처는 이 페이지에 두지 않았습니다.</p>
+        <div class="share-contact">
+          <p>기능 제안, 오류, 함께 쓰는 버전(Supabase) 세팅 문의는 아래 이메일로 편하게 연락해 주세요.</p>
+          <a class="btn" href="mailto:heaven0115@gmail.com?subject=%5B%EA%B5%90%ED%9A%8C%20%EC%82%AC%EC%97%AD%20%EB%8F%84%EA%B5%AC%20%EB%82%98%EB%88%94%EB%B0%A9%5D%20%EB%AC%B8%EC%9D%98">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m3.6 7 7.3 6.1a1.7 1.7 0 0 0 2.2 0L20.4 7"/></svg>
+            heaven0115@gmail.com
+          </a>
+        </div>
       </div>
     </div>
   </section>
@@ -614,6 +633,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--muted);f
       <a href="#tools">도구 3종</a>
       <a href="#setup">10분 세팅</a>
       <a href="#share">나눔 안내</a>
+      <a href="mailto:heaven0115@gmail.com?subject=%5B%EA%B5%90%ED%9A%8C%20%EC%82%AC%EC%97%AD%20%EB%8F%84%EA%B5%AC%20%EB%82%98%EB%88%94%EB%B0%A9%5D%20%EB%AC%B8%EC%9D%98">✉️ heaven0115@gmail.com</a>
     </div>
   </div>
 </footer>
