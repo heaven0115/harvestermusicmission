@@ -914,24 +914,24 @@ table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
 
 /* 표 보기 */
 .tblwrap{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow-x:auto;-webkit-overflow-scrolling:touch}
-.mtbl{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+.mtbl{border-collapse:collapse;width:100%;min-width:880px;font-size:14px;table-layout:fixed}
 .mtbl thead th{position:sticky;top:0;z-index:2;background:var(--sage);color:var(--forest-deep);font-size:12.5px;font-weight:800;text-align:left;
   padding:11px 10px;white-space:nowrap;border-bottom:1px solid var(--line)}
 .mtbl tbody td{padding:10px;border-top:1px solid var(--line-soft);vertical-align:top;font-weight:600;color:var(--ink-soft)}
 .mtbl tbody tr[data-id]{cursor:pointer}
 .mtbl tbody tr[data-id]:hover{background:var(--sage-soft)}
 .mtbl .c-num{width:52px;text-align:right;color:var(--faint);font-weight:700;font-variant-numeric:tabular-nums}
-.mtbl .c-name{white-space:nowrap}
+.mtbl .c-name{width:19%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-name b{font-size:15px;font-weight:800;color:var(--ink);margin-right:6px;letter-spacing:-.02em}
 .mtbl .c-name .role-b{margin-right:5px}
-.mtbl .c-org{white-space:nowrap;font-size:13.5px;max-width:230px}
+.mtbl .c-org{width:23%;white-space:nowrap;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-org .dot-sep{margin:0 4px;color:var(--faint)}
 .mtbl .c-org .jd-sub{margin-left:6px}
-.mtbl .c-tel{white-space:nowrap;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums}
-.mtbl .c-birth{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mtbl .c-tel{width:12%;white-space:nowrap;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.mtbl .c-birth{width:13%;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-birth .tg{font-size:11.5px;color:var(--faint);font-weight:700;margin-left:4px}
-.mtbl .c-ad{max-width:250px;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mtbl .c-mng{white-space:nowrap;text-align:right;width:120px}
+.mtbl .c-ad{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtbl .c-mng{white-space:nowrap;text-align:right;width:118px}
 .tmb{font-size:12.5px;font-weight:800;color:var(--forest-deep);background:var(--sage);border:1px solid transparent;border-radius:8px;padding:6px 10px;min-height:32px;margin-left:4px;cursor:pointer}
 .tmb:hover{background:var(--sage-mid)}
 .tmb.del{background:var(--rose-bg);color:var(--rose)}
