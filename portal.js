@@ -1,6 +1,6 @@
 /* =========================================================
    Harvester Ministry · 사역 통합 포털
-   portal.js  ·  v20261207a
+   portal.js  ·  v20261207b
    ========================================================= */
 (function () {
   'use strict';
@@ -434,6 +434,40 @@
       }
     });
   }
+
+  /* ── 로고 = 메인 화면 복귀 · 앞/뒤 페이지 이동 ────────── */
+  var brandEl = document.querySelector('.site-nav .brand');
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function closeMobileMenu() {
+    if (toggle && menu) {
+      menu.classList.remove('is-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-label', '메뉴 열기');
+    }
+  }
+
+  function goHome(e) {
+    if (e) e.preventDefault();
+    closeMobileMenu();
+    /* 검색·분야 필터·결과물 탭을 처음 상태로 */
+    state.cat = 'all';
+    state.q = '';
+    if (search) search.value = '';
+    if (filters) { renderFilters(); renderTools(); }
+    if (tabs.length) activateTab(tabs[0]);
+    if (location.hash) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  if (brandEl) brandEl.addEventListener('click', goHome);
+
+  var backEl = $('histBack');
+  var fwdEl = $('histForward');
+  if (backEl) backEl.addEventListener('click', function () { window.history.back(); });
+  if (fwdEl) fwdEl.addEventListener('click', function () { window.history.forward(); });
 
   /* ── 현재 섹션 표시 ───────────────────────────────────── */
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-link'));
