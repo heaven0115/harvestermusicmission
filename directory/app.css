@@ -898,3 +898,84 @@ table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
   #jd-print-area .jdt-page:last-child{break-after:auto;page-break-after:auto}
 }
+
+/* ============================================================
+   명단 추가·삭제 · 보기 전환(카드/표) — 2026-12-08
+   ============================================================ */
+.vswitch{display:inline-flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.vswitch button{font-size:13px;font-weight:800;color:var(--muted);background:transparent;border:0;border-radius:999px;padding:7px 11px;min-height:32px;letter-spacing:-.02em;cursor:pointer}
+.vswitch button[aria-pressed="true"]{background:var(--forest);color:#fff}
+.vswitch button:hover{color:var(--forest-deep)}
+.qbtn.add{background:var(--forest);color:#fff}
+.qbtn.add:hover{background:var(--forest-deep)}
+.qbtn.add svg{width:15px;height:15px}
+.qbtn[hidden]{display:none}
+.chip.added{background:var(--blue-bg);color:var(--blue)}
+
+/* 표 보기 */
+.tblwrap{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mtbl{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+.mtbl thead th{position:sticky;top:0;z-index:2;background:var(--sage);color:var(--forest-deep);font-size:12.5px;font-weight:800;text-align:left;
+  padding:11px 10px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.mtbl tbody td{padding:10px;border-top:1px solid var(--line-soft);vertical-align:top;font-weight:600;color:var(--ink-soft)}
+.mtbl tbody tr[data-id]{cursor:pointer}
+.mtbl tbody tr[data-id]:hover{background:var(--sage-soft)}
+.mtbl .c-num{width:52px;text-align:right;color:var(--faint);font-weight:700;font-variant-numeric:tabular-nums}
+.mtbl .c-name{white-space:nowrap}
+.mtbl .c-name b{font-size:15px;font-weight:800;color:var(--ink);margin-right:6px;letter-spacing:-.02em}
+.mtbl .c-name .role-b{margin-right:5px}
+.mtbl .c-org{white-space:nowrap;font-size:13.5px;max-width:230px}
+.mtbl .c-org .dot-sep{margin:0 4px;color:var(--faint)}
+.mtbl .c-org .jd-sub{margin-left:6px}
+.mtbl .c-tel{white-space:nowrap;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums}
+.mtbl .c-birth{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mtbl .c-birth .tg{font-size:11.5px;color:var(--faint);font-weight:700;margin-left:4px}
+.mtbl .c-ad{max-width:250px;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtbl .c-mng{white-space:nowrap;text-align:right;width:120px}
+.tmb{font-size:12.5px;font-weight:800;color:var(--forest-deep);background:var(--sage);border:1px solid transparent;border-radius:8px;padding:6px 10px;min-height:32px;margin-left:4px;cursor:pointer}
+.tmb:hover{background:var(--sage-mid)}
+.tmb.del{background:var(--rose-bg);color:var(--rose)}
+.tmb.del:hover{background:#F6DED9}
+
+/* 공동체·교구 표로 보기 */
+.gacts,.dacts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+.gacts .grp-more,.dacts .grp-more{margin-top:0}
+.dacts .grp-more{font-size:12.5px;padding:7px 10px;min-height:34px}
+
+/* 교인 추가·수정 서식 */
+.dlg-card.wide{width:min(94vw,760px)}
+.mform{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mform .f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mform .f.full{grid-column:1/-1}
+.mform label{font-size:12.5px;font-weight:800;color:var(--faint);letter-spacing:.01em}
+.mform label.req::after{content:" *";color:var(--rose)}
+.mform input,.mform select,.mform textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:11px 12px;
+  font-size:16px;font-weight:600;color:var(--ink);background:#FAFCFA;outline:none;-webkit-appearance:none;appearance:none}
+.mform select{background:#FAFCFA url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F6F66' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/16px;padding-right:32px}
+.mform input:focus,.mform select:focus,.mform textarea:focus{border-color:var(--forest);background:#fff;box-shadow:0 0 0 3px rgba(31,91,63,.1)}
+.mform textarea{min-height:74px;resize:vertical;font-family:inherit;line-height:1.5}
+.formhint{margin:12px 0 0;font-size:12.5px;line-height:1.65;color:var(--faint);font-weight:600}
+.formhint b{color:var(--muted)}
+
+/* 삭제 복구 목록 */
+.restlist{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px}
+.restrow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line-soft)}
+.restrow:last-child{border-bottom:0}
+.restrow .rname{font-size:15px;font-weight:700;color:var(--ink-soft)}
+.restrow .tmb{margin-left:auto}
+
+/* 교인 상세 하단 삭제 버튼 */
+.sheet-foot .fbtn.del{background:var(--rose-bg);color:var(--rose);flex:0 1 auto;padding:0 12px}
+
+@media (max-width:759px){
+  .mtbl{font-size:13px;min-width:780px}
+  .mtbl .c-ad{max-width:170px}
+  .mtbl .c-org{max-width:190px}
+  .mtbl thead th,.mtbl tbody td{padding:9px 8px}
+  .vswitch button{padding:7px 9px;font-size:12.5px}
+  .qbtn.add{padding:8px 11px}
+  .mform{grid-template-columns:1fr}
+  .dlg-card.wide{width:94vw;padding:16px}
+  .sheet-foot .fbtn{font-size:13.5px;gap:5px}
+  .sheet-foot .fbtn.del{padding:0 9px}
+}

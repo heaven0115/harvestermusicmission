@@ -7,6 +7,26 @@
      ============================================================ */
 
   var ROWS = (window.__ROWS__ || []).slice();
+
+  /* ---------- 직접 추가·삭제한 교인 (이 기기의 localStorage에만 저장) ----------
+     추가한 교인은 명부 뒤에 붙여 기존 교인의 번호(i)를 그대로 둡니다.
+     삭제는 줄을 지우지 않고 '숨김'으로 표시해 즐겨찾기·메모·사진·심방 기록이 어긋나지 않게 합니다. */
+  var PEOPLE_LS = 'hb_kyobo_people_v1';
+  var ADDED = [], DELKEY = {};
+  (function loadPeople() {
+    try {
+      var raw = localStorage.getItem(PEOPLE_LS);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      if (Array.isArray(o.added)) {
+        o.added.forEach(function (p) {
+          if (p && typeof p === 'object' && p.n) { ADDED.push(p); ROWS.push(p); }
+        });
+      }
+      if (o.deleted && typeof o.deleted === 'object') DELKEY = o.deleted;
+    } catch (e) { ADDED = []; DELKEY = {}; }
+  })();
   var TOTAL = ROWS.length;
   var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
   var TODAY = new Date();
@@ -257,9 +277,8 @@
   }
 
   /* ---------- index ---------- */
-  for (var i = 0; i < ROWS.length; i++) {
-    var r = ROWS[i];
-    r.i = i;
+  var FAM = {}, DEL = {}, LIVE = [];
+  function indexRow(r) {
     r._n = nospace(r.n);
     r._cho = chosung(r.n);
     r._num = [r.p1, r.p2, r.mn, r.ad, r.b].map(digits).filter(Boolean).join('|');
@@ -269,10 +288,23 @@
     r._age = ageOf(r);
     r._jd = jdOf(r, JD_YEAR);
   }
-  var FAM = {};
-  ROWS.forEach(function (x) {
-    if (x.mn) { (FAM[x.mn] = FAM[x.mn] || []).push(x.i); }
-  });
+  /* 교인의 고정 열쇠 — 명부가 다시 만들어져도 삭제 표시가 같은 사람을 가리키도록 */
+  function personKeyOf(x) {
+    return x._aid ? ('a:' + x._aid) : ('b:' + (x.mn || '') + '|' + x.n + '|' + (x.b || x.by || ''));
+  }
+  function reindexRows() {
+    FAM = {};
+    for (var i = 0; i < ROWS.length; i++) { ROWS[i].i = i; indexRow(ROWS[i]); }
+    ROWS.forEach(function (x) { if (x.mn) { (FAM[x.mn] = FAM[x.mn] || []).push(x.i); } });
+  }
+  function resolveDeleted() {
+    DEL = {};
+    ROWS.forEach(function (x) { if (DELKEY[personKeyOf(x)]) DEL[x.i] = 1; });
+    LIVE = ROWS.filter(function (x) { return !DEL[x.i]; });
+    TOTAL = LIVE.length;
+  }
+  reindexRows();
+  resolveDeleted();
 
   /* ---------- store (localStorage) ---------- */
   var LS = 'hb_kyobo_v1';
@@ -296,6 +328,50 @@
   function showStoreBanner() {
     var b = document.getElementById('storeBanner');
     if (b) b.classList.add('on');
+  }
+
+  /* ---------- 추가·삭제한 교인 저장 ---------- */
+  var PERSON_FIELDS = ['n', 's', 'r', 'rs', 'rc', 'c', 'd', 'g', 'ld', 'p1', 'p2', 'em', 'ad', 'sp', 'mn', 'nt', 'l', 'b', 'by', 'rd', 'rt', '_aid'];
+  function plainPerson(x) {
+    var out = {};
+    PERSON_FIELDS.forEach(function (k) { if (x[k] !== undefined && x[k] !== '') out[k] = x[k]; });
+    return out;
+  }
+  function persistPeople() {
+    try {
+      localStorage.setItem(PEOPLE_LS, JSON.stringify({
+        v: 1,
+        added: ADDED.map(plainPerson),
+        deleted: DELKEY
+      }));
+    } catch (e) { showStoreBanner(); }
+  }
+  /* 추가·삭제 뒤 화면 전체를 새 명단으로 다시 그린다 */
+  function refreshPeople() {
+    resolveDeleted();
+    reindexRows();
+    TREE = null; STATS = null; HH_CACHE = null;
+    var totals = document.querySelectorAll('[data-total]');
+    for (var i = 0; i < totals.length; i++) totals[i].textContent = nf(TOTAL);
+    var topN = document.querySelector('.brand-text p b');
+    if (topN) topN.textContent = nf(TOTAL);
+    buildFilterOptions();
+    updateDelBtn();
+    updateTabBadges();
+    if (S.view === 'groups') renderGroups();
+    else if (S.view === 'jd') renderJd();
+    else if (S.view === 'birth') renderBirth();
+    else if (S.view === 'memo') renderMemos();
+    else if (S.view === 'visit') renderVisit();
+    else if (S.view === 'stats') renderStats();
+    else applyFilters();
+  }
+  function updateDelBtn() {
+    var b = document.getElementById('restoreDel');
+    if (!b) return;
+    var n = Object.keys(DELKEY).length;
+    if (n) { b.hidden = false; b.textContent = '삭제 복구 ' + n; }
+    else { b.hidden = true; b.textContent = '삭제 복구'; }
   }
 
   /* ---------- photo store (IndexedDB · 사진은 localStorage 5MB 제한 밖에 둡니다) ---------- */
@@ -392,9 +468,18 @@
   /* ---------- state ---------- */
   var S = {
     view: 'search', q: '', f: { c: '', jd: '', d: '', g: '', r: '', ct: '', photo: '' },
-    onlyFav: false, sort: 'name', list: [], shown: 0,
+    onlyFav: false, sort: 'name', list: [], shown: 0, mode: 'card',
     month: TODAY.getMonth() + 1, openC: {}, openD: {}, openJ: {}, modal: null
   };
+  try { if (localStorage.getItem('hb_kyobo_mode') === 'table') S.mode = 'table'; } catch (e) {}
+  function setMode(m, noRender) {
+    S.mode = (m === 'table') ? 'table' : 'card';
+    try { localStorage.setItem('hb_kyobo_mode', S.mode); } catch (e) {}
+    var c = document.getElementById('modeCard'), t = document.getElementById('modeTable');
+    if (c) c.setAttribute('aria-pressed', String(S.mode === 'card'));
+    if (t) t.setAttribute('aria-pressed', String(S.mode === 'table'));
+    if (!noRender) renderList(true);
+  }
   var TREE = null, STATS = null;
 
   /* ---------- dom ---------- */
@@ -424,6 +509,7 @@
     return false;
   }
   function passes(x, toks) {
+    if (DEL[x.i]) return false;
     if (S.onlyFav && !FAV[x.i]) return false;
     if (S.f.c) {
       if (S.f.c === '__none__') { if (x.c) return false; }
@@ -517,7 +603,7 @@
   function applyFilters() {
     var toks = S.q.trim().split(/\s+/).filter(Boolean).map(function (t) { return t.toLowerCase(); });
     var out = [];
-    for (var k = 0; k < ROWS.length; k++) { if (passes(ROWS[k], toks)) out.push(ROWS[k]); }
+    for (var k = 0; k < LIVE.length; k++) { if (passes(LIVE[k], toks)) out.push(LIVE[k]); }
     sortList(out);
     S.list = out;
     updateBar();
@@ -557,6 +643,7 @@
     var jdShort = jdShortOf(x);
     if (jdShort) relTxt += '<span class="jd-sub">' + esc(jdShort) + '</span>';
     var chips = '';
+    if (x._aid) chips += '<span class="chip added">직접 추가</span>';
     if (fam > 1) chips += '<span class="chip fam">가족 ' + fam + '명</span>';
     if (memo) chips += '<span class="chip memo">메모</span>';
     if (x.b && +x.b.slice(5, 7) === TODAY.getMonth() + 1) {
@@ -594,6 +681,38 @@
       listEl.insertAdjacentHTML('afterend', '<div class="list-end" id="listEnd">' + nf(S.list.length) + '명 모두 표시했습니다</div>');
     }
   }
+  /* ---------- 표(Table) 보기 ---------- */
+  function tableShellHTML() {
+    return '<div class="tblwrap"><table class="mtbl"><thead><tr>' +
+      '<th class="c-num">연번</th><th class="c-name">이름</th><th class="c-org">공동채 · 교구 · 순</th>' +
+      '<th class="c-tel">연락처</th><th class="c-birth">생년월일 · 나이</th><th class="c-ad">주소</th><th class="c-mng">관리</th>' +
+      '</tr></thead><tbody></tbody></table></div>';
+  }
+  function tableRowHTML(x, n) {
+    var org = [x.c, x.d, x.g].filter(Boolean);
+    var tel = x.p1 || x.p2 || '';
+    var jd = jdShortOf(x);
+    var hasB = x.b && /^\d{4}-\d{2}-\d{2}$/.test(x.b) && +x.b.slice(5, 7) > 0 && +x.b.slice(8, 10) > 0;
+    var birth = hasB ? (x.b.slice(0, 4) + '.' + x.b.slice(5, 7) + '.' + x.b.slice(8, 10))
+      : (x.by && +x.by ? x.by + '년생' : '');
+    var age = x._age !== '' ? ' <span class="tg">만 ' + x._age + '</span>' : '';
+    return '<tr data-id="' + x.i + '">' +
+      '<td class="c-num">' + n + '</td>' +
+      '<td class="c-name"><b>' + esc(x.n) + '</b>' +
+        (x.rs ? '<span class="role-b">' + esc(x.rs) + '</span>' : '') +
+        (x.s ? '<span class="sex-b">' + esc(x.s) + '</span>' : '') +
+        (x._aid ? '<span class="chip added">직접 추가</span>' : '') + '</td>' +
+      '<td class="c-org">' + (org.length
+        ? org.map(function (v) { return esc(v); }).join('<span class="dot-sep">·</span>')
+        : '<span class="unassigned">미지정</span>') +
+        (jd ? '<span class="jd-sub">' + esc(jd) + '</span>' : '') + '</td>' +
+      '<td class="c-tel">' + (tel ? esc(tel) : '<span class="em">없음</span>') + '</td>' +
+      '<td class="c-birth">' + (birth ? esc(birth) : '<span class="em">미상</span>') + age + '</td>' +
+      '<td class="c-ad">' + (x.ad ? esc(x.ad) : '') + '</td>' +
+      '<td class="c-mng"><button class="tmb" data-open="' + x.i + '">상세</button>' +
+        '<button class="tmb del" data-del="' + x.i + '">삭제</button></td>' +
+      '</tr>';
+  }
   function renderList(reset) {
     if (reset) { listEl.innerHTML = ''; S.shown = 0; clearListFooter(); }
     if (!S.list.length) {
@@ -602,6 +721,16 @@
       return;
     }
     var end = Math.min(S.shown + CHUNK, S.list.length);
+    if (S.mode === 'table') {
+      if (reset) listEl.innerHTML = tableShellHTML();
+      var tb = listEl.querySelector('.mtbl tbody');
+      var th = '';
+      for (var j = S.shown; j < end; j++) th += tableRowHTML(S.list[j], j + 1);
+      if (tb) tb.insertAdjacentHTML('beforeend', th);
+      S.shown = end;
+      updateListFooter();
+      return;
+    }
     var html = '';
     for (var k = S.shown; k < end; k++) html += cardHTML(S.list[k]);
     listEl.insertAdjacentHTML('beforeend', html);
@@ -623,7 +752,7 @@
   var COMM_ORDER = ['믿음공동체', '소망공동체', '사랑공동체', '생명공동체', '미분류 공동체', '미배정'];
   function buildFilterOptions() {
     var comms = {};
-    ROWS.forEach(function (x) { if (x.c) comms[x.c] = (comms[x.c] || 0) + 1; });
+    LIVE.forEach(function (x) { if (x.c) comms[x.c] = (comms[x.c] || 0) + 1; });
     var order = [];
     COMM_ORDER.forEach(function (c) { if (comms[c]) order.push(c); });
     Object.keys(comms).forEach(function (c) { if (order.indexOf(c) < 0) order.push(c); });
@@ -632,7 +761,7 @@
     fillSelect($('f-role'), '전체 직분', ROLE_OPTS);
     fillSelect($('f-ct'), '연락처 전체', [{ v: 'y', l: '연락처 있음' }, { v: 'n', l: '연락처 없음' }]);
     var jc = {};
-    ROWS.forEach(function (x) { jc[x._jd] = (jc[x._jd] || 0) + 1; });
+    LIVE.forEach(function (x) { jc[x._jd] = (jc[x._jd] || 0) + 1; });
     fillSelect($('f-jd'), '전체 전도회 · ' + JD_YEAR + '년', JD_LIST.filter(function (d) { return jc[d.k]; }).map(function (d) {
       return { v: d.k, l: d.name + ' (' + nf(jc[d.k]) + ')' };
     }));
@@ -650,7 +779,7 @@
   function syncFilterOptions() {
     // 교구: 공동체 선택에 연동
     var dmap = {}, gmap = {};
-    ROWS.forEach(function (x) {
+    LIVE.forEach(function (x) {
       if (S.f.c && (S.f.c === '__none__' ? !!x.c : x.c !== S.f.c)) return;
       if (x.d) dmap[x.d] = (dmap[x.d] || 0) + 1;
       if (S.f.d && (S.f.d === '__none__' ? !!x.d : x.d !== S.f.d)) return;
@@ -678,6 +807,177 @@
     if (val === '' || val == null) return '';
     return '<dt>' + esc(label) + '</dt><dd>' + val + '</dd>';
   }
+  /* ---------- 명단 추가 · 수정 · 삭제 · 복구 ---------- */
+  function fval(id) {
+    var e = document.getElementById(id);
+    return e ? String(e.value || '').replace(/\s+/g, ' ').trim() : '';
+  }
+  function parseBirthText(t) {
+    var out = { b: '', by: '' };
+    var s = String(t || '').trim();
+    if (!s) return out;
+    var nums = s.match(/\d+/g) || [];
+    if (!nums.length) return out;
+    var y = '', m = '', d = '';
+    if (nums.length === 1) {
+      if (nums[0].length === 8) { y = nums[0].slice(0, 4); m = nums[0].slice(4, 6); d = nums[0].slice(6, 8); }
+      else if (nums[0].length === 4) { y = nums[0]; }
+    } else if (nums.length >= 3) {
+      if (nums[2].length === 4 && nums[0].length <= 2) { y = nums[2]; m = nums[0]; d = nums[1]; }
+      else { y = nums[0]; m = nums[1]; d = nums[2]; }
+    } else if (nums.length === 2) {
+      if (nums[1].length === 4) { y = nums[1]; m = nums[0]; }
+      else { y = nums[0]; m = nums[1]; }
+    }
+    if (!/^\d{4}$/.test(y)) return out;
+    out.by = String(+y);
+    if (m && d && +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31) out.b = y + '-' + pad(+m) + '-' + pad(+d);
+    return out;
+  }
+  function datalistHTML(id, vals) {
+    var u = [];
+    vals.forEach(function (v) { if (v && u.indexOf(v) < 0) u.push(v); });
+    if (!u.length) return '';
+    return '<datalist id="' + id + '">' + u.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('') + '</datalist>';
+  }
+  function memberFormHTML(x) {
+    var v = x || {};
+    var comms = [], dists = [], grps = [], roles = [];
+    LIVE.forEach(function (r) {
+      if (r.c && comms.indexOf(r.c) < 0) comms.push(r.c);
+      if (r.d && dists.indexOf(r.d) < 0) dists.push(r.d);
+      if (r.g && grps.indexOf(r.g) < 0) grps.push(r.g);
+      var rv = r.r || r.rs;
+      if (rv && roles.indexOf(rv) < 0) roles.push(rv);
+    });
+    grps.sort(function (a, b) { return (+a.replace(/\D/g, '') || 99) - (+b.replace(/\D/g, '') || 99); });
+    dists.sort(function (a, b) { return (+a.replace(/\D/g, '') || 99) - (+b.replace(/\D/g, '') || 99); });
+    function field(id, label, val, o) {
+      o = o || {};
+      var cls = 'f' + (o.full ? ' full' : '');
+      var lab = '<label for="' + id + '"' + (o.req ? ' class="req"' : '') + '>' + label + '</label>';
+      if (o.select) return '<div class="' + cls + '">' + lab + '<select id="' + id + '">' + o.select + '</select></div>';
+      var im = o.mode || 'text';
+      return '<div class="' + cls + '">' + lab +
+        '<input id="' + id + '" type="text" inputmode="' + im + '" autocomplete="off" autocapitalize="off" spellcheck="false"' +
+        (o.list ? ' list="' + o.list + '"' : '') +
+        ' placeholder="' + esc(o.ph || '') + '" value="' + esc(val == null ? '' : val) + '">' +
+        '</div>';
+    }
+    var sexSel = '';
+    ['', '남', '여'].forEach(function (s) {
+      sexSel += '<option value="' + s + '"' + ((v.s || '') === s ? ' selected' : '') + '>' + (s || '미상') + '</option>';
+    });
+    var lunarSel = '';
+    ['양', '음'].forEach(function (s) {
+      lunarSel += '<option value="' + s + '"' + ((v.l || '양') === s ? ' selected' : '') + '>' + s + '력</option>';
+    });
+    return '<div class="mform">' +
+      field('mfName', '이름', v.n, { req: true, ph: '홍길동' }) +
+      field('mfSex', '성별', '', { select: sexSel }) +
+      field('mfRole', '직분', v.r || v.rs, { full: true, list: 'dlRole', ph: '집사 · 권사 · 장로 등 (없으면 비워 두세요)' }) +
+      field('mfComm', '공동체', v.c, { list: 'dlComm', ph: '믿음 · 소망 · 사랑 · 생명' }) +
+      field('mfDist', '교구', v.d, { list: 'dlDist', ph: '1교구' }) +
+      field('mfGrp', '순', v.g, { list: 'dlGrp', ph: '3순' }) +
+      field('mfLead', '순장', v.ld, { ph: '순장 이름' }) +
+      field('mfBirth', '생년월일', v.b, { ph: '1978-01-15' }) +
+      field('mfLunar', '음·양력', '', { select: lunarSel }) +
+      field('mfP1', '연락처 1', v.p1, { ph: '714-555-0100' }) +
+      field('mfP2', '연락처 2', v.p2, { ph: '배우자·자택 등' }) +
+      field('mfEm', '이메일', v.em, { ph: 'name@example.com' }) +
+      field('mfAd', '주소', v.ad, { full: true, ph: '13000 BEACH ST. CERRITOS CA' }) +
+      field('mfSp', '배우자', v.sp, {}) +
+      field('mfFam', '가족 묶음 (헌금번호)', v.mn, { ph: '가족끼리 같은 번호' }) +
+      '<div class="f full"><label for="mfNote">비고</label><textarea id="mfNote" placeholder="메모 · 기타사항">' + esc(v.nt || '') + '</textarea></div>' +
+      '</div>' +
+      datalistHTML('dlComm', comms) + datalistHTML('dlDist', dists) + datalistHTML('dlGrp', grps) + datalistHTML('dlRole', roles) +
+      '<p class="formhint">전화번호·생년월일은 <b>-</b> <b>/</b> <b>( )</b> 공백을 그대로 적어도 됩니다.<br>' +
+      '추가한 교인은 이 기기에만 저장됩니다. 상단 [백업]으로 JSON을 받아 두면 다른 기기에서도 [복원]할 수 있습니다.</p>';
+  }
+  function openMemberForm(id) {
+    var x = (id === null || id === undefined) ? null : ROWS[id];
+    if (id !== null && id !== undefined && !x) return;
+    openDlg('<h3>' + (x ? '교인 정보 고치기' : '명단에 교인 추가') + '</h3>' +
+      '<p style="margin-bottom:12px">' + (x ? '<b>' + esc(x.n) + '</b> 님의 정보를 고칩니다.' : '새 교인을 이 기기의 명단에 더합니다. 이름만 있으면 저장됩니다.') + '</p>' +
+      memberFormHTML(x) +
+      '<div class="dlg-actions"><button class="primary" data-dlg="saveMember" data-k="' + (x ? x.i : '') + '">' + (x ? '저장' : '명단에 추가') + '</button>' +
+      '<button class="ghost" data-dlg="close">취소</button></div>', true);
+    var f = document.getElementById('mfName');
+    if (f && !x) { try { f.focus({ preventScroll: true }); } catch (e) { } }
+  }
+  function saveMemberForm(id) {
+    var noteEl = document.getElementById('mfNote');
+    var f = {
+      n: fval('mfName'), s: fval('mfSex'), r: fval('mfRole'), c: fval('mfComm'), d: fval('mfDist'), g: fval('mfGrp'),
+      ld: fval('mfLead'), p1: fval('mfP1'), p2: fval('mfP2'), em: fval('mfEm'), b: fval('mfBirth'), l: fval('mfLunar'),
+      ad: fval('mfAd'), sp: fval('mfSp'), mn: fval('mfFam'), nt: noteEl ? String(noteEl.value || '').trim() : ''
+    };
+    if (!f.n) { toast('이름을 적어 주세요'); var ne = document.getElementById('mfName'); if (ne) ne.focus(); return; }
+    var bp = parseBirthText(f.b);
+    if (f.b && !bp.b && !bp.by) { toast('생년월일은 1978-01-15 처럼 적어 주세요'); var be = document.getElementById('mfBirth'); if (be) be.focus(); return; }
+    var isNew = (id === null || id === undefined || id === '' || !ROWS[+id]);
+    var tgt = isNew ? {} : ROWS[+id];
+    if (isNew) tgt._aid = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    tgt.n = f.n;
+    tgt.s = f.s;
+    tgt.r = f.r; tgt.rs = f.r; tgt.rc = f.r;
+    tgt.c = f.c; tgt.d = f.d; tgt.g = f.g; tgt.ld = f.ld;
+    tgt.p1 = f.p1; tgt.p2 = f.p2; tgt.em = f.em;
+    tgt.ad = f.ad; tgt.sp = f.sp; tgt.mn = f.mn; tgt.nt = f.nt;
+    tgt.l = f.l || '양';
+    tgt.b = bp.b; tgt.by = bp.by;
+    if (!tgt.rd) tgt.rd = ymd(new Date());
+    if (!tgt.rt) tgt.rt = '직접 추가';
+    if (isNew) { ROWS.push(tgt); ADDED.push(tgt); }
+    persistPeople();
+    closeDlg();
+    if (!isNew && modal.classList.contains('on')) closeMember(true);
+    refreshPeople();
+    toast(isNew ? (f.n + ' 님을 명단에 추가했습니다') : (f.n + ' 님 정보를 고쳤습니다'));
+  }
+  function askDeleteMember(id) {
+    var x = ROWS[id];
+    if (!x) return;
+    openDlg('<h3>명단에서 삭제</h3><p><b>' + esc(x.n) + '</b> 님을 이 기기의 명단에서 감춥니다.<br>' +
+      (x._aid
+        ? '이 기기에서 추가한 교인이라 이 기기 목록에서만 사라집니다.'
+        : '교적부 원본 파일은 그대로 있고, 명단 [삭제 복구]에서 언제든 되살릴 수 있습니다.') +
+      '</p><div class="dlg-actions"><button class="primary" data-dlg="delMemberOk" data-k="' + id + '">삭제</button>' +
+      '<button class="ghost" data-dlg="close">취소</button></div>');
+  }
+  function doDeleteMember(id) {
+    var x = ROWS[id];
+    if (!x) { closeDlg(); return; }
+    DELKEY[personKeyOf(x)] = x.n;
+    persistPeople();
+    closeDlg();
+    closeMember(true);
+    refreshPeople();
+    toast(x.n + ' 님을 명단에서 삭제했습니다 · [삭제 복구]에서 되살릴 수 있습니다');
+  }
+  function openDeletedList() {
+    var keys = Object.keys(DELKEY);
+    var h = '<h3>삭제한 교인 복구</h3>';
+    if (!keys.length) h += '<p>삭제한 교인이 없습니다.</p>';
+    else {
+      h += '<p>이 기기에서 감춘 교인 <b>' + keys.length + '명</b>입니다. [복구]를 누르면 명단에 다시 나타납니다.</p><div class="restlist">';
+      keys.forEach(function (k) {
+        h += '<div class="restrow"><span class="rname">' + esc(DELKEY[k] || '(이름 없음)') + '</span>' +
+          '<button class="tmb" data-restore="' + esc(k) + '">복구</button></div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="dlg-actions"><button class="ghost" data-dlg="close">닫기</button></div>';
+    openDlg(h);
+  }
+  function restorePerson(key) {
+    delete DELKEY[key];
+    persistPeople();
+    refreshPeople();
+    openDeletedList();
+    toast('명단에 다시 넣었습니다');
+  }
+
   function openMember(id) {
     var x = ROWS[id];
     if (!x) return;
@@ -740,6 +1040,7 @@
       '</div>' +
       '<div class="pacts"><button class="plink" data-act="pickPhoto">' + icon('camera') + (PHOTO[x.i] ? '사진 변경' : '사진 올리기') + '</button>' +
         (PHOTO[x.i] ? '<button class="plink del" data-act="delPhoto">' + icon('trash') + '사진 삭제</button>' : '') +
+        (x._aid ? '<button class="plink" data-act="editMember">정보 수정</button>' : '') +
       '</div></div>' +
       '<button class="sheet-close" data-act="closeSheet" aria-label="닫기">' + icon('close') + '</button>';
 
@@ -766,6 +1067,7 @@
     mFoot.innerHTML =
       '<button class="fbtn print" data-act="visitPrint">' + icon('print') + '심방교적부</button>' +
       '<button class="fbtn' + (FAV[x.i] ? ' on' : '') + '" data-act="toggleFav" id="footFav">' + icon('star') + (FAV[x.i] ? '즐겨찾기 해제' : '즐겨찾기') + '</button>' +
+      '<button class="fbtn del" data-act="delMember">' + icon('trash') + '삭제</button>' +
       '<button class="fbtn primary" data-act="closeSheet">닫기</button>';
 
     var mt = $('memoText');
@@ -912,7 +1214,8 @@
       var pacts = mHead.querySelector('.pacts');
       if (pacts) {
         pacts.innerHTML = '<button class="plink" data-act="pickPhoto">' + icon('camera') + (PHOTO[id] ? '사진 변경' : '사진 올리기') + '</button>' +
-          (PHOTO[id] ? '<button class="plink del" data-act="delPhoto">' + icon('trash') + '사진 삭제</button>' : '');
+          (PHOTO[id] ? '<button class="plink del" data-act="delPhoto">' + icon('trash') + '사진 삭제</button>' : '') +
+          (x._aid ? '<button class="plink" data-act="editMember">정보 수정</button>' : '');
       }
     }
     var cards = document.querySelectorAll('.card[data-id="' + id + '"], .mini-av[data-photo-of="' + id + '"]');
@@ -941,7 +1244,7 @@
 
   /* ---------- 빠른 사진 매칭 ---------- */
   function openPhotoMatch(ids) {
-    var list = ids || ROWS.filter(function (x) { return !PHOTO[x.i]; }).map(function (x) { return x.i; });
+    var list = ids || LIVE.filter(function (x) { return !PHOTO[x.i]; }).map(function (x) { return x.i; });
     if (!list.length) { toast('모든 교인에게 사진이 등록되어 있습니다'); return; }
     MATCH = { ids: list, k: 0 };
     renderMatch();
@@ -973,7 +1276,7 @@
   function buildTree() {
     if (TREE) return TREE;
     TREE = new Map();
-    ROWS.forEach(function (x) {
+    LIVE.forEach(function (x) {
       var c = x.c || '미지정', d = x.d || '미지정', g = x.g || '미지정';
       if (!TREE.has(c)) TREE.set(c, { n: c, total: 0, d: new Map() });
       var C = TREE.get(c); C.total++;
@@ -1006,6 +1309,7 @@
         '</button>';
       if (open) {
         h += '<div class="gbody">';
+        h += '<div class="gacts"><button class="grp-more" data-go="' + esc(cn) + '||">' + esc(cn) + ' 표로 보기 →</button></div>';
         dnames.forEach(function (dn) {
           var D = C.d.get(dn);
           var dOpen = !!S.openD[cn + '|' + dn];
@@ -1017,6 +1321,7 @@
             '</button>';
           if (dOpen) {
             h += '<div class="dbody">';
+            h += '<div class="dacts"><button class="grp-more" data-go="' + esc(cn) + '|' + esc(dn) + '|">' + esc(dn) + ' 표로 보기 →</button></div>';
             Array.from(D.g.keys()).sort(function (a, b) { return (+a.replace(/[^0-9]/g, '') || 99) - (+b.replace(/[^0-9]/g, '') || 99); }).forEach(function (gn) {
               var G = D.g.get(gn);
               var leader = '';
@@ -1029,7 +1334,7 @@
                   var x = ROWS[id];
                   return '<button class="mbtn" data-m="' + id + '">' + esc(x.n) + '</button>';
                 }).join('') + '</div>' +
-                '<button class="grp-more" data-go="' + esc(cn) + '|' + esc(dn) + '|' + esc(gn) + '">이 순 명단 보기 →</button>' +
+                '<button class="grp-more" data-go="' + esc(cn) + '|' + esc(dn) + '|' + esc(gn) + '">이 순 명단 표로 보기 →</button>' +
               '</div>';
             });
             h += '</div>';
@@ -1048,7 +1353,7 @@
   function jdLists() {
     var out = {};
     JD_LIST.forEach(function (d) { out[d.k] = []; });
-    ROWS.forEach(function (x) { if (out[x._jd]) out[x._jd].push(x.i); else out.nb.push(x.i); });
+    LIVE.forEach(function (x) { if (out[x._jd]) out[x._jd].push(x.i); else out.nb.push(x.i); });
     return out;
   }
   /* 연도 이동 막대 — ◀ 이전 연도 / 연도 선택 / 다음 연도 ▶ */
@@ -1129,7 +1434,7 @@
   /* ---------- birthdays ---------- */
   function renderBirth() {
     var by = {}; var counts = new Array(13).fill(0);
-    ROWS.forEach(function (x) {
+    LIVE.forEach(function (x) {
       if (!x.b) return;
       var m = +x.b.slice(5, 7);
       counts[m]++;
@@ -1198,7 +1503,7 @@
       icsPad(d.getUTCHours()) + icsPad(d.getUTCMinutes()) + icsPad(d.getUTCSeconds()) + 'Z';
   }
   function icsBirthList(month, includeLunar) {
-    return ROWS.filter(function (x) {
+    return LIVE.filter(function (x) {
       if (!x.b || !/^\d{4}-\d{2}-\d{2}$/.test(x.b)) return false;
       var m = +x.b.slice(5, 7), d = +x.b.slice(8, 10);
       if (!m || !d) return false;
@@ -1270,7 +1575,7 @@
     var el = document.getElementById('icsCount');
     if (!el) return;
     var inc = icsBirthList(ICS_MONTH, ICS_LUNAR).length;
-    var lunarAll = ROWS.filter(function (x) { return x.b && x.l === '음'; }).length;
+    var lunarAll = LIVE.filter(function (x) { return x.b && x.l === '음'; }).length;
     el.innerHTML = '대상 <b>' + nf(inc) + '</b>명' + (!ICS_LUNAR && lunarAll ? ' · 음력 ' + nf(lunarAll) + '명은 빠집니다' : '');
   }
   function exportBirthIcs() {
@@ -1316,10 +1621,10 @@
   /* ---------- memos / favorites ---------- */
   function renderMemos() {
     var favIds = Object.keys(FAV).filter(function (k) { return FAV[k]; }).map(Number)
-      .filter(function (k) { return ROWS[k]; })
+      .filter(function (k) { return ROWS[k] && !DEL[k]; })
       .sort(function (a, b) { return ROWS[a].n.localeCompare(ROWS[b].n, 'ko'); });
     var memIds = Object.keys(MEMO).filter(function (k) { return (MEMO[k] || '').trim(); }).map(Number)
-      .filter(function (k) { return ROWS[k]; })
+      .filter(function (k) { return ROWS[k] && !DEL[k]; })
       .sort(function (a, b) { return ROWS[a].n.localeCompare(ROWS[b].n, 'ko'); });
     var h = '<div class="sec-head"><h2>즐겨찾기 · 메모</h2><p>이 기기에만 저장됩니다</p></div>';
     h += '<div class="stack">';
@@ -1375,7 +1680,7 @@
       comm: {}, dist: {}, role: {}, age: {}, month: new Array(13).fill(0), lunar: 0
     };
     var famCount = {};
-    ROWS.forEach(function (x) {
+    LIVE.forEach(function (x) {
       if (x.s === '남') s.male++; else if (x.s === '여') s.female++; else s.unknownSex++;
       if (x.p1 || x.p2) s.phone++;
       if (x.em) s.email++;
@@ -1479,7 +1784,7 @@
     if (tb) tb.textContent = favN || '';
     var bn = document.querySelector('.tab[data-tab="birth"] .tbadge');
     if (bn) {
-      var cur = ROWS.filter(function (x) { return x.b && +x.b.slice(5, 7) === TODAY.getMonth() + 1; }).length;
+      var cur = LIVE.filter(function (x) { return x.b && +x.b.slice(5, 7) === TODAY.getMonth() + 1; }).length;
       bn.textContent = cur;
     }
   }
@@ -1499,9 +1804,10 @@
       if (!mv || typeof mv !== 'object') continue;
       if ((mv.reasons && mv.reasons.length) || (mv.prayer || '').trim() || (mv.note || '').trim()) { vmeta[mk] = mv; vmN++; }
     }
-    return { app: '하베스터 교적부', version: 4, exportedAt: new Date().toISOString(),
-      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN },
+    return { app: '하베스터 교적부', version: 5, exportedAt: new Date().toISOString(),
+      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN, added: ADDED.length, deleted: Object.keys(DELKEY).length },
       favorites: FAV, memos: MEMO, photos: photos, visits: visits, visitMeta: vmeta,
+      people: { added: ADDED.map(plainPerson), deleted: DELKEY },
       jdDocs: window.HarvesterJdDocs ? window.HarvesterJdDocs.exportData() : null };
   }
   function openBackup() {
@@ -1509,6 +1815,7 @@
     var json = JSON.stringify(p, null, 2);
     var big = json.length > 1200000;
     openDlg('<h3>메모 · 사진 백업</h3><p>즐겨찾기 <b>' + nf(p.counts.favorites) + '명</b> · 메모 <b>' + nf(p.counts.memos) + '건</b> · 사진 <b>' + nf(p.counts.photos) + '명</b>을 JSON 하나로 저장합니다.<br>' +
+      (p.counts.added ? '직접 추가한 교인 <b>' + nf(p.counts.added) + '명</b>과 삭제 표시 <b>' + nf(p.counts.deleted) + '명</b>도 함께 담깁니다.<br>' : '') +
       (big ? '사진이 많아 내용이 커서 화면에는 싣지 않았습니다. 아래 <b>[JSON 파일로 저장]</b>을 눌러 주세요.' : '아이폰에서 파일 저장이 안 되면 아래 내용을 복사해 두세요.') + '</p>' +
       (big ? '' : '<textarea readonly id="backupText">' + esc(json) + '</textarea>') +
       '<div class="dlg-actions"><button class="primary" data-dlg="download">JSON 파일로 저장</button>' +
@@ -1573,6 +1880,30 @@
       });
     }
     if (o.jdDocs && window.HarvesterJdDocs) window.HarvesterJdDocs.importData(o.jdDocs);
+    /* 명단에 추가·삭제한 교인도 함께 복원한다 */
+    var peopleChanged = false;
+    if (o.people && typeof o.people === 'object') {
+      var seenP = {};
+      ADDED.forEach(function (p) { seenP[personKeyOf(p)] = 1; });
+      if (Array.isArray(o.people.added)) {
+        o.people.added.forEach(function (p) {
+          if (!p || typeof p !== 'object' || !p.n) return;
+          var row = plainPerson(p);
+          if (!row._aid) return;
+          var pk = personKeyOf(row);
+          if (seenP[pk]) return;
+          seenP[pk] = 1;
+          ROWS.push(row); ADDED.push(row); peopleChanged = true;
+        });
+      }
+      if (o.people.deleted && typeof o.people.deleted === 'object') {
+        Object.keys(o.people.deleted).forEach(function (k) {
+          var nm = o.people.deleted[k];
+          if (!DELKEY[k] && typeof nm === 'string') { DELKEY[k] = nm; peopleChanged = true; }
+        });
+      }
+      if (peopleChanged) persistPeople();
+    }
     persist();
     if (pho && typeof pho === 'object') {
       var keys = Object.keys(pho).filter(function (k) { return ROWS[+k] && typeof pho[k] === 'string' && pho[k].indexOf('data:image/') === 0; });
@@ -1588,14 +1919,19 @@
       if (done) return;
       done = true;
       PHOTO_LOADED = true;
-      refreshAfterEdit();
+      if (peopleChanged) refreshPeople(); else refreshAfterEdit();
       toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 심방 메모 ' + nf(nvm) + '건, 사진 ' + nf(nph) + '명');
     }
     if (!pend) finishRestore();
     closeDlg();
   }
-  function openDlg(html) { dlgCard.innerHTML = html; dlg.classList.add('on'); }
-  function closeDlg() { dlg.classList.remove('on'); dlgCard.innerHTML = ''; }
+  function openDlg(html, wide) {
+    dlgCard.className = 'dlg-card' + (wide ? ' wide' : '');
+    dlgCard.innerHTML = html;
+    dlg.classList.add('on');
+    try { dlgCard.scrollTop = 0; } catch (e) {}
+  }
+  function closeDlg() { dlg.classList.remove('on'); dlgCard.innerHTML = ''; dlgCard.className = 'dlg-card'; }
   function downloadFile(name, text, type) {
     try {
       var blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
@@ -1620,17 +1956,17 @@
   function activeRows() {
     if (S.view === 'search') return S.list;
     if (S.view === 'birth') {
-      return ROWS.filter(function (x) { return x.b && +x.b.slice(5, 7) === S.month; })
+      return LIVE.filter(function (x) { return x.b && +x.b.slice(5, 7) === S.month; })
         .sort(function (a, b) { return (+a.b.slice(8, 10)) - (+b.b.slice(8, 10)) || a.n.localeCompare(b.n, 'ko'); });
     }
     if (S.view === 'memo') {
       var ids = Object.keys(FAV).filter(function (k) { return FAV[k]; }).map(Number)
         .concat(Object.keys(MEMO).filter(function (k) { return (MEMO[k] || '').trim(); }).map(Number));
-      var uniq = ids.filter(function (v, i, a) { return a.indexOf(v) === i; }).filter(function (k) { return ROWS[k]; });
+      var uniq = ids.filter(function (v, i, a) { return a.indexOf(v) === i; }).filter(function (k) { return ROWS[k] && !DEL[k]; });
       return uniq.map(function (k) { return ROWS[k]; }).sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
     }
     if (S.view === 'groups') {
-      return ROWS.slice().sort(function (a, b) {
+      return LIVE.slice().sort(function (a, b) {
         var ak = (a.c || 'zzz') + (a.d || '') + (a.g || '');
         var bk = (b.c || 'zzz') + (b.d || '') + (b.g || '');
         return ak.localeCompare(bk, 'ko') || a.n.localeCompare(b.n, 'ko');
@@ -1639,7 +1975,7 @@
     if (S.view === 'jd') {
       var order = {};
       JD_LIST.forEach(function (d, i) { order[d.k] = i; });
-      return ROWS.slice().sort(function (a, b) {
+      return LIVE.slice().sort(function (a, b) {
         return (order[a._jd] - order[b._jd]) || a.n.localeCompare(b.n, 'ko');
       });
     }
@@ -2202,7 +2538,7 @@
   function households() {
     if (HH_CACHE) return HH_CACHE;
     var map = {}, out = [];
-    ROWS.forEach(function (x) {
+    LIVE.forEach(function (x) {
       var key = x.mn ? ('h:' + x.mn) : ('m:' + x.i);
       var h = map[key];
       if (!h) { h = map[key] = { key: key, mn: x.mn || '', ids: [], members: [] }; out.push(h); }
@@ -2445,11 +2781,11 @@
       tmr = setTimeout(function () { S.q = qEl.value; applyFilters(); }, 130);
     });
     qClear.addEventListener('click', function () { qEl.value = ''; qClear.classList.remove('on'); S.q = ''; applyFilters(); qEl.focus(); });
-    $('f-comm').addEventListener('change', function (e) { S.f.c = e.target.value; S.f.d = ''; S.f.g = ''; applyFilters(); });
+    $('f-comm').addEventListener('change', function (e) { S.f.c = e.target.value; S.f.d = ''; S.f.g = ''; setMode('table', true); applyFilters(); });
     $('f-jd').addEventListener('change', function (e) { S.f.jd = e.target.value; applyFilters(); });
     $('f-photo').addEventListener('change', function (e) { S.f.photo = e.target.value; applyFilters(); });
     $('f-dist').addEventListener('change', function (e) { S.f.d = e.target.value; S.f.g = ''; applyFilters(); });
-    $('f-grp').addEventListener('change', function (e) { S.f.g = e.target.value; applyFilters(); });
+    $('f-grp').addEventListener('change', function (e) { S.f.g = e.target.value; setMode('table', true); applyFilters(); });
     $('f-role').addEventListener('change', function (e) { S.f.r = e.target.value; applyFilters(); });
     $('f-ct').addEventListener('change', function (e) { S.f.ct = e.target.value; applyFilters(); });
     $('f-sort').addEventListener('change', function (e) { S.sort = e.target.value; sortList(S.list); renderList(true); });
@@ -2469,6 +2805,14 @@
       var t = e.target;
       var fav = t.closest('[data-fav]');
       if (fav) { e.preventDefault(); e.stopPropagation(); toggleFav(fav.dataset.fav); return; }
+      var delb = t.closest('[data-del]');
+      if (delb) { e.preventDefault(); e.stopPropagation(); askDeleteMember(+delb.dataset.del); return; }
+      var opnb = t.closest('[data-open]');
+      if (opnb) { e.preventDefault(); openMember(+opnb.dataset.open); return; }
+      var rstb = t.closest('[data-restore]');
+      if (rstb) { e.preventDefault(); restorePerson(rstb.dataset.restore); return; }
+      var trow = t.closest('tr[data-id]');
+      if (trow && !t.closest('button')) { openMember(+trow.dataset.id); return; }
       var card = t.closest('.card, .memo-card, .bday-row');
       if (card && card.dataset.id !== undefined) { openMember(+card.dataset.id); return; }
       if (card && card.dataset.m !== undefined) { openMember(+card.dataset.m); return; }
@@ -2489,9 +2833,10 @@
       var go = t.closest('[data-go]');
       if (go) {
         var p = go.dataset.go.split('|');
-        S.f = { c: p[0] === '미지정' ? '__none__' : p[0], jd: '', d: p[1] === '미지정' ? '__none__' : p[1], g: p[2] === '미지정' ? '__none__' : p[2], r: '', ct: '', photo: '' };
+        S.f = { c: p[0] === '미지정' ? '__none__' : (p[0] || ''), jd: '', d: p[1] === '미지정' ? '__none__' : (p[1] || ''), g: p[2] === '미지정' ? '__none__' : (p[2] || ''), r: '', ct: '', photo: '' };
         S.q = ''; qEl.value = ''; qClear.classList.remove('on'); S.onlyFav = false;
         $('onlyFav').setAttribute('aria-pressed', 'false');
+        S.mode = 'table'; setMode('table', true);
         setView('search'); applyFilters(); return;
       }
       var jdy = t.closest('[data-jdyear]');
@@ -2529,6 +2874,12 @@
       var act = t.closest('[data-act]');
       if (act) {
         var a = act.dataset.act;
+        if (a === 'addMember') { openMemberForm(null); return; }
+        if (a === 'editMember') { openMemberForm(S.modal); return; }
+        if (a === 'delMember') { askDeleteMember(S.modal); return; }
+        if (a === 'restoreDel') { openDeletedList(); return; }
+        if (a === 'modeCard') { setMode('card'); return; }
+        if (a === 'modeTable') { setMode('table'); return; }
         if (a === 'closeSheet') { closeMember(); return; }
         if (a === 'visitAdd') { visitForm(null); return; }
         if (a === 'visitEdit') { visitForm(+act.dataset.k); return; }
@@ -2572,6 +2923,8 @@
         }
         if (dk === 'copy') { copyText(JSON.stringify(payload(), null, 2)); return; }
         if (dk === 'restore') { applyRestore(document.getElementById('restoreText').value); return; }
+        if (dk === 'saveMember') { saveMemberForm(d.dataset.k === '' ? null : +d.dataset.k); return; }
+        if (dk === 'delMemberOk') { doDeleteMember(+d.dataset.k); return; }
         if (dk === 'visitSave') { visitSave(d.dataset.k === '' ? null : +d.dataset.k); return; }
         if (dk === 'visitDelOk') { visitDoDelete(+d.dataset.k); return; }
         if (dk === 'hhSave') { hhSave(d.dataset.k); return; }
@@ -2637,6 +2990,9 @@
     inited = true;
     applyOfficers();
     document.querySelector('.brand-text p b').textContent = nf(TOTAL);
+    var totEls = document.querySelectorAll('[data-total]');
+    for (var ti = 0; ti < totEls.length; ti++) totEls[ti].textContent = nf(TOTAL);
+    updateDelBtn();
     var tb = document.querySelector('.tabbar');
     tb.innerHTML = TABS.map(function (t) {
       return '<button class="tab" role="tab" data-tab="' + t.id + '" aria-selected="' + (t.id === 'search') + '">' +
@@ -2645,7 +3001,7 @@
     }).join('');
     // role options
     var roleMap = {};
-    ROWS.forEach(function (x) { if (x.rc) roleMap[x.rc] = (roleMap[x.rc] || 0) + 1; });
+    LIVE.forEach(function (x) { if (x.rc) roleMap[x.rc] = (roleMap[x.rc] || 0) + 1; });
     ROLE_OPTS = Object.keys(roleMap).sort(function (a, b) { return roleMap[b] - roleMap[a]; })
       .map(function (k) { return { v: k, l: k + ' (' + nf(roleMap[k]) + ')' }; });
     buildFilterOptions();

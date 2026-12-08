@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="하베스터 교적부">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1F5B3F">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="description" content="세리토스장로교회 교적부">
+<title>하베스터 교적부 · 세리토스장로교회</title>
+<link rel="stylesheet" href="app.css?v=20261208a">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzFGNUIzRiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0VBRjRFQyIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2IDI2VjEyIi8+PHBhdGggZD0iTTE2IDEyYzAtMi42IDEuNi00LjUgNC01LjMtLjIgMi43LTEuOCA0LjUtNCA1LjN6Ii8+PHBhdGggZD0iTTE2IDEyYzAtMi42LTEuNi00LjUtNC01LjMuMiAyLjcgMS44IDQuNSA0IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYgMS42LTQuNSA0LTUuMy0uMiAyLjctMS44IDQuNS00IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYtMS42LTQuNS00LTUuMy4yIDIuNyAxLjggNC41IDQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNiAxLjYtNC41IDQtNS4zLS4yIDIuNy0xLjggNC41LTQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNi0xLjYtNC41LTQtNS4zLjIgMi43IDEuOCA0LjUgNCA1LjN6Ii8+PC9nPjwvc3ZnPg==">
+<style>
+/* ===== 잠금 화면 ===== */
+body.locked{height:100%;overflow:hidden;background:#1F5B3F}
+body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibility:hidden}
+.lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+  background:radial-gradient(120% 90% at 50% 0%,#276B4B 0%,#1F5B3F 42%,#17452F 78%,#123625 100%);
+  color:#F2F8F3;transition:opacity .3s ease;-webkit-tap-highlight-color:transparent}
+.lock.gone{opacity:0;pointer-events:none}
+.lock-card{width:100%;max-width:392px;text-align:center;
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.16);border-radius:24px;
+  padding:34px 24px 26px;box-shadow:0 24px 60px rgba(8,28,19,.42);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.lock-mark{width:60px;height:60px;margin:0 auto 16px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26)}
+.lock-mark svg{width:32px;height:32px;color:#F2F8F3}
+.lock-card h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.25}
+.lock-sub{margin:7px 0 0;font-size:14.5px;font-weight:600;color:#C6DED0;letter-spacing:-.01em}
+.lock-form{margin-top:26px;text-align:left}
+.lock-field{position:relative}
+.lock-field input{width:100%;height:56px;padding:0 54px 0 17px;border-radius:14px;border:1px solid rgba(255,255,255,.28);
+  background:#F7FBF8;color:#16202E;font-size:17px;font-weight:600;letter-spacing:.01em;outline:none;
+  -webkit-appearance:none;appearance:none}
+.lock-field input::placeholder{color:#8A968F;font-weight:600}
+.lock-field input:focus{border-color:#CFE5D6;box-shadow:0 0 0 3px rgba(207,229,214,.34)}
+.pw-toggle{position:absolute;right:5px;top:5px;width:46px;height:46px;border-radius:11px;display:flex;align-items:center;
+  justify-content:center;color:#5F6F66;background:transparent;border:0;cursor:pointer}
+.pw-toggle svg{width:22px;height:22px}
+.pw-toggle:active{background:rgba(31,91,63,.1)}
+.lock-btn{width:100%;height:56px;margin-top:11px;border-radius:14px;border:0;cursor:pointer;
+  background:#F7FBF8;color:#17452F;font-size:17.5px;font-weight:800;letter-spacing:-.02em;
+  box-shadow:0 6px 18px rgba(8,28,19,.28);transition:transform .08s ease,background .15s}
+.lock-btn:hover{background:#fff}
+.lock-btn:active{transform:scale(.985);background:#E9F2EC}
+.lock-btn[disabled]{opacity:.72;cursor:default;transform:none}
+.lock-msg{min-height:22px;margin:14px 0 0;font-size:14.5px;font-weight:700;letter-spacing:-.01em;color:#FFD9D2}
+.lock-msg.info{color:#CFE5D6}
+.lock-foot{margin:16px 0 0;font-size:12.5px;line-height:1.6;color:rgba(242,248,243,.6);letter-spacing:-.01em}
+.lock-err .lock-field input{border-color:#E9A79B;box-shadow:0 0 0 3px rgba(233,167,155,.26)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.shake{animation:shake .38s ease}
+@media (max-width:400px){
+  .lock-card{padding:28px 18px 22px;border-radius:22px}
+  .lock-card h1{font-size:23px}
+  .lock-field input,.lock-btn{height:54px}
+}
+@media (max-width:759px){
+  .tools{grid-template-columns:repeat(5,1fr)}
+}
+</style>
+<style>#lockScreen{display:none !important}body.locked .app{visibility:visible}</style></head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap bar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21.5V9"/><path d="M12 9c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 9c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+            <path d="M12 13.6c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 13.6c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+            <path d="M12 18.2c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 18.2c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>하베스터 교적부</h1>
+          <p>세리토스장로교회 · 총 <b data-total>0</b>명</p>
+        </div>
+      </div>
+      <div class="tools">
+        <button class="tbtn" data-act="backup" aria-label="메모·사진 백업">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 20h14"/></svg>
+          백업
+        </button>
+        <button class="tbtn" data-act="restore" aria-label="메모 복원">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9"/><path d="M7.5 13.5L12 9l4.5 4.5"/><path d="M5 4h14"/></svg>
+          복원
+        </button>
+        <button class="tbtn" data-act="print" aria-label="현재 목록 인쇄">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+          인쇄
+        </button>
+        <button class="tbtn" data-act="csv" aria-label="현재 목록 CSV 저장">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>
+          CSV
+        </button>
+        <button class="tbtn" data-act="lock" id="lockBtnTop" aria-label="교적부 잠그기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.4v2.4"/></svg>
+          잠그기
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <div class="wrap"><div class="tabbar"></div></div>
+  </nav>
+
+  <main>
+    <div class="wrap">
+      <div class="banner" id="storeBanner">이 브라우저가 즐겨찾기·메모·사진을 기기에 저장하지 못했습니다. 남기신 내용은 꼭 상단 <b>[백업]</b>으로 보관해 주세요.</div>
+
+      <section class="view on" id="v-search" role="tabpanel" aria-label="교인 검색">
+        <div class="searchbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off" spellcheck="false"
+                 placeholder="이름 · 초성 ㄱㅌㅎ · 전화 · 주소" aria-label="교인 통합 검색">
+          <button class="qclear" id="qclear" aria-label="검색어 지우기">×</button>
+        </div>
+        <div class="filters">
+          <label class="sel"><span>공동체</span><select id="f-comm"></select></label>
+          <label class="sel"><span>전도회</span><select id="f-jd"></select></label>
+          <label class="sel"><span>교구</span><select id="f-dist"></select></label>
+          <label class="sel"><span>순</span><select id="f-grp"></select></label>
+          <label class="sel"><span>직분</span><select id="f-role"></select></label>
+          <label class="sel"><span>연락처</span><select id="f-ct"></select></label>
+          <label class="sel"><span>사진</span><select id="f-photo">
+            <option value="">사진 전체</option>
+            <option value="y">사진 등록됨</option>
+            <option value="n">사진 없음</option>
+          </select></label>
+          <label class="sel"><span>정렬</span><select id="f-sort">
+            <option value="name">이름순</option>
+            <option value="age-desc">나이 많은순</option>
+            <option value="age-asc">나이 적은순</option>
+            <option value="reg-desc">최근 등록순</option>
+          </select></label>
+        </div>
+        <div class="resultbar">
+          <div class="count"><b id="resCount">0</b>명 <span class="note" id="resNote"></span></div>
+          <div class="quick">
+            <div class="vswitch" role="group" aria-label="보기 방식">
+              <button type="button" id="modeCard" data-act="modeCard" aria-pressed="true">카드 보기</button>
+              <button type="button" id="modeTable" data-act="modeTable" aria-pressed="false">표 보기</button>
+            </div>
+            <button class="qbtn add" id="addMember" data-act="addMember">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              명단 추가
+            </button>
+            <button class="qbtn ghost" id="restoreDel" data-act="restoreDel" hidden>삭제 복구</button>
+            <button class="qbtn" id="onlyFav" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.9l6-.8z"/></svg>
+              즐겨찾기만
+            </button>
+            <button class="qbtn ghost" id="resetF">초기화</button>
+          </div>
+        </div>
+        <div class="list" id="list"></div>
+      </section>
+
+      <section class="view" id="v-groups" role="tabpanel" aria-label="공동체와 순"></section>
+      <section class="view" id="v-jd" role="tabpanel" aria-label="전도회와 청년부"></section>
+      <section class="view" id="v-jdform" role="tabpanel" aria-label="전도회 양식"></section>
+      <section class="view" id="v-birth" role="tabpanel" aria-label="생일"></section>
+      <section class="view" id="v-visit" role="tabpanel" aria-label="심방 관리"></section>
+      <section class="view" id="v-memo" role="tabpanel" aria-label="즐겨찾기와 메모"></section>
+      <section class="view" id="v-stats" role="tabpanel" aria-label="통계"></section>
+
+      <div class="footnote">
+        교인명부 <b>2026-11-28</b> 기준 · 총 <b data-total>0</b>명 · 만든 날 <span id="builtAt">2026-11-28</span><br>
+        이 페이지는 비밀번호로 잠겨 있습니다. 여는 순간에만 암호화된 교적 파일을 받아 이 브라우저 안에서 풀어 쓰고, <b>[잠그기]</b>를 누르면 곧바로 다시 잠깁니다. 즐겨찾기·메모·사진·심방 기록은 이 기기의 브라우저에만 저장되며, 다른 기기로 옮기려면 상단 [백업]으로 JSON을 저장한 뒤 [복원]하세요.
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal" id="memberModal" role="dialog" aria-modal="true" aria-label="교인 상세">
+  <div class="modal-bg"></div>
+  <div class="sheet">
+    <div class="sheet-head"></div>
+    <div class="sheet-body"></div>
+    <div class="sheet-foot"></div>
+  </div>
+</div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true">
+  <div class="dlg-bg"></div>
+  <div class="dlg-card" id="dlgCard"></div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print-area"></div>
+<div id="visit-area"></div>
+<div id="jd-print-area"></div>
+<script src="jd-docs.js?v=20261206d" defer></script>
+<input type="file" accept="image/*" id="photoFile" hidden aria-hidden="true" tabindex="-1">
+<noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1F5B3F;color:#fff;font-size:17px;font-weight:700;padding:24px;text-align:center;z-index:10000">이 교적부는 자바스크립트가 필요합니다.</div></noscript>
+
+<div class="lock" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 21.5V9"/><path d="M12 9c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 9c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+        <path d="M12 13.6c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 13.6c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+        <path d="M12 18.2c0-2.3 1.4-4 3.6-4.7-.2 2.4-1.6 4-3.6 4.7z"/><path d="M12 18.2c0-2.3-1.4-4-3.6-4.7.2 2.4 1.6 4 3.6 4.7z"/>
+      </svg>
+    </div>
+    <h1>하베스터 교적부</h1>
+    <p class="lock-sub">세리토스장로교회</p>
+    <form class="lock-form" id="lockForm" autocomplete="off" novalidate>
+      <div class="lock-field">
+        <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off"
+               spellcheck="false" placeholder="비밀번호" aria-label="비밀번호" enterkeyhint="go">
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="비밀번호 보기" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="lock-btn" id="lockSubmit">열기</button>
+    </form>
+    <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+    <p class="lock-foot">교적 데이터는 암호화되어 있으며, 비밀번호를 아는 사람만 이 기기에서 열 수 있습니다.</p>
+  </div>
+</div>
+
+
+<script>
+window.__ROWS__ = [{"n": "홍길동", "s": "남", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "1순", "ld": "최수진", "b": "1947-02-02", "l": "양", "p1": "714-555-1001", "p2": "", "em": "", "ad": "13001 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1000", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "김철수", "s": "여", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "1순", "ld": "", "b": "1954-03-03", "l": "양", "p1": "714-555-1002", "p2": "", "em": "", "ad": "13002 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1001", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "이영희", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "믿음공동체", "d": "1교구", "g": "1순", "ld": "", "b": "1961-04-04", "l": "양", "p1": "714-555-1003", "p2": "", "em": "", "ad": "13003 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1001", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "박민수", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "믿음공동체", "d": "1교구", "g": "1순", "ld": "", "b": "1968-05-05", "l": "양", "p1": "714-555-1004", "p2": "", "em": "", "ad": "13004 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1002", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "최지영", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "믿음공동체", "d": "1교구", "g": "2순", "ld": "윤미숙", "b": "1975-06-06", "l": "양", "p1": "714-555-1005", "p2": "", "em": "", "ad": "13005 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1002", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "정현우", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "믿음공동체", "d": "1교구", "g": "2순", "ld": "", "b": "1982-07-07", "l": "양", "p1": "714-555-1006", "p2": "", "em": "", "ad": "13006 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1003", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "강수진", "s": "남", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "2순", "ld": "", "b": "1989-08-08", "l": "양", "p1": "714-555-1007", "p2": "", "em": "", "ad": "13007 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1003", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "조동현", "s": "여", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "2순", "ld": "", "b": "1996-09-09", "l": "양", "p1": "714-555-1008", "p2": "", "em": "", "ad": "13008 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1004", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "윤예린", "s": "남", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "3순", "ld": "오보라", "b": "1943-10-10", "l": "양", "p1": "714-555-1009", "p2": "", "em": "", "ad": "13009 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1004", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "장재석", "s": "여", "r": "", "rs": "", "rc": "", "c": "믿음공동체", "d": "1교구", "g": "3순", "ld": "", "b": "1950-11-11", "l": "양", "p1": "714-555-1010", "p2": "", "em": "", "ad": "13010 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1005", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "임미숙", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "믿음공동체", "d": "1교구", "g": "3순", "ld": "", "b": "1957-12-12", "l": "양", "p1": "714-555-1011", "p2": "", "em": "", "ad": "13011 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1005", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "한상철", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "믿음공동체", "d": "1교구", "g": "3순", "ld": "", "b": "1964-01-13", "l": "양", "p1": "714-555-1012", "p2": "", "em": "", "ad": "13012 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1006", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "오은정", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "소망공동체", "d": "2교구", "g": "1순", "ld": "황유리", "b": "1971-02-14", "l": "양", "p1": "714-555-1013", "p2": "", "em": "", "ad": "13013 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1006", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "서태호", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "소망공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1978-03-15", "l": "양", "p1": "714-555-1014", "p2": "", "em": "", "ad": "13014 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1007", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "신보라", "s": "남", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1985-04-16", "l": "양", "p1": "714-555-1015", "p2": "", "em": "", "ad": "13015 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1007", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "권성진", "s": "여", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1992-05-17", "l": "양", "p1": "714-555-1016", "p2": "", "em": "", "ad": "13016 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1008", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "황혜진", "s": "남", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "2순", "ld": "이주희", "b": "1999-06-18", "l": "양", "p1": "714-555-1017", "p2": "", "em": "", "ad": "13017 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1008", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "안정민", "s": "여", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1946-07-19", "l": "양", "p1": "714-555-1018", "p2": "", "em": "", "ad": "13018 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1009", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "홍유리", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "소망공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1953-08-20", "l": "양", "p1": "714-555-1019", "p2": "", "em": "", "ad": "13019 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1009", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "김기철", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "소망공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1960-09-21", "l": "양", "p1": "714-555-1020", "p2": "", "em": "", "ad": "13020 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1010", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "이나영", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "소망공동체", "d": "2교구", "g": "3순", "ld": "강영희", "b": "1967-10-22", "l": "양", "p1": "714-555-1021", "p2": "", "em": "", "ad": "13021 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1010", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "박승우", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "소망공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1974-11-23", "l": "양", "p1": "714-555-1022", "p2": "", "em": "", "ad": "13022 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1011", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "최주희", "s": "남", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1981-12-24", "l": "양", "p1": "714-555-1023", "p2": "", "em": "", "ad": "13023 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1011", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "정정호", "s": "여", "r": "", "rs": "", "rc": "", "c": "소망공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1988-01-25", "l": "양", "p1": "714-555-1024", "p2": "", "em": "", "ad": "13024 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1012", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "강길동", "s": "남", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "1순", "ld": "임수진", "b": "1995-02-26", "l": "양", "p1": "714-555-1025", "p2": "", "em": "", "ad": "13025 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1012", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "조철수", "s": "여", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1942-03-27", "l": "양", "p1": "714-555-1026", "p2": "", "em": "", "ad": "13026 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1013", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "윤영희", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "사랑공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1949-04-01", "l": "양", "p1": "714-555-1027", "p2": "", "em": "", "ad": "13027 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1013", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "장민수", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "사랑공동체", "d": "2교구", "g": "1순", "ld": "", "b": "1956-05-02", "l": "양", "p1": "714-555-1028", "p2": "", "em": "", "ad": "13028 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1014", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "임지영", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "사랑공동체", "d": "2교구", "g": "2순", "ld": "신미숙", "b": "1963-06-03", "l": "양", "p1": "714-555-1029", "p2": "", "em": "", "ad": "13029 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1014", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "한현우", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "사랑공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1970-07-04", "l": "양", "p1": "714-555-1030", "p2": "", "em": "", "ad": "13030 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1015", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "오수진", "s": "남", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1977-08-05", "l": "양", "p1": "714-555-1031", "p2": "", "em": "", "ad": "13031 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1015", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "서동현", "s": "여", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "2순", "ld": "", "b": "1984-09-06", "l": "양", "p1": "714-555-1032", "p2": "", "em": "", "ad": "13032 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1016", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "신예린", "s": "남", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "3순", "ld": "홍보라", "b": "1991-10-07", "l": "양", "p1": "714-555-1033", "p2": "", "em": "", "ad": "13033 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1016", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "권재석", "s": "여", "r": "", "rs": "", "rc": "", "c": "사랑공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1998-11-08", "l": "양", "p1": "714-555-1034", "p2": "", "em": "", "ad": "13034 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1017", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "황미숙", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "사랑공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1945-12-09", "l": "양", "p1": "714-555-1035", "p2": "", "em": "", "ad": "13035 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1017", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "안상철", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "사랑공동체", "d": "2교구", "g": "3순", "ld": "", "b": "1952-01-10", "l": "양", "p1": "714-555-1036", "p2": "", "em": "", "ad": "13036 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1018", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "홍은정", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "생명공동체", "d": "3교구", "g": "1순", "ld": "최유리", "b": "1959-02-11", "l": "양", "p1": "714-555-1037", "p2": "", "em": "", "ad": "13037 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1018", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "김태호", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "생명공동체", "d": "3교구", "g": "1순", "ld": "", "b": "1966-03-12", "l": "양", "p1": "714-555-1038", "p2": "", "em": "", "ad": "13038 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1019", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "이보라", "s": "남", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "1순", "ld": "", "b": "1973-04-13", "l": "양", "p1": "714-555-1039", "p2": "", "em": "", "ad": "13039 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1019", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "박성진", "s": "여", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "1순", "ld": "", "b": "1980-05-14", "l": "양", "p1": "714-555-1040", "p2": "", "em": "", "ad": "13040 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1020", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "최혜진", "s": "남", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "2순", "ld": "윤주희", "b": "1987-06-15", "l": "양", "p1": "714-555-1041", "p2": "", "em": "", "ad": "13041 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1020", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "정정민", "s": "여", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "2순", "ld": "", "b": "1994-07-16", "l": "양", "p1": "714-555-1042", "p2": "", "em": "", "ad": "13042 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1021", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "강유리", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "생명공동체", "d": "3교구", "g": "2순", "ld": "", "b": "1941-08-17", "l": "양", "p1": "714-555-1043", "p2": "", "em": "", "ad": "13043 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1021", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "조기철", "s": "여", "r": "권사", "rs": "권사", "rc": "권사", "c": "생명공동체", "d": "3교구", "g": "2순", "ld": "", "b": "1948-09-18", "l": "양", "p1": "714-555-1044", "p2": "", "em": "", "ad": "13044 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1022", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "윤나영", "s": "남", "r": "안수집사", "rs": "안수집사", "rc": "안수집사", "c": "생명공동체", "d": "3교구", "g": "3순", "ld": "오영희", "b": "1955-10-19", "l": "양", "p1": "714-555-1045", "p2": "", "em": "", "ad": "13045 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1022", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "장승우", "s": "여", "r": "장로", "rs": "장로", "rc": "장로", "c": "생명공동체", "d": "3교구", "g": "3순", "ld": "", "b": "1962-11-20", "l": "양", "p1": "714-555-1046", "p2": "", "em": "", "ad": "13046 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1023", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "임주희", "s": "남", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "3순", "ld": "", "b": "1969-12-21", "l": "양", "p1": "714-555-1047", "p2": "", "em": "", "ad": "13047 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1023", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "한정호", "s": "여", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "3순", "ld": "", "b": "1976-01-22", "l": "양", "p1": "714-555-1048", "p2": "", "em": "", "ad": "13048 MAPLE ST. CERRITOS CA", "sp": "", "mn": "1024", "hr": "", "rd": "2026-01-05", "rt": "", "md": "", "vd": "", "nt": ""}, {"n": "한가정", "s": "남", "r": "집사", "rs": "집사", "rc": "집사", "c": "생명공동체", "d": "3교구", "g": "2순", "b": "1949-10-24", "l": "양", "p1": "657-213-9585", "sp": "한아내", "mn": "3015", "hr": "한가정 의 본인", "ad": "15965 ALTAVISTA DR. #A LA MIRADA CA", "rd": "2023-07-09"}, {"n": "한아내", "s": "여", "r": "", "rs": "", "rc": "", "c": "생명공동체", "d": "3교구", "g": "2순", "b": "1953-03-10", "l": "양", "p1": "909-235-3951", "sp": "한가정", "mn": "3015", "hr": "한가정 의 처", "ad": "15965 ALTAVISTA DR. #A LA MIRADA CA", "rd": "2023-07-10"}, {"n": "미배정일", "s": "여", "b": "1988-03-11", "l": "양", "p1": "", "ad": "", "mn": ""}, {"n": "미배정이", "s": "여", "b": "1988-04-11", "l": "양", "p1": "", "ad": "", "mn": ""}];
+window.__ERRS__ = [];
+window.addEventListener('error', function (e) { window.__ERRS__.push(String((e.message || '') + ' @' + (e.lineno || ''))); });
+window.addEventListener('unhandledrejection', function (e) { window.__ERRS__.push('promise:' + String(e.reason && e.reason.message || e.reason)); });
+</script>
+<script src="app.js?v=preview"></script>
+</body>
+</html>
