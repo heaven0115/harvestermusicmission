@@ -502,7 +502,72 @@
     ].join('\n');
   }
 
-  var MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  /* ── Gemini 모델 자동 탐색 (ListModels) ───────────────── */
+  // Gemini는 모델을 자주 은퇴시킨다. 고정 이름만 쓰면 어느 날 전부 404가 난다.
+  // 그래서 이 키로 실제 쓸 수 있는 모델 목록을 먼저 받아(ListModels) 그중에서 고른다.
+  // 목록을 받지 못할 때만 아래 최신 후보로 넘어간다.
+  var AI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+  var FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
+  var NOT_TEXT_RE = /(-image|-tts|-audio|-live|embedding|imagen|veo|aqa|robotic|computer-use)/i;
+  var KEY_ERR = 'API 키가 올바르지 않거나 사용할 수 없어요. aistudio.google.com/apikey 에서 키를 다시 확인해 주세요.';
+  var modelCache = { key: '', list: [] };
+
+  // 쓸 만한 텍스트 생성 모델인지 보고, 우선순위를 매긴다.
+  // 0: 안정판 flash(최신 버전 먼저) → 1: preview/exp flash → 2: 안정판 pro 등 → 3: preview/exp 그 외
+  function modelRank(id) {
+    var n = String(id).toLowerCase();
+    if (n.indexOf('gemini-') !== 0) return null;      // gemini 계열만
+    if (NOT_TEXT_RE.test(n)) return null;             // 이미지·음성·TTS·임베딩·비디오·로보틱스 전용 제외
+    var flash = n.indexOf('flash') >= 0;
+    var unstable = /(preview|experimental|-exp|rc\d)/.test(n);
+    var lite = n.indexOf('lite') >= 0 ? 1 : 0;
+    var alias = /-latest$/.test(n);                   // gemini-flash-latest 같은 '최신' 별칭
+    var vm = /gemini-(\d+(?:\.\d+)?)/.exec(n);
+    var ver = alias ? 99 : (vm ? parseFloat(vm[1]) : 0);
+    var group = flash ? (unstable ? 1 : 0) : (unstable ? 3 : 2);
+    return { group: group, lite: lite, ver: ver, id: n };
+  }
+
+  function sortModels(ids) {
+    var rows = [];
+    ids.forEach(function (id) { var r = modelRank(id); if (r) rows.push(r); });
+    rows.sort(function (a, b) {
+      return a.group - b.group || a.lite - b.lite || b.ver - a.ver || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    return rows.map(function (r) { return r.id; });
+  }
+
+  // 이 키로 generateContent가 되는 모델 이름 목록(models/ 접두어 뺀 형태)을 받아온다.
+  function listModels(key) {
+    if (modelCache.key === key && modelCache.list.length) return Promise.resolve(modelCache.list);
+    var base = AI_BASE + '/models?pageSize=1000&key=' + encodeURIComponent(key);
+    var out = [];
+    function page(tok, n) {
+      var url = base + (tok ? '&pageToken=' + encodeURIComponent(tok) : '');
+      return fetch(url, { method: 'GET', cache: 'no-store' }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) {
+            var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+            if (r.status === 400 || r.status === 403) throw { fatal: KEY_ERR + ' (' + msg + ')' };
+            throw { soft: msg };
+          }
+          ((j && j.models) || []).forEach(function (m) {
+            var name = String(m.name || '');
+            if (name.indexOf('models/') !== 0) return;
+            var meth = m.supportedGenerationMethods || [];
+            if (meth.indexOf('generateContent') < 0) return;
+            out.push(name.slice(7));
+          });
+          var next = j && j.nextPageToken;
+          if (next && n < 3) return page(next, n + 1);
+          var sorted = sortModels(out);
+          if (sorted.length) modelCache = { key: key, list: sorted };
+          return sorted;
+        });
+      });
+    }
+    return page('', 0);
+  }
 
   function askAI() {
     var key = getKey();
@@ -510,37 +575,57 @@
     last.busy = true; last.aiErr = ''; last.ai = '';
     render();
     var q = last.q;
+    var done = false;
 
-    function attempt(i) {
-      if (i >= MODELS.length) {
-        last.busy = false;
-        last.aiErr = last.aiErr || 'AI 답변을 받지 못했어요. 무료 한도나 네트워크를 확인해 주세요.';
-        render(); return;
+    function finishErr(msg) {
+      if (done) return;
+      done = true; last.busy = false; last.aiErr = msg;
+      render();
+    }
+
+    function run(models) {
+      var list = (models && models.length) ? models : FALLBACK_MODELS;
+      try { console.info('[Gemini] 시도할 모델:', list.join(', ')); } catch (e) { }
+      attempt(0, list);
+    }
+
+    function attempt(i, list) {
+      if (done) return;
+      if (i >= list.length) {
+        finishErr('지금 이 키로 답변할 수 있는 Gemini 모델을 찾지 못했어요.' +
+          (last.aiErr ? ' (' + last.aiErr + ')' : '') + ' ' + KEY_ERR);
+        return;
       }
-      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODELS[i] + ':generateContent?key=' + encodeURIComponent(key);
+      var url = AI_BASE + '/models/' + list[i] + ':generateContent?key=' + encodeURIComponent(key);
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt(q) }] }],
-          generationConfig: { temperature: 0.45, topP: 0.95, maxOutputTokens: 2048 }
+          generationConfig: { temperature: 0.45, topP: 0.95, maxOutputTokens: 4096 }
         })
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
+          if (done) return;
           if (!r.ok) {
             var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            if (r.status === 400 || r.status === 403) throw { fatal: 'API 키가 올바르지 않거나 사용할 수 없어요. aistudio.google.com/apikey 에서 키를 다시 확인해 주세요.' };
-            if (r.status === 429) throw { fatal: '무료 사용 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.' };
-            if (r.status === 404) { last.aiErr = msg; return attempt(i + 1); }
-            throw { fatal: 'AI 답변을 받지 못했어요. (' + msg + ')' };
+            if (r.status === 429) { finishErr('무료 사용 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.'); return; }
+            if (r.status === 400 || r.status === 403) {
+              if (/api[ _-]?key|API_KEY|unregistered|permission|denied/i.test(msg)) { finishErr(KEY_ERR + ' (' + msg + ')'); return; }
+              last.aiErr = msg; attempt(i + 1, list); return;
+            }
+            if (r.status === 404) { last.aiErr = msg; attempt(i + 1, list); return; }
+            finishErr('AI 답변을 받지 못했어요. (' + msg + ')');
+            return;
           }
           var cand = j && j.candidates && j.candidates[0];
           var text = cand && cand.content && cand.content.parts ? cand.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
           if (!text) {
-            if (cand && cand.finishReason === 'SAFETY') throw { fatal: '이 질문에는 답변을 만들 수 없다고 응답했어요. 표현을 바꿔 다시 시도해 주세요.' };
-            last.aiErr = '빈 응답을 받았어요.';
-            return attempt(i + 1);
+            if (cand && cand.finishReason === 'SAFETY') { finishErr('이 질문에는 답변을 만들 수 없다고 응답했어요. 표현을 바꿔 다시 시도해 주세요.'); return; }
+            last.aiErr = '빈 응답을 받았어요. (' + list[i] + ')';
+            attempt(i + 1, list); return;
           }
+          done = true;
           last.busy = false;
           last.ai = text.trim();
           last.aiAt = Date.now();
@@ -548,14 +633,17 @@
           setStatus('서재 <b>' + last.books.length + '권</b> · 설교 <b>' + last.sermons.length + '편</b> 근거로 답변을 만들었습니다.');
         });
       }).catch(function (e) {
-        if (e && e.fatal) {
-          last.busy = false; last.aiErr = e.fatal; render(); return;
-        }
-        last.aiErr = 'AI 답변을 받지 못했어요. (네트워크 또는 키 확인)';
-        last.busy = false; render();
+        if (done) return;
+        if (e && e.fatal) { finishErr(e.fatal); return; }
+        finishErr('AI 답변을 받지 못했어요. (네트워크 또는 키 확인)');
       });
     }
-    attempt(0);
+
+    listModels(key).then(function (models) { run(models); }).catch(function (e) {
+      if (e && e.fatal) { finishErr(e.fatal); return; }
+      // 목록을 못 받았으면(네트워크 등) 최신 후보로 그대로 시도한다.
+      run(null);
+    });
   }
 
   /* ── 복사 · 메모 저장 ─────────────────────────────────── */
