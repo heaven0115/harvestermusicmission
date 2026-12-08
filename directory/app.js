@@ -691,7 +691,6 @@
   function tableRowHTML(x, n) {
     var org = [x.c, x.d, x.g].filter(Boolean);
     var tel = x.p1 || x.p2 || '';
-    var jd = jdShortOf(x);
     var hasB = x.b && /^\d{4}-\d{2}-\d{2}$/.test(x.b) && +x.b.slice(5, 7) > 0 && +x.b.slice(8, 10) > 0;
     var birth = hasB ? (x.b.slice(0, 4) + '.' + x.b.slice(5, 7) + '.' + x.b.slice(8, 10))
       : (x.by && +x.by ? x.by + '년생' : '');
@@ -704,8 +703,7 @@
         (x._aid ? '<span class="chip added">직접 추가</span>' : '') + '</td>' +
       '<td class="c-org">' + (org.length
         ? org.map(function (v) { return esc(v); }).join('<span class="dot-sep">·</span>')
-        : '<span class="unassigned">미지정</span>') +
-        (jd ? '<span class="jd-sub">' + esc(jd) + '</span>' : '') + '</td>' +
+        : '<span class="unassigned">미지정</span>') + '</td>' +
       '<td class="c-tel">' + (tel ? esc(tel) : '<span class="em">없음</span>') + '</td>' +
       '<td class="c-birth">' + (birth ? esc(birth) : '<span class="em">미상</span>') + age + '</td>' +
       '<td class="c-ad">' + (x.ad ? esc(x.ad) : '') + '</td>' +

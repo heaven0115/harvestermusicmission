@@ -920,18 +920,18 @@ table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
 .mtbl tbody td{padding:10px;border-top:1px solid var(--line-soft);vertical-align:top;font-weight:600;color:var(--ink-soft)}
 .mtbl tbody tr[data-id]{cursor:pointer}
 .mtbl tbody tr[data-id]:hover{background:var(--sage-soft)}
-.mtbl .c-num{width:52px;text-align:right;color:var(--faint);font-weight:700;font-variant-numeric:tabular-nums}
-.mtbl .c-name{width:17%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtbl .c-num{width:46px;text-align:right;color:var(--faint);font-weight:700;font-variant-numeric:tabular-nums}
+.mtbl .c-name{width:16%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-name b{font-size:15px;font-weight:800;color:var(--ink);margin-right:6px;letter-spacing:-.02em}
 .mtbl .c-name .role-b{margin-right:5px}
-.mtbl .c-org{width:21%;white-space:nowrap;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+.mtbl .c-org{width:22%;white-space:nowrap;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-org .dot-sep{margin:0 4px;color:var(--faint)}
 .mtbl .c-org .jd-sub{margin-left:6px}
 .mtbl .c-tel{width:11%;white-space:nowrap;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
-.mtbl .c-birth{width:12%;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.mtbl .c-birth{width:13%;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .mtbl .c-birth .tg{font-size:11.5px;color:var(--faint);font-weight:700;margin-left:4px}
 .mtbl .c-ad{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mtbl .c-mng{white-space:nowrap;text-align:right;width:114px}
+.mtbl .c-mng{white-space:nowrap;text-align:right;width:108px}
 .tmb{font-size:12.5px;font-weight:800;color:var(--forest-deep);background:var(--sage);border:1px solid transparent;border-radius:8px;padding:6px 10px;min-height:32px;margin-left:4px;cursor:pointer}
 .tmb:hover{background:var(--sage-mid)}
 .tmb.del{background:var(--rose-bg);color:var(--rose)}
