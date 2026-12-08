@@ -18,6 +18,25 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="portal.css?v=20261207b">
+<script>
+/* 목사님 기기 전용 내비게이션 플래그 (v20261208a)
+   이 포털을 열면 하위 사역 앱의 < 메인 > 바가 켜지고,
+   주소 끝에 ?portal=0 을 붙여 열면 꺼집니다. */
+(function () {
+  try {
+    var p = null;
+    try {
+      var s = new URLSearchParams(window.location.search);
+      if (s.has('portal')) p = s.get('portal');
+    } catch (e) {
+      var m = /[?&]portal=([^&#]*)/.exec(window.location.search);
+      if (m) p = decodeURIComponent(m[1]);
+    }
+    if (p === '0') window.localStorage.removeItem('hm_portal_owner');
+    else window.localStorage.setItem('hm_portal_owner', '1');
+  } catch (e) { /* 저장이 막힌 브라우저에서는 조용히 지나감 */ }
+})();
+</script>
 </head>
 <body id="top">
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>

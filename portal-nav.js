@@ -1,9 +1,14 @@
 /* =========================================================
    Harvester Ministry · 하위 사역 앱 공통 내비게이션
-   portal-nav.js  ·  v20261207b
+   portal-nav.js  ·  v20261208a
    ---------------------------------------------------------
    · 23개 하위 앱 어디에서나 화면 하단(좌측)에 작고 반투명한
      알약형 바를 띄웁니다:  ◀ 뒤로 · 로고(메인 포털) · ▶ 앞으로
+   · [v20261208a] 목사님 본인 기기 전용으로 전환 — 기본값은 숨김.
+     localStorage 'hm_portal_owner' === '1' 인 기기에서만 그립니다.
+       a) 포털 루트(index.html)를 한 번 열면 index.html이 플래그 기록
+       b) 포털 루트에서 링크로 넘어오면(document.referrer) 플래그 기록
+       c) 주소창 ?portal=1 로 켜고, ?portal=0 으로 끄기
    · Shadow DOM + hm-portal-nav 접두사로 각 앱의 CSS/레이아웃과
      완전히 격리합니다.
    · 인쇄·PDF 출력에서는 보이지 않습니다.
@@ -18,6 +23,65 @@
   var rootUrl = '../';
   if (scriptEl && scriptEl.src) {
     try { rootUrl = new URL('.', scriptEl.src).href; } catch (e) { /* 기본값 유지 */ }
+  }
+
+  /* ── 목사님 기기 전용 표시 (기본값: 숨김) ─────────────────
+     성도·외부 방문자가 하위 앱 주소를 직접 열면 바를 그리지 않고
+     즉시 끝냅니다. 아래 세 경로로만 'hm_portal_owner' 가 켜집니다.
+     ─────────────────────────────────────────────────────── */
+  var OWNER_KEY = 'hm_portal_owner';
+  var owner = false;
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+
+  /* 포털 루트(이 스크립트가 있는 저장소 루트)에서 넘어왔는지 */
+  function fromPortal() {
+    var ref = document.referrer || '';
+    if (!ref) return false;
+    try {
+      var r = new URL(ref);
+      var p = new URL(rootUrl, window.location.href);
+      if (r.origin !== p.origin) return false;
+      function norm(path) {
+        var s = path.replace(/index\.html?$/i, '');
+        if (s.charAt(s.length - 1) !== '/') s += '/';
+        return s;
+      }
+      return norm(r.pathname) === norm(p.pathname);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* 주소의 ?portal=1 / ?portal=0 */
+  var portalParam = null;
+  try {
+    var sp = new URLSearchParams(window.location.search);
+    if (sp.has('portal')) portalParam = sp.get('portal');
+  } catch (e) {
+    var mt = /[?&]portal=([^&#]*)/.exec(window.location.search);
+    if (mt) portalParam = decodeURIComponent(mt[1]);
+  }
+
+  if (portalParam === '0') {
+    lsDel(OWNER_KEY);
+    owner = false;
+  } else if (portalParam === '1') {
+    lsSet(OWNER_KEY, '1');
+    owner = true;
+  } else if (lsGet(OWNER_KEY) === '1') {
+    owner = true;
+  } else if (fromPortal()) {
+    lsSet(OWNER_KEY, '1');
+    owner = true;
+  }
+
+  /* 목사님 기기가 아니면 아무것도 그리지 않음 */
+  if (!owner) {
+    window.__hmPortalNavLoaded = true;
+    return;
   }
 
   /* ── 아이콘 ───────────────────────────────────────────── */
@@ -91,7 +155,7 @@
   /* ── 마크업 ───────────────────────────────────────────── */
   var host = document.createElement('div');
   host.className = 'hm-portal-nav';
-  host.setAttribute('data-hm-portal-nav', '20261207b');
+  host.setAttribute('data-hm-portal-nav', '20261208a');
 
   var shadow = host.attachShadow({ mode: 'open' });
   shadow.innerHTML =
