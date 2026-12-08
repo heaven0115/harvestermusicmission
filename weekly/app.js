@@ -830,7 +830,7 @@
   function loadArchiveIndex() {
     if (ARC.index || ARC.loading) return;
     ARC.loading = true;
-    fetch('archive/index.json', { cache: 'no-cache' }).then(function (r) {
+    fetch('../archive/index.json', { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (j) {
@@ -851,7 +851,7 @@
     if (!todo.length) { if (cb) cb(); return; }
     var left = todo.length;
     todo.forEach(function (k) {
-      fetch('archive/' + k + '.json', { cache: 'no-cache' }).then(function (r) {
+      fetch('../archive/' + k + '.json', { cache: 'no-cache' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(function (j) {
@@ -2466,7 +2466,7 @@
     if (DOCX_LIB) return DOCX_LIB;
     DOCX_LIB = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'teaching/vendor/docx-lite.js?v=20261127af';
+      s.src = '../teaching/vendor/docx-lite.js?v=20261127af';
       s.async = true;
       s.onload = function () {
         if (window.DocxLite && typeof window.DocxLite.makeDocx === 'function') resolve();
