@@ -982,3 +982,11 @@ table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
 
 /* 표 보기는 목록 그리드를 전체 폭으로 펼친다 (카드 3열 그리드 안에 갇히지 않도록) */
 .list.tbl-mode{display:block}
+
+/* 아이폰 탭 막대: 탭 8개가 7칸 그리드에서 두 줄로 흘러넘치던 것을 한 줄 가로 스크롤로 */
+@media (max-width:759px){
+  .tabbar{display:flex;gap:2px;padding:6px 4px 5px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabbar::-webkit-scrollbar{display:none}
+  .tab{flex:1 0 auto;min-width:50px}
+  .quick{gap:6px}
+}
