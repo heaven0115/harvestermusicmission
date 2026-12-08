@@ -902,10 +902,11 @@ table.jdt-tbl td:first-child{text-align:center;color:#6B7F74}
 /* ============================================================
    명단 추가·삭제 · 보기 전환(카드/표) — 2026-12-08
    ============================================================ */
-.vswitch{display:inline-flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
-.vswitch button{font-size:13px;font-weight:800;color:var(--muted);background:transparent;border:0;border-radius:999px;padding:7px 11px;min-height:32px;letter-spacing:-.02em;cursor:pointer}
-.vswitch button[aria-pressed="true"]{background:var(--forest);color:#fff}
+.vswitch{display:inline-flex;align-items:center;flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.vswitch button{flex:0 0 auto;white-space:nowrap;font-size:13px;font-weight:800;color:var(--muted);background:transparent;border:0;border-radius:999px;padding:7px 11px;min-height:32px;letter-spacing:-.02em;cursor:pointer}
+.vswitch button[aria-pressed="true"],.vswitch button[aria-pressed="true"]:hover{background:var(--forest);color:#fff}
 .vswitch button:hover{color:var(--forest-deep)}
+.qbtn{white-space:nowrap}
 .qbtn.add{background:var(--forest);color:#fff}
 .qbtn.add:hover{background:var(--forest-deep)}
 .qbtn.add svg{width:15px;height:15px}
