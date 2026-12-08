@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하베스터 말씀 묵상 · 성경 필사 · 묵상 메모 · 성경 궁금증 Q&amp;A</title>
+<meta name="description" content="한 글자씩 마음에 담는 말씀 — 개역한글 66권 성경 필사, 성경 묵상 메모, 묵상 나눔, 그리고 성경 본문과 지난 설교로 답하는 성경 궁금증 Q&amp;A.">
+<meta name="theme-color" content="#eef2f8">
+<meta property="og:type" content="website">
+<meta property="og:title" content="하베스터 말씀 묵상">
+<meta property="og:description" content="개역한글 66권 성경 필사 · 묵상 메모 · 성경 궁금증 Q&amp;A">
+<meta property="og:image" content="https://heaven0115.github.io/harvestermusicmission/hm-logo.jpg">
+<meta property="og:url" content="https://heaven0115.github.io/harvestermusicmission/meditation-share/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230F172A'/%3E%3Cpath d='M10 8h12v16l-6-4-6 4z' fill='%23C9A227'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261208share">
+</head>
+<body data-view="write">
+<a class="skip" href="#stage">본문으로 건너뛰기</a>
+
+<header class="topbar" id="top">
+  <div class="brand">
+    <button class="logo" id="sideToggle" aria-label="성경 고르기 열기" title="성경 고르기">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 6.5h13.5A4.5 4.5 0 0 1 25 11v14.5H11.5A4.5 4.5 0 0 1 7 21z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M25 20.2H11.6A4.6 4.6 0 0 0 7 24.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.2 6.5v8.4l2.6-1.9 2.6 1.9V6.5" fill="#c9a227" opacity=".92"/></svg>
+    </button>
+    <div class="brand-txt">
+      <h1>하베스터 말씀 묵상</h1>
+      <p>한 글자씩 마음에 담는 말씀</p>
+    </div>
+  </div>
+
+  <div class="topbtns" role="group" aria-label="화면 설정">
+    <button class="pill streak" id="streakBtn" aria-label="연속 기록" title="연속으로 말씀을 담은 날"><span>🔥</span> <b id="streakNum">0</b><span class="pl">일 연속</span></button>
+    <button class="pill" id="themeBtn" aria-pressed="false" aria-label="주간·다크 테마" title="주간·다크 테마">☀️ <span class="pl">주간</span></button>
+    <button class="pill" id="soundBtn" aria-pressed="true" aria-label="효과음" title="타건·완료 효과음">🔊 <span class="pl">효과음</span></button>
+    <button class="pill" id="miniBtn" aria-pressed="false" aria-label="미니버전" title="사이드바를 접고 필사에 집중">▤ <span class="pl">미니버전</span></button>
+    <button class="pill" id="backupBtn" aria-label="백업·복원" title="기록을 JSON으로 백업하거나 되살리기">💾 <span class="pl">백업/복원</span></button>
+  </div>
+</header>
+
+<div class="body">
+  <aside class="side" id="side" aria-label="성경 고르기">
+    <div class="side-top">
+      <span class="side-title">성경 고르기</span>
+      <button class="x" id="sideClose" aria-label="성경 고르기 닫기">✕</button>
+    </div>
+
+    <div class="seg" role="tablist" aria-label="구약 신약">
+      <button role="tab" aria-selected="true" data-test="ot" class="on">구약</button>
+      <button role="tab" aria-selected="false" data-test="nt">신약</button>
+    </div>
+
+    <div class="booklist" id="bookList" role="listbox" aria-label="성경 66권"></div>
+
+    <div class="chapbox">
+      <div class="chap-label"><b id="chapLabel">창세기</b> <span>· 장 선택</span></div>
+      <div class="chapgrid" id="chapGrid" role="group" aria-label="장 선택"></div>
+    </div>
+
+    <div class="legend"><span><i class="dot"></i>필사 진행 중</span><span><i class="ck">✓</i>필사 완료한 책</span></div>
+
+    <nav class="vnav" id="vnav" aria-label="메뉴">
+      <button data-view="write" class="on">✍️ <span>오늘의 말씀 필사</span></button>
+      <button data-view="memo">📝 <span>성경 묵상 메모</span><b class="cnt" id="memoBadge">0</b></button>
+      <button data-view="share">🌿 <span>묵상 공유</span></button>
+      <button data-view="qa">🔎 <span>성경 궁금증 Q&amp;A</span></button>
+    </nav>
+    <p class="side-foot">개역한글 66권 · 1,189장<br>기록은 이 기기에만 저장됩니다</p>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="stage" id="stage">
+    <nav class="minitabs" id="minitabs" aria-label="메뉴">
+      <button data-view="write" class="on">✍️ 오늘의 말씀 필사</button>
+      <button data-view="memo">📝 성경 묵상 메모</button>
+      <button data-view="share">🌿 묵상 공유</button>
+      <button data-view="qa">🔎 성경 궁금증 Q&amp;A</button>
+    </nav>
+
+    <!-- ── 1. 오늘의 말씀 필사 ───────────────────────────── -->
+    <section class="pane on" id="pane-write" aria-labelledby="hWrite">
+      <div class="card writing">
+        <div class="card-head">
+          <div class="head-txt">
+            <h2 id="hWrite">오늘의 말씀 필사 <span class="wave">✍️</span></h2>
+            <p>천천히 입력하며 말씀을 마음에 새겨보세요.</p>
+          </div>
+          <div class="refpick" role="group" aria-label="본문 고르기">
+            <select id="wBook" aria-label="책"></select>
+            <select id="wChapter" aria-label="장"></select>
+            <select id="wVerse" aria-label="절"></select>
+          </div>
+        </div>
+
+        <div class="progress">
+          <div class="progress-top"><span>현재 장 입력률</span><b id="wPct">0%</b></div>
+          <div class="bar"><i id="wBar" style="width:0%"></i></div>
+          <div class="progress-sub">
+            <span id="wStat">0 / 0절</span>
+            <span id="wAhead"></span>
+          </div>
+        </div>
+
+        <div class="verses" id="verseList" aria-live="polite"></div>
+
+        <div class="typebox">
+          <div class="type-head">
+            <span id="typeRef">—</span>
+            <span id="typeAcc" class="acc">일치 0%</span>
+          </div>
+          <textarea id="typeInput" rows="3" placeholder="선택한 절을 한 절씩 입력해보세요..." spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="필사 입력"></textarea>
+          <div class="diff" id="typeDiff" aria-hidden="true"></div>
+          <div class="type-actions">
+            <span class="hint">⌨️ 정확히 입력한 뒤 Enter를 누르면 다음 절로 넘어가요</span>
+            <div class="btns">
+              <button class="ghost" id="btnReset">다시 쓰기</button>
+              <button class="ghost" id="btnNextTodo">다음 미완료 절</button>
+              <button class="primary" id="btnRegister">이 절 등록</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 2. 성경 묵상 메모 ─────────────────────────────── -->
+    <section class="pane" id="pane-memo" aria-labelledby="hMemo">
+      <div class="memo-grid">
+        <div class="card memoform">
+          <div class="card-head">
+            <div class="head-txt">
+              <h2 id="hMemo">성경 묵상 메모 <span class="wave">📝</span></h2>
+              <p>말씀을 읽고 떠오른 생각을 기록해보세요.</p>
+            </div>
+            <button class="ghost small" id="memoReset">새 메모</button>
+          </div>
+
+          <div class="row2">
+            <label class="field"><span>성경</span><select id="mBook"></select></label>
+            <label class="field"><span>장</span><select id="mChapter"></select></label>
+          </div>
+
+          <div class="field">
+            <span class="lab">절 선택 <em>여러 절을 고를 수 있어요</em></span>
+            <div class="versechecks" id="mVerses"></div>
+            <p class="hint" id="mVerseHint">선택한 절이 없어요</p>
+          </div>
+
+          <label class="field"><span>키워드</span>
+            <input id="mTags" type="text" placeholder="예: 믿음, 소망, 사랑" autocomplete="off">
+          </label>
+          <div class="tagchips" id="mTagChips"></div>
+
+          <label class="field"><span>한 줄 정리</span>
+            <input id="mLine" type="text" placeholder="오늘 말씀을 한 문장으로 정리해보세요" autocomplete="off">
+          </label>
+
+          <label class="field"><span>묵상 내용</span>
+            <textarea id="mBody" rows="7" placeholder="말씀을 읽으며 떠오른 생각과 기도를 적어보세요."></textarea>
+          </label>
+
+          <div class="formbtns">
+            <button class="ghost" id="memoClear">지우기</button>
+            <button class="primary" id="memoSave">메모 저장</button>
+          </div>
+        </div>
+
+        <div class="card memolist">
+          <div class="card-head compact">
+            <div class="head-txt"><h3>저장한 묵상 <b class="badge-num" id="memoCount">0</b></h3></div>
+            <input class="search" id="memoSearch" type="search" placeholder="묵상 검색" aria-label="묵상 검색">
+          </div>
+          <div id="memoCards" class="cards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 3. 묵상 공유 ──────────────────────────────────── -->
+    <section class="pane" id="pane-share" aria-labelledby="hShare">
+      <div class="card sharecard">
+        <div class="card-head">
+          <div class="head-txt">
+            <h2 id="hShare">묵상 공유 <span class="wave">🌿</span></h2>
+            <p>공유로 표시한 묵상을 모았습니다. 눌러서 카톡·블로그에 붙여넣으세요.</p>
+          </div>
+          <button class="ghost small" id="shareCopyAll">전체 복사</button>
+        </div>
+        <div id="shareCards" class="cards sharecards"></div>
+      </div>
+    </section>
+
+    <!-- ── 4. 성경 궁금증 Q&A ────────────────────────────── -->
+    <section class="pane" id="pane-qa" aria-labelledby="hQa">
+      <div class="card qaform">
+        <div class="card-head">
+          <div class="head-txt">
+            <h2 id="hQa">성경 궁금증 Q&amp;A <span class="wave">🔎</span></h2>
+            <p>질문을 적으면 선택한 성경 본문과 지난 설교에서 근거를 찾아 드립니다.</p>
+          </div>
+        </div>
+
+        <div class="qa-ref">
+          <span class="lab">기준 본문</span>
+          <div class="refpick">
+            <select id="qBook" aria-label="책"></select>
+            <select id="qChapter" aria-label="장"></select>
+            <select id="qVerse" aria-label="절"></select>
+          </div>
+          <button class="ghost small" id="qUseCurrent">현재 필사 구절</button>
+        </div>
+
+        <label class="field">
+          <span>질문</span>
+          <textarea id="qQuestion" rows="3" placeholder="예: 야고보서 1장의 시험과 유혹은 어떻게 구분되나요? / 이 구절을 오늘 삶에 어떻게 적용할까요?"></textarea>
+        </label>
+
+        <div class="qa-actions">
+          <span class="qa-status" id="qaStatus">성경 본문과 지난 설교에서 근거를 찾아 드립니다 · 무료 Gemini 키는 선택</span>
+          <div class="btns">
+            <button class="ghost small" id="qaCopy">질문+근거 복사</button>
+            <button class="primary" id="qaAsk">말씀에서 찾기</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="qaResults" class="qa-results"></div>
+
+      <div class="card qa-key">
+        <details id="keyBox">
+          <summary>AI 종합 답변 설정 <em>선택 · 무료 Gemini API 키 (0원)</em></summary>
+          <div class="keybody">
+            <p>키를 넣으면 선택한 성경 본문과 지난 설교를 근거로 <b>출처가 달린 종합 답변</b>을 만들어 드립니다. 키는 <b>이 브라우저에만</b> 저장되고 서버로 보내지 않습니다.</p>
+            <div class="keyrow">
+              <input id="geminiKey" type="password" placeholder="AIza... (선택)" autocomplete="off" spellcheck="false">
+              <button class="ghost small" id="keySave">저장</button>
+              <button class="ghost small" id="keyClear">삭제</button>
+            </div>
+            <p class="tiny">무료 키 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> · Google AI Studio 무료 한도 안에서만 씁니다.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<nav class="tabbar" id="mtabs" aria-label="메뉴">
+  <button data-view="write" class="on"><span>✍️</span>필사</button>
+  <button data-view="memo"><span>📝</span>묵상<b class="cnt" id="memoBadgeM">0</b></button>
+  <button data-view="share"><span>🌿</span>공유</button>
+  <button data-view="qa"><span>🔎</span>Q&amp;A</button>
+</nav>
+
+<div class="loading" id="loading" role="status">
+  <div class="lo-card">
+    <div class="lo-ico">📖</div>
+    <p><b>성경 본문을 불러오는 중입니다…</b></p>
+    <p class="tiny">개역한글 66권 · 1,189장</p>
+    <div class="lo-bar"><i></i></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-bg" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h3 id="modalTitle">말씀</h3>
+      <button class="x" id="modalClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<input type="file" id="restoreFile" accept="application/json,.json" hidden>
+
+<script src="app.js?v=20261208share" defer></script>
+<script src="qa.js?v=20261208share" defer></script>
+</body>
+</html>
