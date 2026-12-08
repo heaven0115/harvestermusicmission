@@ -1,8 +1,8 @@
 /* =========================================================
    하베스터 말씀 묵상 · 성도 배포용 · qa.js
-   성경 궁금증 Q&A — 선택한 성경 본문 + 지난 설교 아카이브 근거
+   성경 궁금증 Q&A — 선택한 성경 본문 + 지난 설교 목록(제목·본문·날짜) 근거
    + (선택) 무료 Gemini API 키로 출처 달린 종합 답변.
-   서버·유료 API 없음. 책 색인 기능은 넣지 않았습니다.
+   서버·유료 API 없음. 책 색인 기능과 설교 원고 전문 열람 기능은 넣지 않았습니다.
    ========================================================= */
 (function () {
   'use strict';
@@ -15,7 +15,6 @@
 
   var arch = null;          // {items:[...]} 지난 설교 목록
   var archPromise = null;
-  var yearCache = {};
   var last = { q: '', ref: null, sermons: [], ai: '', aiErr: '', aiAt: 0, busy: false, searched: false };
   var BOOKS = [];
 
@@ -201,26 +200,6 @@
     return out;
   }
 
-  function yearFile(y) {
-    var f = (y && +y > 0) ? (y + '.json') : 'unknown.json';
-    if (!yearCache[f]) {
-      yearCache[f] = fetch('../archive/' + f, { cache: 'force-cache' })
-        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    }
-    return yearCache[f];
-  }
-
-  function excerpt(body, tokens, ps) {
-    if (!body) return '';
-    var low = body.toLowerCase(), at = -1;
-    for (var i = 0; i < tokens.length && at < 0; i++) at = low.indexOf(tokens[i]);
-    if (at < 0 && ps && ps.v1) at = body.indexOf(ps.v1 + '. ');
-    if (at < 0) at = 0;
-    var start = Math.max(0, at - 130), end = Math.min(body.length, at + 320);
-    var t = body.slice(start, end).replace(/\s+/g, ' ').trim();
-    return (start > 0 ? '… ' : '') + t + (end < body.length ? ' …' : '');
-  }
-
   function highlight(text, tokens) {
     var out = esc(text);
     tokens.slice(0, 8).forEach(function (t) {
@@ -256,15 +235,13 @@
 
     if (last.sermons.length) {
       html += '<div class="rescard"><h3>🎙️ 지난 설교 <span class="sub">' + last.sermons.length + '편</span></h3>' +
-        '<p class="lead">같은 본문·주제로 전한 설교입니다. 이어서 읽어 보세요.</p><div class="src-list">';
+        '<p class="lead">같은 본문·주제로 전한 설교입니다. 기준 본문을 바꿔 이어서 찾아보세요.</p><div class="src-list">';
       last.sermons.forEach(function (x, i) {
         var it = x.it;
         html += '<div class="src" data-sermon="' + esc(it.id) + '">' +
-          '<div class="src-top"><span class="src-title">' + esc(it.title || '(제목 없음)') + '</span><span class="src-rank">' + (i + 1) + '</span></div>' +
+          '<div class="src-top"><span class="src-title">' + highlight(it.title || '(제목 없음)', tokenize(q)) + '</span><span class="src-rank">' + (i + 1) + '</span></div>' +
           '<div class="src-meta"><span class="chip">' + esc(it.service || '설교') + '</span><span>' + fmtDate(it.date) + '</span><span class="chip">' + esc(it.scripture) + '</span></div>' +
-          '<blockquote class="excerpt">' + highlight(x.ex || '', tokenize(q)) + '</blockquote>' +
-          '<div class="src-acts"><button type="button" data-sermon-open="' + esc(it.id) + '" data-year="' + esc(it.year) + '">원고 보기</button>' +
-          '<button type="button" data-sermon-ref="' + esc(it.scripture) + '">이 본문으로 기준 바꾸기</button></div>' +
+          '<div class="src-acts"><button type="button" data-sermon-ref="' + esc(it.scripture) + '">이 본문으로 기준 바꾸기</button></div>' +
           '</div>';
       });
       html += '</div></div>';
@@ -330,18 +307,9 @@
     ensureArchive().then(function () {
       last.sermons = rankSermons(q, ref);
       render();
-      var jobs = last.sermons.map(function (x) {
-        return yearFile(x.it.year).then(function (d) {
-          if (!d || !d.bodies) return;
-          x.ex = excerpt(d.bodies[x.it.id] || '', tokenize(q), x.ps);
-        });
-      });
-      return Promise.all(jobs).then(function () {
-        render();
-        if (hasKey()) { askAI(); }
-        setStatus('설교 <b>' + last.sermons.length + '편</b>을 찾았습니다.' +
-          (hasKey() ? '' : ' AI 답변은 무료 Gemini 키를 넣으면 됩니다.'));
-      });
+      if (hasKey()) { askAI(); }
+      setStatus('설교 <b>' + last.sermons.length + '편</b>을 찾았습니다.' +
+        (hasKey() ? '' : ' AI 답변은 무료 Gemini 키를 넣으면 됩니다.'));
     });
   }
 
@@ -384,7 +352,6 @@
       last.sermons.forEach(function (x, i) {
         var it = x.it;
         lines.push('설교 ' + (i + 1) + '. ' + it.date + ' ' + (it.service || '') + ' / ' + it.scripture + (it.title ? ' / ' + it.title : ''));
-        if (x.ex) lines.push('   발췌: ' + x.ex.slice(0, 420));
       });
     } else {
       lines.push('[지난 설교] 이 본문·주제로 전한 설교는 없습니다. 성경 본문만으로 답한다.');
@@ -402,7 +369,7 @@
       '',
       '답변 지침:',
       '1) 위 성경 본문을 첫 근거로 삼고, 말할 때는 절 번호(예: 3절)를 밝힌다.',
-      '2) 지난 설교를 인용할 때는 [설교 2]처럼 표시한다. 설교에 없는 내용을 설교라고 말하지 않는다.',
+      '2) 지난 설교는 제목·본문·날짜만 주어진다. 설교 내용을 지어내지 말고, 설교는 [설교 2]처럼 위치를 밝혀 참고로만 언급한다.',
       '3) 성경 다른 곳을 인용할 때는 책·장·절을 정확히 적는다. 본문에 없는 해석은 "일반적인 해석으로는"처럼 구분해 말한다.',
       '4) 확실하지 않은 인물·연대·인용문은 지어내지 않고 "확인 필요"라고 쓴다.',
       '5) 3~5단락, 900자 안팎. 핵심 정리 → 본문 풀이 → 오늘 삶에 어떻게 적용할지 순서.',
@@ -488,7 +455,6 @@
     last.sermons.forEach(function (x, i) {
       var it = x.it;
       lines.push((i + 1) + '. ' + it.date + ' ' + (it.service || '') + ' · ' + it.scripture + (it.title ? ' · ' + it.title : ''));
-      if (x.ex) lines.push('   ' + x.ex.slice(0, 200));
     });
     if (last.ai) { lines.push(''); lines.push('[AI 종합 답변 — Gemini]'); lines.push(last.ai); }
     return lines.join('\n');
@@ -522,8 +488,6 @@
     if (t.closest('#qaUseCurrent2')) {
       syncRefFromCurrent(); $('#qQuestion').focus(); toast('지금 읽는 본문으로 맞췄어요.'); return;
     }
-    var sr = t.closest('[data-sermon-open]');
-    if (sr) { openSermon(sr.dataset.sermonOpen, +sr.dataset.year); return; }
     var br = t.closest('[data-sermon-ref]');
     if (br) {
       var ps = parseScripture(br.dataset.sermonRef);
@@ -537,20 +501,6 @@
       return;
     }
   });
-
-  function openSermon(id, year) {
-    HM.openModal('설교 원고', '<p class="qanote"><span class="spinner"></span>원고를 불러오는 중…</p>');
-    yearFile(year).then(function (d) {
-      var body = d && d.bodies ? d.bodies[id] : '';
-      if (!body) { HM.openModal('설교 원고', '<p class="qanote">원고를 불러오지 못했어요.</p>'); return; }
-      var meta = (arch && arch.items || []).filter(function (x) { return x.id === id; })[0] || {};
-      HM.openModal(fmtDate(meta.date) + ' ' + (meta.service || '') + ' · ' + meta.scripture,
-        '<pre>' + esc(body) + '</pre>',
-        '<button class="ghost small" id="sermonCopy">원고 복사</button><button class="ghost small" data-close="1">닫기</button>');
-      var b = $('#sermonCopy');
-      if (b) b.addEventListener('click', function () { HM.copyText(body); });
-    });
-  }
 
   /* ── 키 설정 ──────────────────────────────────────────── */
   try { if (getKey()) $('#geminiKey').value = getKey(); } catch (e) { }
