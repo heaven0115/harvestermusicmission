@@ -359,7 +359,7 @@
     state.lastVerse[s.b + ':' + s.c] = v;
     $$('#verseList .verse').forEach(function (el) { el.classList.toggle('cur', +el.dataset.v === v); });
     var cur = $('#verseList .verse.cur');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    if (cur) cur.scrollIntoView({ block: 'center' });
     resetPaint(v);
     $('#typeRef').textContent = refLabel(s.b, s.c, v);
     if ($('#wVerse').options.length && $('#wVerse').value !== String(v)) $('#wVerse').value = String(v);

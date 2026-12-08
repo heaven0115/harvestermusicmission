@@ -588,8 +588,9 @@ body.mini .verses{max-height:clamp(280px,52vh,560px)}
   .card-head{gap:8px}
   .refpick{width:100%}
   .refpick select{flex:1 1 auto;min-width:0;font-size:12px;padding:7px 24px 7px 9px}
-  .verses{max-height:clamp(190px,38vh,340px)}
-  .verse .vt{font-size:15px;line-height:1.8}
+  .verses{max-height:clamp(220px,44vh,400px);padding:4px 3px 4px 4px}
+  .verse{padding:7px 8px;grid-template-columns:20px minmax(0,1fr);gap:6px}
+  .verse .vt{font-size:14.5px;line-height:1.75}
   .verse .vacts{position:static;opacity:0;grid-column:2;margin-top:2px;justify-content:flex-start}
   .verse.cur .vacts{opacity:1}
   .verse{grid-template-columns:22px minmax(0,1fr)}
