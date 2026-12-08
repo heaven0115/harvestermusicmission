@@ -684,7 +684,7 @@
   /* ---------- 표(Table) 보기 ---------- */
   function tableShellHTML() {
     return '<div class="tblwrap"><table class="mtbl"><thead><tr>' +
-      '<th class="c-num">연번</th><th class="c-name">이름</th><th class="c-org">공동채 · 교구 · 순</th>' +
+      '<th class="c-num">연번</th><th class="c-name">이름</th><th class="c-org">공동체 · 교구 · 순</th>' +
       '<th class="c-tel">연락처</th><th class="c-birth">생년월일 · 나이</th><th class="c-ad">주소</th><th class="c-mng">관리</th>' +
       '</tr></thead><tbody></tbody></table></div>';
   }
@@ -715,6 +715,8 @@
   }
   function renderList(reset) {
     if (reset) { listEl.innerHTML = ''; S.shown = 0; clearListFooter(); }
+    if (listEl.classList.contains('tbl-mode') !== (S.mode === 'table'))
+      listEl.classList.toggle('tbl-mode', S.mode === 'table');
     if (!S.list.length) {
       listEl.innerHTML = emptyHTML('검색 결과가 없습니다', '이름·초성(ㄱㅌㅎ)·전화번호 뒤 4자리·주소·헌금번호로 다시 찾아보세요.<br>필터를 <b>초기화</b>하면 전체 명단이 보입니다.');
       clearListFooter();
@@ -751,6 +753,7 @@
   }
   var COMM_ORDER = ['믿음공동체', '소망공동체', '사랑공동체', '생명공동체', '미분류 공동체', '미배정'];
   function buildFilterOptions() {
+    buildRoleOptions();
     var comms = {};
     LIVE.forEach(function (x) { if (x.c) comms[x.c] = (comms[x.c] || 0) + 1; });
     var order = [];
@@ -768,6 +771,12 @@
     syncFilterOptions();
   }
   var ROLE_OPTS = [];
+  function buildRoleOptions() {
+    var roleMap = {};
+    LIVE.forEach(function (x) { if (x.rc) roleMap[x.rc] = (roleMap[x.rc] || 0) + 1; });
+    ROLE_OPTS = Object.keys(roleMap).sort(function (a, b) { return roleMap[b] - roleMap[a]; })
+      .map(function (k) { return { v: k, l: k + ' (' + nf(roleMap[k]) + ')' }; });
+  }
   function fillSelect(sel, allLabel, opts, tail) {
     var h = '<option value="">' + allLabel + '</option>';
     opts.forEach(function (o) { h += '<option value="' + esc(o.v) + '">' + esc(o.l) + '</option>'; });
@@ -1304,7 +1313,7 @@
       h += '<div class="gcard' + (open ? ' open' : '') + '">' +
         '<button class="ghead" data-gc="' + esc(cn) + '">' +
           '<span class="gname">' + esc(cn) + '</span>' +
-          '<span class="gmeta">' + nf(C.total) + '명 · ' + dnames.length + '교구</span>' +
+          '<span class="gmeta">' + nf(C.total) + '명 · ' + dnames.length + '개 교구</span>' +
           '<span class="chev">' + icon('chev') + '</span>' +
         '</button>';
       if (open) {
@@ -3000,16 +3009,13 @@
         (t.id === 'memo' || t.id === 'birth' ? '<span class="tbadge"></span>' : '') + '</button>';
     }).join('');
     // role options
-    var roleMap = {};
-    LIVE.forEach(function (x) { if (x.rc) roleMap[x.rc] = (roleMap[x.rc] || 0) + 1; });
-    ROLE_OPTS = Object.keys(roleMap).sort(function (a, b) { return roleMap[b] - roleMap[a]; })
-      .map(function (k) { return { v: k, l: k + ' (' + nf(roleMap[k]) + ')' }; });
     buildFilterOptions();
     bind();
     if (window.HarvesterJdDocs) {
       window.HarvesterJdDocs.init({ toast: toast, openDlg: openDlg, ensurePdfLibs: ensurePdfLibs, isStandaloneApp: isStandaloneApp });
     }
     if (!storeOK) showStoreBanner();
+    setMode(S.mode, true);
     updateTabBadges();
     applyFilters();
     var ba = $('builtAt');
