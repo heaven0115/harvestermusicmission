@@ -443,6 +443,7 @@
   }
 
   $('#qaAsk').addEventListener('click', function () { ask(); });
+  $('#qaCopy').addEventListener('click', copyEvidence);
   $('#qQuestion').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
   });
