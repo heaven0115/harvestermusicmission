@@ -794,6 +794,26 @@
 
   window.HMQ = { setReference: setReference, open: open, ask: ask, prefetch: prefetchIdle };
 
+  /* ── 오늘의 매일성경 기준 본문 ────────────────────────── */
+  var dailyBtn = $('#qUseDaily');
+  function markDailyBtn() {
+    if (dailyBtn && HM.daily) dailyBtn.hidden = false;
+  }
+  if (dailyBtn) {
+    dailyBtn.addEventListener('click', function () {
+      var d = HM.daily;
+      if (!d) { toast('오늘의 매일성경을 아직 불러오지 못했어요.'); return; }
+      var p = d.p;
+      $('#qBook').value = String(p.b);
+      fillRefChapters(p.b, p.c1);
+      $('#qVerse').value = String(p.v1 || 0);
+      toast('오늘의 매일성경 ' + d.passage + '(으)로 기준을 맞췄어요.');
+      $('#qQuestion').focus();
+    });
+  }
+  if (HM.onDaily) HM.onDaily(markDailyBtn);
+  markDailyBtn();
+
   if (HM.bible) { fillRefBooks(); }
   else HM.onBible(function () { fillRefBooks(); });
 })();

@@ -31,7 +31,8 @@
       days: {},
       settings: { theme: 'light', sound: true, mini: false },
       lastChapter: {},
-      lastVerse: {}
+      lastVerse: {},
+      lastDailyDate: ''
     };
   }
   var state = load();
@@ -53,6 +54,7 @@
       base.days = o.days && typeof o.days === 'object' ? o.days : {};
       base.lastChapter = o.lastChapter && typeof o.lastChapter === 'object' ? o.lastChapter : {};
       base.lastVerse = o.lastVerse && typeof o.lastVerse === 'object' ? o.lastVerse : {};
+      base.lastDailyDate = typeof o.lastDailyDate === 'string' ? o.lastDailyDate : '';
       base.settings = Object.assign(base.settings, o.settings || {});
       return base;
     } catch (e) {
@@ -288,6 +290,243 @@
     saveState();
   }
 
+  /* ── 오늘의 매일성경 연동 ─────────────────────────────── */
+  // ../daily-word/data.json (한국시간 기준 오늘 본문)을 읽어
+  // 처음 연 날은 그 본문으로 열고, 언제든 배지로 되돌아올 수 있게 한다.
+  var DAILY = null;          // { date, label, passage, meditation, p:{b,c1,v1,c2,v2} }
+  var DAY_RAW = null;        // data.json 의 오늘(또는 최신) 항목 그대로
+  var dailyPromise = null;
+  var dailyReady = [];
+
+  var BOOK_ALIAS = {
+    '창세': '창세기', '출애굽': '출애굽기', '레위': '레위기', '민수': '민수기', '신명': '신명기',
+    '수': '여호수아', '삿': '사사기', '룻': '룻기',
+    '삼상': '사무엘상', '삼하': '사무엘하', '왕상': '열왕기상', '왕하': '열왕기하',
+    '대상': '역대상', '대하': '역대하', '스': '에스라', '느': '느헤미야',
+    '에': '에스더', '욥': '욥기', '시': '시편', '잠': '잠언', '전': '전도서',
+    '아': '아가', '사': '이사야', '렘': '예레미야', '애가': '예레미야애가',
+    '겔': '에스겔', '단': '다니엘', '호': '호세아', '욜': '요엘',
+    '암': '아모스', '옵': '오바댜', '욘': '요나', '미': '미가', '나': '나훔',
+    '합': '하박국', '습': '스바냐', '학': '학개', '슥': '스가랴', '말': '말라기',
+    '마태': '마태복음', '마가': '마가복음', '누가': '누가복음', '요한': '요한복음', '요': '요한복음',
+    '롬': '로마서', '고전': '고린도전서', '고후': '고린도후서',
+    '갈': '갈라디아서', '엡': '에베소서', '빌': '빌립보서', '골': '골로새서',
+    '살전': '데살로니가전서', '살후': '데살로니가후서', '딤전': '디모데전서', '딤후': '디모데후서',
+    '딛': '디도서', '몬': '빌레몬서', '히': '히브리서', '약': '야고보서',
+    '벧전': '베드로전서', '벧후': '베드로후서',
+    '요일': '요한일서', '요한1서': '요한일서', '요이': '요한2서', '요한이서': '요한2서',
+    '요삼': '요한3서', '요한삼서': '요한3서', '유다': '유다서',
+    '계': '요한계시록', '계시록': '요한계시록'
+  };
+  var BOOK_INDEX = null;
+
+  function koreaToday() {
+    try {
+      var f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+      var s = f.format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      var p = {};
+      f.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      if (p.year && p.month && p.day) return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) { }
+    return todayStr();
+  }
+
+  function buildBookIndex() {
+    if (BOOK_INDEX || !BIBLE) return BOOK_INDEX;
+    var list = [], seen = {};
+    BIBLE.books.forEach(function (bk, i) {
+      var k = String(bk.n).replace(/\s+/g, '');
+      if (seen[k]) return;
+      seen[k] = 1;
+      list.push({ k: k, b: i });
+    });
+    Object.keys(BOOK_ALIAS).forEach(function (a) {
+      var name = BOOK_ALIAS[a], idx = -1;
+      for (var i = 0; i < BIBLE.books.length; i++) if (BIBLE.books[i].n === name) { idx = i; break; }
+      if (idx < 0 || seen[a]) return;
+      seen[a] = 1;
+      list.push({ k: a, b: idx });
+    });
+    list.sort(function (x, y) { return y.k.length - x.k.length; });
+    BOOK_INDEX = list;
+    return list;
+  }
+
+  // "이사야 47:1–15" · "시편 23편" · "요한복음 3:16" · "빌레몬서 1:1–25"
+  // · "창세기 12:1–13:4" · "이사야 47장 1-15절" 같은 표기를 모두 받아 준다.
+  function parsePassage(passage) {
+    if (!BIBLE || !passage) return null;
+    var idx = buildBookIndex();
+    if (!idx) return null;
+    var compact = String(passage)
+      .replace(/[\u00a0]/g, ' ')
+      .replace(/[\u2010-\u2015\u2212\u301c\uff5e~]/g, '-')
+      .replace(/\uff1a/g, ':')
+      .replace(/\s+/g, '');
+    var hit = null;
+    for (var i = 0; i < idx.length; i++) {
+      var k = idx[i].k;
+      if (compact.indexOf(k) !== 0) continue;
+      var rest = compact.slice(k.length);
+      if (rest.charAt(0) === '서') rest = rest.slice(1);   // 이사야서 · 창세기서
+      if (!/^\d/.test(rest)) continue;                     // '사' + '도행전' 처럼 다른 책 걸러내기
+      hit = { b: idx[i].b, rest: rest };
+      break;
+    }
+    if (!hit) return null;
+    var b = hit.b, rest2 = hit.rest;
+    var m = /^(\d+)\s*(?:장|편)?/.exec(rest2);
+    if (!m) return null;
+    var c1 = +m[1], tail = rest2.slice(m[0].length);
+    var v1 = 1, v2 = 0, c2 = c1, hasV1 = false;
+    var vs = /^:?\s*(\d+)/.exec(tail);
+    if (vs) { v1 = +vs[1]; hasV1 = true; tail = tail.slice(vs[0].length).replace(/^\s*절/, ''); }
+    var r = /^-\s*(\d+)\s*(?:장|편)?\s*(?::\s*(\d+))?/.exec(tail);
+    if (r) {
+      if (r[2] != null) { c2 = +r[1]; v2 = +r[2]; }
+      else if (/(장|편)$/.test(r[0].replace(/\s+$/, ''))) {
+        c2 = +r[1];
+        var av = /^\s*(\d+)/.exec(tail.slice(r[0].length));
+        v2 = av ? +av[1] : 0;
+      }
+      else { v2 = +r[1]; }
+    } else if (hasV1) { v2 = v1; }
+
+    if (c1 < 1 || c1 > chapterCount(b)) return null;
+    if (c2 < c1) c2 = c1;
+    var last1 = verseCount(b, c1);
+    v1 = clamp(v1, 1, last1);
+    if (c2 > chapterCount(b)) { c2 = chapterCount(b); v2 = 0; }
+    if (c2 === c1) {
+      if (!v2) v2 = last1;
+      v2 = clamp(v2, v1, last1);
+    } else {
+      if (!v2) v2 = verseCount(b, c2);
+      v2 = clamp(v2, 1, verseCount(b, c2));
+    }
+    return { b: b, c1: c1, v1: v1, c2: c2, v2: v2 };
+  }
+
+  function loadDaily() {
+    if (dailyPromise) return dailyPromise;
+    dailyPromise = fetch('../daily-word/data.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function () { return null; })
+      .then(function (d) {
+        var days = (d && d.days) || [];
+        if (!days.length) { DAY_RAW = null; return null; }
+        var t = koreaToday(), day = null;
+        for (var i = 0; i < days.length; i++) if (String(days[i].date) === t) { day = days[i]; break; }
+        if (!day) day = days[0];                    // 오늘 것이 아직 없으면 가장 최신
+        DAY_RAW = day;
+        if (BIBLE) { finalizeDaily(); renderDailyBar(); }
+        return day;
+      });
+    return dailyPromise;
+  }
+
+  function finalizeDaily() {
+    if (!DAY_RAW || !BIBLE) return DAILY;
+    var p = parsePassage(DAY_RAW.passage);
+    DAILY = p ? {
+      date: String(DAY_RAW.date || ''),
+      label: DAY_RAW.label || '',
+      passage: DAY_RAW.passage || '',
+      meditation: DAY_RAW.meditation || '',
+      videoId: DAY_RAW.videoId || '',
+      p: p
+    } : null;
+    dailyReady.splice(0).forEach(function (cb) { try { cb(DAILY); } catch (e) { console.error(e); } });
+    return DAILY;
+  }
+
+  function onDaily(cb) { if (DAILY) cb(DAILY); else dailyReady.push(cb); }
+
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var fin = function (v) { if (done) return; done = true; resolve(v); };
+      setTimeout(function () { fin(null); }, ms);
+      p.then(fin, function () { fin(null); });
+    });
+  }
+
+  function applyDailyDefault() {
+    if (!DAILY || !BIBLE) return false;
+    if (state.lastDailyDate === DAILY.date) return false;   // 오늘 이미 한 번 열었음
+    var p = DAILY.p;
+    state.sel = { b: p.b, c: p.c1, v: p.v1 };
+    state.test = book(p.b).t;
+    state.lastChapter[p.b] = p.c1;
+    state.lastDailyDate = DAILY.date;
+    syncTestSeg();
+    saveState();
+    return true;
+  }
+
+  function syncTestSeg() {
+    $$('.seg button').forEach(function (x) {
+      var on = x.dataset.test === state.test;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function renderDailyBar() {
+    var bar = $('#dailyBar');
+    if (!bar) return;
+    if (!DAILY) { bar.hidden = true; return; }
+    bar.hidden = false;
+    var lab = $('#dailyLabel'), pas = $('#dailyPassage'), med = $('#dailyMed');
+    if (lab) lab.textContent = DAILY.label || DAILY.date;
+    if (pas) pas.textContent = DAILY.passage;
+    if (med) {
+      if (DAILY.meditation) { med.textContent = DAILY.meditation; med.hidden = false; }
+      else { med.textContent = ''; med.hidden = true; }
+    }
+    bar.classList.toggle('here', isOnDaily());
+  }
+
+  function isOnDaily() {
+    return !!(DAILY && state.sel.b === DAILY.p.b && state.sel.c === DAILY.p.c1);
+  }
+
+  function jumpDaily() {
+    if (!DAILY) { toast('오늘의 매일성경을 아직 불러오지 못했어요.'); return; }
+    var p = DAILY.p;
+    chooseBook(p.b, { c: p.c1, v: p.v1 });
+    toast('오늘의 매일성경 ' + DAILY.passage + '을(를) 열었어요.');
+    sound('tap');
+  }
+
+  function dailyRangeStart() {
+    if (!DAILY) return -1;
+    var p = DAILY.p, s = state.sel;
+    if (s.b !== p.b) return -1;
+    if (s.c === p.c1) return p.v1;
+    if (s.c > p.c1 && s.c <= p.c2) return 1;
+    return -1;
+  }
+
+  function dailyInRange(v) {
+    if (!DAILY) return false;
+    var p = DAILY.p, s = state.sel;
+    if (s.b !== p.b || s.c < p.c1 || s.c > p.c2) return false;
+    if (p.c2 === p.c1) return v >= p.v1 && v <= p.v2;
+    if (s.c === p.c1) return v >= p.v1;
+    if (s.c === p.c2) return v <= p.v2;
+    return true;
+  }
+
+  function dailyMarkHtml() {
+    if (!DAILY) return '';
+    return '<div class="daymark" aria-hidden="true">📅 오늘 본문 · ' + esc(DAILY.passage) + '</div>';
+  }
+
+  var dailyBtn = $('#dailyJump');
+  if (dailyBtn) dailyBtn.addEventListener('click', jumpDaily);
+
   /* ── 필사 화면 ────────────────────────────────────────── */
   function fillBookSelect(sel, value) {
     var html = '<optgroup label="구약">';
@@ -325,9 +564,11 @@
     if (!BIBLE) return;
     var s = state.sel, ch = BIBLE.books[s.b].c[s.c - 1] || [];
     var html = '';
+    var dStart = dailyRangeStart();
     for (var v = 1; v <= ch.length; v++) {
+      if (v === dStart) html += dailyMarkHtml();
       var done = !!state.typings[key(s.b, s.c, v)];
-      html += '<div class="verse' + (v === s.v ? ' cur' : '') + (done ? ' done' : '') + '" data-v="' + v + '" role="button" tabindex="0" aria-label="' + v + '절' + (done ? ' 필사 완료' : '') + '">' +
+      html += '<div class="verse' + (dailyInRange(v) ? ' today' : '') + (v === s.v ? ' cur' : '') + (done ? ' done' : '') + '" data-v="' + v + '" role="button" tabindex="0" aria-label="' + v + '절' + (done ? ' 필사 완료' : '') + '">' +
         '<span class="vn">' + v + '</span>' +
         '<p class="vt" data-vt="' + v + '">' + esc(ch[v - 1]) + '</p>' +
         '<div class="vacts"><button type="button" data-act="memo" data-v="' + v + '">묵상 메모</button><button type="button" data-act="qa" data-v="' + v + '">서재에 묻기</button></div>' +
@@ -860,6 +1101,7 @@
         nxt.days = d.days || {};
         nxt.lastChapter = d.lastChapter || {};
         nxt.lastVerse = d.lastVerse || {};
+        nxt.lastDailyDate = typeof d.lastDailyDate === 'string' ? d.lastDailyDate : '';
         nxt.settings = Object.assign(nxt.settings, d.settings || {});
         state = nxt;
         clearStats();
@@ -910,10 +1152,17 @@
       x.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
+    var dailyP = loadDaily();
     fetch('data/bible.json', { cache: 'force-cache' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (data) {
         BIBLE = data;
+        normalizeSel();
+        return withTimeout(dailyP, 3000);
+      })
+      .then(function () {
+        finalizeDaily();
+        applyDailyDefault();
         normalizeSel();
         renderBookList(); renderChapterGrid();
         fillBookSelect($('#wBook'), state.sel.b);
@@ -921,6 +1170,7 @@
         syncWriting(true);
         renderVerses(); selectVerse(state.sel.v, false);
         renderMemoFormBooks();
+        renderDailyBar();
         $('#loading').classList.add('hide');
         bibleReady.splice(0).forEach(function (cb) { try { cb(BIBLE); } catch (e) { console.error(e); } });
       })
@@ -945,6 +1195,8 @@
     markDay: markDay, saveState: saveState, sound: sound,
     bookName: bookName, chapterCount: chapterCount, verseCount: verseCount, verseText: verseText,
     refLabel: refLabel, onBible: onBible,
+    get daily() { return DAILY; },
+    onDaily: onDaily, jumpDaily: jumpDaily,
     prefillMemo: function (line, body) {
       $('#mLine').value = line || '';
       $('#mBody').value = body || '';

@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://heaven0115.github.io/harvestermusicmission/hm-logo.jpg">
 <meta property="og:url" content="https://heaven0115.github.io/harvestermusicmission/meditation-share/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230F172A'/%3E%3Cpath d='M10 8h12v16l-6-4-6 4z' fill='%23C9A227'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261208share2">
+<link rel="stylesheet" href="styles.css?v=20261208share3">
 </head>
 <body data-view="write">
 <a class="skip" href="#stage">본문으로 건너뛰기</a>
@@ -89,6 +89,15 @@
             <select id="wChapter" aria-label="장"></select>
             <select id="wVerse" aria-label="절"></select>
           </div>
+        </div>
+
+        <div class="dailybar" id="dailyBar" hidden>
+          <button type="button" class="dailyjump" id="dailyJump" title="오늘의 매일성경 본문으로 이동">
+            <span class="dico" aria-hidden="true">📅</span>
+            <span class="dtxt"><b>오늘의 매일성경</b><span class="ddot">·</span><span id="dailyLabel">—</span><span class="ddot">·</span><span id="dailyPassage">—</span></span>
+            <span class="dgo">본문 열기 →</span>
+          </button>
+          <p class="dmed" id="dailyMed" hidden></p>
         </div>
 
         <div class="progress">
@@ -204,6 +213,7 @@
             <select id="qChapter" aria-label="장"></select>
             <select id="qVerse" aria-label="절"></select>
           </div>
+          <button class="ghost small" id="qUseDaily" hidden>📅 오늘의 매일성경</button>
           <button class="ghost small" id="qUseCurrent">현재 필사 구절</button>
         </div>
 
@@ -274,7 +284,7 @@
 
 <input type="file" id="restoreFile" accept="application/json,.json" hidden>
 
-<script src="app.js?v=20261208share" defer></script>
-<script src="qa.js?v=20261208share5" defer></script>
+<script src="app.js?v=20261208share2" defer></script>
+<script src="qa.js?v=20261208share6" defer></script>
 </body>
 </html>

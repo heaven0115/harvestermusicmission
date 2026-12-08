@@ -649,3 +649,64 @@ body.mini .verses{max-height:clamp(280px,52vh,560px)}
   .stage{padding:0}
   .card{box-shadow:none;border:0;padding:0}
 }
+
+/* ── 오늘의 매일성경 배너 ───────────────────────────────── */
+.dailybar{
+  display:flex;flex-direction:column;gap:5px;min-width:0;
+  margin:0 0 12px;padding:9px 12px 10px 13px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 10%,var(--card)),color-mix(in srgb,var(--gold) 3%,var(--card)));
+}
+.dailybar[hidden]{display:none}
+.dailybar.here{border-color:color-mix(in srgb,var(--gold) 62%,var(--line))}
+.dailyjump{
+  display:flex;align-items:center;gap:8px;width:100%;min-width:0;flex-wrap:wrap;
+  border:0;background:none;padding:0;margin:0;font:inherit;color:var(--ink);
+  text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.dailyjump:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+.dailyjump .dico{flex:0 0 auto;font-size:15px;line-height:1.2}
+.dailyjump .dtxt{
+  flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  font-size:13px;line-height:1.5;color:var(--ink-2);
+}
+.dailyjump .dtxt b{font-weight:800;color:var(--ink);white-space:nowrap}
+.dailyjump .ddot{color:var(--mute);font-weight:800}
+.dailyjump #dailyLabel{white-space:nowrap}
+.dailyjump #dailyPassage{font-weight:800;color:#8a6d10;word-break:keep-all}
+html[data-theme="dark"] .dailyjump #dailyPassage{color:var(--gold)}
+.dailyjump .dgo{
+  flex:0 0 auto;font-size:11.5px;font-weight:800;color:var(--accent);white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));background:var(--card);
+  border-radius:99px;padding:3px 10px;
+}
+.dailyjump:hover .dgo{background:var(--accent);border-color:var(--accent);color:#fff}
+html[data-theme="dark"] .dailyjump:hover .dgo{color:#04140f}
+.dailybar .dmed{
+  margin:0;font-family:var(--serif);font-size:12px;line-height:1.7;color:var(--ink-2);
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+.dailybar .dmed::before{
+  content:"한 줄 묵상";font-family:var(--sans);font-size:10.5px;font-weight:800;
+  color:#8a6d10;background:color-mix(in srgb,var(--gold) 16%,transparent);
+  border-radius:99px;padding:1px 7px;margin-right:7px;white-space:nowrap;
+}
+html[data-theme="dark"] .dailybar .dmed::before{color:var(--gold)}
+@media (max-width:560px){
+  .dailyjump{gap:6px}
+  .dailyjump .dtxt{font-size:12.5px}
+  .dailyjump .dgo{font-size:11px;padding:2px 8px}
+  .dailybar .dmed{font-size:11.5px}
+}
+
+/* ── 오늘 본문 표시 ─────────────────────────────────────── */
+.verses .daymark{
+  display:block;width:max-content;max-width:100%;margin:3px 4px 5px;
+  padding:2px 9px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:-.01em;
+  color:#8a6d10;background:color-mix(in srgb,var(--gold) 15%,transparent);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-theme="dark"] .verses .daymark{color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.verse.today:not(.cur){background:color-mix(in srgb,var(--gold) 7%,transparent);box-shadow:inset 2.5px 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}
+.verse.today:not(.cur) .vn{color:#8a6d10}
+html[data-theme="dark"] .verse.today:not(.cur) .vn{color:var(--gold)}
