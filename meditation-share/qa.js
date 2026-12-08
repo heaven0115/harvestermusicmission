@@ -147,6 +147,12 @@
   }
 
   /* ── 설교 고르기 ──────────────────────────────────────── */
+  function bookIndex(name) {
+    var list = (HM.bible && HM.bible.books) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].n === name) return i;
+    return -1;
+  }
+
   function parseScripture(s) {
     s = String(s || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
@@ -491,7 +497,7 @@
     var br = t.closest('[data-sermon-ref]');
     if (br) {
       var ps = parseScripture(br.dataset.sermonRef);
-      var idx = BOOKS.indexOf(ps && ps.book);
+      var idx = ps ? bookIndex(ps.book) : -1;
       if (ps && idx >= 0) {
         $('#qBook').value = String(idx);
         fillRefChapters(idx, ps.c);
