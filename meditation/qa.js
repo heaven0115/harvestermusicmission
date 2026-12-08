@@ -342,7 +342,6 @@
           '</div>' +
           '<div class="src-path">' + esc(bk.p || bk.s || '') + '</div>' +
           '<div class="src-acts"><a href="' + esc(bk.u || '#') + '" target="_blank" rel="noopener">원드라이브에서 열기</a>' +
-          (catalog && catalog.groups ? groupLink(bk.g) : '') +
           '<button type="button" data-copy="' + esc(bk.p || bk.t) + '">경로 복사</button></div>' +
           '</div>';
       });
