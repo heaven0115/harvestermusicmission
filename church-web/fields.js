@@ -1,7 +1,7 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오 · fields.js
    「세부 항목 전체 편집」 — 홈페이지에 그려지는 모든 칸을
-   직접 고치고, 추가하고, 지운다. (v20261209c)
+   직접 고치고, 추가하고, 지운다. (v20261209d)
    ---------------------------------------------------------
    · 왼쪽: 항목 편집 / 오른쪽: 실제 홈페이지 미리보기
    · 고치는 즉시 저장되고 미리보기·홈페이지·내려받기에 반영
@@ -429,20 +429,35 @@
           area: true, rows: 2, placeholder: '예) 행정과 공동체 사역을 맡아 섬깁니다.'
         }));
 
-        var ph = h('div', 'fup');
-        var urlIn = document.createElement('input');
-        urlIn.type = 'url';
-        urlIn.placeholder = '사진 주소(URL)를 직접 넣어도 됩니다';
-        urlIn.value = /^data:/i.test(s.photo || '') ? '' : (s.photo || '');
-        urlIn.style.cssText = 'flex:1 1 200px;min-width:0;font-size:12.5px;padding:8px 10px;border-radius:9px';
-        urlIn.addEventListener('change', function () { s.photo = urlIn.value.trim(); S.refresh(true); paintThumb(); });
-        ph.appendChild(urlIn);
+        var ph = h('div', 'fup fup-photo');
+        var acts = h('div', 'fstaff-acts');
+        var up = h('button', 'btn btn-ghost btn-sm is-photo', s.photo ? '🖼 사진 바꾸기' : '🖼 사진 올리기');
+        up.type = 'button';
+        up.title = s.photo ? '이 사역자의 사진을 바꿉니다.' : '이 사역자의 사진을 올립니다.';
+        up.addEventListener('click', function () { file.click(); });
+        acts.appendChild(up);
         if (s.photo) {
           var clr = h('button', 'btn btn-ghost btn-sm', '사진 지우기');
           clr.type = 'button';
-          clr.addEventListener('click', function () { s.photo = ''; S.refresh(true); draw(); });
-          ph.appendChild(clr);
+          clr.addEventListener('click', function () { s.photo = ''; S.refresh(true); draw(); S.toast('사진을 지웠습니다.'); });
+          acts.appendChild(clr);
         }
+        ph.appendChild(acts);
+
+        var urlIn = document.createElement('input');
+        urlIn.type = 'url';
+        urlIn.placeholder = '사진 주소(URL) 직접 입력 (선택)';
+        urlIn.title = '사진 파일을 올리지 않고 주소만 넣을 때 씁니다.';
+        urlIn.value = /^data:/i.test(s.photo || '') ? '' : (s.photo || '');
+        urlIn.style.cssText = 'flex:1 1 180px;min-width:0;font-size:12.5px;padding:9px 11px;border-radius:10px';
+        urlIn.addEventListener('change', function () {
+          var had = !!s.photo;
+          s.photo = urlIn.value.trim();
+          S.refresh(true);
+          paintThumb();
+          if (had !== !!s.photo) draw();
+        });
+        ph.appendChild(urlIn);
         row.appendChild(ph);
 
         wrap.appendChild(row);

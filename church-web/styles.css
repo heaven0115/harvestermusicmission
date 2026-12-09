@@ -1243,6 +1243,13 @@ textarea.cat-in { resize: vertical; min-height: 70px; line-height: 1.6; }
 .flogo-mark img { width: 100%; height: 100%; object-fit: cover; }
 .flogo-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; flex: 1 1 260px; align-items: end; }
 .fup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fup-photo { gap: 8px; }
+.fup-photo .fstaff-acts { flex: 0 0 auto; align-items: center; }
+.fup-photo .fstaff-acts .btn.is-photo { padding: 8px 13px; font-size: 12.5px; border-color: var(--terra); color: var(--terra); font-weight: 700; white-space: nowrap; }
+.fup-photo .fstaff-acts .btn.is-photo:hover { background: var(--terra-soft); }
+@media (max-width: 480px) {
+  .fup-photo input { flex: 1 1 100%; }
+}
 .flist { display: grid; gap: 7px; }
 .frow { display: grid; gap: 6px; align-items: center; }
 .frow input, .frow textarea { padding: 9px 11px; font-size: 13px; border-radius: 10px; }
