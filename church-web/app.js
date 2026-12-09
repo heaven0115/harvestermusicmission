@@ -7,7 +7,7 @@
 
   var KEY_DATA = 'hm_church_studio_v1';
   var KEY_THEME = 'hm_studio_theme';
-  var MIGRATE_KEY = 'hm_church_fresh_v2';
+  var MIGRATE_KEY = 'hm_church_fresh_v3';
   var STEPS = 8;
 
   /* ── 공유 링크(#c=…)로 열렸다면: 스튜디오 화면 없이 교회 홈페이지만 ── */
@@ -236,6 +236,12 @@
         });
         if (item.news) item.news = item.news.filter(Boolean);
       };
+      /* 샘플과 똑같은 주보·일정·지난주보는 그 교회의 것이 아니다 — 비운다 */
+      var same = function (a, b) { return a && b && a.date === b.date && (a.title || '') === (b.title || ''); };
+      if (same(d.bulletin, SAMPLE.bulletin)) d.bulletin = blank().bulletin;
+      d.schedule = (d.schedule || []).filter(function (x) { return !(SAMPLE.schedule || []).some(function (y) { return same(x, y); }); });
+      d.sermons = (d.sermons || []).filter(function (x) { return !(SAMPLE.sermons || []).some(function (y) { return same(x, y); }); });
+      d.archive = (d.archive || []).filter(function (x) { return !(SAMPLE.archive || []).some(function (y) { return same(x, y); }); });
       fixItem(d.bulletin);
       (d.archive || []).forEach(fixItem);
       (d.schedule || []).forEach(function (s) {
