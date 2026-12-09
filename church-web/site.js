@@ -329,7 +329,7 @@
       '<div class="fp-head"><b>추천 글꼴 조합</b><small>한 번에 분위기를 바꿉니다</small></div>' +
       '<div class="fp-chips">' + FONT_PRESETS.map(function (p) {
         var on = p.heading === c.fontHeading && p.body === c.fontBody && p.size === c.fontSize && p.weight === c.fontWeight;
-        return '<button type="button" class="fp-chip' + (on ? ' is-on' : '') + '" data-fpreset="' + p.id + '">' +
+        return '<button type="button" class="fp-chip' + (on ? ' is-on' : '') + '" data-fpreset="' + p.id + '" aria-pressed="' + on + '">' +
           '<b>' + esc(p.name) + '</b><small>' + esc(p.note) + '</small></button>';
       }).join('') + '</div>' +
       '<div class="fp-grid">' +
@@ -339,11 +339,11 @@
       '<div class="fp-grid">' +
         '<div class="fp-field"><span>글씨 크기</span><div class="fp-seg" role="group" aria-label="글씨 크기">' +
           FONT_SIZES.map(function (s) {
-            return '<button type="button" data-fsize="' + s.id + '"' + (s.id === c.fontSize ? ' class="is-on"' : '') + '>' + esc(s.name) + '</button>';
+            return '<button type="button" data-fsize="' + s.id + '"' + (s.id === c.fontSize ? ' class="is-on"' : '') + ' aria-pressed="' + (s.id === c.fontSize) + '">' + esc(s.name) + '</button>';
           }).join('') + '</div></div>' +
         '<div class="fp-field"><span>글씨 두께</span><div class="fp-seg" role="group" aria-label="글씨 두께">' +
           FONT_WEIGHTS.map(function (w) {
-            return '<button type="button" data-fweight="' + w.id + '"' + (w.id === c.fontWeight ? ' class="is-on"' : '') + '>' + esc(w.name) + '</button>';
+            return '<button type="button" data-fweight="' + w.id + '"' + (w.id === c.fontWeight ? ' class="is-on"' : '') + ' aria-pressed="' + (w.id === c.fontWeight) + '">' + esc(w.name) + '</button>';
           }).join('') + '</div></div>' +
       '</div>' +
       '<div class="fp-sample" data-fsample style="font-family:' + body.family + ';font-weight:' + wt.body + ';font-size:calc(15px * ' + sz.scale + ')">' +
@@ -368,15 +368,21 @@
       var sb = root.querySelector('[data-fpick="body"]');
       if (sb && sb.value !== bv) sb.value = bv;
       Array.prototype.slice.call(root.querySelectorAll('[data-fsize]')).forEach(function (b) {
-        b.classList.toggle('is-on', b.getAttribute('data-fsize') === c.fontSize);
+        var on = b.getAttribute('data-fsize') === c.fontSize;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       Array.prototype.slice.call(root.querySelectorAll('[data-fweight]')).forEach(function (b) {
-        b.classList.toggle('is-on', b.getAttribute('data-fweight') === c.fontWeight);
+        var on = b.getAttribute('data-fweight') === c.fontWeight;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       Array.prototype.slice.call(root.querySelectorAll('[data-fpreset]')).forEach(function (b) {
         var p = null;
         FONT_PRESETS.forEach(function (x) { if (x.id === b.getAttribute('data-fpreset')) p = x; });
-        b.classList.toggle('is-on', !!p && p.heading === hv && p.body === bv && p.size === c.fontSize && p.weight === c.fontWeight);
+        var pon = !!p && p.heading === hv && p.body === bv && p.size === c.fontSize && p.weight === c.fontWeight;
+        b.classList.toggle('is-on', pon);
+        b.setAttribute('aria-pressed', pon ? 'true' : 'false');
       });
       var sample = root.querySelector('[data-fsample]');
       var head = fontById(hv) || FONTS[0], body = fontById(bv) || FONTS[1];
