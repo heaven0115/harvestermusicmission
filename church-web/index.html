@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261208m">
+<link rel="stylesheet" href="styles.css?v=20261209a">
 </head>
 <body>
 
@@ -338,10 +338,16 @@
         <div class="acts">
           <button type="button" class="btn btn-primary btn-sm" data-share>🔗 공유 · 배포</button>
           <button type="button" class="btn btn-ghost btn-sm" data-go="fields">✎ 세부 편집</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="navCatBtn">✎ 상단 메뉴 카테고리</button>
           <button type="button" class="btn btn-ghost btn-sm" id="editSiteBtn">✎ 빌더에서 수정</button>
           <button type="button" class="btn btn-ghost btn-sm" id="openSiteBtn">새 창에서 보기</button>
           <button type="button" class="btn btn-ghost btn-sm" id="downloadSiteBtn">HTML 내려받기</button>
         </div>
+      </div>
+      <div class="site-cats" id="navCatStrip" hidden>
+        <span class="sc-label">상단 메뉴 카테고리</span>
+        <div class="sc-list" id="navCatChips"></div>
+        <span class="sc-hint">메뉴를 누르면 그 메뉴의 하위 카테고리를 추가·수정·삭제합니다 · 스튜디오 화면에만 보입니다</span>
       </div>
       <div class="site-frame">
         <iframe id="siteFrame" title="교회 홈페이지 공개 화면" data-autosize="1"></iframe>
@@ -455,7 +461,7 @@
           <a class="btn btn-ghost btn-sm" id="shareOpen" href="#" target="_blank" rel="noopener">새 탭에서 열기</a>
           <span class="share-len" id="shareLen"></span>
         </div>
-        <p class="share-warn" id="sharePhotoNote" hidden>주보 사진은 링크 길이 때문에 빠집니다 — 사진까지 나누려면 아래 ② index.html 파일을 보내 주세요.</p>
+        <p class="share-warn" id="sharePhotoNote" hidden>사진(주보 · 교역자 · 사역자)은 링크 길이 때문에 빠집니다 — 사진까지 나누려면 아래 ② index.html 파일을 보내 주세요.</p>
       </section>
 
       <section class="share-blk">
@@ -476,10 +482,32 @@
   </div>
 </div>
 
+<div class="modal" id="catModal" hidden>
+  <div class="modal-bg" data-cat-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="catTitle">
+    <div class="modal-head">
+      <div>
+        <p class="kicker">상단 메뉴 카테고리</p>
+        <h2 id="catTitle">교회소개 메뉴</h2>
+      </div>
+      <button type="button" class="icon-btn" data-cat-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="cat-hint">이 메뉴에 마우스를 올리면(휴대폰에서는 눌렀다면) 열리는 하위 목록입니다. 「교역자 인사」·「섬기는 분들」 같은 기본 항목은 그 구역으로 이동하고, 새로 추가한 카테고리는 제목·설명·내용·링크로 한 페이지가 됩니다.</p>
+      <div id="catRows"></div>
+      <div class="share-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="catAdd">＋ 카테고리 추가</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="catGotoFields">세부 편집에서 전체 보기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="lz.min.js?v=20261208m"></script>
-<script src="site.js?v=20261208m"></script>
-<script src="app.js?v=20261208m"></script>
-<script src="fields.js?v=20261208m"></script>
-<script src="../portal-nav.js?v=20261208a"></script>
+<script src="sample-photos.js?v=20261209a"></script>
+<script src="site.js?v=20261209a"></script>
+<script src="app.js?v=20261209a"></script>
+<script src="fields.js?v=20261209a"></script>
+<script src="../portal-nav.js?v=20261209a"></script>
 </body>
 </html>

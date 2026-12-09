@@ -1,7 +1,7 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오 · fields.js
    「세부 항목 전체 편집」 — 홈페이지에 그려지는 모든 칸을
-   직접 고치고, 추가하고, 지운다. (v20261208g)
+   직접 고치고, 추가하고, 지운다. (v20261209a)
    ---------------------------------------------------------
    · 왼쪽: 항목 편집 / 오른쪽: 실제 홈페이지 미리보기
    · 고치는 즉시 저장되고 미리보기·홈페이지·내려받기에 반영
@@ -15,6 +15,7 @@
 
   var GROUPS = [
     { key: 'basic', label: '기본 · 소개', icon: '🏛' },
+    { key: 'staff', label: '교역자 · 섬기는 분들', icon: '🙋' },
     { key: 'worship', label: '예배 · 교육부서', icon: '🕊' },
     { key: 'bulletin', label: '주보 · 지난주보', icon: '📄' },
     { key: 'sermon', label: '설교 · 쇼츠', icon: '▶' },
@@ -276,14 +277,12 @@
       area: true, rows: 2, hint: '줄을 바꾸면 그대로 두 줄로 나옵니다'
     }));
     b3.__body.appendChild(field('환영 문구 (표어 아래)', c.welcome, function (v) { c.welcome = v; }, { area: true, rows: 2 }));
-    b3.__body.appendChild(field('교역자 인사말', c.greeting, function (v) { c.greeting = v; }, {
-      area: true, rows: 6, hint: '빈 줄로 문단을 나눕니다 · 교회소개 첫 카드에 들어갑니다'
-    }));
     b3.__body.appendChild(field('교역자 (담임목사 등)', c.pastors, function (v) {
       var before = window.HM_SITE.pastorShort(c.pastors);
       c.pastors = v;
       S.syncPastorIn(c, D().bulletin, before);
     }, { placeholder: '예) 홍길동 담임목사 · 김집사 전도사', hint: '설교자·축도 칸이 비어 있으면 이 이름이 자동으로 들어갑니다' }));
+    b3.__body.appendChild(h('p', 'ff-h', '담임목사 사진·인사말과 사역자 소개는 「교역자 · 섬기는 분들」 탭에서 고칩니다.'));
     frag.appendChild(b3);
 
     var b4 = box('비전 항목', '교회소개 아래 카드로 나옵니다 · 3개를 권합니다 (더 많아도 됩니다).');
@@ -293,6 +292,206 @@
     ], { addLabel: '비전 추가', create: function () { return { title: '새 비전', desc: '' }; } }));
     frag.appendChild(b4);
 
+    return frag;
+  }
+
+  /* ── 1-B. 교역자 · 섬기는 분들 ───────────────────────── */
+  function photoPicker(getUrl, setUrl, hint) {
+    var wrap = h('div', 'fphoto');
+    var head = h('div', 'fstaff-top');
+    var thumb = h('span', 'fstaff-photo');
+    thumb.title = '사진 올리기';
+    thumb.style.cursor = 'pointer';
+    function paint() {
+      var u = getUrl();
+      thumb.innerHTML = u ? '<img src="' + esc(u) + '" alt="">' : '＋';
+    }
+    paint();
+    var file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.hidden = true;
+    thumb.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { S.toast('이미지 파일만 올릴 수 있습니다.'); return; }
+      shrink(f, 560, function (url) {
+        if (!url) { S.toast('사진을 읽을 수 없습니다.'); return; }
+        setUrl(url);
+        S.refresh(true);
+        paint();
+        S.toast('사진을 넣었습니다.');
+      });
+      file.value = '';
+    });
+    head.appendChild(thumb);
+    head.appendChild(file);
+
+    var acts = h('div', 'fstaff-acts');
+    var up = h('button', 'btn btn-ghost btn-sm', '🖼 사진 올리기');
+    up.type = 'button';
+    up.addEventListener('click', function () { file.click(); });
+    acts.appendChild(up);
+    if (getUrl()) {
+      var clr = h('button', 'btn btn-ghost btn-sm', '사진 지우기');
+      clr.type = 'button';
+      clr.addEventListener('click', function () { setUrl(''); S.refresh(true); paint(); render(); S.toast('사진을 지웠습니다.'); });
+      acts.appendChild(clr);
+    }
+    head.appendChild(acts);
+    wrap.appendChild(head);
+
+    var urlIn = document.createElement('input');
+    urlIn.type = 'url';
+    urlIn.placeholder = '사진 주소(URL)를 직접 넣어도 됩니다 (선택)';
+    urlIn.value = /^data:/i.test(getUrl() || '') ? '' : (getUrl() || '');
+    urlIn.style.cssText = 'width:100%;font-size:12.5px;padding:9px 11px;border-radius:10px';
+    urlIn.addEventListener('change', function () {
+      setUrl(urlIn.value.trim());
+      S.refresh(true);
+      paint();
+    });
+    wrap.appendChild(urlIn);
+    if (hint) wrap.appendChild(h('small', 'ff-h', esc(hint)));
+    return wrap;
+  }
+
+  function staffEditor(list) {
+    var wrap = h('div', 'fstaff');
+
+    function draw() {
+      wrap.innerHTML = '';
+      (list || []).forEach(function (s, i) {
+        var row = h('div', 'fstaff-row');
+        var top = h('div', 'fstaff-top');
+
+        var thumb = h('span', 'fstaff-photo');
+        thumb.title = '사진 올리기 / 바꾸기';
+        thumb.style.cursor = 'pointer';
+        function paintThumb() {
+          thumb.innerHTML = s.photo
+            ? '<img src="' + esc(s.photo) + '" alt="">'
+            : esc(String(s.name || '·').trim().slice(0, 1) || '·');
+        }
+        paintThumb();
+        var file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'image/*';
+        file.hidden = true;
+        thumb.addEventListener('click', function () { file.click(); });
+        file.addEventListener('change', function () {
+          var f = file.files && file.files[0];
+          if (!f) return;
+          if (!/^image\//.test(f.type)) { S.toast('이미지 파일만 올릴 수 있습니다.'); return; }
+          shrink(f, 520, function (url) {
+            if (!url) { S.toast('사진을 읽을 수 없습니다.'); return; }
+            s.photo = url;
+            S.refresh(true);
+            paintThumb();
+            draw();
+            S.toast('사진을 넣었습니다.');
+          });
+          file.value = '';
+        });
+        top.appendChild(thumb);
+        top.appendChild(file);
+
+        var names = h('div', 'fgrid');
+        names.style.gridTemplateColumns = '1fr 1fr';
+        names.style.flex = '1 1 240px';
+        names.appendChild(field('이름', s.name, function (v) { s.name = v; paintThumb(); }, { placeholder: '예) 유연일' }));
+        names.appendChild(field('직분', s.role, function (v) { s.role = v; }, { placeholder: '목사 · 전도사 · 장로' }));
+        top.appendChild(names);
+
+        var del = h('button', 'btn btn-ghost btn-sm is-danger', '삭제');
+        del.type = 'button';
+        del.addEventListener('click', function () {
+          if ((s.name || s.note) && !window.confirm('「' + (s.name || '이 사역자') + '」를 목록에서 지울까요? 되돌릴 수 없습니다.')) return;
+          list.splice(i, 1);
+          S.refresh(true);
+          draw();
+        });
+        top.appendChild(del);
+        row.appendChild(top);
+
+        var g1 = grid(['1fr 1fr']);
+        g1.appendChild(field('영문명 (선택)', s.nameEn, function (v) { s.nameEn = v; }, { placeholder: 'Rev. Yunill Yoo' }));
+        g1.appendChild(field('담당 (선택)', s.duty, function (v) { s.duty = v; }, { placeholder: '행정 · 공동체' }));
+        row.appendChild(g1);
+
+        var g2 = grid(['1fr 1fr']);
+        g2.appendChild(field('전화 (선택)', s.phone, function (v) { s.phone = v; }, { type: 'tel', placeholder: '562-000-0000' }));
+        g2.appendChild(field('이메일 (선택)', s.email, function (v) { s.email = v; }, { type: 'email', placeholder: 'name@church.org' }));
+        row.appendChild(g2);
+
+        row.appendChild(field('소개글 (선택)', s.note, function (v) { s.note = v; }, {
+          area: true, rows: 2, placeholder: '예) 행정과 공동체 사역을 맡아 섬깁니다.'
+        }));
+
+        var ph = h('div', 'fup');
+        var urlIn = document.createElement('input');
+        urlIn.type = 'url';
+        urlIn.placeholder = '사진 주소(URL)를 직접 넣어도 됩니다';
+        urlIn.value = /^data:/i.test(s.photo || '') ? '' : (s.photo || '');
+        urlIn.style.cssText = 'flex:1 1 200px;min-width:0;font-size:12.5px;padding:8px 10px;border-radius:9px';
+        urlIn.addEventListener('change', function () { s.photo = urlIn.value.trim(); S.refresh(true); paintThumb(); });
+        ph.appendChild(urlIn);
+        if (s.photo) {
+          var clr = h('button', 'btn btn-ghost btn-sm', '사진 지우기');
+          clr.type = 'button';
+          clr.addEventListener('click', function () { s.photo = ''; S.refresh(true); draw(); });
+          ph.appendChild(clr);
+        }
+        row.appendChild(ph);
+
+        wrap.appendChild(row);
+      });
+      if (!(list || []).length) {
+        wrap.appendChild(h('p', 'fempty', '아직 사역자가 없습니다 — 「＋ 사역자 추가」로 사진·직분·연락처를 넣으세요.'));
+      }
+      var add = h('button', 'fadd', '+ 사역자 추가');
+      add.type = 'button';
+      add.addEventListener('click', function () {
+        list.push({ name: '', role: '', nameEn: '', duty: '', phone: '', email: '', note: '', photo: '' });
+        S.refresh(true);
+        draw();
+      });
+      wrap.appendChild(add);
+    }
+
+    draw();
+    return wrap;
+  }
+
+  function groupStaff() {
+    var c = D().church;
+    if (!Array.isArray(c.staff)) c.staff = [];
+    var frag = document.createDocumentFragment();
+
+    var b1 = box('교역자 인사 — 담임목사', '교회소개 첫 화면에 담임목사 사진과 인사말이 나란히 들어갑니다. 사진을 비우면 글만 깔끔하게 나옵니다.');
+    var g = grid(['1fr 1fr']);
+    g.appendChild(field('담임목사 이름', c.pastorName, function (v) { c.pastorName = v; }, { placeholder: '예) 홍길동' }));
+    g.appendChild(field('직분', c.pastorRole, function (v) { c.pastorRole = v; }, { placeholder: '담임목사' }));
+    b1.__body.appendChild(g);
+    b1.__body.appendChild(photoPicker(
+      function () { return c.pastorPhoto || ''; },
+      function (v) { c.pastorPhoto = v; },
+      '정면 상반신 사진을 권합니다 · 올린 사진은 브라우저에만 저장되고 저절로 줄어듭니다'
+    ));
+    b1.__body.appendChild(field('인사말', c.greeting, function (v) { c.greeting = v; }, {
+      area: true, rows: 10, hint: '빈 줄로 문단을 나눕니다 · 마지막에 「이름 직분 드림」 서명이 자동으로 붙습니다'
+    }));
+    frag.appendChild(b1);
+
+    var b2 = box('섬기는 분들 — 사역자 소개', '교회소개 아래 「섬기는 분들」에 사진·직분·연락처·소개글이 카드로 나옵니다. 사진이 없으면 이름 첫 글자 아바타로 나오고, 모두 지우면 그 구역이 사라집니다.',
+      clearBtn('사역자 전체 지우기', function () { c.staff = []; }, '섬기는 분들 목록을 지웠습니다.'));
+    b2.__body.appendChild(field('섹션 제목', c.staffTitle, function (v) { c.staffTitle = v; }, { placeholder: '함께 섬기는 사람들' }));
+    b2.__body.appendChild(field('섹션 소개 한 줄 (선택)', c.staffLede, function (v) { c.staffLede = v; }, {
+      placeholder: '예) 말씀과 기도로 성도들을 섬기는 교역자와 사역자입니다.'
+    }));
+    b2.__body.appendChild(staffEditor(c.staff));
+    frag.appendChild(b2);
     return frag;
   }
 
@@ -546,6 +745,92 @@
     acts.appendChild(sh); acts.appendChild(dl); acts.appendChild(sm); acts.appendChild(rs);
     b3.__body.appendChild(acts);
     frag.appendChild(b3);
+
+    /* 상단 메뉴별 카테고리 */
+    var b4 = box('상단 메뉴별 카테고리', '메뉴에 마우스를 올리면(휴대폰에서는 눌렀다면) 열리는 하위 목록입니다. 「교역자 인사」·「섬기는 분들」은 해당 구역으로 이동하는 기본 항목이고, 새로 추가한 카테고리는 제목·설명·내용·링크로 한 페이지가 됩니다.');
+    NAV_ALL.forEach(function (n) {
+      var list = S.navCats(n[0]);
+      var wrapM = h('div', 'fnavcat');
+      var head = h('div', 'fnavcat-head');
+      head.appendChild(h('b', null, esc(n[1])));
+      var cnt = h('span', 'fcount', list.length + '개');
+      head.appendChild(cnt);
+      var addBtn = h('button', 'btn btn-ghost btn-sm', '＋ 카테고리');
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', function () {
+        S.navCatAdd(n[0]);
+        rebuild();
+      });
+      head.appendChild(addBtn);
+      wrapM.appendChild(head);
+
+      var listBox = h('div', 'fnavcat-list');
+      function drawCats() {
+        listBox.innerHTML = '';
+        cnt.textContent = list.length + '개';
+        if (!list.length) listBox.appendChild(h('p', 'fempty', '카테고리가 없습니다 — 「＋ 카테고리」로 추가하세요.'));
+        list.forEach(function (k, idx) {
+          var row = h('div', 'fcat');
+          var top = h('div', 'fcat-top');
+          var ti = document.createElement('input');
+          ti.value = k.title || '';
+          ti.placeholder = '카테고리 이름';
+          ti.setAttribute('aria-label', '카테고리 이름');
+          ti.addEventListener('input', function () { k.title = ti.value; S.navCatChanged(); });
+          top.appendChild(ti);
+          if (k.builtin) top.appendChild(h('span', 'fcat-badge', '기본 · 구역 이동'));
+          var del = h('button', 'fdel', '✕');
+          del.type = 'button';
+          del.title = '이 카테고리 삭제';
+          del.setAttribute('aria-label', '이 카테고리 삭제');
+          del.addEventListener('click', function () {
+            var filled = String(k.title || '').trim() || String(k.body || '').trim();
+            if (filled && !window.confirm('「' + (k.title || '이 카테고리') + '」를 지울까요? 되돌릴 수 없습니다.')) return;
+            list.splice(idx, 1);
+            S.navCatChanged();
+            drawCats();
+          });
+          top.appendChild(del);
+          row.appendChild(top);
+
+          var de = document.createElement('input');
+          de.type = 'text';
+          de.value = k.desc || '';
+          de.placeholder = '한 줄 설명 (선택 — 메뉴 목록에 작게 표시)';
+          de.setAttribute('aria-label', '한 줄 설명');
+          de.addEventListener('input', function () { k.desc = de.value; S.navCatChanged(); });
+          row.appendChild(de);
+
+          if (k.builtin) {
+            row.appendChild(h('p', 'fcat-note', k.builtin === 'hm-greet'
+              ? '「교역자 인사」 구역으로 이동합니다. 내용은 「교역자 · 섬기는 분들」에서 고칩니다.'
+              : k.builtin === 'hm-staff'
+                ? '「섬기는 분들」 구역으로 이동합니다. 명단은 「교역자 · 섬기는 분들」에서 고칩니다.'
+                : '해당 구역으로 이동합니다.'));
+          } else {
+            var body = document.createElement('textarea');
+            body.rows = 3;
+            body.value = k.body || '';
+            body.placeholder = '내용 — 빈 줄로 문단을 나눕니다';
+            body.setAttribute('aria-label', '카테고리 내용');
+            body.addEventListener('input', function () { k.body = body.value; S.navCatChanged(); });
+            row.appendChild(body);
+            var link = document.createElement('input');
+            link.type = 'url';
+            link.value = k.link || '';
+            link.placeholder = '링크 (선택)  https://...';
+            link.setAttribute('aria-label', '링크');
+            link.addEventListener('input', function () { k.link = link.value; S.navCatChanged(); });
+            row.appendChild(link);
+          }
+          listBox.appendChild(row);
+        });
+      }
+      drawCats();
+      wrapM.appendChild(listBox);
+      b4.__body.appendChild(wrapM);
+    });
+    frag.appendChild(b4);
     return frag;
   }
 
@@ -572,7 +857,7 @@
       warn.innerHTML = '교회명이 비어 있습니다. <b>기본 · 소개</b>에서 교회명을 넣으면 홈페이지가 바로 완성됩니다.';
       body.appendChild(warn);
     }
-    var map = { basic: groupBasic, worship: groupWorship, bulletin: groupBulletin, sermon: groupSermon, visit: groupVisit, nav: groupNav };
+    var map = { basic: groupBasic, staff: groupStaff, worship: groupWorship, bulletin: groupBulletin, sermon: groupSermon, visit: groupVisit, nav: groupNav };
     body.appendChild((map[current] || groupBasic)());
   }
 
@@ -598,6 +883,15 @@
 
   /* 매뉴얼 갱신: 다른 화면에서 데이터가 바뀌면(샘플·초기화) 다시 그린다 */
   document.addEventListener('hm-fields-render', render);
+
+  /* 다른 화면(홈페이지의 카테고리 버튼)에서 탭을 바꿀 때 */
+  window.HM_FIELDS = {
+    group: function (key) {
+      if (!key) return;
+      current = key;
+      render();
+    }
+  };
 
   render();
 })();
