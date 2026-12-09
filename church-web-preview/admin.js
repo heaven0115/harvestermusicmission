@@ -1051,4 +1051,8 @@
     render: render,
     setTab: setTab
   };
+
+  if (document.querySelector('.view[data-view="admin"]:not([hidden])')) {
+    render();
+  }
 })();
