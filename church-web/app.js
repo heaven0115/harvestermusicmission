@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오 · app.js
-   v20261209d
+   v20261209h
    ========================================================= */
 (function () {
   'use strict';
@@ -26,6 +26,7 @@
     var localPub = null;
     try { localPub = JSON.parse(localStorage.getItem(KEY_DATA) || 'null'); } catch (e) {}
     hmRenderStandalone(localPub || { church: { name: '우리 교회' }, bulletins: [], schedule: [], sermons: [], newsItems: [] }, { publicMode: true });
+    hmKeepAdminReturn();
     return;
   }
 
@@ -1707,11 +1708,98 @@ function hmRenderStandalone(data, opts) {
   window.HM_SITE.runtime();
 }
 
+/* =========================================================
+   성도 화면 → 관리자 화면 복귀 버튼 (목사님 기기 전용)
+   ---------------------------------------------------------
+   · 성도 주소(?church=… / ?view=member)로 열린 화면에서 관리자 화면으로
+     돌아갈 길이 없어 새 탭을 닫아야 했던 문제를 해결합니다.
+   · 아래 둘 중 하나에 해당하는 '관리자 본인 기기'에서만 DOM에 버튼을 만듭니다.
+       1) localStorage 'hm_portal_owner' === '1'
+          (포털에서 넘어왔거나, 관리자 PIN으로 연결한 기기 — store.js가 기록)
+       2) 관리자 세션(hm_church_admin_session_v1)이 저장되어 있는 경우
+   · 일반 성도·시크릿 창에서는 두 조건이 모두 없으므로 요소 자체를 만들지 않습니다.
+   ========================================================= */
+var HM_ADMIN_SESSION_KEY = 'hm_church_admin_session_v1';
+
+function hmIsOwnerDevice() {
+  try { if (window.localStorage.getItem('hm_portal_owner') === '1') return true; } catch (e) {}
+  try {
+    var raw = null;
+    try { raw = window.sessionStorage.getItem(HM_ADMIN_SESSION_KEY); } catch (e) {}
+    if (!raw) { try { raw = window.localStorage.getItem(HM_ADMIN_SESSION_KEY); } catch (e) {} }
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && String(s.pin || '').trim()) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+/* 성도 주소의 쿼리(?church=…&view=member)를 떼고 스튜디오 관리자 화면(#admin)으로 */
+function hmAdminReturnTarget() {
+  var p = location.pathname || '/';
+  p = p.replace(/index\.html?$/i, '');
+  if (p.slice(-1) !== '/') p += '/';
+  return p + 'index.html#admin';
+}
+
+function hmAdminReturnCSS() {
+  if (document.getElementById('hm-admin-return-css')) return;
+  var st = document.createElement('style');
+  st.id = 'hm-admin-return-css';
+  st.textContent = [
+    '#hmAdminReturn{',
+    '  position:fixed;',
+    '  right:calc(12px + env(safe-area-inset-right,0px));',
+    '  bottom:calc(12px + env(safe-area-inset-bottom,0px));',
+    '  z-index:100001;',
+    '  display:inline-flex;align-items:center;gap:6px;',
+    '  padding:10px 15px;',
+    '  border-radius:999px;',
+    '  background:rgba(15,23,42,.88);',
+    '  color:#fff;',
+    '  font:700 13px/1 -apple-system,BlinkMacSystemFont,"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;',
+    '  letter-spacing:-.01em;',
+    '  text-decoration:none;',
+    '  box-shadow:0 10px 24px -14px rgba(15,23,42,.85),inset 0 1px 0 rgba(255,255,255,.16);',
+    '  -webkit-tap-highlight-color:transparent;',
+    '}',
+    '#hmAdminReturn:active{background:rgba(15,23,42,.97);}',
+    '@media print{#hmAdminReturn{display:none!important;}}'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+
+/* 성도 화면의 body가 다시 그려져도 버튼이 사라지지 않게 유지 */
+function hmKeepAdminReturn() {
+  if (!hmIsOwnerDevice()) return;
+  if (!document.body) return;
+  hmAdminReturnCSS();
+  function attach() {
+    if (document.getElementById('hmAdminReturn')) return;
+    if (!document.body) return;
+    var a = document.createElement('a');
+    a.id = 'hmAdminReturn';
+    a.href = hmAdminReturnTarget();
+    a.setAttribute('aria-label', '관리자 화면으로 돌아가기');
+    a.textContent = '← 관리자 화면';
+    document.body.appendChild(a);
+  }
+  attach();
+  if (window.__hmAdminReturnWatch) return;
+  window.__hmAdminReturnWatch = true;
+  try {
+    new MutationObserver(function () { attach(); })
+      .observe(document.body, { childList: true });
+  } catch (e) {}
+}
+
 function hmRenderMemberRemote(slug) {
   window.__HM_STANDALONE = true;
   window.__hmPortalNavLoaded = true;
   document.body.className = '';
   document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;font-family:Pretendard,sans-serif;color:#3F4A5A;background:#FAF8F4;padding:24px;text-align:center"><div><p style="font-size:18px;font-weight:700;margin:0 0 8px">교회 홈페이지를 불러오는 중입니다...</p><p style="font-size:13px;color:#6B7688;margin:0">' + slug + '</p></div></div>';
+  hmKeepAdminReturn();
   if (!window.HM_STORE) {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center"><div><h2>공유 저장소를 불러올 수 없습니다</h2><p>이 기기에만 저장된 화면은 관리자 화면에서 확인해 주세요.</p></div></div>';
     return;
@@ -1730,6 +1818,7 @@ function hmRenderMemberRemote(slug) {
       }
     }
     hmRenderStandalone(pub, { publicMode: true });
+    hmKeepAdminReturn();
   }).catch(function () {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;background:#FAF8F4;padding:24px;text-align:center"><div style="max-width:440px;background:#fff;border:1px solid #E7DFD2;border-radius:18px;padding:28px"><h2 style="margin:0 0 8px">공유 저장소에 연결할 수 없습니다</h2><p style="color:#6B7688;font-size:14px;margin:0">잠시 후 다시 시도하거나, 관리자에게 문의해 주세요.</p></div></div>';
   });

@@ -138,6 +138,12 @@
     try {
       sessionStorage.setItem(KEY_SESSION, JSON.stringify({ slug: slug || '', pin: pin || '' }));
     } catch (e) {}
+    /* 관리자 PIN으로 연결에 성공한 '본인 기기' 표시 (기기 단위, 탭을 넘어 유지).
+       성도 화면(?church=… / ?view=member)에서 「← 관리자 화면」 복귀 버튼을
+       이 기기에만 띄우는 판단 근거로 쓰인다 (app.js hmIsOwnerDevice). */
+    if (String(pin || '').trim()) {
+      try { localStorage.setItem('hm_portal_owner', '1'); } catch (e) {}
+    }
   }
 
   function loadSession() {
