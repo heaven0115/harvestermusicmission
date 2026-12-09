@@ -685,24 +685,25 @@
     if (ca) ca.setAttribute('data-addr', (document.querySelector('.addr') || {}).textContent || '');
 
     /* 유튜브 연결 */
+    function embed(v) {
+      var m = /(?:[?&]v=|\/shorts\/|\/embed\/|\/live\/|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(v || '');
+      if (!m) return false;
+      var wrap = document.querySelector('.video-wrap');
+      if (!wrap) return false;
+      wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] +
+        '" title="주일 설교 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>';
+      postSoon();
+      return true;
+    }
+
     var yf = document.getElementById('ytForm');
     if (yf) {
       yf.addEventListener('submit', function (e) {
         e.preventDefault();
         var v = (document.getElementById('ytInput') || {}).value || '';
         try { localStorage.setItem(KEY_YT, v.trim()); } catch (err) {}
-        var m = /(?:[?&]v=|\/shorts\/|\/embed\/|\/live\/|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(v);
-        if (m) {
-          var wrap = document.querySelector('.video-wrap');
-          if (wrap) {
-            wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] +
-              '" title="주일 설교 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>';
-            postSoon();
-          }
-          toast('설교 영상을 연결했습니다');
-        } else {
-          toast('유튜브 주소를 확인해 주세요');
-        }
+        if (embed(v)) toast('설교 영상을 연결했습니다');
+        else toast('유튜브 주소를 확인해 주세요');
       });
     }
 
@@ -790,7 +791,10 @@
     try {
       var sv = localStorage.getItem(KEY_YT);
       var yt = document.getElementById('ytInput');
-      if (sv && yt && !yt.value) yt.value = sv;
+      if (sv && yt) {
+        if (!yt.value) yt.value = sv;
+        embed(sv);
+      }
     } catch (e) {}
 
     renderReq();

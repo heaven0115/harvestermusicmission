@@ -1106,9 +1106,23 @@ input:focus, textarea:focus, select:focus {
   .feature-grid { grid-template-columns: 1fr; }
   .land-hero-in { padding: 36px 16px 40px; }
   .land-hero h1 { font-size: 27px; }
-  .hero-art { min-height: 300px; transform: scale(.94); transform-origin: left top; }
-  .mock-desktop { inset: 0 40px 40px 0; }
-  .mock-phone { width: 140px; height: 296px; border-radius: 22px; padding: 6px; }
+  .hero-art {
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 4px 0 0;
+    transform: none;
+  }
+  .mock-desktop { display: none; }
+  .mock-phone {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 196px;
+    height: 392px;
+    border-radius: 28px;
+  }
   .badge-float { display: none; }
   .chat-log { max-height: 340px; padding: 16px; }
   .chat-actions { flex-wrap: wrap; }
