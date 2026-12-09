@@ -71,7 +71,9 @@
     inp.value = value == null ? '' : String(value);
     if (opts.placeholder) inp.placeholder = opts.placeholder;
     if (opts.maxLength) inp.maxLength = opts.maxLength;
-    inp.addEventListener('input', function () { onInput(inp.value); touch(); });
+    var commit = function () { onInput(inp.value); touch(); };
+    inp.addEventListener('input', commit);
+    inp.addEventListener('change', commit);
     wrap.appendChild(inp);
     if (opts.hint) wrap.appendChild(h('small', 'ff-h', esc(opts.hint)));
     return wrap;
@@ -93,7 +95,9 @@
           inp.placeholder = col.ph || '';
           inp.title = col.label || col.ph || '';
           inp.setAttribute('aria-label', col.label || col.ph || col.key);
-          inp.addEventListener('input', function () { item[col.key] = inp.value; touch(); });
+          var commitCell = function () { item[col.key] = inp.value; touch(); };
+          inp.addEventListener('input', commitCell);
+          inp.addEventListener('change', commitCell);
           row.appendChild(inp);
         });
         var del = h('button', 'fdel', '✕');
@@ -148,7 +152,9 @@
         inp.type = 'text';
         inp.value = v;
         inp.placeholder = placeholder || '';
-        inp.addEventListener('input', function () { list[i] = inp.value; onChange(); });
+        var commitRow = function () { list[i] = inp.value; onChange(); };
+        inp.addEventListener('input', commitRow);
+        inp.addEventListener('change', commitRow);
         var del = h('button', 'fdel', '✕');
         del.type = 'button';
         del.title = '이 줄 삭제';

@@ -852,7 +852,7 @@
       if (fp) fp.srcdoc = window.HM_SITE.doc(fullData());
       if (currentView === 'site') renderSite();
     };
-    if (immediate) run(); else refreshTimer = setTimeout(run, 320);
+    if (immediate) run(); else refreshTimer = setTimeout(run, 450);
   }
 
   /* ── 공유 링크 · 다른 곳에 배포 ──────────────────────── */
