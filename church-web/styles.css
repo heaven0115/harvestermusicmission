@@ -274,7 +274,7 @@ img { max-width: 100%; display: block; }
 .hero-art { position: relative; min-height: 400px; }
 .mock-desktop {
   position: absolute;
-  inset: 8px 54px 44px 0;
+  inset: 10px 96px 46px 0;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -340,10 +340,10 @@ img { max-width: 100%; display: block; }
 
 .mock-phone {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 172px;
-  height: 344px;
+  right: -2px;
+  bottom: -4px;
+  width: 162px;
+  height: 330px;
   border-radius: 26px;
   background: #101826;
   padding: 7px;

@@ -602,88 +602,205 @@
     '</div>';
   }
 
-  /* ── 문서 내 스크립트 ─────────────────────────────────── */
-  var SCRIPT = [
-    '(function(){',
-    'var KEY_REQ="hm_church_requests_v1";',
-    'var KEY_YT="hm_church_video_v1";',
-    'function qa(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}',
-    'function toast(t){var el=document.getElementById("siteToast");if(!el)return;el.textContent=t;el.classList.add("is-on");clearTimeout(el.__t);el.__t=setTimeout(function(){el.classList.remove("is-on");},2200);}',
-    'function post(){try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:"hm-site-height",h:Math.ceil(document.body.getBoundingClientRect().height)+2},"*");}}catch(e){}}',
-    'var raf=0;function postSoon(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;post();});}',
-    'function show(name){',
-    ' qa(".panel").forEach(function(p){p.hidden=p.getAttribute("data-panel")!==name;});',
-    ' qa("[role=\"tab\"]").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-go")===name?"true":"false");});',
-    ' window.scrollTo({top:0,behavior:"smooth"});',
-    ' if(name==="schedule"){renderReq();}',
-    ' setTimeout(post,60); setTimeout(post,320);',
-    '}',
-    'document.addEventListener("click",function(e){',
-    ' var g=e.target.closest("[data-go]");',
-    ' if(g){e.preventDefault();show(g.getAttribute("data-go"));return;}',
-    ' var a=e.target.closest(".arc-btn");',
-    ' if(a){var i=a.getAttribute("data-bul");',
-    '  qa(".arc-btn").forEach(function(b){b.setAttribute("aria-pressed",b===a?"true":"false");});',
-    '  qa(".bulletin").forEach(function(card){card.hidden=card.getAttribute("data-bul")!==i;});',
-    '  setTimeout(post,80); return;}',
-    ' var p=e.target.closest("#printBulletin");',
-    ' if(p){show("bulletin");setTimeout(function(){window.print();},160);return;}',
-    ' var cp=e.target.closest("#copyAddr");',
-    ' if(cp){var t=cp.getAttribute("data-addr")||"";',
-    '  if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){toast("주소를 복사했습니다");},function(){toast(t);});}else{toast(t);} return;}',
-    '});',
-    '/* 지도 카드 클릭 → 구글 지도 */',
-    'var map=document.querySelector(".map-card");',
-    'if(map){map.style.cursor="pointer";map.addEventListener("click",function(){var a=(document.querySelector(".addr")||{}).textContent||"";window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(a),"_blank","noopener");});}',
-    '/* 주소 복사 버튼에 주소 심기 */',
-    'var ca=document.getElementById("copyAddr"); if(ca){ca.setAttribute("data-addr",(document.querySelector(".addr")||{}).textContent||"");}',
-    '/* 유튜브 연결 */',
-    'var yf=document.getElementById("ytForm");',
-    'if(yf){yf.addEventListener("submit",function(e){e.preventDefault();',
-    ' var v=(document.getElementById("ytInput")||{}).value||"";',
-    ' try{localStorage.setItem(KEY_YT,v.trim());}catch(err){}',
-    ' var m=/(?:[?&]v=|\\/shorts\\/|\\/embed\\/|\\/live\\/|youtu\\.be\\/)([A-Za-z0-9_-]{11})/.exec(v);',
-    ' if(m){var wrap=document.querySelector(".video-wrap"); if(wrap){wrap.innerHTML=\'<iframe src="https://www.youtube.com/embed/\'+m[1]+\'" title="주일 설교 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>\';postSoon();} toast("설교 영상을 연결했습니다");}',
-    ' else{toast("유튜브 주소를 확인해 주세요");}',
-    '});}',
-    '/* 쇼츠 문구 */',
-    'var sb=document.getElementById("shortsBtn");',
-    'if(sb){sb.addEventListener("click",function(){',
-    ' var h=document.querySelector(".hero-card h3"), r=document.querySelector(".bul-head-in .b-ref"), n=document.querySelector(".brand b");',
-    ' var title=(h?h.textContent:"이번 주 말씀")||"이번 주 말씀";',
-    ' var ref=(r?r.textContent:"")||"";',
-    ' var church=(n?n.textContent:"")||"";',
-    ' var out=document.getElementById("shortsOut"); if(!out)return;',
-    ' var one=title+" — "+ref;',
-    ' var sns=one+"\\n"+church+" 주일예배\\n이번 주 말씀 함께 나눠요.\\n#주일예배 #말씀 #"+church.replace(/\\s/g,"");',
-    ' out.innerHTML=\'<div class="shorts-box" id="shortsBox">\'+one.replace(/</g,"&lt;")+\'</div>\'+\'<div class="shorts-actions"><button type="button" class="btn btn-ghost btn-sm" id="copyShorts">제목 복사</button><button type="button" class="btn btn-ghost btn-sm" id="copySns">SNS 문구 복사</button></div>\';',
-    ' var cs=document.getElementById("copyShorts"), cn=document.getElementById("copySns");',
-    ' if(cs)cs.addEventListener("click",function(){copy(one,"쇼츠 제목을 복사했습니다");});',
-    ' if(cn)cn.addEventListener("click",function(){copy(sns,"SNS 문구를 복사했습니다");});',
-    '});}',
-    'function copy(t,msg){if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){toast(msg);},function(){toast(t);});}else{toast(t);}}',
-    '/* 요청 저장 */',
-    'function read(){try{return JSON.parse(localStorage.getItem(KEY_REQ)||"[]")||[];}catch(e){return [];}}',
-    'function renderReq(){var box=document.getElementById("reqList");if(!box)return;var list=read();',
-    ' if(!list.length){box.innerHTML=\'<p class="req-empty">아직 남겨 주신 내용이 없습니다. 이 기기에만 저장됩니다.</p>\';return;}',
-    ' box.innerHTML=\'<p class="req-empty" style="margin-top:16px">목사님 확인용 · 이 기기에 저장된 요청</p><ul class="req-list">\'+list.map(function(r){return \'<li><div class="req-meta"><b>\'+esc(r.name)+\' · \'+esc(r.type)+\'</b><span>\'+esc(r.date)+\'</span></div><p>\'+esc(r.msg)+\'</p>\'+(r.contact?\'<div class="req-meta" style="margin:4px 0 0"><span>\'+esc(r.contact)+\'</span></div>\':\'\')+\'</li>\';}).join("")+\'</ul>\';',
-    '}',
-    'function esc(s){return String(s==null?"":s).replace(/[&<>"\']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","\'":"&#39;"}[c];});}',
-    'var rf=document.getElementById("reqForm");',
-    'if(rf){rf.addEventListener("submit",function(e){e.preventDefault();',
-    ' var fd=new FormData(rf);var list=read();',
-    ' list.unshift({name:fd.get("name")||"",contact:fd.get("contact")||"",type:fd.get("type")||"",msg:fd.get("msg")||"",date:new Date().toLocaleDateString("ko-KR")});',
-    ' try{localStorage.setItem(KEY_REQ,JSON.stringify(list.slice(0,30)));}catch(err){}',
-    ' rf.reset();renderReq();toast("남겨 주셔서 감사합니다. 목사님이 확인합니다.");postSoon();});}',
-    '/* 저장된 영상 복원 */',
-    'try{var sv=localStorage.getItem(KEY_YT);var yt=document.getElementById("ytInput");if(sv&&yt&&!yt.value){yt.value=sv;}}catch(e){}',
-    'renderReq();',
-    'window.addEventListener("load",function(){post();setTimeout(post,300);});',
-    'window.addEventListener("resize",postSoon);',
-    'if(window.MutationObserver){new MutationObserver(postSoon).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","src"]});}',
-    'post();',
-    '})();'
-  ].join('\n');
+  /* ── 문서 내 스크립트 (실제 함수 — 문자열 조립 없이 소스 그대로 삽입) ── */
+  function runtime() {
+    var KEY_REQ = 'hm_church_requests_v1';
+    var KEY_YT = 'hm_church_video_v1';
+
+    function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+    function toast(t) {
+      var el = document.getElementById('siteToast');
+      if (!el) return;
+      el.textContent = t;
+      el.classList.add('is-on');
+      clearTimeout(el.__t);
+      el.__t = setTimeout(function () { el.classList.remove('is-on'); }, 2200);
+    }
+
+    function post() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'hm-site-height', h: Math.ceil(document.body.getBoundingClientRect().height) + 2 }, '*');
+        }
+      } catch (e) {}
+    }
+
+    var raf = 0;
+    function postSoon() {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; post(); });
+    }
+
+    function show(name) {
+      qa('.panel').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
+      qa('[role="tab"]').forEach(function (b) {
+        b.setAttribute('aria-selected', b.getAttribute('data-go') === name ? 'true' : 'false');
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (name === 'schedule') renderReq();
+      setTimeout(post, 60);
+      setTimeout(post, 320);
+    }
+
+    document.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-go]');
+      if (g) { e.preventDefault(); show(g.getAttribute('data-go')); return; }
+
+      var a = e.target.closest('.arc-btn');
+      if (a) {
+        var idx = a.getAttribute('data-bul');
+        qa('.arc-btn').forEach(function (b) { b.setAttribute('aria-pressed', b === a ? 'true' : 'false'); });
+        qa('.bulletin').forEach(function (card) { card.hidden = card.getAttribute('data-bul') !== idx; });
+        setTimeout(post, 80);
+        return;
+      }
+
+      var pr = e.target.closest('#printBulletin');
+      if (pr) { show('bulletin'); setTimeout(function () { window.print(); }, 160); return; }
+
+      var cp = e.target.closest('#copyAddr');
+      if (cp) {
+        var t = cp.getAttribute('data-addr') || '';
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(t).then(function () { toast('주소를 복사했습니다'); }, function () { toast(t); });
+        } else { toast(t); }
+        return;
+      }
+    });
+
+    /* 지도 카드 클릭 → 구글 지도 */
+    var map = document.querySelector('.map-card');
+    if (map) {
+      map.style.cursor = 'pointer';
+      map.addEventListener('click', function () {
+        var addr = (document.querySelector('.addr') || {}).textContent || '';
+        window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr), '_blank', 'noopener');
+      });
+    }
+
+    /* 주소 복사 버튼에 주소 심기 */
+    var ca = document.getElementById('copyAddr');
+    if (ca) ca.setAttribute('data-addr', (document.querySelector('.addr') || {}).textContent || '');
+
+    /* 유튜브 연결 */
+    var yf = document.getElementById('ytForm');
+    if (yf) {
+      yf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = (document.getElementById('ytInput') || {}).value || '';
+        try { localStorage.setItem(KEY_YT, v.trim()); } catch (err) {}
+        var m = /(?:[?&]v=|\/shorts\/|\/embed\/|\/live\/|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(v);
+        if (m) {
+          var wrap = document.querySelector('.video-wrap');
+          if (wrap) {
+            wrap.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] +
+              '" title="주일 설교 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>';
+            postSoon();
+          }
+          toast('설교 영상을 연결했습니다');
+        } else {
+          toast('유튜브 주소를 확인해 주세요');
+        }
+      });
+    }
+
+    /* 1분 쇼츠 문구 */
+    function copy(t, msg) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(t).then(function () { toast(msg); }, function () { toast(t); });
+      } else { toast(t); }
+    }
+
+    var sb = document.getElementById('shortsBtn');
+    if (sb) {
+      sb.addEventListener('click', function () {
+        var h = document.querySelector('.hero-card h3');
+        var r = document.querySelector('.bul-head-in .b-ref');
+        var n = document.querySelector('.brand b');
+        var title = (h ? h.textContent : '이번 주 말씀') || '이번 주 말씀';
+        var ref = (r ? r.textContent : '') || '';
+        var church = (n ? n.textContent : '') || '';
+        var out = document.getElementById('shortsOut');
+        if (!out) return;
+        var one = title + ' — ' + ref;
+        var sns = one + '\n' + church + ' 주일예배\n이번 주 말씀 함께 나눠요.\n#주일예배 #말씀 #' + church.replace(/\s/g, '');
+        out.innerHTML = '<div class="shorts-box">' + one.replace(/</g, '&lt;') + '</div>' +
+          '<div class="shorts-actions"><button type="button" class="btn btn-ghost btn-sm" id="copyShorts">제목 복사</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="copySns">SNS 문구 복사</button></div>';
+        var cs = document.getElementById('copyShorts');
+        var cn = document.getElementById('copySns');
+        if (cs) cs.addEventListener('click', function () { copy(one, '쇼츠 제목을 복사했습니다'); });
+        if (cn) cn.addEventListener('click', function () { copy(sns, 'SNS 문구를 복사했습니다'); });
+      });
+    }
+
+    /* 새가족·기도제목 요청 저장 */
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function read() {
+      try { return JSON.parse(localStorage.getItem(KEY_REQ) || '[]') || []; }
+      catch (e) { return []; }
+    }
+
+    function renderReq() {
+      var box = document.getElementById('reqList');
+      if (!box) return;
+      var list = read();
+      if (!list.length) {
+        box.innerHTML = '<p class="req-empty">아직 남겨 주신 내용이 없습니다. 이 기기에만 저장됩니다.</p>';
+        return;
+      }
+      box.innerHTML = '<p class="req-empty" style="margin-top:16px">목사님 확인용 · 이 기기에 저장된 요청</p><ul class="req-list">' +
+        list.map(function (r) {
+          return '<li><div class="req-meta"><b>' + esc(r.name) + ' · ' + esc(r.type) + '</b><span>' + esc(r.date) + '</span></div>' +
+            '<p>' + esc(r.msg) + '</p>' +
+            (r.contact ? '<div class="req-meta" style="margin:4px 0 0"><span>' + esc(r.contact) + '</span></div>' : '') +
+            '</li>';
+        }).join('') + '</ul>';
+    }
+
+    var rf = document.getElementById('reqForm');
+    if (rf) {
+      rf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(rf);
+        var list = read();
+        list.unshift({
+          name: fd.get('name') || '',
+          contact: fd.get('contact') || '',
+          type: fd.get('type') || '',
+          msg: fd.get('msg') || '',
+          date: new Date().toLocaleDateString('ko-KR')
+        });
+        try { localStorage.setItem(KEY_REQ, JSON.stringify(list.slice(0, 30))); } catch (err) {}
+        rf.reset();
+        renderReq();
+        toast('남겨 주셔서 감사합니다. 목사님이 확인합니다.');
+        postSoon();
+      });
+    }
+
+    /* 저장된 영상 복원 */
+    try {
+      var sv = localStorage.getItem(KEY_YT);
+      var yt = document.getElementById('ytInput');
+      if (sv && yt && !yt.value) yt.value = sv;
+    } catch (e) {}
+
+    renderReq();
+
+    window.addEventListener('load', function () { post(); setTimeout(post, 300); });
+    window.addEventListener('resize', postSoon);
+    if (window.MutationObserver) {
+      new MutationObserver(postSoon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'src'] });
+    }
+    post();
+  }
 
   /* ── 문서 조립 ────────────────────────────────────────── */
   function doc(d) {
@@ -709,7 +826,7 @@
       '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
       '<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">\n' +
       '<style>\n' + CSS + '\n</style>\n</head>\n<body>\n' +
-      site(d) + '\n<script>\n' + SCRIPT + '\n<\/script>\n</body>\n</html>';
+      site(d) + '\n<script>\n(' + runtime.toString() + ')();\n<\/script>\n</body>\n</html>';
   }
 
   window.HM_SITE = {

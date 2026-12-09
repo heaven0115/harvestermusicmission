@@ -314,7 +314,7 @@
     set('mockPhoneRef', [b.ref, b.preacher].filter(Boolean).join(' · '));
     var chips = $('mockChips');
     if (chips) {
-      chips.innerHTML = (c.services || []).slice(0, 4).map(function (s) {
+      chips.innerHTML = (c.services || []).slice(0, 3).map(function (s) {
         return '<span>' + esc(s.name + ' ' + s.time) + '</span>';
       }).join('');
     }
@@ -409,6 +409,9 @@
 
   function renderChat() {
     var html = '';
+    if (stepIndex === 0) {
+      html += '<div class="msg msg-q"><span class="av" aria-hidden="true">✝</span><div class="bubble">안녕하세요. 8단계 질문에 한 줄씩 답하면 홈페이지가 완성됩니다. 오른쪽 미리보기가 바로 바뀌니 편하게 적어 주세요.</div></div>';
+    }
     for (var i = 0; i < Math.min(stepIndex, STEPS); i++) {
       html += '<div class="msg msg-q"><span class="av" aria-hidden="true">✝</span><div class="bubble">' + esc(STEP_DEFS[i].q) + '</div></div>';
       html += '<div class="msg msg-a"><span class="av" aria-hidden="true">나</span><div class="bubble">' + nl2br(answerText(i)) + '</div></div>';
