@@ -105,6 +105,8 @@
         del.title = '이 줄 삭제';
         del.setAttribute('aria-label', '이 줄 삭제');
         del.addEventListener('click', function () {
+          var filled = cols.some(function (c) { return String(item[c.key] == null ? '' : item[c.key]).trim(); });
+          if (filled && !window.confirm('이 줄을 지울까요? (되돌릴 수 없습니다)')) return;
           list.splice(i, 1);
           S.refresh(true);
           draw();
@@ -159,6 +161,7 @@
         del.type = 'button';
         del.title = '이 줄 삭제';
         del.addEventListener('click', function () {
+          if (String(list[i] || '').trim() && !window.confirm('이 소식을 지울까요? (되돌릴 수 없습니다)')) return;
           list.splice(i, 1);
           S.refresh(true);
           draw();
