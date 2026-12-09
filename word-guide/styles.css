@@ -315,13 +315,13 @@ main{padding-bottom:40px}
 table.lex{border-collapse:collapse;width:100%;min-width:720px;font-size:.83rem}
 table.lex th,table.lex td{padding:11px 13px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule-2)}
 table.lex thead th{background:var(--navy);color:#F4F0E2;font-family:var(--serif);font-size:.9rem;font-weight:700;position:sticky;top:0}
-table.lex thead th:first-child{width:110px;font-family:var(--sans);font-size:.7rem;letter-spacing:.06em;font-weight:800;color:#C6CFDC}
-table.lex tbody th{font-weight:800;color:var(--navy);background:#FCFAF5;font-size:.78rem;white-space:nowrap}
+table.lex thead th:first-child{width:110px;font-family:var(--sans);font-size:.7rem;letter-spacing:.06em;font-weight:800;color:#C6CFDC;position:sticky;left:0;z-index:3}
+table.lex tbody th{font-weight:800;color:var(--navy);background:#FCFAF5;font-size:.78rem;white-space:nowrap;position:sticky;left:0;z-index:2;box-shadow:1px 0 0 var(--rule-2)}
 table.lex tbody tr:last-child td,table.lex tbody tr:last-child th{border-bottom:0}
 table.lex td{color:var(--ink-2)}
 table.lex em{font-style:normal;color:var(--muted);font-size:.78rem}
 .tbl-hint{font-size:.76rem;color:var(--muted);margin-top:8px}
-@media (max-width:680px){ table.lex{min-width:600px;font-size:.8rem} }
+@media (max-width:680px){ table.lex{min-width:700px;font-size:.82rem} table.lex th,table.lex td{padding:10px 11px} }
 
 .chain{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin-top:14px}
 .cnode{
