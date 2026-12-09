@@ -10,10 +10,24 @@
   var MIGRATE_KEY = 'hm_church_fresh_v3';
   var STEPS = 8;
 
-  /* ── 공유 링크(#c=…)로 열렸다면: 스튜디오 화면 없이 교회 홈페이지만 ── */
+  /* ── 공유 링크(#c=…) 또는 성도 주소(?church=… / ?view=member)로 열렸다면 ── */
   var sharedData = null;
   try { sharedData = hmReadShare(); } catch (e) { sharedData = null; }
-  if (sharedData) { hmRenderStandalone(sharedData); return; }
+  if (sharedData) { hmRenderStandalone(sharedData, { publicMode: true }); return; }
+
+  var qParams = new URLSearchParams(location.search || '');
+  var qChurch = (qParams.get('church') || '').trim().toLowerCase();
+  var qView = (qParams.get('view') || '').trim().toLowerCase();
+  if (qChurch) {
+    hmRenderMemberRemote(qChurch);
+    return;
+  }
+  if (qView === 'member') {
+    var localPub = null;
+    try { localPub = JSON.parse(localStorage.getItem(KEY_DATA) || 'null'); } catch (e) {}
+    hmRenderStandalone(localPub || { church: { name: '우리 교회' }, bulletins: [], schedule: [], sermons: [], newsItems: [] }, { publicMode: true });
+    return;
+  }
 
   /* ── 샘플 (세리토스 장로교회) ─────────────────────────── */
   var SP = window.HM_SAMPLE_PHOTOS || {};
@@ -36,6 +50,13 @@
       phone2: '(562) 860-5451',
       address: '11841 178th St. Artesia, CA 90701',
       website: 'https://www.ilovecpc.com',
+      slug: 'cpc',
+      denomination: 'KAPC (미주한인예수교장로회)',
+      bannerPreset: 'warm',
+      bannerImage: '',
+      inquiriesEnabled: false,
+      navOrder: ['home', 'intro', 'worship', 'bulletin', 'news', 'schedule', 'sermon', 'visit'],
+      nav: { home: true, intro: true, worship: true, bulletin: true, news: true, schedule: true, sermon: true, visit: true },
       parking: '본당 주차장 · ABC 주차장',
       theme: 'ivory',
       accent: '#C85A17',
@@ -161,6 +182,7 @@
     return {
       church: {
         name: '우리 교회', nameEn: '', tagline: '우리 교회에 오신 것을 환영합니다',
+        slug: '', denomination: '', bannerPreset: 'warm', bannerImage: '', inquiriesEnabled: false,
         pastors: '', welcome: '예배와 말씀으로 함께 자라는 공동체입니다.',
         greeting: '우리 교회에 오신 것을 환영합니다.\n\n이 자리에서 함께 예배하고, 말씀으로 살아가며, 이웃을 사랑하는 공동체가 되기를 원합니다.',
         phone: '', phone2: '', address: '', website: '', parking: '', footerNote: '',
@@ -182,7 +204,8 @@
           { title: '이웃', desc: '이웃을 사랑하며 섬기는 교회' }
         ],
         youtube: '',
-        nav: { home: true, intro: true, worship: true, bulletin: true, sermon: true, schedule: true, visit: true }
+        navOrder: ['home', 'intro', 'worship', 'bulletin', 'news', 'schedule', 'sermon', 'visit'],
+        nav: { home: true, intro: true, worship: true, bulletin: true, news: true, schedule: true, sermon: true, visit: true }
       },
       bulletin: {
         date: todayISO(), title: '이번 주 말씀', ref: '', preacher: '',
@@ -198,9 +221,12 @@
         ],
         news: [], photo: null
       },
+      bulletins: [],
+      newsItems: [],
       archive: [],
       schedule: [],
-      sermons: []
+      sermons: [],
+      publishState: { isPublished: false, slug: '', lastPublishedAt: '' }
     };
   }
 
@@ -343,10 +369,35 @@
   }
 
   /* 적용된(저장된) 데이터 — 홈페이지 뷰 · 내려받기 · 공유 링크 */
-  function fullData() {
+  function ensureBulletins(d) {
+    if (!Array.isArray(d.bulletins)) d.bulletins = [];
+    if (!d.bulletins.length && (d.bulletin && (d.bulletin.title || d.bulletin.date))) {
+      var first = clone(d.bulletin);
+      first.id = first.id || ('bul-' + (first.date || todayISO()) + '-1');
+      first.serviceLabel = first.serviceLabel || '주일 예배';
+      first.isPrimary = first.isPrimary !== false;
+      first.status = first.status || 'published';
+      d.bulletins.push(first);
+      (d.archive || []).forEach(function (a, i) {
+        var x = clone(a);
+        x.id = x.id || ('bul-' + (x.date || todayISO()) + '-' + (i + 2));
+        x.serviceLabel = x.serviceLabel || '주일 예배';
+        x.isPrimary = true;
+        x.status = x.status || 'published';
+        d.bulletins.push(x);
+      });
+    }
+    return d.bulletins;
+  }
+
+  function fullData(publicMode) {
+    ensureBulletins(state);
     return {
+      __publicMode: !!publicMode,
       church: state.church,
       bulletin: state.bulletin,
+      bulletins: state.bulletins || [],
+      newsItems: state.newsItems || [],
       archive: state.archive || [],
       schedule: state.schedule || [],
       sermons: state.sermons || []
@@ -355,9 +406,12 @@
 
   /* 빌더에서 지금 고치는 중인 데이터 — 오른쪽 미리보기 */
   function draftData() {
+    ensureBulletins(state);
     return {
       church: draft,
       bulletin: draftBulletin,
+      bulletins: state.bulletins || [],
+      newsItems: state.newsItems || [],
       archive: state.archive || [],
       schedule: state.schedule || [],
       sermons: state.sermons || []
@@ -396,6 +450,11 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (name === 'site') { commitDraft(); renderSite(); }
+    if (name === 'admin') {
+      commitDraft();
+      refreshAll(true);
+      try { if (window.HM_ADMIN) window.HM_ADMIN.render(); } catch (e) {}
+    }
     if (name === 'fields') {
       commitDraft();
       refreshAll(true);
@@ -460,7 +519,7 @@
   var siteFrame = $('siteFrame');
   var siteDocUrl = null;
 
-  function siteDocHTML() { return window.HM_SITE.doc(fullData()); }
+  function siteDocHTML() { return window.HM_SITE.doc(fullData(true)); }
 
   function renderSite() {
     if (!siteFrame) return;
@@ -494,7 +553,7 @@
      (스튜디오 화면 전용 · #c= 공유 링크와 내려받은 index.html 에는 들어가지 않는다) */
   var MENU_ALL = [
     ['home', '홈'], ['intro', '교회소개'], ['worship', '예배안내'],
-    ['bulletin', '주보'], ['sermon', '설교·쇼츠'], ['schedule', '일정·요청'], ['visit', '오시는 길']
+    ['bulletin', '주보'], ['news', '교회소식'], ['schedule', '일정'], ['sermon', '설교·영상'], ['visit', '오시는 길']
   ];
 
   function menuLabel(id) {
@@ -651,16 +710,16 @@
     try { if (window.HM_FIELDS) window.HM_FIELDS.group('nav'); } catch (e) {}
   });
 
-  /* ── 빌더: 단계 정의 ──────────────────────────────────── */
+  /* ── 빌더: 단계 정의 (신규 교회 설정 8단계) ──────────────── */
   var STEP_DEFS = [
     { key: 'name', q: '교회 이름을 알려 주세요.', hint: '홈페이지 가장 위에 크게 들어갑니다 · 영문명은 선택' },
-    { key: 'tagline', q: '교회를 한 줄로 소개한다면 어떤 말이 좋을까요?', hint: '히어로 문장이 됩니다 · Enter 로 다음' },
+    { key: 'slug', q: '성도들이 접속할 홈페이지 주소를 정해 주세요.', hint: '영문 소문자·숫자·하이픈(-) 3자 이상 (예: cpc, grace-church)' },
+    { key: 'contact', q: '교회 주소와 대표 전화번호를 알려 주세요.', hint: '오시는 길 · 구글 지도에 쓰입니다' },
+    { key: 'services', q: '예배 시간을 확인해 주세요.', hint: '행을 추가하거나 삭제할 수 있습니다' },
     { key: 'pastors', q: '담임목사님과 교역자분들을 알려 주세요.', hint: '예) 박규성 담임목사 · 유효석 부목사' },
-    { key: 'services', q: '예배 시간을 확인해 주세요.', hint: '이름과 시간만 고쳐도 충분합니다' },
-    { key: 'contact', q: '주소와 대표 전화번호를 알려 주세요.', hint: '오시는 길 · 구글 지도에 쓰입니다' },
-    { key: 'sermon', q: '이번 주 설교 제목과 본문은 무엇인가요?', hint: '주보와 홈페이지 첫 화면에 들어갑니다' },
-    { key: 'theme', q: '홈페이지 분위기를 골라 주세요.', hint: '오른쪽 미리보기에서 바로 확인됩니다' },
-    { key: 'brand', q: '마지막으로, 대표 컬러와 로고 글자를 정해 주세요.', hint: '로고 글자는 2~3자 (예: CPC)' }
+    { key: 'denomination', q: '소속 교단을 알려 주세요.', hint: '교회소개와 홈페이지 하단에 함께 안내됩니다 (선택)' },
+    { key: 'tagline', q: '교회의 한 줄 표어나 비전을 알려 주세요.', hint: '히어로 문장이 됩니다 · Enter 로 다음' },
+    { key: 'design', q: '마지막으로, 디자인(템플릿·대표색·로고 글자)을 골라 주세요.', hint: '오른쪽 미리보기에서 바로 확인됩니다' }
   ];
 
   var chatLog = $('chatLog');
@@ -690,17 +749,17 @@
     var key = STEP_DEFS[i].key;
     var c = draft;
     if (key === 'name') return c.name || '(이름 없음)';
-    if (key === 'tagline') return (c.tagline || '').replace(/\n/g, ' ');
-    if (key === 'pastors') return c.pastors || '(교역자 미입력)';
+    if (key === 'slug') return c.slug ? ('?church=' + c.slug) : '(주소 미정)';
+    if (key === 'contact') return [c.address, c.phone].filter(Boolean).join(' · ') || '(미입력)';
     if (key === 'services') {
       var list = (c.services || []).filter(function (s) { return s.name || s.time; });
       return list.slice(0, 3).map(function (s) { return s.name + ' ' + s.time; }).join(' · ') +
         (list.length > 3 ? ' 외 ' + (list.length - 3) + '개' : '');
     }
-    if (key === 'contact') return [c.address, c.phone].filter(Boolean).join(' · ') || '(미입력)';
-    if (key === 'sermon') return [draftBulletin.title, draftBulletin.ref].filter(Boolean).join(' · ') || '(미입력)';
-    if (key === 'theme') return ({ ivory: '따뜻한 아이보리', navy: '모던 네이비', classic: '클래식 세리토스' })[c.theme] || c.theme;
-    if (key === 'brand') return (c.accent || '') + ' · ' + (c.initial || '');
+    if (key === 'pastors') return c.pastors || '(교역자 미입력)';
+    if (key === 'denomination') return c.denomination || '(교단 미입력)';
+    if (key === 'tagline') return (c.tagline || '').replace(/\n/g, ' ');
+    if (key === 'design') return (({ ivory: '따뜻한 아이보리', navy: '모던 네이비', classic: '클래식 세리토스' })[c.theme] || c.theme) + ' · ' + (c.accent || '') + ' · ' + (c.initial || '');
     return '';
   }
 
@@ -862,35 +921,35 @@
       setTimeout(function () { r1.focus(); }, 60);
     }
 
-    if (def.key === 'sermon') {
-      var s1 = document.createElement('input');
-      s1.type = 'text'; s1.placeholder = '설교 제목'; s1.value = draftBulletin.title || '';
-      s1.addEventListener('input', function () {
-        draftBulletin.title = s1.value;
-        if (state.sermons[0]) state.sermons[0].title = s1.value;
+    if (def.key === 'slug') {
+      f = document.createElement('input');
+      f.type = 'text'; f.id = 'fSlug'; f.placeholder = '예: cpc 또는 grace-church (영문 소문자·숫자·하이픈)';
+      f.value = c.slug || '';
+      f.addEventListener('input', function () {
+        c.slug = f.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+        f.value = c.slug;
         previewRefresh();
       });
-      var s2 = document.createElement('input');
-      s2.type = 'text'; s2.placeholder = '본문 (예: 마태복음 11:2–11)'; s2.value = draftBulletin.ref || '';
-      s2.addEventListener('input', function () {
-        draftBulletin.ref = s2.value;
-        if (state.sermons[0]) state.sermons[0].ref = s2.value;
-        previewRefresh();
-      });
-      var s3 = document.createElement('input');
-      s3.type = 'text'; s3.placeholder = '설교자'; s3.value = draftBulletin.preacher || window.HM_SITE.pastorShort(c.pastors) || '';
-      s3.addEventListener('input', function () {
-        draftBulletin.preacher = s3.value;
-        if (state.sermons[0]) state.sermons[0].preacher = s3.value;
-        previewRefresh();
-      });
-      if (!draftBulletin.date) draftBulletin.date = todayISO();
-      if (!draftBulletin.preacher && !s3.value) draftBulletin.preacher = window.HM_SITE.pastorShort(c.pastors);
-      chatFields.appendChild(s1); chatFields.appendChild(s2); chatFields.appendChild(s3);
-      setTimeout(function () { s1.focus(); }, 60);
+      chatFields.appendChild(f);
+      chatFields.appendChild(chips(['cpc', 'grace-church', 'newlife'], function (t) {
+        f.value = t; c.slug = t; previewRefresh();
+      }));
+      setTimeout(function () { f.focus(); }, 60);
     }
 
-    if (def.key === 'theme') {
+    if (def.key === 'denomination') {
+      f = document.createElement('input');
+      f.type = 'text'; f.id = 'fDenom'; f.placeholder = '예: KAPC (미주한인예수교장로회), 예장합동, 침례회';
+      f.value = c.denomination || '';
+      f.addEventListener('input', function () { c.denomination = f.value; previewRefresh(); });
+      chatFields.appendChild(f);
+      chatFields.appendChild(chips(['KAPC (미주한인예수교장로회)', '대한예수교장로회(합동)', '기독교대한감리회', '독립교회'], function (t) {
+        f.value = t; c.denomination = t; previewRefresh();
+      }));
+      setTimeout(function () { f.focus(); }, 60);
+    }
+
+    if (def.key === 'design') {
       var tp = document.createElement('div');
       tp.className = 'theme-pick';
       [['ivory', '따뜻한 아이보리', 'warm · 기본'], ['navy', '모던 네이비', 'deep · 차분'], ['classic', '클래식 세리토스', 'serif · 격식']].forEach(function (t) {
@@ -907,9 +966,7 @@
         tp.appendChild(b);
       });
       chatFields.appendChild(tp);
-    }
 
-    if (def.key === 'brand') {
       var colors = ['#C85A17', '#1E293B', '#1F4E79', '#2F6B4F', '#8C2F39', '#C2A25A'];
       var cp = document.createElement('div');
       cp.className = 'color-pick';
@@ -953,7 +1010,6 @@
         el.style.background = c.accent || '#C85A17';
       }
       syncInitialPreview();
-      setTimeout(function () { ini.focus(); }, 60);
     }
   }
 
@@ -1524,6 +1580,7 @@
   });
 
   /* ── 초기화 ───────────────────────────────────────────── */
+  ensureBulletins(state);
   buildDots();
   renderStep();
   renderMock();
@@ -1536,14 +1593,14 @@
   var initial = 'start';
   try {
     var sp = new URLSearchParams(location.search);
-    if (sp.get('view') && /^(start|builder|site|bulletin|fields)$/.test(sp.get('view'))) initial = sp.get('view');
-    else if (/^#(start|builder|site|bulletin|fields)$/.test(location.hash)) initial = location.hash.slice(1);
+    if (sp.get('view') && /^(start|admin|builder|site|bulletin|fields)$/.test(sp.get('view'))) initial = sp.get('view');
+    else if (/^#(start|admin|builder|site|bulletin|fields)$/.test(location.hash)) initial = location.hash.slice(1);
   } catch (e) {}
   setView(initial);
 
   window.addEventListener('hashchange', function () {
     var h = location.hash.replace('#', '');
-    if (/^(start|builder|site|bulletin|fields)$/.test(h) && h !== currentView) setView(h, false);
+    if (/^(start|admin|builder|site|bulletin|fields)$/.test(h) && h !== currentView) setView(h, false);
   });
 
   /* 사이트 프레임이 늦게 로드돼도 탭 이동이 되도록 */
@@ -1554,6 +1611,7 @@
   /* ── 세부 편집(항목 전체 편집)에서 쓰는 공개 API ────────── */
   window.HM_STUDIO = {
     data: function () { return state; },
+    fullData: fullData,
     save: function () { save(true); },
     refresh: function (immediate) { refreshAll(immediate); },
     render: function () { renderMock(); },
@@ -1563,6 +1621,9 @@
     loadSample: loadSampleAll,
     blank: blank,
     sample: function () { return clone(SAMPLE); },
+    clone: clone,
+    todayISO: todayISO,
+    ensureBulletins: function () { return ensureBulletins(state); },
     pastorShort: function () { return window.HM_SITE.pastorShort(state.church.pastors); },
     syncPastorIn: syncPastorIn,
     openShare: openShare,
@@ -1579,7 +1640,7 @@
     navCatRemove: function (menu, idx) { navCatList(menu).splice(idx, 1); catChanged(); },
     navCatChanged: catChanged,
     openCatModal: openCatModal,
-    downloadHtml: function () { download('index.html', window.HM_SITE.doc(fullData())); }
+    downloadHtml: function () { download('index.html', window.HM_SITE.doc(fullData(true))); }
   };
 })();
 
@@ -1608,10 +1669,12 @@ function hmReadShare() {
   } catch (e) { return null; }
 }
 
-function hmRenderStandalone(data) {
+function hmRenderStandalone(data, opts) {
+  opts = opts || {};
   window.__HM_STANDALONE = true;
   window.__hmPortalNavLoaded = true;
   var d = hmMerge(hmSharedBase(), data);
+  d.__publicMode = opts.publicMode !== false;
   var c = d.church || {};
   var accent = c.accent || '#C85A17';
   var root = document.documentElement;
@@ -1644,20 +1707,51 @@ function hmRenderStandalone(data) {
   window.HM_SITE.runtime();
 }
 
+function hmRenderMemberRemote(slug) {
+  window.__HM_STANDALONE = true;
+  window.__hmPortalNavLoaded = true;
+  document.body.className = '';
+  document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;font-family:Pretendard,sans-serif;color:#3F4A5A;background:#FAF8F4;padding:24px;text-align:center"><div><p style="font-size:18px;font-weight:700;margin:0 0 8px">교회 홈페이지를 불러오는 중입니다...</p><p style="font-size:13px;color:#6B7688;margin:0">' + slug + '</p></div></div>';
+  if (!window.HM_STORE) {
+    document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center"><div><h2>공유 저장소를 불러올 수 없습니다</h2><p>이 기기에만 저장된 화면은 관리자 화면에서 확인해 주세요.</p></div></div>';
+    return;
+  }
+  window.HM_STORE.fetchPublic(slug).then(function (res) {
+    var remotePub = res && (res.published || res.published_json);
+    if (!res || !res.is_published || !remotePub) {
+      document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;background:#FAF8F4;padding:24px;text-align:center"><div style="max-width:440px;background:#fff;border:1px solid #E7DFD2;border-radius:18px;padding:28px"><h2 style="margin:0 0 8px">아직 공개되지 않은 홈페이지입니다</h2><p style="color:#6B7688;font-size:14px;margin:0">관리자 화면에서 「홈페이지 공개하기」를 누르면 성도님들이 바로 보실 수 있습니다.</p></div></div>';
+      return;
+    }
+    var pub = Object.assign({}, hmSharedBase(), remotePub);
+    if (Array.isArray(res.bulletins)) {
+      pub.bulletins = res.bulletins;
+      if (res.bulletins[0]) {
+        pub.bulletin = Object.assign({}, pub.bulletin || {}, res.bulletins[0]);
+      }
+    }
+    hmRenderStandalone(pub, { publicMode: true });
+  }).catch(function () {
+    document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;background:#FAF8F4;padding:24px;text-align:center"><div style="max-width:440px;background:#fff;border:1px solid #E7DFD2;border-radius:18px;padding:28px"><h2 style="margin:0 0 8px">공유 저장소에 연결할 수 없습니다</h2><p style="color:#6B7688;font-size:14px;margin:0">잠시 후 다시 시도하거나, 관리자에게 문의해 주세요.</p></div></div>';
+  });
+}
+
 /* 공유 링크를 해석할 때 쓰는 최소 기본값 (로컬 저장소는 건드리지 않는다) */
 function hmSharedBase() {
   return {
     church: {
-      name: '', nameEn: '', tagline: '', pastors: '', welcome: '', greeting: '',
+      name: '', nameEn: '', tagline: '', slug: '', denomination: '',
+      bannerPreset: 'warm', bannerImage: '', inquiriesEnabled: false,
+      pastors: '', welcome: '', greeting: '',
       phone: '', phone2: '', address: '', website: '', parking: '', footerNote: '',
       logoImage: '', theme: 'ivory', accent: '#C85A17', initial: '',
       pastorName: '', pastorRole: '', pastorPhoto: '',
       staffTitle: '', staffLede: '', staff: [], navCats: {},
       services: [], edu: [], vision: [], youtube: '',
-      nav: { home: true, intro: true, worship: true, bulletin: true, sermon: true, schedule: true, visit: true }
+      navOrder: ['home', 'intro', 'worship', 'bulletin', 'news', 'schedule', 'sermon', 'visit'],
+      nav: { home: true, intro: true, worship: true, bulletin: true, news: true, schedule: true, sermon: true, visit: true }
     },
     bulletin: { date: '', title: '', ref: '', preacher: '', hymns: '', order: [], news: [], photo: null },
-    archive: [], schedule: [], sermons: []
+    bulletins: [], newsItems: [], archive: [], schedule: [], sermons: []
   };
 }
 

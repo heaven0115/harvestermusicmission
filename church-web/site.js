@@ -288,11 +288,11 @@
     '.bul-photo img{width:100%}',
     '.archive h4{font-family:"Noto Serif KR",serif;font-size:16px;color:var(--ink);margin-bottom:10px}',
     '.arc-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}',
-    '.arc-btn{width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 13px;cursor:pointer;font-size:13px;color:var(--body);display:flex;justify-content:space-between;gap:8px;transition:.15s}',
+    '.arc-btn{width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 13px;cursor:pointer;font-size:13px;color:var(--body);display:flex;flex-direction:column;align-items:flex-start;gap:4px;transition:.15s}',
     '.arc-btn:hover{border-color:var(--accent)}',
     '.arc-btn[aria-pressed="true"]{border-color:var(--deep);background:var(--deep);color:#fff}',
-    '.arc-btn small{opacity:.7;font-size:11px}',
-    '.arc-btn span{white-space:nowrap}',
+    '.arc-btn small{opacity:.8;font-size:12px;line-height:1.45;word-break:keep-all}',
+    '.arc-btn span{display:flex;flex-wrap:wrap;align-items:center;gap:4px}',
     '.archive .hint{font-size:11.5px;color:var(--muted);margin:12px 0 0;line-height:1.6}',
     '.archive .card+.card{margin-top:12px}',
 
@@ -339,6 +339,21 @@
     '.req-list .req-meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:3px}',
     '.req-list p{margin:0;color:var(--body)}',
     '.req-empty{font-size:12.5px;color:var(--muted);margin:12px 0 0}',
+    '.req-closed{margin-top:10px;padding:16px;border-radius:14px;background:var(--soft2);border:1px dashed var(--line);font-size:13.5px;color:var(--muted);line-height:1.65}',
+    '.hero.has-banner{background-size:cover;background-position:center;position:relative}',
+    '.hero.has-banner:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(250,248,244,.92),rgba(250,248,244,.78));z-index:0}',
+    '[data-theme="navy"] .hero.has-banner:after{background:linear-gradient(120deg,rgba(22,32,47,.90),rgba(30,46,68,.78))}',
+    '.hero.has-banner .hero-in{position:relative;z-index:1}',
+    '.bul-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--accent-soft);color:var(--accent);margin-left:8px;vertical-align:middle}',
+    '.arc-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:var(--accent-soft);color:var(--accent)}',
+    '.news-board{display:grid;gap:14px}',
+    '.news-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px 24px}',
+    '.news-card.is-pin{border-color:var(--accent);background:linear-gradient(180deg,var(--accent-soft),var(--paper) 60%)}',
+    '.news-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}',
+    '.news-pin{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:700}',
+    '.news-cat{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:11px;font-weight:600}',
+    '.news-card h3{font-size:18px;margin-bottom:8px}',
+    '.news-card p{font-size:14.5px;color:var(--body);margin:0;white-space:pre-line}',
 
     /* visit */
     '.visit-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}',
@@ -460,10 +475,26 @@
   /* ── 본문 ─────────────────────────────────────────────── */
   function site(d) {
     var c = d.church || {};
-    var b = d.bulletin || {};
-    var archive = d.archive || [];
-    var schedule = d.schedule || [];
-    var sermons = d.sermons || [];
+    var rawBulletins = Array.isArray(d.bulletins) && d.bulletins.length
+      ? d.bulletins.filter(function (x) { return x && x.status !== 'draft'; })
+      : [d.bulletin || {}].concat(d.archive || []).filter(function (x) { return x && (x.title || x.date || (x.order && x.order.length)); });
+    rawBulletins.sort(function (a, b2) {
+      var da = String(a.date || ''), db = String(b2.date || '');
+      if (da !== db) return db.localeCompare(da);
+      return (b2.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0);
+    });
+    var allBulletins = rawBulletins.length ? rawBulletins : [d.bulletin || {}];
+    var b = allBulletins[0] || {};
+    var archive = allBulletins.slice(1);
+    var schedule = (d.schedule || []).filter(function (s) { return s && s.status !== 'draft'; });
+    var sermons = (d.sermons || []).filter(function (s) { return s && s.status !== 'draft'; });
+    var newsItems = (d.newsItems || []).filter(function (n) { return n && n.status !== 'draft' && (n.title || n.body); }).slice();
+    newsItems.sort(function (a, b2) {
+      if ((b2.pinned ? 1 : 0) !== (a.pinned ? 1 : 0)) return (b2.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      return String(b2.date || '').localeCompare(String(a.date || ''));
+    });
+    var publicMode = !!d.__publicMode;
+    var inquiriesEnabled = !!c.inquiriesEnabled;
 
     var name = esc(c.name || '우리 교회');
     var nameEn = esc(c.nameEn || '');
@@ -475,10 +506,14 @@
     var services = (c.services || []).filter(function (s) { return s.name || s.time; });
     var edu = (c.edu || []).filter(function (s) { return s.name || s.time; });
 
-    var navAll = [
-      ['home', '홈'], ['intro', '교회소개'], ['worship', '예배안내'],
-      ['bulletin', '주보'], ['sermon', '설교·쇼츠'], ['schedule', '일정·요청'], ['visit', '오시는 길']
-    ];
+    var navMap = {
+      home: '홈', intro: '교회소개', worship: '예배안내', bulletin: '주보',
+      news: '교회소식', schedule: '일정', sermon: '설교·영상', visit: '오시는 길'
+    };
+    var defaultOrder = ['home', 'intro', 'worship', 'bulletin', 'news', 'schedule', 'sermon', 'visit'];
+    var orderList = Array.isArray(c.navOrder) && c.navOrder.length ? c.navOrder.slice() : defaultOrder.slice();
+    defaultOrder.forEach(function (k) { if (orderList.indexOf(k) === -1) orderList.push(k); });
+    var navAll = orderList.filter(function (k) { return navMap[k]; }).map(function (k) { return [k, navMap[k]]; });
     var navCfg = c.nav || {};
     var navItems = navAll.filter(function (n) { return navCfg[n[0]] !== false; });
     if (!navItems.length) navItems = [navAll[0]];
@@ -521,13 +556,22 @@
         (meta ? ' <small style="color:var(--muted)">· ' + esc(meta) + '</small>' : '') + '</span></li>';
     }).join('');
 
+    var bannerBg = '';
+    if (c.bannerImage) {
+      bannerBg = ' style="background-image:url(\'' + esc(c.bannerImage) + '\')"';
+    } else if (c.bannerPreset === 'warm') {
+      bannerBg = ' style="background-image:radial-gradient(circle at 20% 20%,rgba(200,90,23,.18),transparent 55%),radial-gradient(circle at 80% 70%,rgba(194,162,90,.20),transparent 50%)"';
+    } else if (c.bannerPreset === 'sanctuary') {
+      bannerBg = ' style="background-image:linear-gradient(135deg,rgba(30,41,59,.10),rgba(200,90,23,.12))"';
+    }
+
     var home =
       '<section class="panel" data-panel="home">' +
-        '<div class="hero"><div class="hero-in">' +
+        '<div class="hero' + (c.bannerImage ? ' has-banner' : '') + '"' + bannerBg + '><div class="hero-in">' +
           '<div class="hero-l">' +
             '<p class="kicker">Welcome · ' + (nameEn || name) + '</p>' +
             '<h1>' + tagline + '</h1>' +
-            '<p class="hero-sub">' + esc(c.name || '') + '에 오신 것을 환영합니다. ' +
+            '<p class="hero-sub">' + (c.name ? esc(c.name) + '에' : '우리 교회에') + ' 오신 것을 환영합니다. ' +
               esc(c.welcome || '예배와 말씀, 다음 세대와 이웃이 함께 자라는 공동체입니다.') + '</p>' +
             '<div class="hero-cta">' +
               '<button type="button" class="btn btn-primary" data-go="bulletin">이번 주 주보 보기</button>' +
@@ -549,8 +593,10 @@
         '<div class="quick">' +
           '<button type="button" class="qa" data-go="worship"><span class="q-ico">🕊</span><b>예배안내</b><small>주일 1·2·3부와 수요예배, 새벽기도회 시간</small></button>' +
           '<button type="button" class="qa" data-go="bulletin"><span class="q-ico">📄</span><b>모바일 주보</b><small>이번 주 예배 순서와 교회 소식, 지난 주보</small></button>' +
-          '<button type="button" class="qa" data-go="sermon"><span class="q-ico">▶</span><b>설교 · 쇼츠</b><small>주일 설교 영상과 1분 쇼츠 문구</small></button>' +
-          '<button type="button" class="qa" data-go="schedule"><span class="q-ico">✍</span><b>새가족 · 기도제목</b><small>문의와 기도제목을 교회에 남겨 주세요</small></button>' +
+          '<button type="button" class="qa" data-go="news"><span class="q-ico">📢</span><b>교회소식</b><small>교회 공지와 이번 주 광고를 확인하세요</small></button>' +
+          (inquiriesEnabled
+            ? '<button type="button" class="qa" data-go="schedule"><span class="q-ico">✍</span><b>새가족 · 기도제목</b><small>문의와 기도제목을 교회에 남겨 주세요</small></button>'
+            : '<button type="button" class="qa" data-go="sermon"><span class="q-ico">▶</span><b>설교 · 영상</b><small>주일 설교 말씀을 영상으로 다시 봅니다</small></button>') +
         '</div>' +
         '<div class="home-strip">' +
           '<div class="strip-head"><h2>다음 일정</h2><button type="button" data-go="schedule">전체 일정 →</button></div>' +
@@ -627,6 +673,7 @@
           '<ul class="contact-list is-row">' +
             '<li><span>Address</span><b>' + esc(c.address || '') + '</b></li>' +
             '<li><span>Tel</span><b>' + esc(c.phone || '') + (c.phone2 ? ' · ' + esc(c.phone2) : '') + '</b></li>' +
+            (c.denomination ? '<li><span>Denomination</span><b>' + esc(c.denomination) + '</b></li>' : '') +
             '<li><span>Worship</span><b>' + (services[1] ? esc(services[1].name + ' ' + services[1].time) : '') + '</b></li>' +
             (siteUrl ? '<li><span>Web</span><b><a href="' + esc(siteUrl) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a></b></li>' : '') +
           '</ul></article>' +
@@ -667,7 +714,9 @@
       var news = (item.news || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
       return '<article class="bulletin" data-bul="' + idx + '"' + (idx === 0 ? '' : ' hidden') + '>' +
         (item.photo ? '<figure class="bul-photo"><img src="' + esc(item.photo) + '" alt="' + esc(item.date + ' 주보 사진') + '"></figure>' : '') +
-        '<div class="bul-head-in"><p class="b-date">' + esc(fmtDate(item.date, 'full')) + ' 주보</p>' +
+        '<div class="bul-head-in"><p class="b-date">' + esc(fmtDate(item.date, 'full')) + ' 주보' +
+          (item.serviceLabel ? '<span class="bul-badge">' + esc(item.serviceLabel) + '</span>' : '') +
+          (item.isPrimary ? '<span class="bul-badge">대표</span>' : '') + '</p>' +
           '<h3>' + esc(item.title || '이번 주 말씀') + '</h3>' +
           '<p class="b-ref"><span class="b-reftext">' + esc(item.ref || '') + '</span>' + (item.preacher ? ' · ' + esc(item.preacher) : '') + '</p></div>' +
         '<div class="bul-body">' +
@@ -677,10 +726,12 @@
         '</div></article>';
     }
 
-    var allBulletins = [b].concat(archive);
     var arcButtons = allBulletins.map(function (item, i) {
       return '<li><button type="button" class="arc-btn" data-bul="' + i + '" aria-pressed="' + (i === 0) + '">' +
-        '<span>' + esc(fmtDate(item.date, 'short')) + '</span><small>' + esc(item.title || '') + '</small></button></li>';
+        '<span>' + esc(fmtDate(item.date, 'short')) +
+          (item.serviceLabel ? '<em class="arc-badge">' + esc(item.serviceLabel) + '</em>' : '') +
+          (item.isPrimary ? '<em class="arc-badge">대표</em>' : '') +
+        '</span><small>' + esc(item.title || '') + '</small></button></li>';
     }).join('');
 
     var bulletin =
@@ -694,6 +745,33 @@
             ? '<aside class="archive"><div class="card"><h4>지난 주보</h4><ul class="arc-list">' + arcButtons + '</ul>' +
               '<p class="hint">날짜를 누르면 이 자리에서 그 주 주보로 바뀝니다.</p></div></aside>'
             : '') +
+        '</div>' +
+      '</div></section>';
+
+    /* 교회소식 */
+    var newsCards = newsItems.map(function (n) {
+      return '<article class="news-card' + (n.pinned ? ' is-pin' : '') + '">' +
+        '<div class="news-meta">' +
+          (n.pinned ? '<span class="news-pin">공지</span>' : '') +
+          (n.category ? '<span class="news-cat">' + esc(n.category) + '</span>' : '') +
+          (n.date ? '<time>' + esc(fmtDate(n.date, 'full')) + '</time>' : '') +
+        '</div>' +
+        '<h3>' + esc(n.title || '교회 소식') + '</h3>' +
+        (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
+      '</article>';
+    }).join('');
+    var bNews = (b.news || []).filter(Boolean);
+    var newsPanel =
+      '<section class="panel" data-panel="news" hidden><div class="wrap page">' +
+        '<div class="page-head"><p class="kicker">교회소식 · News</p><h2>함께 나누는 소식</h2>' +
+          '<p class="lede">' + name + '의 주요 공지와 이번 주 주보 소식을 모아 봅니다.</p></div>' +
+        '<div class="news-board">' +
+          (newsCards || (bNews.length ? '' : '<article class="news-card"><p>등록된 교회 소식이 아직 없습니다.</p></article>')) +
+          (bNews.length ? '<article class="news-card"><div class="news-meta"><span class="news-cat">이번 주 주보 광고</span>' +
+            (b.date ? '<time>' + esc(fmtDate(b.date, 'full')) + '</time>' : '') +
+            '</div><h3>주보 소식</h3><ol class="news" style="margin:8px 0 0;padding-left:20px">' +
+            bNews.map(function (x) { return '<li style="margin-bottom:6px">' + esc(x) + '</li>'; }).join('') +
+            '</ol></article>' : '') +
         '</div>' +
       '</div></section>';
 
@@ -712,16 +790,18 @@
 
     var sermon =
       '<section class="panel" data-panel="sermon" hidden><div class="wrap page">' +
-        '<div class="page-head"><p class="kicker">설교 · 쇼츠</p><h2>말씀 영상</h2>' +
-          '<p class="lede">주일 설교를 영상으로 다시 보고, 한 주간 나눌 1분 쇼츠 문구를 만들 수 있습니다.</p></div>' +
+        '<div class="page-head"><p class="kicker">설교 · 영상</p><h2>말씀 영상</h2>' +
+          '<p class="lede">주일 설교를 영상으로 다시 봅니다.</p></div>' +
         videoBlock +
-        '<form class="connect no-print" id="ytForm"><input type="url" id="ytInput" placeholder="유튜브 링크를 붙여넣고 Enter (예: https://youtu.be/...)" value="' + esc(c.youtube || '') + '" aria-label="유튜브 링크">' +
-          '<button type="submit" class="btn btn-ghost btn-sm">연결</button>' +
-          (channel ? '<a class="btn btn-ghost btn-sm" href="' + esc(c.youtube) + '" target="_blank" rel="noopener">채널 열기</a>' : '') + '</form>' +
-        '<div class="sermon-grid">' +
-          '<div class="card"><h3>1분 쇼츠 만들기</h3><p>이번 주 말씀으로 쇼츠 제목과 SNS 문구를 만듭니다.</p>' +
+        (publicMode
+          ? (channel ? '<div style="margin-bottom:18px"><a class="btn btn-ghost btn-sm" href="' + esc(c.youtube) + '" target="_blank" rel="noopener">유튜브 채널 열기 →</a></div>' : '')
+          : '<form class="connect no-print" id="ytForm"><input type="url" id="ytInput" placeholder="유튜브 링크를 붙여넣고 Enter (예: https://youtu.be/...)" value="' + esc(c.youtube || '') + '" aria-label="유튜브 링크">' +
+              '<button type="submit" class="btn btn-ghost btn-sm">연결</button>' +
+              (channel ? '<a class="btn btn-ghost btn-sm" href="' + esc(c.youtube) + '" target="_blank" rel="noopener">채널 열기</a>' : '') + '</form>') +
+        '<div class="sermon-grid"' + (publicMode ? ' style="grid-template-columns:1fr"' : '') + '>' +
+          (publicMode ? '' : '<div class="card"><h3>1분 쇼츠 만들기</h3><p>이번 주 말씀으로 쇼츠 제목과 SNS 문구를 만듭니다.</p>' +
             '<button type="button" class="btn btn-primary btn-sm" id="shortsBtn">문구 만들기</button>' +
-            '<div class="shorts-out" id="shortsOut"></div></div>' +
+            '<div class="shorts-out" id="shortsOut"></div></div>') +
           '<div class="card"><h3>최근 말씀</h3><ul class="recent-list">' + (recent || '<li><small>설교 기록을 준비하고 있습니다.</small></li>') + '</ul></div>' +
         '</div>' +
       '</div></section>';
@@ -737,21 +817,23 @@
 
     var schedulePanel =
       '<section class="panel" data-panel="schedule" hidden><div class="wrap page">' +
-        '<div class="page-head"><p class="kicker">일정 · 새가족 · 기도제목</p><h2>함께 기도하고 함께 걷겠습니다</h2>' +
-          '<p class="lede">교회 일정을 확인하시고, 새가족 문의나 기도제목을 남겨 주세요.</p></div>' +
-        '<div class="two-col">' +
-          '<div class="card"><h3 style="font-size:18px;margin-bottom:14px">교회 일정</h3><ul class="sched">' + (sched || '<li><small>일정을 준비하고 있습니다.</small></li>') + '</ul></div>' +
-          '<div class="card"><h3 style="font-size:18px;margin-bottom:6px">새가족 · 기도제목</h3>' +
-            '<p style="font-size:13px;color:var(--muted)">남겨 주신 내용은 목사님이 확인합니다. 연락처는 꼭 필요할 때만 적어 주세요.</p>' +
-            '<form class="form-grid" id="reqForm">' +
-              '<div class="form-row"><label>이름<input type="text" name="name" required placeholder="홍길동"></label>' +
-                '<label>연락처 (선택)<input type="tel" name="contact" placeholder="010-0000-0000"></label></div>' +
-              '<label>종류<select name="type"><option>새가족 등록</option><option>기도제목</option><option>예배·모임 문의</option><option>심방 요청</option></select></label>' +
-              '<label>남길 내용<textarea name="msg" required placeholder="하고 싶은 말씀을 적어 주세요."></textarea></label>' +
-              '<button type="submit" class="btn btn-primary">남기기</button>' +
-            '</form>' +
-            '<div id="reqList"></div>' +
-          '</div>' +
+        '<div class="page-head"><p class="kicker">일정 · Schedule</p><h2>교회 일정</h2>' +
+          '<p class="lede">예배와 모임, 사역 일정을 확인하실 수 있습니다.</p></div>' +
+        '<div class="two-col"' + (inquiriesEnabled ? '' : ' style="grid-template-columns:1fr"') + '>' +
+          '<div class="card"><h3 style="font-size:18px;margin-bottom:14px">다가오는 일정</h3><ul class="sched">' + (sched || '<li><small>일정을 준비하고 있습니다.</small></li>') + '</ul></div>' +
+          (inquiriesEnabled
+            ? '<div class="card"><h3 style="font-size:18px;margin-bottom:6px">새가족 · 기도제목</h3>' +
+                '<p style="font-size:13px;color:var(--muted)">남겨 주신 내용은 관리자 비공개 접수함으로 전달됩니다.</p>' +
+                '<form class="form-grid" id="reqForm">' +
+                  '<div class="form-row"><label>이름<input type="text" name="name" required placeholder="홍길동"></label>' +
+                    '<label>연락처 (선택)<input type="tel" name="contact" placeholder="010-0000-0000"></label></div>' +
+                  '<label>종류<select name="type"><option>새가족 등록</option><option>기도제목</option><option>예배·모임 문의</option><option>심방 요청</option></select></label>' +
+                  '<label>남길 내용<textarea name="msg" required placeholder="하고 싶은 말씀을 적어 주세요."></textarea></label>' +
+                  '<button type="submit" class="btn btn-primary">남기기</button>' +
+                '</form>' +
+                '<div id="reqList"></div>' +
+              '</div>'
+            : '') +
         '</div>' +
       '</div></section>';
 
@@ -812,7 +894,7 @@
             (nameEn ? '<small>' + nameEn + '</small>' : '') + '</span></a>' +
         nav('site-nav') +
       '</div></header>' +
-      '<main>' + home + intro + worship + bulletin + sermon + schedulePanel + visit + catPanels + '</main>' +
+      '<main>' + home + intro + worship + bulletin + newsPanel + sermon + schedulePanel + visit + catPanels + '</main>' +
       '<footer class="site-foot"><div class="foot-in">' +
         '<div><b>' + name + '</b><p>' + footLines +
           (footWeb ? (footLines ? '<br>' : '') + '<a href="' + esc(siteUrl) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">' + footWeb + '</a>' : '') +
