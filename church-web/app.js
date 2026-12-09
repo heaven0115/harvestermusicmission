@@ -191,6 +191,7 @@
 
   /* ── 상태 ─────────────────────────────────────────────── */
   var state = load();
+  var draftDirty = false;   /* 빌더에서 고친 초안이 아직 홈페이지에 적용되지 않았는지 */
   var draft = clone(state.church);
   var draftBulletin = clone(state.bulletin);
   var answers = {};
@@ -345,6 +346,7 @@
   var currentView = 'start';
   function setView(name, push) {
     if (!name) name = 'start';
+    var prevView = currentView;
     currentView = name;
     qsa('.view').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== name; });
     qsa('.views button').forEach(function (b) {
@@ -358,7 +360,15 @@
       refreshAll(true);
       try { document.dispatchEvent(new Event('hm-fields-render')); } catch (e) {}
     }
-    if (name === 'builder') { renderStep(); }
+    if (name === 'builder') {
+      /* 세부 편집에서 직접 고친 값이 있으면 빌더의 초안을 그것으로 맞춘다 */
+      if (prevView === 'fields') {
+        draft = clone(state.church);
+        draftBulletin = clone(state.bulletin);
+        draftDirty = false;
+      }
+      renderStep();
+    }
     if (name === 'bulletin') renderMini();
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (push !== false) {
@@ -528,6 +538,7 @@
   }
 
   function previewRefresh() {
+    draftDirty = true;
     clearTimeout(previewRefresh.__t);
     previewRefresh.__t = setTimeout(function () {
       var f = $('builderPreview');
@@ -776,10 +787,11 @@
     bul = clone(state.bulletin);
     bulPhoto = state.bulletin.photo || null;
     stepIndex = STEPS;
-    renderStep();
+    draftDirty = false;
+    refreshAll(true);      /* draft 를 새 객체로 맞춘 뒤에 화면을 그린다 */
     renderMock();
     renderBulletinForm();
-    refreshAll(true);
+    renderStep();
     toast('세리토스 장로교회 예시를 불러왔습니다. 필요 없는 부분은 세부 편집에서 지우세요.');
   }
 
@@ -790,10 +802,11 @@
     bul = clone(state.bulletin);
     bulPhoto = null;
     stepIndex = 0;
-    renderStep();
+    draftDirty = false;
+    refreshAll(true);      /* draft 를 새 객체로 맞춘 뒤에 화면을 그린다 */
     renderMock();
     renderBulletinForm();
-    refreshAll(true);
+    renderStep();
   }
 
   $('fillSampleBtn').addEventListener('click', loadSampleAll);
@@ -805,8 +818,10 @@
   /* 빌더에서 고치던 내용을 홈페이지(저장본)로 옮긴다 */
   function commitDraft() {
     if (!draft || !draftBulletin) return;
+    if (!draftDirty) return;          /* 세부 편집에서 고친 저장본을 덮어쓰지 않는다 */
     state.church = clone(draft);
     state.bulletin = clone(draftBulletin);
+    draftDirty = false;
     save(true);
   }
 
@@ -830,8 +845,6 @@
     clearTimeout(refreshTimer);
     var run = function () {
       save(true);
-      draft = clone(state.church);
-      draftBulletin = clone(state.bulletin);
       renderMock();
       var bp = $('builderPreview');
       if (bp) bp.srcdoc = window.HM_SITE.doc(draftData());
@@ -900,6 +913,7 @@
   function applyDraft(goSite) {
     state.church = clone(draft);
     state.bulletin = clone(draftBulletin);
+    draftDirty = false;
     if (!state.sermons.length) state.sermons = [];
     if (state.sermons[0]) {
       state.sermons[0].title = draftBulletin.title;
