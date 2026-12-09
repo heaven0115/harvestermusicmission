@@ -309,7 +309,7 @@ img { max-width: 100%; display: block; }
   overflow: hidden;
   white-space: nowrap;
 }
-.mock-page { padding: 22px 20px; flex: 1; overflow: hidden; }
+.mock-page { padding: 22px 86px 22px 20px; flex: 1; overflow: hidden; }
 .mp-kicker { font-size: 7.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--terra); font-weight: 800; margin: 0 0 6px; }
 .mock-page h3 {
   font-size: 20px;
