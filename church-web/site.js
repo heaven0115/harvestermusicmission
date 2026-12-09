@@ -664,7 +664,7 @@
           (footWeb ? (footLines ? '<br>' : '') + '<a href="' + esc(siteUrl) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">' + footWeb + '</a>' : '') +
           (c.footerNote ? (footLines || footWeb ? '<br>' : '') + esc(c.footerNote) : '') +
         '</p></div>' +
-        '<p class="made">© ' + new Date().getFullYear() + ' ' + name + '<br>하베스터 주보·홈페이지 스튜디오로 제작</p>' +
+        (c.hideCredit ? '' : '<p class="made">© ' + new Date().getFullYear() + ' ' + name + '<br>하베스터 주보·홈페이지 스튜디오로 제작</p>') +
       '</div></footer>' +
       '<div class="site-toast" id="siteToast" role="status" aria-live="polite"></div>' +
     '</div>';

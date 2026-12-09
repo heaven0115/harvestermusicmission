@@ -504,6 +504,14 @@
     g.appendChild(field('대표 전화', c.phone, function (v) { c.phone = v; }, { type: 'tel' }));
     g.appendChild(field('사무실 전화', c.phone2, function (v) { c.phone2 = v; }, { type: 'tel' }));
     b2.__body.appendChild(g);
+    var credit = h('label', 'fcheck');
+    var ccb = document.createElement('input');
+    ccb.type = 'checkbox';
+    ccb.checked = c.hideCredit !== true;
+    ccb.addEventListener('change', function () { c.hideCredit = !ccb.checked; S.refresh(true); });
+    credit.appendChild(ccb);
+    credit.appendChild(h('span', null, '푸터에 「하베스터 스튜디오로 제작」 표기'));
+    b2.__body.appendChild(credit);
     frag.appendChild(b2);
 
     var b3 = box('다른 교회에 배포', '링크로 바로 건네거나, index.html 파일로 어디에나 올릴 수 있습니다.');

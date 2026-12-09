@@ -1160,10 +1160,8 @@ input:focus, textarea:focus, select:focus {
 .fields-main { min-width: 0; }
 .ftabs {
   display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; margin-bottom: 12px;
-  scrollbar-width: none; position: sticky; top: 66px; z-index: 6;
-  background: linear-gradient(var(--bg) 74%, rgba(250, 248, 244, 0));
+  scrollbar-width: none;
 }
-[data-theme="dark"] .ftabs { background: linear-gradient(var(--bg) 74%, rgba(14, 22, 34, 0)); }
 .ftabs::-webkit-scrollbar { display: none; }
 .ftab {
   display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line);
