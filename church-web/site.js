@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오
-   site.js · 교회 홈페이지 문서 생성기 (v20261209b)
+   site.js · 교회 홈페이지 문서 생성기 (v20261209c)
    ---------------------------------------------------------
    빌더 미리보기 · 라이브 뷰 · 단독 index.html 내보내기가
    모두 이 한 함수(HM_SITE.doc)로 같은 홈페이지를 그립니다.
@@ -564,8 +564,10 @@
     }).join('');
 
     /* 교역자 인사 — 담임목사 사진 + 이름·직분 + 인사말 */
-    var pastorLine = String([c.pastorName, c.pastorRole].filter(function (v) { return String(v || '').trim(); }).join(' ')).trim();
-    if (!pastorLine) pastorLine = String(c.pastors || '');
+    var pName = String(c.pastorName || '').trim();
+    var pRole = String(c.pastorRole || '').trim();
+    var pastorLine = pName ? (pName + (pRole ? ' ' + pRole : '')) : '';
+    if (!pastorLine) pastorLine = String(c.pastors || '').trim();
     var pastorSign = pastorLine;
     var greetPhoto = c.pastorPhoto
       ? '<figure class="greet-photo"><img src="' + esc(c.pastorPhoto) + '" alt="' + esc(pastorLine || '담임목사') + ' 사진"></figure>'
