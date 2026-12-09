@@ -467,6 +467,7 @@
       chatFields.appendChild(done);
       nextBtn.textContent = '홈페이지 보기';
       nextBtn.disabled = false;
+      prevBtn.disabled = false;
       $('chatHint').textContent = '언제든 점을 눌러 다시 고칠 수 있습니다';
       return;
     }

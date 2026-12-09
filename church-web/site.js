@@ -808,7 +808,7 @@
     var c = d.church || {};
     var accent = c.accent || '#C85A17';
     var theme = c.theme || 'ivory';
-    var title = (c.name || '우리 교회') + ' · ' + (c.tagline || '').split('\n')[0];
+    var title = (c.name || '우리 교회') + ' · ' + (c.tagline || '').split('\n')[0].replace(/[,.\s]+$/, '');
     var desc = (c.tagline || '').replace(/\n/g, ' ') + ' — ' + (c.name || '') + ' ' + (c.address || '');
     var icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="' +
       accent + '"/><text x="16" y="21.5" font-family="Georgia,serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">' +
