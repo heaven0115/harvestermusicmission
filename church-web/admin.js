@@ -875,6 +875,17 @@
     if (!c.nav) c.nav = {};
 
     box.innerHTML =
+      '<div class="card" style="margin-bottom:16px">' +
+        '<div class="adm-card-head">' +
+          '<div><h3>🔤 글꼴 · 글씨 크기 · 두께</h3><p class="sub">홈페이지의 모든 글씨(제목·본문·메뉴·버튼·주보·푸터)에 한 번에 적용됩니다 · 어르신을 위한 큰 글씨도 여기서.</p></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="btn btn-ghost btn-sm" id="desFontPreview">성도 화면 미리보기</button>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="desFontSave">' + (isShared() ? '저장하고 성도 화면에 반영' : '이 기기에 저장') + '</button>' +
+          '</div>' +
+        '</div>' +
+        window.HM_SITE.fontPickerHTML(c) +
+      '</div>' +
+
       '<div class="card">' +
         '<div class="adm-card-head">' +
           '<div><h3>홈페이지 공개 상태</h3><p class="sub">' + (isShared() ? '공개 중으로 켜면 성도들이 로그인 없이 같은 주소에서 최신 내용을 봅니다.' : '공유 저장소가 연결되지 않아 현재 기기 미리보기만 가능합니다.') + '</p></div>' +
@@ -932,8 +943,7 @@
         '</div>' +
       '</div>';
 
-    $('desTheme').addEventListener('change', function () { c.theme = this.value; S.refresh(true); });
-    $('desBannerPreset').addEventListener('change', function () { c.bannerPreset = this.value; S.refresh(true); });
+    $('desTheme').addEventListener('change', function () { c.theme = this.value; S.refresh(true); });    $('desBannerPreset').addEventListener('change', function () { c.bannerPreset = this.value; S.refresh(true); });
     $('desAccent').addEventListener('input', function () { c.accent = this.value; S.refresh(false); });
     $('desInitial').addEventListener('input', function () { c.initial = this.value; S.refresh(false); });
     $('desBannerImg').addEventListener('input', function () { c.bannerImage = this.value; S.refresh(false); });
@@ -947,6 +957,22 @@
       var rd = new FileReader(); rd.onload = function () { c.bannerImage = rd.result; S.refresh(true); render(); }; rd.readAsDataURL(f);
     });
     if ($('desBanRm')) $('desBanRm').addEventListener('click', function () { c.bannerImage = ''; S.refresh(true); render(); });
+
+    /* 글꼴 · 글씨 크기 · 두께 — 바꾸면 위 미리보기와 빌더·세부 편집 미리보기에 즉시 적용 */
+    var fp = box.querySelector('[data-fontpick]');
+    if (fp) {
+      window.HM_SITE.bindFontPicker(fp, c, function () {
+        S.refresh(true);
+        syncTopStatus();
+      });
+    }
+    if ($('desFontPreview')) $('desFontPreview').addEventListener('click', function () { S.setView('site'); });
+    if ($('desFontSave')) $('desFontSave').addEventListener('click', function () {
+      window.HM_SITE.ensureFonts(c);
+      pushDraftToStore(true).then(function (r) {
+        S.toast(r.mode === 'shared' ? '글꼴 설정을 저장하고 성도 화면에 반영했습니다.' : '글꼴 설정을 이 기기에 저장했습니다 (공유 저장소 미연결).');
+      });
+    });
 
     qsa('[data-mo-up]', box).forEach(function (b) {
       b.addEventListener('click', function () {

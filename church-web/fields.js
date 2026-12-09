@@ -15,6 +15,7 @@
 
   var GROUPS = [
     { key: 'basic', label: '기본 · 소개', icon: '🏛' },
+    { key: 'type', label: '글꼴 · 글씨', icon: '🔤' },
     { key: 'staff', label: '교역자 · 섬기는 분들', icon: '🙋' },
     { key: 'worship', label: '예배 · 교육부서', icon: '🕊' },
     { key: 'bulletin', label: '주보 · 지난주보', icon: '📄' },
@@ -291,6 +292,31 @@
       { key: 'desc', label: '설명', ph: '영과 진리로 드리는 예배', w: '2fr' }
     ], { addLabel: '비전 추가', create: function () { return { title: '새 비전', desc: '' }; } }));
     frag.appendChild(b4);
+
+    return frag;
+  }
+
+  /* ── 1-C. 글꼴 · 글씨 크기 · 두께 ─────────────────────── */
+  function groupType() {
+    var c = D().church;
+    var frag = document.createDocumentFragment();
+
+    var b1 = box('글꼴 · 글씨 크기 · 두께',
+      '홈페이지의 모든 글씨에 적용됩니다 · 추천 조합을 누르면 한 번에 바뀝니다 · 「어르신 배려」는 크게를 고르세요.');
+    window.HM_SITE.ensureFonts(c);
+    var holder = h('div', 'ftype');
+    holder.innerHTML = window.HM_SITE.fontPickerHTML(c);
+    b1.__body.appendChild(holder);
+    window.HM_SITE.bindFontPicker(holder.querySelector('[data-fontpick]'), c, function () {
+      S.refresh(true);
+    });
+    frag.appendChild(b1);
+
+    var b2 = box('글꼴 미리보기 팁',
+      '제목은 명조(본명조·마루부리·고운바탕)로, 본문은 고딕(프리텐다드·SUIT·본고딕)으로 두면 읽기 편합니다.');
+    b2.__body.appendChild(h('p', 'ff-h',
+      '· 다음체는 부드러운 곡선의 친근한 고딕입니다. · G마켓 산스·원티드 산스는 굵은 제목에 잘 어울립니다. · 글씨 크기를 「크게」로 두면 어르신도 편하게 읽습니다.'));
+    frag.appendChild(b2);
 
     return frag;
   }
@@ -872,7 +898,7 @@
       warn.innerHTML = '교회명이 비어 있습니다. <b>기본 · 소개</b>에서 교회명을 넣으면 홈페이지가 바로 완성됩니다.';
       body.appendChild(warn);
     }
-    var map = { basic: groupBasic, staff: groupStaff, worship: groupWorship, bulletin: groupBulletin, sermon: groupSermon, visit: groupVisit, nav: groupNav };
+    var map = { basic: groupBasic, type: groupType, staff: groupStaff, worship: groupWorship, bulletin: groupBulletin, sermon: groupSermon, visit: groupVisit, nav: groupNav };
     body.appendChild((map[current] || groupBasic)());
   }
 

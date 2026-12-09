@@ -191,6 +191,7 @@
         pastorName: '', pastorRole: '담임목사', pastorPhoto: '',
         staffTitle: '함께 섬기는 사람들', staffLede: '', staff: [], navCats: {},
         theme: 'ivory', accent: '#C85A17', initial: '',
+        fontHeading: 'notoserif', fontBody: 'pretendard', fontSize: 'md', fontWeight: 'normal',
         services: [
           { name: '주일 1부', time: '주일 7:30 AM', place: '본당', note: '' },
           { name: '주일 2부', time: '주일 9:15 AM', place: '본당', note: '' },
@@ -1011,6 +1012,15 @@
         el.style.background = c.accent || '#C85A17';
       }
       syncInitialPreview();
+
+      /* 글꼴 · 글씨 크기 · 두께 */
+      var fontWrap = document.createElement('div');
+      fontWrap.className = 'chat-font';
+      fontWrap.innerHTML = window.HM_SITE.fontPickerHTML(c);
+      chatFields.appendChild(fontWrap);
+      window.HM_SITE.bindFontPicker(fontWrap.querySelector('[data-fontpick]'), c, function () {
+        previewRefresh();
+      });
     }
   }
 
@@ -1703,6 +1713,13 @@ function hmRenderStandalone(data, opts) {
   st.id = 'hm-standalone-css';
   st.textContent = window.HM_SITE.css;
   document.head.appendChild(st);
+  /* 선택한 글꼴 — 링크 + @font-face + :root 변수 */
+  try { window.HM_SITE.loadFonts(c); } catch (e) {}
+  try {
+    var fv = document.getElementById('hm-standalone-fontvars');
+    if (!fv) { fv = document.createElement('style'); fv.id = 'hm-standalone-fontvars'; document.head.appendChild(fv); }
+    fv.textContent = window.HM_SITE.fontVarsCSS(c);
+  } catch (e) {}
   document.body.className = '';
   document.body.innerHTML = window.HM_SITE.siteHTML(d);
   window.HM_SITE.runtime();
@@ -1833,6 +1850,7 @@ function hmSharedBase() {
       pastors: '', welcome: '', greeting: '',
       phone: '', phone2: '', address: '', website: '', parking: '', footerNote: '',
       logoImage: '', theme: 'ivory', accent: '#C85A17', initial: '',
+      fontHeading: 'notoserif', fontBody: 'pretendard', fontSize: 'md', fontWeight: 'normal',
       pastorName: '', pastorRole: '', pastorPhoto: '',
       staffTitle: '', staffLede: '', staff: [], navCats: {},
       services: [], edu: [], vision: [], youtube: '',
