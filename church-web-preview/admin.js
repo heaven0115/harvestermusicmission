@@ -1015,10 +1015,7 @@
   });
   if ($('adminPreviewBtn')) $('adminPreviewBtn').addEventListener('click', function () { S.setView('site'); });
   if ($('adminOpenMemberBtn')) $('adminOpenMemberBtn').addEventListener('click', function () {
-    /* 새 탭에서도 이 탭의 관리자 세션(sessionStorage)이 복사되어, 성도 화면의
-       「← 관리자 화면」으로 돌아왔을 때 공유 저장소 연결이 그대로 유지된다.
-       여는 화면은 같은 사이트의 성도 화면이므로 opener를 남겨 둔다. */
-    window.open(memberUrl(), '_blank');
+    window.open(memberUrl(), '_blank', 'noopener');
   });
 
   if ($('connForm')) $('connForm').addEventListener('submit', function (e) {
