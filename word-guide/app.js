@@ -729,8 +729,8 @@
     { n: 'Abbott–Smith', f: 'A Manual Greek Lexicon of the New Testament', d: '에벳–스미스 신약 헬라어 사전(1922). 캐나다 학자, LXX 대응 기록', p: [6, 14] },
     { n: 'ABS', f: 'American Bible Society', d: '미국성서공회. 나이다가 일한 곳', p: [14] },
     { n: 'BAG · BAGD', f: 'Bauer–Arndt–Gingrich (–Danker)', d: 'BDAG의 앞선 판(1957 · 1979)', p: [14] },
-    { n: 'BDAG', f: 'Bauer–Danker–Arndt–Gingrich, A Greek-English Lexicon of the NT and Other Early Christian Literature', d: '신약 헬라어 표준 사전, 3판 2000', p: [6, 14] },
-    { n: 'BDB', f: 'Brown–Driver–Briggs, A Hebrew and English Lexicon of the OT', d: '어근별 히브리어 사전(1906)', p: [6, 14] },
+    { n: 'BDAG', f: 'Bauer–Danker–Arndt–Gingrich, A Greek-English Lexicon of the NT and Other Early Christian Literature', k: '판단 뜻 사전', d: '신약 헬라어 표준 사전, 3판 2000', p: [6, 14] },
+    { n: 'BDB', f: 'Brown–Driver–Briggs, A Hebrew and English Lexicon of the OT', k: '구약 어근 히브리어', d: '어근별 히브리어 사전(1906)', p: [6, 14] },
     { n: 'BFBS', f: 'British and Foreign Bible Society', d: '영국성서공회. Nestle 1904 발행', p: [11] },
     { n: 'BHS', f: 'Biblia Hebraica Stuttgartensia', d: '슈투트가르트 히브리어 성경, 레닌그라드 사본 본문(1977, 5판 1997)', p: [4, 11] },
     { n: 'BHSA', f: 'Biblia Hebraica Stuttgartensia Amstelodamensis', d: 'BHS 암스테르담판 — ETCBC의 히브리어 성경 데이터베이스', p: [4, 11, 17] },
@@ -738,26 +738,26 @@
     { n: 'CATSS', f: 'Computer Assisted Tools for Septuagint Studies', d: '칠십인역 연구 전산 도구. 히브리어–헬라어 정렬(토브·크래프트)', p: [11] },
     { n: 'CC BY · BY-SA · BY-NC · BY-NC-ND', f: 'Creative Commons Attribution / ShareAlike / NonCommercial / NoDerivatives', d: '크리에이티브 커먼즈 이용 조건: 출처 표시 / 같은 조건 공유 / 비영리 / 변경 금지', p: [17] },
     { n: 'DBG', f: 'Deutsche Bibelgesellschaft', d: '독일성서공회. NA28 · BHS 발행', p: [11] },
-    { n: 'ESV', f: 'English Standard Version', d: '영어 표준역(2001, Crossway). ‘본질적 직역’을 표방', p: [1] },
+    { n: 'ESV', f: 'English Standard Version', k: '번역 영어', d: '영어 표준역(2001, Crossway). ‘본질적 직역’을 표방', p: [1] },
     { n: 'ETCBC', f: 'Eep Talstra Centre for Bible and Computer', d: '에프 탈스트라 성경·컴퓨터 연구소(암스테르담 자유대, 1977 WIVU → 2013 개명)', p: [4, 11, 17] },
     { n: 'G · H 번호', f: "Greek / Hebrew Strong's number", d: '스트롱 헬라어·히브리어 번호(예 G5479, H8199)', p: [1, 17] },
-    { n: 'HALOT', f: 'The Hebrew and Aramaic Lexicon of the Old Testament', d: '쾰러–바움가르트너 히브리어·아람어 사전. 현대 표준(영어판 1994–2000)', p: [6, 14] },
+    { n: 'HALOT', f: 'The Hebrew and Aramaic Lexicon of the Old Testament', k: '구약 히브리어 사전', d: '쾰러–바움가르트너 히브리어·아람어 사전. 현대 표준(영어판 1994–2000)', p: [6, 14] },
     { n: 'HC', f: 'Heidelberg Catechism', d: '하이델베르크 요리문답(1563, 129문)', p: [17] },
     { n: 'INTF', f: 'Institut für Neutestamentliche Textforschung', d: '뮌스터 신약본문연구소. NA28 편집', p: [11] },
     { n: 'JETS', f: 'Journal of the Evangelical Theological Society', d: '복음주의신학회 학술지', p: [14] },
     { n: 'KJV', f: 'King James Version', d: '흠정역(1611). 스트롱 색인의 기준 역본', p: [14] },
-    { n: 'L–N · LN · L&N', f: 'Louw–Nida, Greek-English Lexicon of the NT Based on Semantic Domains', d: '의미 영역 신약 사전(1988, UBS). 사전이며 단어가 아님', p: [1, 6, 14] },
-    { n: 'LXX', f: 'Septuagint', d: '칠십인역. 구약의 가장 오래된 헬라어 번역', p: [1, 6, 11] },
-    { n: 'MACULA', f: 'MACULA Greek / Hebrew Linguistic Datasets', d: 'Clear Bible의 신·구약 언어 데이터. 약어 풀이는 공식 확인 안 됨(라틴어 ‘점·표시’) — 추정', p: [1, 4, 11, 17] },
+    { n: 'L–N · LN · L&N', f: 'Louw–Nida, Greek-English Lexicon of the NT Based on Semantic Domains', k: '판단 뜻 의미 영역', d: '의미 영역 신약 사전(1988, UBS). 사전이며 단어가 아님', p: [1, 6, 14] },
+    { n: 'LXX', f: 'Septuagint', k: '구약 뿌리 번역 칠십인역', d: '칠십인역. 구약의 가장 오래된 헬라어 번역', p: [1, 6, 11] },
+    { n: 'MACULA', f: 'MACULA Greek / Hebrew Linguistic Datasets', k: '문법 구문 데이터', d: 'Clear Bible의 신·구약 언어 데이터. 약어 풀이는 공식 확인 안 됨(라틴어 ‘점·표시’) — 추정', p: [1, 4, 11, 17] },
     { n: 'MARBLE', f: 'Modular Aggregation of Resources on the Bible', d: 'UBS의 성경 자료 통합 사이트. SDBH · SDGNT 제공', p: [11, 17] },
     { n: 'MT', f: 'Masoretic Text', d: '마소라 본문. 유대 서기관(마소라 학자)이 모음·악센트를 붙여 전한 히브리어 구약', p: [6] },
-    { n: 'N1904 · Nestle 1904', f: "Nestle's Greek New Testament, BFBS 1904", d: '네슬레 1904년판 헬라어 신약. MACULA 기본 본문', p: [4, 11] },
+    { n: 'N1904 · Nestle 1904', f: "Nestle's Greek New Testament, BFBS 1904", k: '본문 헬라어', d: '네슬레 1904년판 헬라어 신약. MACULA 기본 본문', p: [4, 11] },
     { n: 'NA28', f: 'Nestle–Aland, Novum Testamentum Graece, 28th ed.', d: '네슬레–알란트 28판(2012). 학계 표준 비평본', p: [4, 11] },
     { n: 'NKJV', f: 'New King James Version', d: '새 흠정역(1982). 공인 본문(TR) 계열', p: [] },
     { n: 'NT · OT', f: 'New Testament / Old Testament', d: '신약 · 구약', p: [] },
     { n: 'OSHB', f: 'Open Scriptures Hebrew Bible', d: 'WLC에 형태 분석을 붙인 공개 프로젝트', p: [11, 17] },
     { n: 'SBL', f: 'Society of Biblical Literature', d: '성서학회(미국). SBLGNT · SBL 글꼴 발행', p: [11] },
-    { n: 'SBLGNT', f: 'The Greek New Testament: SBL Edition', d: '성서학회판 헬라어 신약(2010, 홈스 편), CC BY 4.0', p: [4, 11] },
+    { n: 'SBLGNT', f: 'The Greek New Testament: SBL Edition', k: '본문 비교 헬라어', d: '성서학회판 헬라어 신약(2010, 홈스 편), CC BY 4.0', p: [4, 11] },
     { n: 'SDBH', f: 'Semantic Dictionary of Biblical Hebrew', d: '성경 히브리어 의미 사전(UBS, 더 블루야 편)', p: [14] },
     { n: 'SDGNT', f: 'Semantic Dictionary of the Greek New Testament', d: 'Louw–Nida 개정 공개판(UBS 2019)', p: [14] },
     { n: 'SHEBANQ', f: 'System for HEbrew text: ANnotations for Queries and markup', d: 'ETCBC 데이터를 웹에서 검색하는 도구', p: [11] },
@@ -767,7 +767,7 @@
     { n: 'TR', f: 'Textus Receptus', d: '공인 본문. 16–17세기 인쇄 헬라어 신약, KJV · NKJV의 바탕', p: [11] },
     { n: 'UBS · UBS5', f: 'United Bible Societies / The Greek New Testament, 5th ed.', d: '세계성서공회연합회 / 번역자용 헬라어 신약 5판(NA28과 같은 본문)', p: [11, 14] },
     { n: 'VU', f: 'Vrije Universiteit Amsterdam', d: '암스테르담 자유대학교. ETCBC의 소속', p: [11] },
-    { n: 'WCF', f: 'Westminster Confession of Faith', d: '웨스트민스터 신앙고백서(1646, 33장). ‘WCF 1.8’ = 1장 8절', p: [1, 17] },
+    { n: 'WCF', f: 'Westminster Confession of Faith', k: '신앙고백', d: '웨스트민스터 신앙고백서(1646, 33장). ‘WCF 1.8’ = 1장 8절', p: [1, 17] },
     { n: 'WH', f: 'Westcott–Hart, The New Testament in the Original Greek', d: '웨스트코트–호트 비평본(1881)', p: [11] },
     { n: 'WIVU', f: 'Werkgroep Informatica Vrije Universiteit', d: 'ETCBC의 옛 이름(1977–2013)', p: [11] },
     { n: 'WLC ① 신앙고백', f: 'Westminster Larger Catechism', d: '웨스트민스터 대요리문답(1647, 196문)', p: [17] },
@@ -825,7 +825,7 @@
     var list = GLOSS.filter(function (g) {
       if (gLetter !== 'all' && letterOf(g.n) !== gLetter) return false;
       if (!q) return true;
-      var hay = (g.n + ' ' + g.f + ' ' + g.d + ' ' + g.p.map(function (x) { return x + '쪽'; }).join(' ')).toLowerCase();
+      var hay = (g.n + ' ' + g.f + ' ' + g.d + ' ' + (g.k || '') + ' ' + g.p.map(function (x) { return x + '쪽'; }).join(' ')).toLowerCase();
       return hay.indexOf(q.toLowerCase()) !== -1;
     });
     box.innerHTML = list.map(function (g) {
