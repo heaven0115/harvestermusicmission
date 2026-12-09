@@ -571,7 +571,7 @@
           '<div class="hero-l">' +
             '<p class="kicker">Welcome · ' + (nameEn || name) + '</p>' +
             '<h1>' + tagline + '</h1>' +
-            '<p class="hero-sub">' + esc(c.name || '') + '에 오신 것을 환영합니다. ' +
+            '<p class="hero-sub">' + (c.name ? esc(c.name) + '에' : '우리 교회에') + ' 오신 것을 환영합니다. ' +
               esc(c.welcome || '예배와 말씀, 다음 세대와 이웃이 함께 자라는 공동체입니다.') + '</p>' +
             '<div class="hero-cta">' +
               '<button type="button" class="btn btn-primary" data-go="bulletin">이번 주 주보 보기</button>' +
