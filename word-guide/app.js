@@ -41,7 +41,7 @@
       t.setAttribute('aria-selected', String(t.getAttribute('data-panel') === id));
       t.tabIndex = t.getAttribute('data-panel') === id ? 0 : -1;
     });
-    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    try { if (!opts || opts.hash !== false) history.replaceState(null, '', '#' + id); } catch (e) {}
     if (opts && opts.scroll) {
       var top = document.querySelector('.top');
       var y = (top ? top.getBoundingClientRect().height : 0);
@@ -133,7 +133,7 @@
     { t: '배경', q: '어디서 왔나', tools: ['LXX', 'TDNT'],
       d: '그 낱말이 구약에서 어떻게 쓰였고 신약으로 어떻게 건너왔는지 봅니다.' },
     { t: '번역', q: '어떻게 옮겼나', tools: ['개역개정', 'ESV', 'NKJV'],
-      d: '우리말·영어 번역이 그 뜻을 어떻게 담았는지 견줍니다. 번역은 뜻의 결과이지 증거가 아닙니다.' },
+      d: '우리말·영어 번역이 그 뜻을 어떻게 담았는지 견줍니다. 역본마다 옮김이 다를 수 있습니다.' },
     { t: '강단', q: '오늘의 삶', tools: ['설교 · 기도'],
       d: '문맥 안에서 뜻을 정하고, 그리스도께 있고, 삶에 적용합니다. 마지막 걸음은 말씀 앞에 선 사람이 기도하며 합니다.' }
   ];
@@ -630,7 +630,7 @@
     { n: 'Strong', sub: '스트롱 용어 색인 · 스트롱 번호', en: 'The Exhaustive Concordance of the Bible (1890)', type: 'lex', icon: 'Strong',
       rows: [
         ['엮은 이', '제임스 스트롱(1822–1894, 드루 신학교 교수)과 동역자들, 35년 작업'],
-        ['무엇', 'KJV의 모든 낱말이 나오는 곳을 찾는 색인 + 히브리어 · 헬라어 소사전. 원어 번호 H1–8674, G1–5624(일부 번 번호)'],
+        ['무엇', 'KJV의 모든 낱말이 나오는 곳을 찾는 색인 + 히브리어 · 헬라어 소사전. 원어 번호 H1–8674, G1–5624'],
         ['왜', '원어를 모르는 독자도 번호로 원어를 찾아가도록'],
         ['자리', '지금도 연결 번호의 사실상 표준 (확실). 뜻풀이는 짧아 학술 사전으로 확인'],
       ] },
@@ -656,20 +656,20 @@
   ];
 
   var pType = 'all', pQuery = '';
-  function pTypeLabel(t) { return t === 'doc' ? '본문·데이터' : '사전'; }
+  function pTypeLabel(t) { return t === 'lex' ? '사전' : '본문·데이터'; }
   function renderProfiles() {
     var grid = $('pgrid');
     if (!grid) return;
     var q = pQuery.trim().toLowerCase();
     var list = PROFILES.filter(function (p) {
-      if (pType !== 'all' && p.type !== pType) return false;
+      if (pType !== 'all' && (pType === 'lex' ? p.type !== 'lex' : p.type === 'lex')) return false;
       if (!q) return true;
       var hay = (p.n + ' ' + p.sub + ' ' + p.en + ' ' + p.rows.map(function (r) { return r[0] + ' ' + r[1]; }).join(' ') + ' ' + (p.note || '')).toLowerCase();
       return hay.indexOf(q) !== -1;
     });
     grid.innerHTML = list.map(function (p) {
-      var cls = p.type === 'doc' ? 'doc' : 'lex';
-      var iconCls = p.type === 'doc' ? (p.icon === 'CATSS' || p.icon === 'ETCBC' ? 'dat' : 'doc') : 'lex';
+      var cls = p.type === 'lex' ? 'lex' : 'doc';
+      var iconCls = p.type === 'lex' ? 'lex' : (p.icon === 'CATSS' || p.icon === 'ETCBC' || p.icon === 'MACULA' ? 'dat' : 'doc');
       return '<article class="pcard">' +
         '<div class="pico ' + iconCls + '">' + esc(p.icon) + '</div>' +
         '<div class="pb"><span class="ptype ' + cls + '">' + pTypeLabel(p.type) + '</span>' +
@@ -878,8 +878,10 @@
   /* 첫 화면: 주소의 #p3 같은 해시 반영 */
   (function initHash() {
     var h = (location.hash || '').replace('#', '');
-    if (PANELS.indexOf(h) > -1) showPanel(h);
-    else showPanel('p1');
+    /* 첫 화면에서는 해시를 쓰지 않는다 — 브라우저가 그 앵커로 스크롤해
+       히어로 위쪽이 잘리는 것을 막기 위해서. */
+    if (PANELS.indexOf(h) > -1) showPanel(h, { hash: false });
+    else showPanel('p1', { hash: false });
   })();
 
   window.addEventListener('hashchange', function () {

@@ -123,9 +123,10 @@ ul,ol{margin:0;padding:0;list-style:none}
 
 /* ── 본문 공통 ─────────────────────────────────────────── */
 main{padding-bottom:40px}
-.panel{display:none;animation:fade .25s ease}
+.panel{display:none;animation:fade .25s ease;scroll-margin-top:104px}
 .panel.is-on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:560px){ .panel{scroll-margin-top:118px} }
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 
 .sec{padding:34px 0 8px}
