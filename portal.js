@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 23개 ───────────────────────────────────── */
+  /* ── 사역 도구 24개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -138,6 +138,7 @@
     { name: '오늘의 매일성경', href: './daily-word/', ico: '📖', cat: 'sermon', desc: '성도가 여는 오늘의 본문과 묵상 카드' },
     { name: '하베스터 말씀 묵상', href: './meditation/', ico: '✍️', cat: 'sermon', desc: '개역한글 66권 필사 · 묵상 메모 · 내 PDF 서재 Q&A' },
     { name: '므두셀라 티칭', href: './teaching/', ico: '🎓', cat: 'sermon', desc: '10분 설교 원고와 18pt 교재 만들기' },
+    { name: '성경원어 분석자료 안내', href: './word-guide/', ico: '📚', cat: 'sermon', desc: 'LXX · MACULA · BDAG — 원어 자료 다섯 층과 사전 안내' },
     { name: '찬양콘티', href: './conti/', ico: '🎵', cat: 'community', desc: '주일 예배 찬양 순서와 콘티 정리' },
     { name: '세리토스 장로교회 사역 허브', href: './hub/', ico: '🧭', cat: 'admin', desc: '교회 사역 앱을 한눈에 열어 주는 안내판' },
     { name: '하베스터 교적부', href: './directory/', ico: '🗂️', cat: 'admin', desc: '교인 명부 · 심방 기록 · 전도회 분류', lock: true },
