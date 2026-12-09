@@ -1717,12 +1717,18 @@ function hmRenderMemberRemote(slug) {
     return;
   }
   window.HM_STORE.fetchPublic(slug).then(function (res) {
-    if (!res || !res.is_published || !res.published_json) {
+    var remotePub = res && (res.published || res.published_json);
+    if (!res || !res.is_published || !remotePub) {
       document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;background:#FAF8F4;padding:24px;text-align:center"><div style="max-width:440px;background:#fff;border:1px solid #E7DFD2;border-radius:18px;padding:28px"><h2 style="margin:0 0 8px">아직 공개되지 않은 홈페이지입니다</h2><p style="color:#6B7688;font-size:14px;margin:0">관리자 화면에서 「홈페이지 공개하기」를 누르면 성도님들이 바로 보실 수 있습니다.</p></div></div>';
       return;
     }
-    var pub = res.published_json;
-    if (Array.isArray(res.bulletins)) pub.bulletins = res.bulletins;
+    var pub = Object.assign({}, hmSharedBase(), remotePub);
+    if (Array.isArray(res.bulletins)) {
+      pub.bulletins = res.bulletins;
+      if (res.bulletins[0]) {
+        pub.bulletin = Object.assign({}, pub.bulletin || {}, res.bulletins[0]);
+      }
+    }
     hmRenderStandalone(pub, { publicMode: true });
   }).catch(function () {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;background:#FAF8F4;padding:24px;text-align:center"><div style="max-width:440px;background:#fff;border:1px solid #E7DFD2;border-radius:18px;padding:28px"><h2 style="margin:0 0 8px">공유 저장소에 연결할 수 없습니다</h2><p style="color:#6B7688;font-size:14px;margin:0">잠시 후 다시 시도하거나, 관리자에게 문의해 주세요.</p></div></div>';

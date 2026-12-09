@@ -411,19 +411,31 @@
         applyForm('draft');
         S.save();
         S.refresh(true);
-        if (isShared()) window.HM_STORE.saveBulletin(cur).catch(function () {});
-        render();
-        S.toast('초안으로 저장했습니다 (성도 화면에는 노출되지 않습니다).');
+        if (isShared()) {
+          window.HM_STORE.saveBulletin(cur).then(function () {
+            selectedBulletinId = cur.id;
+            S.save();
+            render();
+            S.toast('초안으로 저장했습니다 (성도 화면에는 노출되지 않습니다).');
+          }).catch(function (err) {
+            render();
+            S.toast('공유 저장소 오류: ' + (err && err.message ? err.message : '다시 시도해 주세요.'));
+          });
+        } else {
+          render();
+          S.toast('초안으로 저장했습니다 (이 기기에만 저장).');
+        }
       });
       $('abPublish').addEventListener('click', function () {
         applyForm('published');
         S.save();
         S.refresh(true);
         if (isShared()) {
-          Promise.all([
-            window.HM_STORE.saveBulletin(cur),
-            window.HM_STORE.saveDraft(S.fullData(false), true)
-          ]).then(function () {
+          window.HM_STORE.saveBulletin(cur).then(function () {
+            selectedBulletinId = cur.id;
+            S.save();
+            return window.HM_STORE.saveDraft(S.fullData(false), true);
+          }).then(function () {
             syncTopStatus();
             render();
             S.toast('성도 화면에 주보를 실제 공개했습니다!');
@@ -1011,11 +1023,12 @@
     var sl = ($('connSlug').value || '').toLowerCase().trim();
     var pin = ($('connPin').value || '').trim();
     if (!window.HM_STORE) return;
-    window.HM_STORE.connectAdmin(sl, pin).then(function (res) {
-      if (res && res.draft_json && res.draft_json.church) {
+    window.HM_STORE.connectAdmin(sl, pin, S.fullData(false)).then(function (res) {
+      var remoteDraft = res && (res.draft || res.draft_json);
+      if (remoteDraft && remoteDraft.church && !res.created) {
         var cur = D();
-        Object.keys(res.draft_json).forEach(function (k) { cur[k] = res.draft_json[k]; });
-        if (Array.isArray(res.bulletins)) cur.bulletins = res.bulletins;
+        Object.keys(remoteDraft).forEach(function (k) { cur[k] = remoteDraft[k]; });
+        if (Array.isArray(res.bulletins) && res.bulletins.length) cur.bulletins = res.bulletins;
         cur.church.slug = sl;
         S.save();
         S.refresh(true);
@@ -1024,7 +1037,9 @@
         S.save();
       }
       render();
-      S.toast('공유 저장소(' + sl + ')에 연결되었습니다.');
+      S.toast(res && res.created
+        ? '새 교회 공유 저장소(' + sl + ')를 생성·연결했습니다.'
+        : '공유 저장소(' + sl + ')에 연결되었습니다.');
     }).catch(function (err) {
       syncTopStatus();
       S.toast((err && err.message) ? err.message : '공유 저장소에 연결할 수 없습니다 — 이 기기에만 저장됩니다.');
