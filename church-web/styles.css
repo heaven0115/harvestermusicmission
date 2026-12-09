@@ -1159,8 +1159,7 @@ input:focus, textarea:focus, select:focus {
 .fields-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); gap: 18px; align-items: start; }
 .fields-main { min-width: 0; }
 .ftabs {
-  display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; margin-bottom: 12px;
-  scrollbar-width: none;
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; margin-bottom: 12px;
 }
 .ftabs::-webkit-scrollbar { display: none; }
 .ftab {
