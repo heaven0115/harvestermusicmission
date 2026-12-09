@@ -7,7 +7,13 @@
 
   var KEY_DATA = 'hm_church_studio_v1';
   var KEY_THEME = 'hm_studio_theme';
+  var MIGRATE_KEY = 'hm_church_fresh_v2';
   var STEPS = 8;
+
+  /* ── 공유 링크(#c=…)로 열렸다면: 스튜디오 화면 없이 교회 홈페이지만 ── */
+  var sharedData = null;
+  try { sharedData = hmReadShare(); } catch (e) { sharedData = null; }
+  if (sharedData) { hmRenderStandalone(sharedData); return; }
 
   /* ── 샘플 (세리토스 장로교회) ─────────────────────────── */
   var SAMPLE = {
@@ -117,19 +123,22 @@
     ]
   };
 
+  /* ── 새 교회(범용 기본값) — 세리토스 샘플 값이 하나도 들어가지 않는다 ── */
   function blank() {
     return {
       church: {
-        name: '', nameEn: '', tagline: '우리 교회에 오신 것을 환영합니다',
+        name: '우리 교회', nameEn: '', tagline: '우리 교회에 오신 것을 환영합니다',
         pastors: '', welcome: '예배와 말씀으로 함께 자라는 공동체입니다.',
         greeting: '우리 교회에 오신 것을 환영합니다.\n\n이 자리에서 함께 예배하고, 말씀으로 살아가며, 이웃을 사랑하는 공동체가 되기를 원합니다.',
-        phone: '', phone2: '', address: '', website: '', parking: '교회 주차장',
-        theme: 'ivory', accent: '#C85A17', initial: 'CPC',
+        phone: '', phone2: '', address: '', website: '', parking: '', footerNote: '',
+        logoImage: '',
+        theme: 'ivory', accent: '#C85A17', initial: '',
         services: [
           { name: '주일 1부', time: '주일 7:30 AM', place: '본당', note: '' },
           { name: '주일 2부', time: '주일 9:15 AM', place: '본당', note: '' },
           { name: '주일 3부', time: '주일 11:00 AM', place: '본당', note: '' },
-          { name: '수요예배', time: '수요일 7:00 PM', place: '본당', note: '' }
+          { name: '수요예배', time: '수요일 7:00 PM', place: '본당', note: '' },
+          { name: '새벽기도회', time: '월–금 5:45 AM', place: '본당', note: '' }
         ],
         edu: [],
         vision: [
@@ -137,11 +146,22 @@
           { title: '말씀', desc: '날마다 말씀을 묵상하는 삶' },
           { title: '이웃', desc: '이웃을 사랑하며 섬기는 교회' }
         ],
-        youtube: ''
+        youtube: '',
+        nav: { home: true, intro: true, worship: true, bulletin: true, sermon: true, schedule: true, visit: true }
       },
       bulletin: {
         date: todayISO(), title: '이번 주 말씀', ref: '', preacher: '',
-        hymns: '', order: [], news: [], photo: null
+        hymns: '',
+        order: [
+          { part: '예배로의 부름', body: '인도자', by: '' },
+          { part: '찬송', body: '', by: '' },
+          { part: '기도', body: '다함께', by: '' },
+          { part: '성경봉독', body: '', by: '' },
+          { part: '설교', body: '', by: '' },
+          { part: '봉헌', body: '다함께', by: '' },
+          { part: '축도', body: '', by: '' }
+        ],
+        news: [], photo: null
       },
       archive: [],
       schedule: [],
@@ -177,13 +197,59 @@
   var stepIndex = 0;
 
   function load() {
-    var base = clone(SAMPLE);
+    var base = blank();
     try {
       var raw = localStorage.getItem(KEY_DATA);
       if (!raw) return base;
       var saved = JSON.parse(raw);
-      return deepMerge(base, saved && saved.data ? saved.data : saved);
+      return migrate(deepMerge(base, saved && saved.data ? saved.data : saved));
     } catch (e) { return base; }
+  }
+
+  /* 다른 교회로 만든 홈페이지에 세리토스 샘플 값이 남아 있으면 한 번만 지운다
+     (샘플과 완전히 같은 값일 때만 · 교회명이 세리토스일 때는 건드리지 않음) */
+  function migrate(d) {
+    try { if (localStorage.getItem(MIGRATE_KEY) === '1') return d; } catch (e) {}
+    var c = d.church || {};
+    var sample = SAMPLE.church;
+    if ((c.name || '').trim() !== sample.name) {
+      if (c.website === sample.website) c.website = '';
+      if (c.phone2 === sample.phone2) c.phone2 = '';
+      if (c.parking === sample.parking) c.parking = '';
+      if (String(c.initial || '') === 'CPC') c.initial = '';
+      if (Array.isArray(c.edu) && c.edu.length) {
+        c.edu = c.edu.filter(function (e) {
+          return !sample.edu.some(function (s) { return s.name === e.name && s.place === e.place; });
+        });
+      }
+      var p = window.HM_SITE.pastorShort(c.pastors);
+      var notSamplePastor = !/박규성/.test(c.pastors || '');
+      var fixItem = function (item) {
+        if (!item) return;
+        if (notSamplePastor && item.preacher === '박규성 목사') item.preacher = p;
+        (item.order || []).forEach(function (o) {
+          if (notSamplePastor && o.body === '박규성 목사') o.body = p;
+        });
+        (item.news || []).forEach(function (n, i) {
+          if (notSamplePastor && n === (SAMPLE.bulletin.news || [])[i]) item.news[i] = '';
+        });
+        if (item.news) item.news = item.news.filter(Boolean);
+      };
+      fixItem(d.bulletin);
+      (d.archive || []).forEach(fixItem);
+      (d.schedule || []).forEach(function (s) {
+        if (!s) return;
+        if (!s.time && !s.place && s.note) {
+          var parts = String(s.note).split('·');
+          s.time = (parts[0] || '').trim();
+          s.place = (parts.slice(1).join('·') || '').trim();
+          s.note = '';
+        }
+        delete s.note;
+      });
+    }
+    try { localStorage.setItem(MIGRATE_KEY, '1'); } catch (e) {}
+    return d;
   }
 
   function save(silent) {
@@ -234,13 +300,25 @@
     return (String(s || 'church').replace(/[^\w가-힣-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')) || 'church';
   }
 
+  /* 적용된(저장된) 데이터 — 홈페이지 뷰 · 내려받기 · 공유 링크 */
   function fullData() {
+    return {
+      church: state.church,
+      bulletin: state.bulletin,
+      archive: state.archive || [],
+      schedule: state.schedule || [],
+      sermons: state.sermons || []
+    };
+  }
+
+  /* 빌더에서 지금 고치는 중인 데이터 — 오른쪽 미리보기 */
+  function draftData() {
     return {
       church: draft,
       bulletin: draftBulletin,
-      archive: state.archive,
-      schedule: state.schedule,
-      sermons: state.sermons
+      archive: state.archive || [],
+      schedule: state.schedule || [],
+      sermons: state.sermons || []
     };
   }
 
@@ -274,7 +352,13 @@
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (name === 'site') renderSite();
+    if (name === 'site') { commitDraft(); renderSite(); }
+    if (name === 'fields') {
+      commitDraft();
+      refreshAll(true);
+      try { document.dispatchEvent(new Event('hm-fields-render')); } catch (e) {}
+    }
+    if (name === 'builder') { renderStep(); }
     if (name === 'bulletin') renderMini();
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (push !== false) {
@@ -304,14 +388,15 @@
     var c = state.church;
     var b = state.bulletin;
     var set = function (id, v) { var el = $(id); if (el) el.textContent = v; };
-    set('mockUrl', (c.website || '').replace(/^https?:\/\//, '').replace(/\/$/, '') || 'church.example.com');
+    if (c.website) set('mockUrl', c.website.replace(/^https?:\/\//, '').replace(/\/$/, ''));
     var tag = $('mockTagline');
-    if (tag) tag.textContent = c.tagline || c.name || '우리 교회';
-    set('mockName', [c.name, c.address].filter(Boolean).join(' · '));
-    set('mockPhoneName', c.name || '우리 교회');
-    set('mockPhoneDate', (fmtDate(b.date, 'full') || '') + ' 주보');
-    set('mockPhoneTitle', b.title || '이번 주 말씀');
-    set('mockPhoneRef', [b.ref, b.preacher].filter(Boolean).join(' · '));
+    if (tag && c.tagline) tag.textContent = c.tagline;
+    if (c.name) set('mockName', [c.name, c.address].filter(Boolean).join(' · '));
+    if (c.name) set('mockPhoneName', c.name);
+    if (b.date) set('mockPhoneDate', fmtDate(b.date, 'full') + ' 주보');
+    if (b.title) set('mockPhoneTitle', b.title);
+    var pref = [b.ref, b.preacher].filter(Boolean).join(' · ');
+    if (pref) set('mockPhoneRef', pref);
     var chips = $('mockChips');
     if (chips) {
       chips.innerHTML = (c.services || []).slice(0, 3).map(function (s) {
@@ -446,9 +531,9 @@
     clearTimeout(previewRefresh.__t);
     previewRefresh.__t = setTimeout(function () {
       var f = $('builderPreview');
-      if (f) f.srcdoc = window.HM_SITE.doc(fullData());
+      if (f) f.srcdoc = window.HM_SITE.doc(draftData());
       renderMock();
-    }, 380);
+    }, 300);
   }
 
   function renderStep() {
@@ -512,9 +597,14 @@
 
     if (def.key === 'pastors') {
       f = document.createElement('input');
-      f.type = 'text'; f.id = 'fPastors'; f.placeholder = '예) 박규성 담임목사 · 유효석 부목사';
+      f.type = 'text'; f.id = 'fPastors'; f.placeholder = '예) 홍길동 담임목사 · 김집사 전도사';
       f.value = c.pastors || '';
-      f.addEventListener('input', function () { c.pastors = f.value; previewRefresh(); });
+      f.addEventListener('input', function () {
+        var before = window.HM_SITE.pastorShort(c.pastors);
+        c.pastors = f.value;
+        syncPastor(before);
+        previewRefresh();
+      });
       chatFields.appendChild(f);
       setTimeout(function () { f.focus(); }, 60);
     }
@@ -575,13 +665,14 @@
         previewRefresh();
       });
       var s3 = document.createElement('input');
-      s3.type = 'text'; s3.placeholder = '설교자'; s3.value = draftBulletin.preacher || c.pastors || '';
+      s3.type = 'text'; s3.placeholder = '설교자'; s3.value = draftBulletin.preacher || window.HM_SITE.pastorShort(c.pastors) || '';
       s3.addEventListener('input', function () {
         draftBulletin.preacher = s3.value;
         if (state.sermons[0]) state.sermons[0].preacher = s3.value;
         previewRefresh();
       });
       if (!draftBulletin.date) draftBulletin.date = todayISO();
+      if (!draftBulletin.preacher && !s3.value) draftBulletin.preacher = window.HM_SITE.pastorShort(c.pastors);
       chatFields.appendChild(s1); chatFields.appendChild(s2); chatFields.appendChild(s3);
       setTimeout(function () { s1.focus(); }, 60);
     }
@@ -677,23 +768,133 @@
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { $('chatForm').requestSubmit(); }
   });
 
-  /* 샘플 채우기 / 초기화 */
-  $('fillSampleBtn').addEventListener('click', function () {
-    draft = clone(SAMPLE.church);
-    draftBulletin = clone(SAMPLE.bulletin);
+  /* 샘플 채우기 / 처음부터 — 두 프리셋은 완전히 분리 */
+  function loadSampleAll() {
+    state = clone(SAMPLE);
+    draft = clone(state.church);
+    draftBulletin = clone(state.bulletin);
+    bul = clone(state.bulletin);
+    bulPhoto = state.bulletin.photo || null;
     stepIndex = STEPS;
     renderStep();
-    previewRefresh();
-    toast('세리토스 장로교회 샘플을 채웠습니다. 미리보기를 확인하세요.');
-  });
-  $('clearBtn').addEventListener('click', function () {
-    draft = blank().church;
-    draftBulletin = blank().bulletin;
+    renderMock();
+    renderBulletinForm();
+    refreshAll(true);
+    toast('세리토스 장로교회 예시를 불러왔습니다. 필요 없는 부분은 세부 편집에서 지우세요.');
+  }
+
+  function resetAll() {
+    state = blank();
+    draft = clone(state.church);
+    draftBulletin = clone(state.bulletin);
+    bul = clone(state.bulletin);
+    bulPhoto = null;
     stepIndex = 0;
     renderStep();
-    previewRefresh();
-    toast('처음부터 시작합니다.');
+    renderMock();
+    renderBulletinForm();
+    refreshAll(true);
+  }
+
+  $('fillSampleBtn').addEventListener('click', loadSampleAll);
+  $('clearBtn').addEventListener('click', function () {
+    resetAll();
+    toast('처음부터 시작합니다 — 세리토스 예시 값은 하나도 남지 않습니다.');
   });
+
+  /* 빌더에서 고치던 내용을 홈페이지(저장본)로 옮긴다 */
+  function commitDraft() {
+    if (!draft || !draftBulletin) return;
+    state.church = clone(draft);
+    state.bulletin = clone(draftBulletin);
+    save(true);
+  }
+
+  /* 담임목사 이름이 바뀌면 설교자·축도가 따라간다 */
+  function syncPastorIn(church, item, before) {
+    if (!church || !item) return;
+    var p = window.HM_SITE.pastorShort(church.pastors);
+    if (!p) return;
+    var cur = item.preacher || '';
+    if (!cur || cur === before) item.preacher = p;
+    (item.order || []).forEach(function (o) {
+      if (!o) return;
+      if (/축도|축복/.test(o.part || '') && (!o.body || o.body === before)) o.body = p;
+    });
+  }
+  function syncPastor(before) { syncPastorIn(draft, draftBulletin, before); }
+
+  /* 세부 편집·샘플·초기화 뒤에 미리보기를 한 번에 맞춘다 */
+  var refreshTimer = 0;
+  function refreshAll(immediate) {
+    clearTimeout(refreshTimer);
+    var run = function () {
+      save(true);
+      draft = clone(state.church);
+      draftBulletin = clone(state.bulletin);
+      renderMock();
+      var bp = $('builderPreview');
+      if (bp) bp.srcdoc = window.HM_SITE.doc(draftData());
+      var fp = $('fieldPreview');
+      if (fp) fp.srcdoc = window.HM_SITE.doc(fullData());
+      if (currentView === 'site') renderSite();
+    };
+    if (immediate) run(); else refreshTimer = setTimeout(run, 320);
+  }
+
+  /* ── 공유 링크 · 다른 곳에 배포 ──────────────────────── */
+  function shareBase() {
+    return location.origin + location.pathname.replace(/index\.html?$/i, '');
+  }
+
+  function sharePayload() {
+    var d = fullData();
+    var p = clone({ church: d.church, bulletin: d.bulletin, archive: d.archive, schedule: d.schedule, sermons: d.sermons });
+    if (p.bulletin) p.bulletin.photo = null;
+    p.archive = (p.archive || []).map(function (a) { var x = clone(a); x.photo = null; return x; });
+    return { v: 1, church: p.church, bulletin: p.bulletin, archive: p.archive, schedule: p.schedule, sermons: p.sermons };
+  }
+
+  function shareURL() {
+    var json = JSON.stringify(sharePayload());
+    var enc = '';
+    try {
+      enc = window.LZString ? window.LZString.compressToEncodedURIComponent(json) : '';
+    } catch (e) { enc = ''; }
+    if (!enc) {
+      try { enc = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+      catch (e2) { enc = ''; }
+    }
+    return shareBase() + '?view=site#c=' + enc;
+  }
+
+  function openShare() {
+    var m = $('shareModal');
+    if (!m) return;
+    var url = shareURL();
+    $('shareUrl').value = url;
+    $('shareLen').textContent = url.length.toLocaleString('ko-KR') + '자 · 링크를 받은 사람은 스튜디오 화면 없이 교회 홈페이지만 봅니다';
+    $('shareOpen').href = url;
+    $('sharePhotoNote').hidden = !(state.bulletin && state.bulletin.photo);
+    m.hidden = false;
+    document.body.classList.add('modal-open');
+    setTimeout(function () { try { $('shareUrl').select(); } catch (e) {} }, 60);
+  }
+
+  function closeShare() {
+    var m = $('shareModal');
+    if (m) m.hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('공유 링크를 복사했습니다'); }, function () { toast(text); });
+      return;
+    }
+    var i = $('shareUrl');
+    if (i) { i.select(); try { document.execCommand('copy'); toast('공유 링크를 복사했습니다'); } catch (e) { toast(text); } }
+  }
 
   /* 적용 · 저장 */
   function applyDraft(goSite) {
@@ -716,13 +917,13 @@
   $('applyBtn').addEventListener('click', function () { applyDraft(true); });
 
   $('downloadBtn').addEventListener('click', function () {
-    download('index.html', window.HM_SITE.doc(fullData()));
+    download('index.html', window.HM_SITE.doc(draftData()));
     toast('완성된 index.html 을 내려받았습니다.');
   });
 
   $('saveJsonBtn').addEventListener('click', function () {
     download(slug(draft.name) + '-설정.json',
-      JSON.stringify({ app: 'hm-church-studio', v: 1, savedAt: new Date().toISOString(), data: fullData() }, null, 2),
+      JSON.stringify({ app: 'hm-church-studio', v: 1, savedAt: new Date().toISOString(), data: draftData() }, null, 2),
       'application/json');
     toast('설정 JSON 을 저장했습니다.');
   });
@@ -735,7 +936,7 @@
       try {
         var obj = JSON.parse(String(reader.result));
         var data = obj.data || obj;
-        var merged = deepMerge(clone(SAMPLE), data);
+        var merged = deepMerge(blank(), data);
         state = merged;
         draft = clone(state.church);
         draftBulletin = clone(state.bulletin);
@@ -1040,29 +1241,180 @@
   $('openBulletinBtn').addEventListener('click', function () { goSiteBulletin(false); });
   $('printBulletinBtn').addEventListener('click', function () { goSiteBulletin(true); });
 
+  /* ── 세부 편집 화면 버튼 ─────────────────────────────── */
+  if ($('fieldsDownloadBtn')) $('fieldsDownloadBtn').addEventListener('click', function () {
+    download('index.html', window.HM_SITE.doc(fullData()));
+    toast('index.html 을 내려받았습니다.');
+  });
+  if ($('fieldOpenBtn')) $('fieldOpenBtn').addEventListener('click', function () {
+    var blob = new Blob([window.HM_SITE.doc(fullData())], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var w = window.open(url, '_blank');
+    if (!w) toast('새 창이 막혔습니다. 브라우저의 팝업 허용을 확인해 주세요.');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  });
+  qsa('[data-fdevice]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var mobile = b.getAttribute('data-fdevice') === 'mobile';
+      qsa('[data-fdevice]').forEach(function (x) {
+        var on = x === b;
+        x.classList.toggle('is-on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var st = $('fieldStage');
+      if (st) st.classList.toggle('is-mobile', mobile);
+    });
+  });
+
+  /* ── 공유 · 배포 버튼 ─────────────────────────────────── */
+  qsa('[data-share]').forEach(function (b) { b.addEventListener('click', openShare); });
+  qsa('#shareModal [data-close]').forEach(function (b) { b.addEventListener('click', closeShare); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeShare(); });
+  if ($('shareCopy')) $('shareCopy').addEventListener('click', function () { copyText($('shareUrl').value); });
+  if ($('shareDownload')) $('shareDownload').addEventListener('click', function () {
+    download('index.html', window.HM_SITE.doc(fullData()));
+    toast('index.html 을 내려받았습니다.');
+  });
+  if ($('shareJson')) $('shareJson').addEventListener('click', function () {
+    download(slug(state.church.name) + '-설정.json',
+      JSON.stringify({ app: 'hm-church-studio', v: 1, savedAt: new Date().toISOString(), data: fullData() }, null, 2),
+      'application/json');
+    toast('설정 JSON 을 저장했습니다.');
+  });
+
   /* ── 초기화 ───────────────────────────────────────────── */
   buildDots();
   renderStep();
   renderMock();
   renderBulletinForm();
   var f0 = $('builderPreview');
-  if (f0) f0.srcdoc = window.HM_SITE.doc(fullData());
+  if (f0) f0.srcdoc = window.HM_SITE.doc(draftData());
+  var fp0 = $('fieldPreview');
+  if (fp0) fp0.srcdoc = window.HM_SITE.doc(fullData());
 
   var initial = 'start';
   try {
     var sp = new URLSearchParams(location.search);
-    if (sp.get('view') && /^(start|builder|site|bulletin)$/.test(sp.get('view'))) initial = sp.get('view');
-    else if (/^#(start|builder|site|bulletin)$/.test(location.hash)) initial = location.hash.slice(1);
+    if (sp.get('view') && /^(start|builder|site|bulletin|fields)$/.test(sp.get('view'))) initial = sp.get('view');
+    else if (/^#(start|builder|site|bulletin|fields)$/.test(location.hash)) initial = location.hash.slice(1);
   } catch (e) {}
   setView(initial);
 
   window.addEventListener('hashchange', function () {
     var h = location.hash.replace('#', '');
-    if (/^(start|builder|site|bulletin)$/.test(h) && h !== currentView) setView(h, false);
+    if (/^(start|builder|site|bulletin|fields)$/.test(h) && h !== currentView) setView(h, false);
   });
 
   /* 사이트 프레임이 늦게 로드돼도 탭 이동이 되도록 */
   window.addEventListener('load', function () {
     if (currentView === 'site') renderSite();
   });
+
+  /* ── 세부 편집(항목 전체 편집)에서 쓰는 공개 API ────────── */
+  window.HM_STUDIO = {
+    data: function () { return state; },
+    save: function () { save(true); },
+    refresh: function (immediate) { refreshAll(immediate); },
+    render: function () { renderMock(); },
+    setView: setView,
+    toast: toast,
+    resetAll: resetAll,
+    loadSample: loadSampleAll,
+    blank: blank,
+    sample: function () { return clone(SAMPLE); },
+    pastorShort: function () { return window.HM_SITE.pastorShort(state.church.pastors); },
+    syncPastorIn: syncPastorIn,
+    openShare: openShare,
+    shareURL: shareURL,
+    downloadHtml: function () { download('index.html', window.HM_SITE.doc(fullData())); }
+  };
 })();
+
+/* =========================================================
+   공유 링크(#c=…) — 스튜디오 없이 교회 홈페이지만 그린다
+   ========================================================= */
+function hmReadShare() {
+  var h = '';
+  try { h = location.hash || ''; } catch (e) { return null; }
+  var m = /[#&]c=([^&]+)/.exec(h);
+  if (!m) return null;
+  var raw = '';
+  try {
+    if (window.LZString) raw = window.LZString.decompressFromEncodedURIComponent(m[1]) || '';
+    if (!raw) {
+      var b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      raw = decodeURIComponent(escape(window.atob(b)));
+    }
+  } catch (e) { raw = ''; }
+  if (!raw) return null;
+  try {
+    var obj = JSON.parse(raw);
+    var d = obj && obj.data ? obj.data : obj;
+    return d && d.church ? d : null;
+  } catch (e) { return null; }
+}
+
+function hmRenderStandalone(data) {
+  window.__HM_STANDALONE = true;
+  window.__hmPortalNavLoaded = true;
+  var d = hmMerge(hmSharedBase(), data);
+  var c = d.church || {};
+  var accent = c.accent || '#C85A17';
+  var root = document.documentElement;
+  root.setAttribute('data-theme', c.theme || 'ivory');
+  root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-2', window.HM_SITE.mix(accent, '#FFFFFF', 0.28));
+  root.style.setProperty('--accent-soft', window.HM_SITE.mix(accent, '#FFFFFF', 0.88));
+  try {
+    document.title = (c.name || '교회 홈페이지') +
+      (c.tagline ? ' · ' + String(c.tagline).split('\n')[0].replace(/[,.\s]+$/, '') : '');
+  } catch (e) {}
+  Array.prototype.slice.call(document.head.querySelectorAll('link[rel="stylesheet"], style')).forEach(function (n) {
+    if (n.tagName === 'STYLE') return;
+    if (/pretendard|fonts\.googleapis/.test(n.href || '')) return;
+    if (n.parentNode) n.parentNode.removeChild(n);
+  });
+  try {
+    var ini = window.HM_SITE.esc(c.initial || window.HM_SITE.autoInitial(c.name));
+    var icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="' + accent +
+      '"/><text x="16" y="21.5" font-family="Georgia,serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">' + ini + '</text></svg>';
+    var lk = document.querySelector('link[rel="icon"]');
+    if (lk) lk.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(icon));
+  } catch (e) {}
+  var st = document.createElement('style');
+  st.id = 'hm-standalone-css';
+  st.textContent = window.HM_SITE.css;
+  document.head.appendChild(st);
+  document.body.className = '';
+  document.body.innerHTML = window.HM_SITE.siteHTML(d);
+  window.HM_SITE.runtime();
+}
+
+/* 공유 링크를 해석할 때 쓰는 최소 기본값 (로컬 저장소는 건드리지 않는다) */
+function hmSharedBase() {
+  return {
+    church: {
+      name: '', nameEn: '', tagline: '', pastors: '', welcome: '', greeting: '',
+      phone: '', phone2: '', address: '', website: '', parking: '', footerNote: '',
+      logoImage: '', theme: 'ivory', accent: '#C85A17', initial: '',
+      services: [], edu: [], vision: [], youtube: '',
+      nav: { home: true, intro: true, worship: true, bulletin: true, sermon: true, schedule: true, visit: true }
+    },
+    bulletin: { date: '', title: '', ref: '', preacher: '', hymns: '', order: [], news: [], photo: null },
+    archive: [], schedule: [], sermons: []
+  };
+}
+
+function hmMerge(base, extra) {
+  if (Array.isArray(base)) return Array.isArray(extra) ? extra : base;
+  if (base && typeof base === 'object') {
+    var out = {};
+    Object.keys(base).forEach(function (k) {
+      out[k] = k in (extra || {}) ? hmMerge(base[k], extra[k]) : base[k];
+    });
+    Object.keys(extra || {}).forEach(function (k) { if (!(k in out)) out[k] = extra[k]; });
+    return out;
+  }
+  return extra === undefined || extra === null ? base : extra;
+}

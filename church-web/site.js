@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오
-   site.js · 교회 홈페이지 문서 생성기 (v20261208a)
+   site.js · 교회 홈페이지 문서 생성기 (v20261208g)
    ---------------------------------------------------------
    빌더 미리보기 · 라이브 뷰 · 단독 index.html 내보내기가
    모두 이 한 함수(HM_SITE.doc)로 같은 홈페이지를 그립니다.
@@ -53,6 +53,39 @@
     }).join('');
   }
 
+  /* 교회명에서 로고 글자를 자동으로 (한글 3자 / 영문 머리글자) */
+  function autoInitial(name) {
+    var n = String(name || '').trim();
+    if (!n) return '†';
+    var ko = n.replace(/[^가-힣]/g, '');
+    if (ko) {
+      var short = ko.replace(/(교회|성결교회|감리교회|침례교회|장로교회)$/, function (m) {
+        return m === '교회' ? '' : '';
+      });
+      return (short || ko).slice(0, 3);
+    }
+    var en = n.replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(Boolean);
+    if (en.length > 1) return en.map(function (w) { return w.charAt(0); }).join('').slice(0, 4).toUpperCase();
+    return (en[0] || n).slice(0, 3).toUpperCase();
+  }
+
+  /* '박규성 담임목사 · 유효석 부목사' → '박규성 목사' */
+  function pastorShort(pastors) {
+    var first = String(pastors || '').split(/[·,\/]/)[0].trim();
+    if (!first) return '';
+    var m = /^([가-힣]{2,4})/.exec(first);
+    if (m) return m[1] + ' 목사';
+    return first.replace(/\s*(담임|부|원로|협동|교육)?\s*목사$/, ' 목사');
+  }
+
+  /* 일정 항목의 '시간 · 장소' (구버전 note 값도 읽음) */
+  function schedMeta(s) {
+    if (!s) return '';
+    var parts = [s.time, s.place].filter(Boolean);
+    if (parts.length) return parts.join(' · ');
+    return String(s.note || '').trim();
+  }
+
   function paras(text) {
     return String(text || '').split(/\n{2,}/).filter(Boolean).map(function (p) {
       return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
@@ -75,17 +108,19 @@
     'a{color:inherit}',
     'button{font-family:inherit}',
     'img{max-width:100%;display:block}',
-    '.site-head{position:sticky;top:0;z-index:30;background:rgba(250,248,244,.88);border-bottom:1px solid var(--line);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px)}',
-    '.head-in{max-width:1140px;margin:0 auto;padding:13px 26px;display:flex;align-items:center;gap:20px}',
-    '.brand{display:flex;align-items:center;gap:12px;text-decoration:none;flex:0 0 auto}',
-    '.mark{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;font-family:"Noto Serif KR",serif;font-weight:700;font-size:15px;letter-spacing:.02em;background:linear-gradient(150deg,var(--accent),var(--accent-2));box-shadow:0 10px 22px -12px rgba(200,90,23,.9)}',
-    '.brand b{display:block;font-family:"Noto Serif KR",serif;font-size:17px;color:var(--ink);letter-spacing:-.01em}',
-    '.brand small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:1px}',
-    '.site-nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}',
-    '.site-nav::-webkit-scrollbar{display:none}',
-    '.site-nav button{border:0;background:transparent;padding:8px 13px;border-radius:999px;font-size:13.5px;font-weight:600;color:#5A6577;cursor:pointer;white-space:nowrap;transition:background .16s,color .16s}',
-    '.site-nav button:hover{background:var(--soft)}',
-    '.site-nav button[aria-selected="true"]{background:var(--deep);color:#fff}',
+    '.site-head{position:sticky;top:0;z-index:30;background:rgba(250,248,244,.9);border-bottom:1px solid var(--line);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px)}',
+    '.head-in{max-width:1180px;margin:0 auto;padding:0 30px;display:flex;align-items:center;justify-content:space-between;gap:26px;min-height:78px}',
+    '.brand{display:flex;align-items:center;gap:13px;text-decoration:none;flex:0 1 auto;min-width:0;padding:10px 0}',
+    '.brand-txt{display:block;min-width:0}',
+    '.mark{width:46px;height:46px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center;color:#fff;font-family:"Noto Serif KR",serif;font-weight:700;font-size:15px;letter-spacing:.02em;overflow:hidden;background:linear-gradient(150deg,var(--accent),var(--accent-2));box-shadow:0 10px 22px -14px rgba(200,90,23,.85)}',
+    '.mark img{width:100%;height:100%;object-fit:cover;border-radius:inherit}',
+    '.mark.is-photo{background:var(--paper);box-shadow:0 0 0 1px var(--line)}',
+    '.brand b{display:block;font-family:"Noto Serif KR",serif;font-size:18px;line-height:1.25;color:var(--ink);letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.brand small{display:block;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.site-nav{display:flex;align-items:center;gap:2px;flex:0 0 auto;max-width:100%;padding:5px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.72);box-shadow:0 16px 30px -30px rgba(15,23,42,.85)}',
+    '.site-nav button{border:0;background:transparent;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:700;color:#57637A;cursor:pointer;white-space:nowrap;letter-spacing:-.005em;transition:background .16s,color .16s,box-shadow .16s}',
+    '.site-nav button:hover{background:var(--soft);color:var(--ink)}',
+    '.site-nav button[aria-selected="true"]{background:var(--deep);color:#fff;box-shadow:0 10px 20px -16px rgba(15,23,42,.95)}',
     'main{display:block}',
     '.panel{animation:fade .35s ease both}',
     '.panel[hidden]{display:none}',
@@ -307,6 +342,12 @@
     '[data-theme="classic"] .bul-head-in{text-align:center;border-top:3px double var(--line)}',
 
     /* responsive */
+    '@media (max-width:1120px){',
+    '.head-in{padding:0 22px;min-height:72px;gap:18px}',
+    '.brand small{display:none}',
+    '.brand b{font-size:16.5px}',
+    '.site-nav button{padding:8px 12px;font-size:12.5px}',
+    '}',
     '@media (max-width:980px){',
     '.hero-in{grid-template-columns:1fr;gap:30px;padding:52px 22px 46px}',
     '.quick{grid-template-columns:repeat(2,1fr);padding:34px 22px 6px}',
@@ -314,13 +355,11 @@
     '.intro-grid,.bul-grid,.sermon-grid,.two-col,.visit-grid{grid-template-columns:1fr}',
     '.vision-grid{grid-template-columns:1fr}',
     '.worship-grid{grid-template-columns:1fr}',
-    '.wrap,.head-in,.foot-in{max-width:none;padding-left:20px;padding-right:20px}',
-    '.site-nav{display:none}',
-    '.head-in{justify-content:space-between}',
-    '.mobile-nav{display:flex;gap:6px;overflow-x:auto;padding:0 20px 10px;border-top:0;scrollbar-width:none}',
-    '.mobile-nav::-webkit-scrollbar{display:none}',
-    '.mobile-nav button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;color:#5A6577;white-space:nowrap}',
-    '.mobile-nav button[aria-selected="true"]{background:var(--deep);color:#fff;border-color:var(--deep)}',
+    '.wrap,.foot-in{max-width:none;padding-left:20px;padding-right:20px}',
+    '.head-in{flex-wrap:wrap;justify-content:flex-start;gap:8px 14px;padding:10px 20px 0;min-height:0}',
+    '.brand{padding:6px 0 2px;flex:1 1 auto}',
+    '.site-nav{order:3;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;margin:2px 0 11px;padding:5px}',
+    '.site-nav::-webkit-scrollbar{display:none}',
     '.bul-body{padding:22px}',
     '.bul-head-in{padding:24px 22px 20px}',
     '.bul-photo{margin-left:-22px;margin-right:-22px}',
@@ -330,12 +369,16 @@
     '.page{padding-bottom:52px}',
     '.foot-in .made{text-align:left}',
     '}',
-    '@media (min-width:981px){.mobile-nav{display:none}}',
     '@media (max-width:560px){',
     '.quick{grid-template-columns:1fr;gap:10px}',
     '.hero h1{font-size:27px}',
     '.hero-card{padding:24px}',
     '.brand small{display:none}',
+    '.head-in{padding:8px 16px 0}',
+    '.mark{width:40px;height:40px;border-radius:12px;font-size:13.5px}',
+    '.brand b{font-size:15.5px}',
+    '.site-nav{margin-bottom:9px}',
+    '.site-nav button{padding:7px 11px;font-size:12px}',
     '.test{display:none}',
     '.form-row{grid-template-columns:1fr}',
     '.hero-sub{font-size:15px}',
@@ -367,16 +410,21 @@
 
     var name = esc(c.name || '우리 교회');
     var nameEn = esc(c.nameEn || '');
-    var initial = esc(c.initial || (c.name || 'CPC').replace(/[^가-힣A-Za-z]/g, '').slice(0, 3) || 'CPC');
+    var initial = esc(c.initial || autoInitial(c.name));
     var tagline = esc(c.tagline || '말씀 위에 세워진 교회');
     var pastors = esc(c.pastors || '');
+    var pastor = pastorShort(c.pastors);
+    var siteUrl = c.website ? (/^https?:\/\//i.test(c.website) ? c.website : 'https://' + String(c.website).replace(/^\/+/, '')) : '';
     var services = (c.services || []).filter(function (s) { return s.name || s.time; });
     var edu = (c.edu || []).filter(function (s) { return s.name || s.time; });
 
-    var navItems = [
+    var navAll = [
       ['home', '홈'], ['intro', '교회소개'], ['worship', '예배안내'],
       ['bulletin', '주보'], ['sermon', '설교·쇼츠'], ['schedule', '일정·요청'], ['visit', '오시는 길']
     ];
+    var navCfg = c.nav || {};
+    var navItems = navAll.filter(function (n) { return navCfg[n[0]] !== false; });
+    if (!navItems.length) navItems = [navAll[0]];
 
     function nav(extraClass) {
       return '<nav class="' + extraClass + '" role="tablist" aria-label="교회 홈페이지 메뉴">' +
@@ -387,9 +435,10 @@
     }
 
     /* 홈 */
-    var nextList = schedule.slice(0, 3).map(function (s) {
+    var nextList = schedule.filter(function (s) { return s.title || s.date; }).slice(0, 3).map(function (s) {
+      var meta = schedMeta(s);
       return '<li><time>' + esc(fmtDate(s.date, 'short')) + '</time><span>' + esc(s.title) +
-        (s.note ? ' <small style="color:var(--muted)">· ' + esc(s.note) + '</small>' : '') + '</span></li>';
+        (meta ? ' <small style="color:var(--muted)">· ' + esc(meta) + '</small>' : '') + '</span></li>';
     }).join('');
 
     var home =
@@ -430,7 +479,7 @@
       '</section>';
 
     /* 교회소개 */
-    var vision = (c.vision || []).map(function (v, i) {
+    var vision = (c.vision || []).filter(function (v) { return v && (v.title || v.desc); }).map(function (v, i) {
       return '<div class="vision"><span class="v-n">0' + (i + 1) + '</span><h4>' + esc(v.title) + '</h4><p>' + esc(v.desc) + '</p></div>';
     }).join('');
 
@@ -441,13 +490,13 @@
         '<div class="intro-grid">' +
           '<article class="card greet"><p class="kicker">교역자 인사</p><h3>' + pastors + '</h3>' +
             paras(c.greeting || '') +
-            '<p class="sign">' + pastors + ' 드림</p></article>' +
+            (pastors ? '<p class="sign">' + pastors + ' 드림</p>' : '') + '</article>' +
           '<aside class="card"><p class="kicker">연락처</p><h3 style="font-size:17px;margin-bottom:14px">' + name + '</h3>' +
             '<ul class="contact-list">' +
               '<li><span>Address</span><b>' + esc(c.address || '') + '</b></li>' +
               '<li><span>Tel</span><b>' + esc(c.phone || '') + (c.phone2 ? ' · ' + esc(c.phone2) : '') + '</b></li>' +
               '<li><span>Worship</span><b>' + (services[1] ? esc(services[1].name + ' ' + services[1].time) : '') + '</b></li>' +
-              (c.website ? '<li><span>Web</span><b><a href="' + esc(c.website) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(c.website.replace(/^https?:\/\//, '')) + '</a></b></li>' : '') +
+              (siteUrl ? '<li><span>Web</span><b><a href="' + esc(siteUrl) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a></b></li>' : '') +
             '</ul></aside>' +
         '</div>' +
         (vision ? '<div class="vision-grid">' + vision + '</div>' : '') +
@@ -472,11 +521,16 @@
 
     /* 주보 */
     function bulletinCard(item, idx) {
-      var order = (item.order || []).map(function (o) {
-        var isSermon = /설교/.test(o.part || '');
+      var order = (item.order || []).filter(function (o) { return o && (o.part || o.body); }).map(function (o) {
+        var part = o.part || '';
+        var body = o.body || '';
+        if (!body && /축도|축복/.test(part)) body = pastor;
+        if (!body && /설교/.test(part)) body = item.title || '';
+        if (!body && /찬송/.test(part) && item.hymns) body = item.hymns;
+        var isSermon = /설교/.test(part);
         return '<li' + (isSermon ? ' class="is-sermon"' : '') + '>' +
-          '<span class="o-part">' + esc(o.part) + '</span>' +
-          '<span class="o-body">' + esc(o.body) + '</span>' +
+          '<span class="o-part">' + esc(part) + '</span>' +
+          '<span class="o-body">' + esc(body) + '</span>' +
           '<span class="o-by">' + esc(o.by || '') + '</span></li>';
       }).join('');
       var news = (item.news || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
@@ -503,10 +557,12 @@
         '<div class="bul-head"><div class="page-head" style="padding-bottom:0"><p class="kicker">주보 · Bulletin</p><h2>이번 주 주보</h2>' +
           '<p class="lede">예배 순서와 교회 소식을 한 화면에 담았습니다. 인쇄해서 나누어도 좋습니다.</p></div>' +
           '<button type="button" class="btn btn-dark no-print" id="printBulletin">🖨 인쇄하기</button></div>' +
-        '<div class="bul-grid">' +
+        '<div class="bul-grid"' + (allBulletins.length > 1 ? '' : ' style="grid-template-columns:1fr"') + '>' +
           '<div class="bul-stack">' + allBulletins.map(bulletinCard).join('') + '</div>' +
-          '<aside class="archive"><div class="card"><h4>지난 주보</h4><ul class="arc-list">' + arcButtons + '</ul>' +
-            '<p class="hint">날짜를 누르면 이 자리에서 그 주 주보로 바뀝니다.</p></div></aside>' +
+          (allBulletins.length > 1
+            ? '<aside class="archive"><div class="card"><h4>지난 주보</h4><ul class="arc-list">' + arcButtons + '</ul>' +
+              '<p class="hint">날짜를 누르면 이 자리에서 그 주 주보로 바뀝니다.</p></div></aside>'
+            : '') +
         '</div>' +
       '</div></section>';
 
@@ -540,11 +596,12 @@
       '</div></section>';
 
     /* 일정·요청 */
-    var sched = schedule.map(function (s) {
+    var sched = schedule.filter(function (s) { return s.title || s.date; }).map(function (s) {
       var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s.date || ''));
       var md = m ? '<b>' + pad(+m[3]) + '</b>' + (+m[2]) + '월' : '<b>·</b>';
+      var meta = schedMeta(s);
       return '<li><time>' + md + '</time><span><b class="t">' + esc(s.title) + '</b>' +
-        '<small>' + esc(fmtDate(s.date, 'short')) + (s.note ? ' · ' + esc(s.note) : '') + '</small></span></li>';
+        '<small>' + esc([fmtDate(s.date, 'short'), meta].filter(Boolean).join(' · ')) + '</small></span></li>';
     }).join('');
 
     var schedulePanel =
@@ -578,9 +635,9 @@
               '<button type="button" class="btn btn-ghost btn-sm" id="copyAddr">주소 복사</button>' +
             '</div>' +
             '<ul class="info-list" style="margin-top:22px">' +
-              '<li><span>대표 전화</span><b>' + esc(c.phone || '') + '</b></li>' +
+              (c.phone ? '<li><span>대표 전화</span><b>' + esc(c.phone) + '</b></li>' : '') +
               (c.phone2 ? '<li><span>사무실</span><b>' + esc(c.phone2) + '</b></li>' : '') +
-              '<li><span>주차</span><b>' + esc(c.parking || '교회 주차장') + '</b></li>' +
+              (c.parking ? '<li><span>주차</span><b>' + esc(c.parking) + '</b></li>' : '') +
               (services[1] ? '<li><span>주일예배</span><b>' + esc(services[1].time + (services[1].place ? ' · ' + services[1].place : '')) + '</b></li>' : '') +
             '</ul></div>' +
           '<div><div class="map-card"><div><div class="pin">📍</div><b>' + name + '</b><small>' + esc(c.address || '') + '</small></div></div>' +
@@ -588,15 +645,25 @@
         '</div>' +
       '</div></section>';
 
+    var footLines = [esc(c.address || ''), esc(c.phone || '')].filter(Boolean).join('<br>');
+    var footWeb = siteUrl ? esc(siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')) : '';
+
     return '<div class="site">' +
       '<header class="site-head"><div class="head-in">' +
-        '<a class="brand" href="#" data-go="home"><span class="mark">' + initial + '</span>' +
-          '<span><b>' + name + '</b><small>' + (nameEn || 'Presbyterian Church') + '</small></span></a>' +
+        '<a class="brand" href="#" data-go="home">' +
+          (c.logoImage
+            ? '<span class="mark is-photo"><img src="' + esc(c.logoImage) + '" alt="' + name + ' 로고"></span>'
+            : '<span class="mark">' + initial + '</span>') +
+          '<span class="brand-txt"><b>' + name + '</b>' +
+            (nameEn ? '<small>' + nameEn + '</small>' : '') + '</span></a>' +
         nav('site-nav') +
-      '</div>' + nav('mobile-nav') + '</header>' +
+      '</div></header>' +
       '<main>' + home + intro + worship + bulletin + sermon + schedulePanel + visit + '</main>' +
       '<footer class="site-foot"><div class="foot-in">' +
-        '<div><b>' + name + '</b><p>' + esc(c.address || '') + '<br>' + esc(c.phone || '') + (c.website ? ' · ' + esc(c.website.replace(/^https?:\/\//, '')) : '') + '</p></div>' +
+        '<div><b>' + name + '</b><p>' + footLines +
+          (footWeb ? (footLines ? '<br>' : '') + '<a href="' + esc(siteUrl) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">' + footWeb + '</a>' : '') +
+          (c.footerNote ? (footLines || footWeb ? '<br>' : '') + esc(c.footerNote) : '') +
+        '</p></div>' +
         '<p class="made">© ' + new Date().getFullYear() + ' ' + name + '<br>하베스터 주보·홈페이지 스튜디오로 제작</p>' +
       '</div></footer>' +
       '<div class="site-toast" id="siteToast" role="status" aria-live="polite"></div>' +
@@ -816,7 +883,7 @@
     var desc = (c.tagline || '').replace(/\n/g, ' ') + ' — ' + (c.name || '') + ' ' + (c.address || '');
     var icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="' +
       accent + '"/><text x="16" y="21.5" font-family="Georgia,serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">' +
-      esc(c.initial || 'CPC') + '</text></svg>';
+      esc(c.initial || autoInitial(c.name)) + '</text></svg>';
 
     return '<!DOCTYPE html>\n<html lang="ko" data-theme="' + esc(theme) + '" style="--accent:' + esc(accent) +
       ';--accent-2:' + esc(mix(accent, '#FFFFFF', 0.28)) + ';--accent-soft:' + esc(mix(accent, '#FFFFFF', 0.88)) + '">\n' +
@@ -839,6 +906,13 @@
     esc: esc,
     fmtDate: fmtDate,
     ytId: ytId,
-    isChannel: isChannel
+    isChannel: isChannel,
+    mix: mix,
+    css: CSS,
+    siteHTML: site,
+    runtime: runtime,
+    autoInitial: autoInitial,
+    pastorShort: pastorShort,
+    schedMeta: schedMeta
   };
 })();
