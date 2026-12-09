@@ -1014,7 +1014,9 @@
     b.addEventListener('click', function () { setTab(b.getAttribute('data-atab')); });
   });
   if ($('adminPreviewBtn')) $('adminPreviewBtn').addEventListener('click', function () { S.setView('site'); });
+  try { localStorage.setItem('hm_portal_owner', '1'); } catch (e) {}
   if ($('adminOpenMemberBtn')) $('adminOpenMemberBtn').addEventListener('click', function () {
+    try { localStorage.setItem('hm_portal_owner', '1'); } catch (e) {}
     window.open(memberUrl(), '_blank', 'noopener');
   });
 
