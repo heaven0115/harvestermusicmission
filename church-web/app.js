@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오 · app.js
-   v20261209h
+   v20261209k
    ========================================================= */
 (function () {
   'use strict';
@@ -761,7 +761,8 @@
     if (key === 'pastors') return c.pastors || '(교역자 미입력)';
     if (key === 'denomination') return c.denomination || '(교단 미입력)';
     if (key === 'tagline') return (c.tagline || '').replace(/\n/g, ' ');
-    if (key === 'design') return (({ ivory: '따뜻한 아이보리', navy: '모던 네이비', classic: '클래식 세리토스' })[c.theme] || c.theme) + ' · ' + (c.accent || '') + ' · ' + (c.initial || '');
+    if (key === 'design') return (({ ivory: '따뜻한 아이보리', navy: '모던 네이비', classic: '클래식 세리토스' })[c.theme] || c.theme) + ' · ' + (c.accent || '') + ' · ' + (c.initial || '') +
+      ' · ' + ((window.HM_SITE.fontById(c.fontHeading) || {}).name || '기본') + ' 제목 · ' + ((window.HM_SITE.fontById(c.fontBody) || {}).name || '기본') + ' 본문';
     return '';
   }
 
@@ -815,6 +816,7 @@
     chatFields.innerHTML = '';
     var def = STEP_DEFS[stepIndex];
     var c = draft;
+    window.HM_SITE.ensureFonts(c);
     var f;
 
     if (stepIndex >= STEPS) {

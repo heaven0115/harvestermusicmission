@@ -952,7 +952,8 @@
         '</div>' +
       '</div>';
 
-    $('desTheme').addEventListener('change', function () { c.theme = this.value; S.refresh(true); });    $('desBannerPreset').addEventListener('change', function () { c.bannerPreset = this.value; S.refresh(true); });
+    $('desTheme').addEventListener('change', function () { c.theme = this.value; S.refresh(true); });
+    $('desBannerPreset').addEventListener('change', function () { c.bannerPreset = this.value; S.refresh(true); });
     $('desAccent').addEventListener('input', function () { c.accent = this.value; S.refresh(false); });
     $('desInitial').addEventListener('input', function () { c.initial = this.value; S.refresh(false); });
     $('desBannerImg').addEventListener('input', function () { c.bannerImage = this.value; S.refresh(false); });
