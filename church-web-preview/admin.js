@@ -413,7 +413,7 @@
         S.refresh(true);
         if (isShared()) {
           window.HM_STORE.saveBulletin(cur).then(function () {
-            selectedBulletinId = cur.id;
+            editingBulId = cur.id;
             S.save();
             render();
             S.toast('초안으로 저장했습니다 (성도 화면에는 노출되지 않습니다).');
@@ -432,7 +432,7 @@
         S.refresh(true);
         if (isShared()) {
           window.HM_STORE.saveBulletin(cur).then(function () {
-            selectedBulletinId = cur.id;
+            editingBulId = cur.id;
             S.save();
             return window.HM_STORE.saveDraft(S.fullData(false), true);
           }).then(function () {
