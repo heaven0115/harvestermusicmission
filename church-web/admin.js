@@ -884,6 +884,15 @@
           '</div>' +
         '</div>' +
         window.HM_SITE.fontPickerHTML(c) +
+        '<div class="fp-live">' +
+          '<div class="fp-live-head"><span>실시간 미리보기 — 홈페이지 전체에 바로 적용됩니다</span>' +
+            '<div class="seg" role="group" aria-label="미리보기 폭">' +
+              '<button type="button" data-fdev="desktop" class="is-on" aria-pressed="true">데스크톱</button>' +
+              '<button type="button" data-fdev="mobile" aria-pressed="false">모바일</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="fp-live-stage" id="desFontStage"><iframe id="desFontFrame" title="글꼴 실시간 미리보기" data-autosize="1"></iframe></div>' +
+        '</div>' +
       '</div>' +
 
       '<div class="card">' +
@@ -960,12 +969,32 @@
 
     /* 글꼴 · 글씨 크기 · 두께 — 바꾸면 위 미리보기와 빌더·세부 편집 미리보기에 즉시 적용 */
     var fp = box.querySelector('[data-fontpick]');
+    var fontFrame = $('desFontFrame');
+    var fontTimer = 0;
+    function paintFontPreview() {
+      if (!fontFrame) return;
+      try { fontFrame.srcdoc = window.HM_SITE.doc(S.fullData(true)); } catch (e) {}
+    }
     if (fp) {
       window.HM_SITE.bindFontPicker(fp, c, function () {
         S.refresh(true);
         syncTopStatus();
+        clearTimeout(fontTimer);
+        fontTimer = setTimeout(paintFontPreview, 220);
       });
     }
+    paintFontPreview();
+    qsa('[data-fdev]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        qsa('[data-fdev]', box).forEach(function (x) {
+          var on = x === b;
+          x.classList.toggle('is-on', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        var stage = $('desFontStage');
+        if (stage) stage.classList.toggle('is-mobile', b.getAttribute('data-fdev') === 'mobile');
+      });
+    });
     if ($('desFontPreview')) $('desFontPreview').addEventListener('click', function () { S.setView('site'); });
     if ($('desFontSave')) $('desFontSave').addEventListener('click', function () {
       window.HM_SITE.ensureFonts(c);

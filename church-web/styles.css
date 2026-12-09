@@ -1480,3 +1480,16 @@ body.modal-open { overflow: hidden; }
   .fp-seg button { font-size: 11px; padding: 7px 4px; }
   .fp-sample { padding: 12px 13px; }
 }
+
+/* 글꼴 실시간 미리보기 (관리자 꾸미기 탭) */
+.fp-live { margin-top: 4px; border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 8px; }
+.fp-live-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+.fp-live-head .seg { margin-left: auto; }
+.fp-live-stage { background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px; overflow: hidden; }
+.fp-live-stage iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 10px; background: #fff; display: block; margin: 0 auto; transition: width .2s; }
+.fp-live-stage.is-mobile { display: flex; justify-content: center; }
+.fp-live-stage.is-mobile iframe { width: 390px; max-width: 100%; }
+@media (max-width: 700px) {
+  .fp-live-stage iframe { height: 520px; }
+  .fp-live-stage.is-mobile iframe { width: 100%; }
+}
