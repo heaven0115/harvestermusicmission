@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <title>모바일 390 미리보기</title>
 <style>
   html,body{margin:0;height:100%;background:#1E293B;}
@@ -10,6 +11,7 @@
 </style>
 </head>
 <body>
-<iframe src="./?view=start" title="모바일 미리보기"></iframe>
+<iframe id="mv" src="./?view=start" title="모바일 미리보기"></iframe>
+<script>document.getElementById('mv').src = './?view=start&t=' + Date.now();</script>
 </body>
 </html>
