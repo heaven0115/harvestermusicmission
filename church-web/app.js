@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오 · app.js
-   v20261209a
+   v20261209b
    ========================================================= */
 (function () {
   'use strict';
@@ -610,7 +610,7 @@
       } else {
         var body = document.createElement('textarea');
         body.className = 'cat-in';
-        body.rows = 3;
+        body.rows = 4;
         body.value = k.body || '';
         body.placeholder = '내용 — 빈 줄로 문단을 나눕니다';
         body.setAttribute('aria-label', '카테고리 내용');

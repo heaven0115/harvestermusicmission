@@ -1,6 +1,6 @@
 /* =========================================================
    하베스터 주보·홈페이지 스튜디오
-   site.js · 교회 홈페이지 문서 생성기 (v20261209a)
+   site.js · 교회 홈페이지 문서 생성기 (v20261209b)
    ---------------------------------------------------------
    빌더 미리보기 · 라이브 뷰 · 단독 index.html 내보내기가
    모두 이 한 함수(HM_SITE.doc)로 같은 홈페이지를 그립니다.
@@ -614,7 +614,7 @@
         '<article class="card greet-hero hm-anchor' + (greetPhoto ? '' : ' is-solo') + '" id="hm-greet">' +
           greetPhoto +
           '<div class="greet-body"><p class="kicker">교역자 인사</p>' +
-            '<h3>' + esc(pastorLine) + '</h3>' +
+            (pastorLine ? '<h3>' + esc(pastorLine) + '</h3>' : '') +
             (c.pastorRole && c.pastorName ? '<p class="g-role">' + esc(name) + ' ' + esc(c.pastorRole) + '</p>' : '') +
             paras(c.greeting || '') +
             (pastorSign ? '<p class="sign">' + esc(pastorSign) + ' 드림</p>' : '') +
