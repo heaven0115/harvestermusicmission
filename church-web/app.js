@@ -922,7 +922,7 @@
       if (pm && !result.fields.preacher) { result.fields.preacher = pm[1]; result.count++; }
 
       var hm = /(?:찬송|찬\s*송가)\s*[:：]?\s*(.+)$/.exec(clean);
-      if (hm && !result.fields.hymns) { result.fields.hymns = hm[1].trim(); result.count++; }
+      if (hm && !result.fields.hymns) { result.fields.hymns = hm[1].trim(); result.count++; return; }
 
       if (/(교회\s*소식|광고|알림|공지)/.test(clean) && clean.length < 20) { inNews = true; return; }
       if (/^(예배\s*순서|순서)/.test(clean) && clean.length < 12) { inNews = false; return; }

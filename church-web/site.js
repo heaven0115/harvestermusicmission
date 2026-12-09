@@ -210,6 +210,7 @@
     '.arc-btn:hover{border-color:var(--accent)}',
     '.arc-btn[aria-pressed="true"]{border-color:var(--deep);background:var(--deep);color:#fff}',
     '.arc-btn small{opacity:.7;font-size:11px}',
+    '.arc-btn span{white-space:nowrap}',
     '.archive .hint{font-size:11.5px;color:var(--muted);margin:12px 0 0;line-height:1.6}',
     '.archive .card+.card{margin-top:12px}',
 
@@ -436,7 +437,7 @@
     var intro =
       '<section class="panel" data-panel="intro" hidden><div class="wrap page">' +
         '<div class="page-head"><p class="kicker">교회소개 · About</p><h2>' + tagline.replace(/\n/g, ' ') + '</h2>' +
-          '<p class="lede">' + name + '은(는) ' + esc(c.since ? c.since + '부터 ' : '') + '이 자리에서 예배와 말씀, 다음 세대를 세워 왔습니다.</p></div>' +
+          '<p class="lede">예배와 말씀, 다음 세대를 이 자리에서 세워 왔습니다.</p></div>' +
         '<div class="intro-grid">' +
           '<article class="card greet"><p class="kicker">교역자 인사</p><h3>' + pastors + '</h3>' +
             paras(c.greeting || '') +
@@ -483,7 +484,7 @@
         (item.photo ? '<figure class="bul-photo"><img src="' + esc(item.photo) + '" alt="' + esc(item.date + ' 주보 사진') + '"></figure>' : '') +
         '<div class="bul-head-in"><p class="b-date">' + esc(fmtDate(item.date, 'full')) + ' 주보</p>' +
           '<h3>' + esc(item.title || '이번 주 말씀') + '</h3>' +
-          '<p class="b-ref">' + esc(item.ref || '') + (item.preacher ? ' · ' + esc(item.preacher) : '') + '</p></div>' +
+          '<p class="b-ref"><span class="b-reftext">' + esc(item.ref || '') + '</span>' + (item.preacher ? ' · ' + esc(item.preacher) : '') + '</p></div>' +
         '<div class="bul-body">' +
           (order ? '<section><h4>예배 순서</h4><ul class="order">' + order + '</ul></section>' : '') +
           (news ? '<section><h4>교회 소식</h4><ol class="news">' + news + '</ol></section>' : '') +
@@ -580,7 +581,7 @@
               '<li><span>대표 전화</span><b>' + esc(c.phone || '') + '</b></li>' +
               (c.phone2 ? '<li><span>사무실</span><b>' + esc(c.phone2) + '</b></li>' : '') +
               '<li><span>주차</span><b>' + esc(c.parking || '교회 주차장') + '</b></li>' +
-              (services[1] ? '<li><span>주일예배</span><b>' + esc(services[1].time + ' ' + (services[1].place || '')) + '</b></li>' : '') +
+              (services[1] ? '<li><span>주일예배</span><b>' + esc(services[1].time + (services[1].place ? ' · ' + services[1].place : '')) + '</b></li>' : '') +
             '</ul></div>' +
           '<div><div class="map-card"><div><div class="pin">📍</div><b>' + name + '</b><small>' + esc(c.address || '') + '</small></div></div>' +
             '<p style="font-size:12.5px;color:var(--muted);margin-top:12px">지도를 누르면 구글 지도에서 길찾기가 열립니다.</p></div>' +
@@ -716,7 +717,7 @@
     if (sb) {
       sb.addEventListener('click', function () {
         var h = document.querySelector('.hero-card h3');
-        var r = document.querySelector('.bul-head-in .b-ref');
+        var r = document.querySelector('.bul-head-in .b-reftext');
         var n = document.querySelector('.brand b');
         var title = (h ? h.textContent : '이번 주 말씀') || '이번 주 말씀';
         var ref = (r ? r.textContent : '') || '';
