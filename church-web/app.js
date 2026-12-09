@@ -1,0 +1,1064 @@
+/* =========================================================
+   하베스터 주보·홈페이지 스튜디오 · app.js
+   v20261208a
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var KEY_DATA = 'hm_church_studio_v1';
+  var KEY_THEME = 'hm_studio_theme';
+  var STEPS = 8;
+
+  /* ── 샘플 (세리토스 장로교회) ─────────────────────────── */
+  var SAMPLE = {
+    church: {
+      name: '세리토스 장로교회',
+      nameEn: 'Cerritos Presbyterian Church',
+      tagline: '말씀 위에 세워진 교회,\n다음 세대를 품는 교회',
+      pastors: '박규성 담임목사 · 유효석 부목사',
+      welcome: '예배와 말씀, 다음 세대와 이웃이 함께 자라는 공동체입니다.',
+      greeting: '세리토스 장로교회에 오신 것을 환영합니다.\n\n우리는 한 주의 처음과 끝을 예배로 여는 공동체입니다. 새벽의 기도와 주일의 예배, 이웃을 향한 작은 섬김 가운데 하나님이 우리를 세워 가심을 믿습니다.\n\n다음 세대를 사랑하고, 아픈 이의 곁을 지키며, 낯선 이에게 문을 여는 교회가 되기를 원합니다. 오늘 이 자리에 오신 한 사람을 통해 하나님께서 일하실 것을 기대합니다.',
+      phone: '(562) 677-7777',
+      phone2: '(562) 860-5451',
+      address: '11841 178th St. Artesia, CA 90701',
+      website: 'https://www.ilovecpc.com',
+      parking: '본당 주차장 · ABC 주차장',
+      theme: 'ivory',
+      accent: '#C85A17',
+      initial: 'CPC',
+      services: [
+        { name: '주일 1부', time: '주일 7:30 AM', place: '본당', note: '아침의 신선함과 함께 드리는 전통적 예배' },
+        { name: '주일 2부', time: '주일 9:15 AM', place: '본당', note: '기도와 찬양, 거룩과 은혜가 충만한 예배' },
+        { name: '주일 3부', time: '주일 11:00 AM', place: '본당', note: '성령의 능력을 경험하는 현대적 감각의 예배' },
+        { name: 'Power Worship', time: '주일 1:45 PM', place: 'F.C 채플', note: '차세대를 위한 열린 예배' },
+        { name: '수요예배', time: '수요일 7:00 PM', place: '본당', note: '말씀의 은혜가 풍성한 수요예배' },
+        { name: '토요 새벽연합예배', time: '토요일 6:00 AM', place: '본당', note: '매월 둘째 토요일 · 선교사와 선교지를 위한 기도' },
+        { name: '주중 새벽기도회', time: '월–금 5:45 AM', place: '본당', note: '한 주를 말씀으로 여는 새벽' }
+      ],
+      edu: [
+        { name: '유아부 · 유치부', time: '주일 11:00 AM', place: 'Faith Center', note: '3세 – 7세' },
+        { name: '아동부', time: '주일 11:00 AM', place: 'Faith Center 208호', note: '초등부' },
+        { name: 'Youth', time: '주일 11:00 AM', place: 'Faith Center 208호', note: '중·고등부' }
+      ],
+      vision: [
+        { title: '예배', desc: '영과 진리로 드리는 예배, 한자리에 모여 하나님을 높입니다.' },
+        { title: '말씀', desc: '매일 본문 묵상과 새벽기도로 삶의 자리에서 말씀을 살아냅니다.' },
+        { title: '다음 세대', desc: '아이와 청소년, 청년이 믿음 안에서 자라도록 함께 세웁니다.' }
+      ],
+      youtube: ''
+    },
+    bulletin: {
+      date: '2026-12-13',
+      title: '기다림이 부르는 질문',
+      ref: '마태복음 11:2–11',
+      preacher: '박규성 목사',
+      hymns: '찬 102장 · 찬 94장 · 찬 96장',
+      order: [
+        { part: '예배로의 부름', body: '인도자' },
+        { part: '찬송', body: '찬 102장 · 다함께' },
+        { part: '기도', body: '기도자' },
+        { part: '성경봉독', body: '마태복음 11:2–11' },
+        { part: '설교', body: '기다림이 부르는 질문' },
+        { part: '봉헌', body: '다함께' },
+        { part: '축도', body: '박규성 목사' }
+      ],
+      news: [
+        '오늘 오후 4시, 성탄절 칸타타 연습이 본당에서 있습니다.',
+        '12월 24일(목) 오후 7시 성탄 전야예배, 25일(금) 오전 11시 성탄절 예배로 모입니다.',
+        '새가족 등록은 예배 후 새가족실에서 도와드립니다.',
+        '2027년 교회 달력이 준비되었습니다. 예배 후 사무실에서 받아 가세요.'
+      ],
+      photo: null
+    },
+    archive: [
+      {
+        date: '2026-12-06',
+        title: '광야에서 부르는 노래',
+        ref: '이사야 40:1–11',
+        preacher: '박규성 목사',
+        hymns: '찬 105장 · 찬 502장',
+        order: [
+          { part: '예배로의 부름', body: '인도자' },
+          { part: '찬송', body: '찬 105장 · 다함께' },
+          { part: '기도', body: '기도자' },
+          { part: '성경봉독', body: '이사야 40:1–11' },
+          { part: '설교', body: '광야에서 부르는 노래' },
+          { part: '축도', body: '박규성 목사' }
+        ],
+        news: ['대강절 둘째 주일입니다. 마음의 길을 곧게 하십시오.', '전도회 월례회가 예배 후 각 방에서 있습니다.']
+      },
+      {
+        date: '2026-11-29',
+        title: '첫째 주일, 다시 시작하는 기도',
+        ref: '이사야 64:1–9',
+        preacher: '박규성 목사',
+        hymns: '찬 100장 · 찬 95장',
+        order: [
+          { part: '예배로의 부름', body: '인도자' },
+          { part: '찬송', body: '찬 100장 · 다함께' },
+          { part: '성경봉독', body: '이사야 64:1–9' },
+          { part: '설교', body: '첫째 주일, 다시 시작하는 기도' },
+          { part: '축도', body: '박규성 목사' }
+        ],
+        news: ['대강절 첫 주일, 성탄 장식 점등이 있습니다.']
+      }
+    ],
+    schedule: [
+      { date: '2026-12-13', title: '성탄절 칸타타', note: '오후 4시 · 본당' },
+      { date: '2026-12-24', title: '성탄 전야예배', note: '오후 7시 · 본당' },
+      { date: '2026-12-25', title: '성탄절 예배', note: '오전 11시 · 본당' },
+      { date: '2026-12-31', title: '송구영신예배', note: '오후 7시 · 본당' },
+      { date: '2027-01-04', title: '신년 첫 주일', note: '1부 · 2부 · 3부 예배' }
+    ],
+    sermons: [
+      { date: '2026-12-13', title: '기다림이 부르는 질문', ref: '마태복음 11:2–11', preacher: '박규성 목사' },
+      { date: '2026-12-06', title: '광야에서 부르는 노래', ref: '이사야 40:1–11', preacher: '박규성 목사' },
+      { date: '2026-11-29', title: '첫째 주일, 다시 시작하는 기도', ref: '이사야 64:1–9', preacher: '박규성 목사' }
+    ]
+  };
+
+  function blank() {
+    return {
+      church: {
+        name: '', nameEn: '', tagline: '우리 교회에 오신 것을 환영합니다',
+        pastors: '', welcome: '예배와 말씀으로 함께 자라는 공동체입니다.',
+        greeting: '우리 교회에 오신 것을 환영합니다.\n\n이 자리에서 함께 예배하고, 말씀으로 살아가며, 이웃을 사랑하는 공동체가 되기를 원합니다.',
+        phone: '', phone2: '', address: '', website: '', parking: '교회 주차장',
+        theme: 'ivory', accent: '#C85A17', initial: 'CPC',
+        services: [
+          { name: '주일 1부', time: '주일 7:30 AM', place: '본당', note: '' },
+          { name: '주일 2부', time: '주일 9:15 AM', place: '본당', note: '' },
+          { name: '주일 3부', time: '주일 11:00 AM', place: '본당', note: '' },
+          { name: '수요예배', time: '수요일 7:00 PM', place: '본당', note: '' }
+        ],
+        edu: [],
+        vision: [
+          { title: '예배', desc: '영과 진리로 드리는 예배' },
+          { title: '말씀', desc: '날마다 말씀을 묵상하는 삶' },
+          { title: '이웃', desc: '이웃을 사랑하며 섬기는 교회' }
+        ],
+        youtube: ''
+      },
+      bulletin: {
+        date: todayISO(), title: '이번 주 말씀', ref: '', preacher: '',
+        hymns: '', order: [], news: [], photo: null
+      },
+      archive: [],
+      schedule: [],
+      sermons: []
+    };
+  }
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function deepMerge(base, extra) {
+    if (Array.isArray(base)) return Array.isArray(extra) ? extra : base;
+    if (base && typeof base === 'object') {
+      var out = {};
+      Object.keys(base).forEach(function (k) {
+        out[k] = k in (extra || {}) ? deepMerge(base[k], extra[k]) : base[k];
+      });
+      Object.keys(extra || {}).forEach(function (k) { if (!(k in out)) out[k] = extra[k]; });
+      return out;
+    }
+    return extra === undefined || extra === null ? base : extra;
+  }
+
+  /* ── 상태 ─────────────────────────────────────────────── */
+  var state = load();
+  var draft = clone(state.church);
+  var draftBulletin = clone(state.bulletin);
+  var answers = {};
+  var stepIndex = 0;
+
+  function load() {
+    var base = clone(SAMPLE);
+    try {
+      var raw = localStorage.getItem(KEY_DATA);
+      if (!raw) return base;
+      var saved = JSON.parse(raw);
+      return deepMerge(base, saved && saved.data ? saved.data : saved);
+    } catch (e) { return base; }
+  }
+
+  function save(silent) {
+    try {
+      localStorage.setItem(KEY_DATA, JSON.stringify({ app: 'hm-church-studio', v: 1, savedAt: new Date().toISOString(), data: state }));
+      return true;
+    } catch (e) {
+      if (!silent) toast('저장 공간이 부족합니다. 사진을 지우고 다시 시도해 주세요.');
+      return false;
+    }
+  }
+
+  /* ── DOM · 유틸 ───────────────────────────────────────── */
+  function $(id) { return document.getElementById(id); }
+  function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function nl2br(s) { return esc(s).replace(/\n/g, '<br>'); }
+
+  var toastEl = $('toast');
+  var toastTimer = 0;
+  function toast(msg, html) {
+    if (!toastEl) return;
+    toastEl.innerHTML = html || esc(msg);
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2600);
+  }
+
+  function fmtDate(iso, style) { return window.HM_SITE.fmtDate(iso, style); }
+
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type || 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function slug(s) {
+    return (String(s || 'church').replace(/[^\w가-힣-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')) || 'church';
+  }
+
+  function fullData() {
+    return {
+      church: draft,
+      bulletin: draftBulletin,
+      archive: state.archive,
+      schedule: state.schedule,
+      sermons: state.sermons
+    };
+  }
+
+  /* ── 테마 ─────────────────────────────────────────────── */
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    if (window.HM_SITE) { /* preview follows site, not app */ }
+    var btn = $('themeBtn');
+    if (btn) {
+      btn.textContent = t === 'dark' ? '☀' : '☾';
+      btn.setAttribute('aria-label', t === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+      btn.title = t === 'dark' ? '라이트 모드' : '다크 모드';
+    }
+    try { localStorage.setItem(KEY_THEME, t); } catch (e) {}
+  }
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem(KEY_THEME); } catch (e) {}
+  setTheme(savedTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('themeBtn').addEventListener('click', function () {
+    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  /* ── 화면 전환 ────────────────────────────────────────── */
+  var currentView = 'start';
+  function setView(name, push) {
+    if (!name) name = 'start';
+    currentView = name;
+    qsa('.view').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== name; });
+    qsa('.views button').forEach(function (b) {
+      var on = b.getAttribute('data-view') === name;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (name === 'site') renderSite();
+    if (name === 'bulletin') renderMini();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (push !== false) {
+      var h = '#' + (name === 'start' ? 'start' : name);
+      if (location.hash !== h) {
+        try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { location.hash = h; }
+      }
+    }
+  }
+
+  qsa('[data-view]').forEach(function (b) {
+    if (b.tagName !== 'BUTTON') return;
+    b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
+  });
+  qsa('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      setView(b.getAttribute('data-go'));
+    });
+  });
+  qsa('[data-nav]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); setView(a.getAttribute('data-nav')); });
+  });
+
+  /* ── 랜딩 목업 ────────────────────────────────────────── */
+  function renderMock() {
+    var c = state.church;
+    var b = state.bulletin;
+    var set = function (id, v) { var el = $(id); if (el) el.textContent = v; };
+    set('mockUrl', (c.website || '').replace(/^https?:\/\//, '').replace(/\/$/, '') || 'church.example.com');
+    var tag = $('mockTagline');
+    if (tag) tag.textContent = c.tagline || c.name || '우리 교회';
+    set('mockName', [c.name, c.address].filter(Boolean).join(' · '));
+    set('mockPhoneName', c.name || '우리 교회');
+    set('mockPhoneDate', (fmtDate(b.date, 'full') || '') + ' 주보');
+    set('mockPhoneTitle', b.title || '이번 주 말씀');
+    set('mockPhoneRef', [b.ref, b.preacher].filter(Boolean).join(' · '));
+    var chips = $('mockChips');
+    if (chips) {
+      chips.innerHTML = (c.services || []).slice(0, 4).map(function (s) {
+        return '<span>' + esc(s.name + ' ' + s.time) + '</span>';
+      }).join('');
+    }
+  }
+
+  /* ── 라이브 사이트 ────────────────────────────────────── */
+  var siteFrame = $('siteFrame');
+  var siteDocUrl = null;
+
+  function siteDocHTML() { return window.HM_SITE.doc(fullData()); }
+
+  function renderSite() {
+    if (!siteFrame) return;
+    siteFrame.srcdoc = siteDocHTML();
+  }
+
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type !== 'hm-site-height' || !d.h) return;
+    qsa('iframe[data-autosize="1"]').forEach(function (f) {
+      if (f.contentWindow === e.source) {
+        f.style.height = Math.max(620, Math.min(12000, Math.round(d.h))) + 'px';
+      }
+    });
+  });
+
+  $('editSiteBtn').addEventListener('click', function () { setView('builder'); });
+  $('downloadSiteBtn').addEventListener('click', function () {
+    download('index.html', siteDocHTML());
+    toast('index.html 을 내려받았습니다. 그대로 서버에 올리면 됩니다.');
+  });
+  $('openSiteBtn').addEventListener('click', function () {
+    var blob = new Blob([siteDocHTML()], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var w = window.open(url, '_blank');
+    if (!w) toast('새 창이 막혔습니다. 브라우저의 팝업 허용을 확인해 주세요.');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  });
+
+  /* ── 빌더: 단계 정의 ──────────────────────────────────── */
+  var STEP_DEFS = [
+    { key: 'name', q: '교회 이름을 알려 주세요.', hint: '홈페이지 가장 위에 크게 들어갑니다 · 영문명은 선택' },
+    { key: 'tagline', q: '교회를 한 줄로 소개한다면 어떤 말이 좋을까요?', hint: '히어로 문장이 됩니다 · Enter 로 다음' },
+    { key: 'pastors', q: '담임목사님과 교역자분들을 알려 주세요.', hint: '예) 박규성 담임목사 · 유효석 부목사' },
+    { key: 'services', q: '예배 시간을 확인해 주세요.', hint: '이름과 시간만 고쳐도 충분합니다' },
+    { key: 'contact', q: '주소와 대표 전화번호를 알려 주세요.', hint: '오시는 길 · 구글 지도에 쓰입니다' },
+    { key: 'sermon', q: '이번 주 설교 제목과 본문은 무엇인가요?', hint: '주보와 홈페이지 첫 화면에 들어갑니다' },
+    { key: 'theme', q: '홈페이지 분위기를 골라 주세요.', hint: '오른쪽 미리보기에서 바로 확인됩니다' },
+    { key: 'brand', q: '마지막으로, 대표 컬러와 로고 글자를 정해 주세요.', hint: '로고 글자는 2~3자 (예: CPC)' }
+  ];
+
+  var chatLog = $('chatLog');
+  var chatFields = $('chatFields');
+  var chatQ = $('chatQ');
+  var stepNow = $('stepNow');
+  var stepDots = $('stepDots');
+  var nextBtn = $('nextBtn');
+  var prevBtn = $('prevBtn');
+
+  function buildDots() {
+    stepDots.innerHTML = '';
+    for (var i = 0; i < STEPS; i++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', (i + 1) + '단계로 이동');
+      b.dataset.i = i;
+      b.addEventListener('click', function () {
+        stepIndex = Number(this.dataset.i);
+        renderStep();
+      });
+      stepDots.appendChild(b);
+    }
+  }
+
+  function answerText(i) {
+    var key = STEP_DEFS[i].key;
+    var c = draft;
+    if (key === 'name') return c.name || '(이름 없음)';
+    if (key === 'tagline') return (c.tagline || '').replace(/\n/g, ' ');
+    if (key === 'pastors') return c.pastors || '(교역자 미입력)';
+    if (key === 'services') {
+      var list = (c.services || []).filter(function (s) { return s.name || s.time; });
+      return list.slice(0, 3).map(function (s) { return s.name + ' ' + s.time; }).join(' · ') +
+        (list.length > 3 ? ' 외 ' + (list.length - 3) + '개' : '');
+    }
+    if (key === 'contact') return [c.address, c.phone].filter(Boolean).join(' · ') || '(미입력)';
+    if (key === 'sermon') return [draftBulletin.title, draftBulletin.ref].filter(Boolean).join(' · ') || '(미입력)';
+    if (key === 'theme') return ({ ivory: '따뜻한 아이보리', navy: '모던 네이비', classic: '클래식 세리토스' })[c.theme] || c.theme;
+    if (key === 'brand') return (c.accent || '') + ' · ' + (c.initial || '');
+    return '';
+  }
+
+  function renderChat() {
+    var html = '';
+    for (var i = 0; i < Math.min(stepIndex, STEPS); i++) {
+      html += '<div class="msg msg-q"><span class="av" aria-hidden="true">✝</span><div class="bubble">' + esc(STEP_DEFS[i].q) + '</div></div>';
+      html += '<div class="msg msg-a"><span class="av" aria-hidden="true">나</span><div class="bubble">' + nl2br(answerText(i)) + '</div></div>';
+    }
+    if (stepIndex < STEPS) {
+      html += '<div class="msg msg-q"><span class="av" aria-hidden="true">✝</span><div class="bubble">' + esc(STEP_DEFS[stepIndex].q) + '</div></div>';
+    } else {
+      html += '<div class="msg msg-q"><span class="av" aria-hidden="true">✝</span><div class="bubble">홈페이지가 완성되었습니다. 오른쪽 미리보기를 확인하고 <b>적용하기</b>를 눌러 주세요.</div></div>';
+    }
+    chatLog.innerHTML = html;
+    chatLog.scrollTop = chatLog.scrollHeight;
+    stepNow.textContent = String(Math.min(stepIndex + 1, STEPS));
+    qsa('button', stepDots).forEach(function (b, i) {
+      b.className = i < stepIndex ? 'is-done' : (i === stepIndex ? 'is-now' : '');
+    });
+  }
+
+  function chips(list, fn) {
+    var box = document.createElement('div');
+    box.className = 'chips';
+    list.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t;
+      b.addEventListener('click', function () { fn(t); });
+      box.appendChild(b);
+    });
+    return box;
+  }
+
+  function previewRefresh() {
+    clearTimeout(previewRefresh.__t);
+    previewRefresh.__t = setTimeout(function () {
+      var f = $('builderPreview');
+      if (f) f.srcdoc = window.HM_SITE.doc(fullData());
+      renderMock();
+    }, 380);
+  }
+
+  function renderStep() {
+    renderChat();
+    chatFields.innerHTML = '';
+    var def = STEP_DEFS[stepIndex];
+    var c = draft;
+    var f;
+
+    if (stepIndex >= STEPS) {
+      chatQ.textContent = '완성되었습니다';
+      var done = document.createElement('div');
+      done.className = 'done-banner';
+      done.innerHTML = '<b>' + esc(c.name || '우리 교회') + '</b> 홈페이지가 준비되었습니다.<br>' +
+        '적용하면 <b>우리 교회 홈페이지</b> 화면에 그대로 반영되고, <b>index.html</b>로 내려받아 배포할 수 있습니다.';
+      chatFields.appendChild(done);
+      nextBtn.textContent = '홈페이지 보기';
+      nextBtn.disabled = false;
+      $('chatHint').textContent = '언제든 점을 눌러 다시 고칠 수 있습니다';
+      return;
+    }
+
+    chatQ.textContent = def.q;
+    $('chatHint').textContent = def.hint || 'Enter 로 다음 단계';
+    nextBtn.textContent = stepIndex === STEPS - 1 ? '완료' : '다음 →';
+    nextBtn.disabled = false;
+    prevBtn.disabled = stepIndex === 0;
+
+    if (def.key === 'name') {
+      var row = document.createElement('div');
+      row.className = 'field-row';
+      f = document.createElement('input');
+      f.type = 'text'; f.id = 'fName'; f.placeholder = '교회 이름 (예: 세리토스 장로교회)'; f.value = c.name || '';
+      f.addEventListener('input', function () { c.name = f.value; previewRefresh(); });
+      var f2 = document.createElement('input');
+      f2.type = 'text'; f2.id = 'fName2'; f2.placeholder = '영문명 (선택)'; f2.value = c.nameEn || '';
+      f2.addEventListener('input', function () { c.nameEn = f2.value; previewRefresh(); });
+      row.appendChild(f); row.appendChild(f2);
+      chatFields.appendChild(row);
+      chatFields.appendChild(chips(['세리토스 장로교회', '우리 교회'], function (t) {
+        f.value = t; c.name = t;
+        if (t === '세리토스 장로교회') { c.nameEn = 'Cerritos Presbyterian Church'; f2.value = c.nameEn; }
+        previewRefresh();
+      }));
+      setTimeout(function () { f.focus(); }, 60);
+    }
+
+    if (def.key === 'tagline') {
+      f = document.createElement('textarea');
+      f.id = 'fTagline'; f.rows = 2; f.placeholder = '한 줄 소개 (Enter 대신 줄바꿈은 Shift+Enter)';
+      f.value = c.tagline || '';
+      f.addEventListener('input', function () { c.tagline = f.value; previewRefresh(); });
+      f.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('chatForm').requestSubmit(); } });
+      chatFields.appendChild(f);
+      chatFields.appendChild(chips(['말씀 위에 세워진 교회,\n다음 세대를 품는 교회', '예배가 살아 있는 교회', '이웃과 함께 걷는 교회'], function (t) {
+        f.value = t; c.tagline = t; previewRefresh();
+      }));
+      setTimeout(function () { f.focus(); }, 60);
+    }
+
+    if (def.key === 'pastors') {
+      f = document.createElement('input');
+      f.type = 'text'; f.id = 'fPastors'; f.placeholder = '예) 박규성 담임목사 · 유효석 부목사';
+      f.value = c.pastors || '';
+      f.addEventListener('input', function () { c.pastors = f.value; previewRefresh(); });
+      chatFields.appendChild(f);
+      setTimeout(function () { f.focus(); }, 60);
+    }
+
+    if (def.key === 'services') {
+      var box = document.createElement('div');
+      box.className = 'svc-edit';
+      (c.services || []).forEach(function (s, i) {
+        var rowEl = document.createElement('div');
+        rowEl.className = 'row';
+        var n = document.createElement('input'); n.type = 'text'; n.value = s.name || ''; n.placeholder = '주일 1부';
+        var t = document.createElement('input'); t.type = 'text'; t.value = s.time || ''; t.placeholder = '주일 7:30 AM';
+        var d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = '×'; d.title = '삭제';
+        n.addEventListener('input', function () { s.name = n.value; previewRefresh(); });
+        t.addEventListener('input', function () { s.time = t.value; previewRefresh(); });
+        d.addEventListener('click', function () { c.services.splice(i, 1); renderStep(); previewRefresh(); });
+        rowEl.appendChild(n); rowEl.appendChild(t); rowEl.appendChild(d);
+        box.appendChild(rowEl);
+      });
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'add'; add.textContent = '+ 예배 추가';
+      add.addEventListener('click', function () {
+        c.services.push({ name: '새 예배', time: '시간', place: '본당', note: '' });
+        renderStep(); previewRefresh();
+      });
+      box.appendChild(add);
+      chatFields.appendChild(box);
+      chatFields.appendChild(chips(['주일 1·2·3부 + 수요 + 새벽 기본값'], function () {
+        c.services = clone(SAMPLE.church.services);
+        renderStep(); previewRefresh();
+      }));
+    }
+
+    if (def.key === 'contact') {
+      var r1 = document.createElement('input');
+      r1.type = 'text'; r1.placeholder = '주소 (예: 11841 178th St. Artesia, CA 90701)'; r1.value = c.address || '';
+      r1.addEventListener('input', function () { c.address = r1.value; previewRefresh(); });
+      var r2 = document.createElement('input');
+      r2.type = 'tel'; r2.placeholder = '대표 전화 (예: (562) 677-7777)'; r2.value = c.phone || '';
+      r2.addEventListener('input', function () { c.phone = r2.value; previewRefresh(); });
+      chatFields.appendChild(r1); chatFields.appendChild(r2);
+      setTimeout(function () { r1.focus(); }, 60);
+    }
+
+    if (def.key === 'sermon') {
+      var s1 = document.createElement('input');
+      s1.type = 'text'; s1.placeholder = '설교 제목'; s1.value = draftBulletin.title || '';
+      s1.addEventListener('input', function () {
+        draftBulletin.title = s1.value;
+        if (state.sermons[0]) state.sermons[0].title = s1.value;
+        previewRefresh();
+      });
+      var s2 = document.createElement('input');
+      s2.type = 'text'; s2.placeholder = '본문 (예: 마태복음 11:2–11)'; s2.value = draftBulletin.ref || '';
+      s2.addEventListener('input', function () {
+        draftBulletin.ref = s2.value;
+        if (state.sermons[0]) state.sermons[0].ref = s2.value;
+        previewRefresh();
+      });
+      var s3 = document.createElement('input');
+      s3.type = 'text'; s3.placeholder = '설교자'; s3.value = draftBulletin.preacher || c.pastors || '';
+      s3.addEventListener('input', function () {
+        draftBulletin.preacher = s3.value;
+        if (state.sermons[0]) state.sermons[0].preacher = s3.value;
+        previewRefresh();
+      });
+      if (!draftBulletin.date) draftBulletin.date = todayISO();
+      chatFields.appendChild(s1); chatFields.appendChild(s2); chatFields.appendChild(s3);
+      setTimeout(function () { s1.focus(); }, 60);
+    }
+
+    if (def.key === 'theme') {
+      var tp = document.createElement('div');
+      tp.className = 'theme-pick';
+      [['ivory', '따뜻한 아이보리', 'warm · 기본'], ['navy', '모던 네이비', 'deep · 차분'], ['classic', '클래식 세리토스', 'serif · 격식']].forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = c.theme === t[0] ? 'is-on' : '';
+        b.innerHTML = '<span class="sw ' + t[0] + '"></span><b>' + t[1] + '</b><small>' + t[2] + '</small>';
+        b.addEventListener('click', function () {
+          c.theme = t[0];
+          qsa('.theme-pick button', tp).forEach(function (x) { x.classList.remove('is-on'); });
+          b.classList.add('is-on');
+          previewRefresh();
+        });
+        tp.appendChild(b);
+      });
+      chatFields.appendChild(tp);
+    }
+
+    if (def.key === 'brand') {
+      var colors = ['#C85A17', '#1E293B', '#1F4E79', '#2F6B4F', '#8C2F39', '#C2A25A'];
+      var cp = document.createElement('div');
+      cp.className = 'color-pick';
+      colors.forEach(function (col) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.style.background = col;
+        b.title = col;
+        b.className = (c.accent || '').toLowerCase() === col.toLowerCase() ? 'is-on' : '';
+        b.addEventListener('click', function () {
+          c.accent = col;
+          qsa('button', cp).forEach(function (x) { x.classList.remove('is-on'); });
+          b.classList.add('is-on');
+          syncInitialPreview();
+          previewRefresh();
+        });
+        cp.appendChild(b);
+      });
+      var custom = document.createElement('input');
+      custom.type = 'color'; custom.value = c.accent || '#C85A17';
+      custom.style.cssText = 'width:38px;height:38px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--card)';
+      custom.addEventListener('input', function () { c.accent = custom.value; syncInitialPreview(); previewRefresh(); });
+      var rowB = document.createElement('div');
+      rowB.className = 'brand-row';
+      rowB.appendChild(cp); rowB.appendChild(custom);
+      chatFields.appendChild(rowB);
+
+      var iniWrap = document.createElement('div');
+      iniWrap.className = 'brand-initial';
+      var ini = document.createElement('input');
+      ini.type = 'text'; ini.maxLength = 4; ini.placeholder = '로고 글자 (예: CPC)'; ini.value = c.initial || '';
+      ini.addEventListener('input', function () { c.initial = ini.value; syncInitialPreview(); previewRefresh(); });
+      var prev = document.createElement('span');
+      prev.className = 'initial-preview'; prev.id = 'initialPreview';
+      iniWrap.appendChild(ini); iniWrap.appendChild(prev);
+      chatFields.appendChild(iniWrap);
+      function syncInitialPreview() {
+        var el = $('initialPreview');
+        if (!el) return;
+        el.textContent = c.initial || 'CPC';
+        el.style.background = c.accent || '#C85A17';
+      }
+      syncInitialPreview();
+      setTimeout(function () { ini.focus(); }, 60);
+    }
+  }
+
+  prevBtn.addEventListener('click', function () {
+    if (stepIndex > 0) { stepIndex--; renderStep(); }
+  });
+
+  $('chatForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (stepIndex >= STEPS) { applyDraft(true); return; }
+    if (STEP_DEFS[stepIndex].key === 'name' && !(draft.name || '').trim()) {
+      toast('교회 이름을 먼저 적어 주세요.');
+      var nf = $('fName');
+      if (nf) nf.focus();
+      return;
+    }
+    answers[STEP_DEFS[stepIndex].key] = answerText(stepIndex);
+    stepIndex = Math.min(STEPS, stepIndex + 1);
+    renderStep();
+    previewRefresh();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (currentView !== 'builder') return;
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { $('chatForm').requestSubmit(); }
+  });
+
+  /* 샘플 채우기 / 초기화 */
+  $('fillSampleBtn').addEventListener('click', function () {
+    draft = clone(SAMPLE.church);
+    draftBulletin = clone(SAMPLE.bulletin);
+    stepIndex = STEPS;
+    renderStep();
+    previewRefresh();
+    toast('세리토스 장로교회 샘플을 채웠습니다. 미리보기를 확인하세요.');
+  });
+  $('clearBtn').addEventListener('click', function () {
+    draft = blank().church;
+    draftBulletin = blank().bulletin;
+    stepIndex = 0;
+    renderStep();
+    previewRefresh();
+    toast('처음부터 시작합니다.');
+  });
+
+  /* 적용 · 저장 */
+  function applyDraft(goSite) {
+    state.church = clone(draft);
+    state.bulletin = clone(draftBulletin);
+    if (!state.sermons.length) state.sermons = [];
+    if (state.sermons[0]) {
+      state.sermons[0].title = draftBulletin.title;
+      state.sermons[0].ref = draftBulletin.ref;
+      state.sermons[0].date = draftBulletin.date;
+    }
+    save();
+    renderMock();
+    siteFrame.srcdoc = siteDocHTML();
+    if (goSite) {
+      setView('site');
+      toast('홈페이지에 적용했습니다.');
+    }
+  }
+  $('applyBtn').addEventListener('click', function () { applyDraft(true); });
+
+  $('downloadBtn').addEventListener('click', function () {
+    download('index.html', window.HM_SITE.doc(fullData()));
+    toast('완성된 index.html 을 내려받았습니다.');
+  });
+
+  $('saveJsonBtn').addEventListener('click', function () {
+    download(slug(draft.name) + '-설정.json',
+      JSON.stringify({ app: 'hm-church-studio', v: 1, savedAt: new Date().toISOString(), data: fullData() }, null, 2),
+      'application/json');
+    toast('설정 JSON 을 저장했습니다.');
+  });
+
+  $('loadJson').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(String(reader.result));
+        var data = obj.data || obj;
+        var merged = deepMerge(clone(SAMPLE), data);
+        state = merged;
+        draft = clone(state.church);
+        draftBulletin = clone(state.bulletin);
+        stepIndex = STEPS;
+        renderStep();
+        renderMock();
+        renderBulletinForm();
+        renderSite();
+        save(true);
+        toast('설정을 불러왔습니다.');
+      } catch (err) {
+        toast('JSON 파일을 읽을 수 없습니다.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  /* ── 미리보기 기기 전환 ───────────────────────────────── */
+  qsa('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var mobile = b.getAttribute('data-device') === 'mobile';
+      qsa('.seg button').forEach(function (x) {
+        var on = x === b;
+        x.classList.toggle('is-on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $('previewStage').classList.toggle('is-mobile', mobile);
+    });
+  });
+
+  /* ── 주보 제작기 ──────────────────────────────────────── */
+  var bul = clone(state.bulletin);
+  var bulPhoto = state.bulletin.photo || null;
+
+  function renderBulletinForm() {
+    bulge('bDate', 'value', bul.date || '');
+    bulge('bTitle', 'value', bul.title || '');
+    bulge('bRef', 'value', bul.ref || '');
+    bulge('bPreacher', 'value', bul.preacher || '');
+    bulge('bHymns', 'value', bul.hymns || '');
+    bulge('bOrder', 'value', (bul.order || []).map(function (o) { return o.part + ': ' + o.body; }).join('\n'));
+    bulge('bNews', 'value', (bul.news || []).join('\n'));
+    renderPhoto();
+    renderMini();
+  }
+  function bulge(id, prop, v) { var el = $(id); if (el) el[prop] = v; }
+
+  qsa('#bDate,#bTitle,#bRef,#bPreacher,#bHymns,#bOrder,#bNews').forEach(function (el) {
+    el.addEventListener('input', readBulletinForm);
+    el.addEventListener('change', readBulletinForm);
+  });
+
+  function readBulletinForm() {
+    bul.date = $('bDate').value;
+    bul.title = $('bTitle').value;
+    bul.ref = $('bRef').value;
+    bul.preacher = $('bPreacher').value;
+    bul.hymns = $('bHymns').value;
+    bul.order = $('bOrder').value.split('\n').map(function (line) {
+      line = line.trim();
+      if (!line) return null;
+      var m = /^([^:：]+)[:：]\s*(.*)$/.exec(line);
+      if (m) return { part: m[1].trim(), body: m[2].trim(), by: '' };
+      return { part: '', body: line, by: '' };
+    }).filter(Boolean);
+    bul.news = $('bNews').value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    bul.photo = bulPhoto;
+    renderMini();
+  }
+
+  function renderPhoto() {
+    var thumb = $('photoThumb');
+    var rm = $('photoRemove');
+    if (!thumb) return;
+    if (bulPhoto) {
+      thumb.innerHTML = '<img src="' + bulPhoto + '" alt="첨부 사진">';
+      rm.hidden = false;
+    } else {
+      thumb.innerHTML = '🖼';
+      rm.hidden = true;
+    }
+  }
+
+  $('photoDrop').addEventListener('click', function (e) {
+    if (e.target.closest('#photoRemove')) return;
+    $('photoInput').click();
+  });
+  $('photoDrop').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('photoInput').click(); }
+  });
+  $('photoRemove').addEventListener('click', function (e) {
+    e.stopPropagation();
+    bulPhoto = null;
+    renderPhoto();
+    readBulletinForm();
+    toast('사진을 지웠습니다.');
+  });
+  $('photoInput').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('이미지 파일만 첨부할 수 있습니다.'); return; }
+    shrinkImage(file, 1100, function (dataUrl) {
+      bulPhoto = dataUrl;
+      renderPhoto();
+      readBulletinForm();
+      toast('사진을 첨부했습니다.');
+    });
+    e.target.value = '';
+  });
+
+  function shrinkImage(file, max, cb) {
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function () {
+      var w = img.width, h = img.height;
+      var s = Math.min(1, max / Math.max(w, h));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      try { cb(canvas.toDataURL('image/jpeg', 0.82)); } catch (e) { cb(null); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast('사진을 읽을 수 없습니다.'); };
+    img.src = url;
+  }
+
+  function miniHTML(item) {
+    var order = (item.order || []).map(function (o) {
+      var isSermon = /설교/.test(o.part || '');
+      return '<li' + (isSermon ? ' class="is-sermon"' : '') + '><span>' + esc(o.part) + '</span><span>' + esc(o.body) + '</span></li>';
+    }).join('');
+    var news = (item.news || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+    if (!item.title && !order && !news) return '<p class="pb-empty">왼쪽에서 주보 내용을 입력하면<br>여기에 그대로 나타납니다.</p>';
+    return '<div class="pb-head"><b>' + esc(state.church.name || '우리 교회') + '</b><small>모바일 주보</small></div>' +
+      '<p class="pb-date">' + esc(fmtDate(item.date, 'full') || '날짜 미정') + '</p>' +
+      '<p class="pb-title">' + esc(item.title || '이번 주 말씀') + '</p>' +
+      '<p class="pb-ref">' + esc([item.ref, item.preacher].filter(Boolean).join(' · ')) + '</p>' +
+      (order ? '<div class="pb-sec"><h5>예배 순서</h5><ul class="pb-order">' + order + '</ul></div>' : '') +
+      (item.photo ? '<div class="pb-photo"><img src="' + esc(item.photo) + '" alt="주보 사진"></div>' : '') +
+      (news ? '<div class="pb-sec"><h5>교회 소식</h5><ol class="pb-news">' + news + '</ol></div>' : '') +
+      (item.hymns ? '<div class="pb-sec"><h5>찬송</h5><p class="pb-hymn">' + esc(item.hymns) + '</p></div>' : '');
+  }
+
+  function renderMini() {
+    var el = $('miniPhone');
+    if (el) el.innerHTML = miniHTML(bul);
+  }
+
+  /* ── 주보 파서 ────────────────────────────────────────── */
+  var BOOKS = '(?:창세기|출애굽기|레위기|민수기|신명기|여호수아|사사기|룻기|사무엘상|사무엘하|열왕기상|열왕기하|역대상|역대하|에스라|느헤미야|에스더|욥기|시편|잠언|전도서|아가|이사야|예레미야|예레미야애가|에스겔|다니엘|호세아|요엘|아모스|오바댜|요나|미가|나훔|하박국|스바냐|학개|스가랴|말라기|마태복음|마가복음|누가복음|요한복음|사도행전|로마서|고린도전서|고린도후서|갈라디아서|에베소서|빌립보서|골로새서|데살로니가전서|데살로니가후서|디모데전서|디모데후서|디도서|빌레몬서|히브리서|야고보서|베드로전서|베드로후서|요한1서|요한2서|요한3서|유다서|요한계시록)';
+  var PART_WORDS = /(예배로의\s*부름|개회|찬송|기도|교독|성경봉독|봉독|설교|봉헌|헌금|광고|사도신경|신앙고백|축도|축복|특송|찬양|성찬|주기도문|환영|인사|폐회)/;
+
+  function parseBulletin(text) {
+    var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var result = { count: 0, fields: {} };
+    var order = [];
+    var news = [];
+    var inNews = false;
+
+    lines.forEach(function (line) {
+      var clean = line.replace(/^[\s\-•▪◦*·]+/, '').replace(/\s+/g, ' ');
+
+      var dm = /(\d{4})\s*[.년\/-]\s*(\d{1,2})\s*[.월\/-]\s*(\d{1,2})/.exec(clean);
+      if (dm && !result.fields.date) {
+        result.fields.date = dm[1] + '-' + String(+dm[2]).padStart(2, '0') + '-' + String(+dm[3]).padStart(2, '0');
+        result.count++;
+      }
+
+      var tm = /(?:설교\s*제목|제목)\s*[:：]?\s*(.+)$/.exec(clean);
+      if (tm && !result.fields.title) { result.fields.title = tm[1].replace(/["'“”]/g, '').trim(); result.count++; }
+
+      var rm = new RegExp('(?:본문|성경\\s*봉독)\\s*[:：]?\\s*((' + BOOKS + ')\\s*\\d+\\s*[:：]\\s*\\d+(?:\\s*[-–~]\\s*\\d+)?)').exec(clean);
+      if (rm && !result.fields.ref) { result.fields.ref = rm[1].replace(/\s*[:：]\s*/, ':'); result.count++; }
+      else if (!result.fields.ref) {
+        var rm2 = new RegExp('(' + BOOKS + ')\\s*\\d+\\s*[:：]\\s*\\d+(?:\\s*[-–~]\\s*\\d+)?').exec(clean);
+        if (rm2 && /봉독|본문|말씀/.test(clean)) { result.fields.ref = rm2[0].replace(/\s*[:：]\s*/, ':'); result.count++; }
+      }
+
+      var pm = /(?:설교자|설교|말씀\s*인도)\s*[:：]?\s*([가-힣]{2,4}\s*(?:목사|전도사|강도사))/.exec(clean);
+      if (pm && !result.fields.preacher) { result.fields.preacher = pm[1]; result.count++; }
+
+      var hm = /(?:찬송|찬\s*송가)\s*[:：]?\s*(.+)$/.exec(clean);
+      if (hm && !result.fields.hymns) { result.fields.hymns = hm[1].trim(); result.count++; }
+
+      if (/(교회\s*소식|광고|알림|공지)/.test(clean) && clean.length < 20) { inNews = true; return; }
+      if (/^(예배\s*순서|순서)/.test(clean) && clean.length < 12) { inNews = false; return; }
+      if (/설교\s*제목|^제목\s*[:：]|설교자/.test(clean)) return;
+
+      var pw = PART_WORDS.exec(clean);
+      if (pw && /[:：]/.test(clean) && !inNews) {
+        var idx = clean.indexOf(pw[1]);
+        var rest = clean.slice(idx + pw[1].length).replace(/^[\s:：]+/, '');
+        if (rest) { order.push({ part: pw[1], body: rest, by: '' }); result.count++; return; }
+      }
+
+      if (inNews) {
+        news.push(clean.replace(/^(\d+[).]|[-•])\s*/, ''));
+        result.count++;
+      }
+    });
+
+    result.fields.order = order;
+    result.fields.news = news;
+    return result;
+  }
+
+  $('parseBtn').addEventListener('click', function () {
+    var text = $('pasteArea').value.trim();
+    if (!text) { toast('먼저 주보 텍스트를 붙여넣어 주세요.'); return; }
+    var r = parseBulletin(text);
+    var f = r.fields;
+    if (f.date) $('bDate').value = f.date;
+    if (f.title) $('bTitle').value = f.title;
+    if (f.ref) $('bRef').value = f.ref;
+    if (f.preacher) $('bPreacher').value = f.preacher;
+    else if (!$('bPreacher').value && state.church.pastors) $('bPreacher').value = state.church.pastors.split('·')[0].trim();
+    if (f.hymns) $('bHymns').value = f.hymns;
+    if (f.order.length) $('bOrder').value = f.order.map(function (o) { return o.part + ': ' + o.body; }).join('\n');
+    if (f.news.length) $('bNews').value = f.news.join('\n');
+    readBulletinForm();
+    $('parseNote').textContent = r.count ? r.count + '개 항목을 인식했습니다' : '날짜·설교 항목을 찾지 못했습니다 — 직접 입력해 주세요';
+    toast(r.count ? '주보를 정리했습니다. 미리보기를 확인하세요.' : '형식을 찾지 못했습니다.');
+  });
+
+  $('bulSampleBtn').addEventListener('click', function () {
+    $('pasteArea').value = [
+      '2026년 12월 13일 주일예배',
+      '설교 제목: 기다림이 부르는 질문',
+      '본문: 마태복음 11:2-11',
+      '찬송: 찬 102장 · 찬 94장 · 찬 96장',
+      '설교자: 박규성 목사',
+      '예배 순서',
+      '예배로의 부름: 인도자',
+      '찬송: 찬 102장 (다함께)',
+      '기도: 기도자',
+      '성경봉독: 마태복음 11:2-11',
+      '설교: 기다림이 부르는 질문',
+      '봉헌: 다함께',
+      '축도: 박규성 목사',
+      '광고',
+      '오늘 오후 4시 성탄절 칸타타 연습이 본당에서 있습니다.',
+      '12월 24일 오후 7시 성탄 전야예배로 모입니다.',
+      '새가족 등록은 예배 후 새가족실에서 도와드립니다.'
+    ].join('\n');
+    toast('예시 주보를 넣었습니다. 자동 정리를 눌러 보세요.');
+  });
+
+  /* 게시 */
+  $('publishBtn').addEventListener('click', function () {
+    readBulletinForm();
+    if (!bul.date) { toast('주보 날짜를 먼저 정해 주세요.'); return; }
+    if (!bul.title) { toast('설교 제목을 적어 주세요.'); return; }
+    var prevId = state.bulletin.date;
+    var same = state.archive.filter(function (a) { return a.date === bul.date; });
+    if (same.length) {
+      state.archive = state.archive.filter(function (a) { return a.date !== bul.date; });
+    }
+    if (prevId && prevId !== bul.date) {
+      state.archive.unshift(clone(state.bulletin));
+      state.archive = state.archive.slice(0, 10);
+    }
+    state.bulletin = clone(bul);
+    state.bulletin.photo = bulPhoto;
+    if (state.sermons[0]) {
+      state.sermons[0].title = bul.title;
+      state.sermons[0].ref = bul.ref;
+      state.sermons[0].preacher = bul.preacher;
+      state.sermons[0].date = bul.date;
+    }
+    draftBulletin = clone(state.bulletin);
+    if (save()) {
+      renderMock();
+      renderSite();
+      toast('이번 주 주보로 게시했습니다.', '이번 주 주보로 게시했습니다. <a href="#site" id="toastGo">홈페이지에서 보기</a>');
+      var go = $('toastGo');
+      if (go) go.addEventListener('click', function (e) { e.preventDefault(); setView('site'); });
+    }
+  });
+
+  function goSiteBulletin(print) {
+    setView('site');
+    setTimeout(function () {
+      try {
+        var win = siteFrame.contentWindow;
+        var doc = win.document;
+        var tab = doc.querySelector('[data-go="bulletin"]');
+        if (tab) tab.click();
+        if (print) {
+          setTimeout(function () {
+            var p = doc.getElementById('printBulletin');
+            if (p) p.click();
+          }, 260);
+        }
+      } catch (e) { /* 미리보기 로딩 전이면 무시 */ }
+    }, 420);
+  }
+  $('openBulletinBtn').addEventListener('click', function () { goSiteBulletin(false); });
+  $('printBulletinBtn').addEventListener('click', function () { goSiteBulletin(true); });
+
+  /* ── 초기화 ───────────────────────────────────────────── */
+  buildDots();
+  renderStep();
+  renderMock();
+  renderBulletinForm();
+  var f0 = $('builderPreview');
+  if (f0) f0.srcdoc = window.HM_SITE.doc(fullData());
+
+  var initial = 'start';
+  try {
+    var sp = new URLSearchParams(location.search);
+    if (sp.get('view') && /^(start|builder|site|bulletin)$/.test(sp.get('view'))) initial = sp.get('view');
+    else if (/^#(start|builder|site|bulletin)$/.test(location.hash)) initial = location.hash.slice(1);
+  } catch (e) {}
+  setView(initial);
+
+  window.addEventListener('hashchange', function () {
+    var h = location.hash.replace('#', '');
+    if (/^(start|builder|site|bulletin)$/.test(h) && h !== currentView) setView(h, false);
+  });
+
+  /* 사이트 프레임이 늦게 로드돼도 탭 이동이 되도록 */
+  window.addEventListener('load', function () {
+    if (currentView === 'site') renderSite();
+  });
+})();

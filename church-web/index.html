@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>하베스터 주보·홈페이지 스튜디오 · 교회 홈페이지와 모바일 주보</title>
+<meta name="description" content="3분 대화로 교회 홈페이지와 모바일 주보를 만드는 스튜디오 — 대화형 빌더, 실시간 미리보기, 단독 HTML 내보내기, 주보 텍스트 자동 정리">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23C85A17'/%3E%3Cpath d='M16 8v9M12.5 11.5h7' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M9 24c2 1.4 4.4 2.2 7 2.2s5-.8 7-2.2' stroke='%23F6E3D2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261208a">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#start" data-nav="start">
+      <span class="brand-mark" aria-hidden="true">✝</span>
+      <span class="brand-txt">
+        <b>하베스터 주보·홈페이지 스튜디오</b>
+        <small>Church Website &amp; Bulletin Studio</small>
+      </span>
+    </a>
+    <nav class="views" role="tablist" aria-label="화면 전환">
+      <button type="button" role="tab" data-view="start">소개 &amp; 시작</button>
+      <button type="button" role="tab" data-view="builder">대화형 빌더</button>
+      <button type="button" role="tab" data-view="site">우리 교회 홈페이지</button>
+      <button type="button" role="tab" data-view="bulletin">모바일 주보</button>
+    </nav>
+    <div class="topbar-act">
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="다크 모드로 전환" title="다크 모드">☾</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ══ 1. 소개 & 시작 ══════════════════════════════════════ -->
+  <section class="view" data-view="start" aria-label="소개와 시작">
+
+    <div class="land-hero">
+      <div class="land-hero-in">
+        <div class="hero-copy">
+          <p class="kicker">Church Website &amp; Mobile Bulletin</p>
+          <h1>3분 대화로 완성하는<br>교회 홈페이지 · <em>모바일 주보</em></h1>
+          <p class="land-lead">
+            교회 이름과 예배 시간, 이번 주 설교만 알려 주세요. 질문에 한 줄씩 답하면
+            홈페이지와 주보가 그 자리에서 완성됩니다. 마음에 들면 <b>단독 HTML 파일</b>로 내려받아
+            어디에나 올릴 수 있습니다.
+          </p>
+          <div class="cta-row">
+            <button type="button" class="btn btn-primary" data-go="builder">대화형으로 만들기 <span aria-hidden="true">→</span></button>
+            <button type="button" class="btn btn-ghost" data-go="site">우리 교회 홈페이지 보기</button>
+            <button type="button" class="btn btn-ghost" data-go="bulletin">모바일 주보 만들기</button>
+          </div>
+          <div class="land-note">
+            <span><i>✓</i> 설치 없이 브라우저에서</span>
+            <span><i>✓</i> 데스크톱 · 모바일 반응형</span>
+            <span><i>✓</i> 다크 모드 지원</span>
+            <span><i>✓</i> 내려받은 파일은 그대로 배포</span>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="mock-desktop">
+            <div class="mock-bar"><i></i><i></i><i></i><span class="url" id="mockUrl">ilovecpc.com</span></div>
+            <div class="mock-page">
+              <p class="mp-kicker">Welcome · Cerritos Presbyterian Church</p>
+              <h3 id="mockTagline">말씀 위에 세워진 교회,
+다음 세대를 품는 교회</h3>
+              <p class="mp-sub" id="mockName">세리토스 장로교회 · 11841 178th St. Artesia, CA</p>
+              <div class="mp-chips" id="mockChips">
+                <span>주일 1부 7:30</span><span>2부 9:15</span><span>3부 11:00</span><span>수요 19:00</span>
+              </div>
+              <div class="mp-cards">
+                <div><b>예배안내</b><small>주일 · 수요 · 새벽</small></div>
+                <div><b>모바일 주보</b><small>이번 주 순서와 소식</small></div>
+                <div><b>설교 · 쇼츠</b><small>영상과 1분 문구</small></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mock-phone">
+            <div class="phone-screen">
+              <div class="ps-head"><b id="mockPhoneName">세리토스 장로교회</b><small>이번 주 주보</small></div>
+              <p class="ps-date" id="mockPhoneDate">2026. 12. 13 (주일)</p>
+              <p class="ps-title" id="mockPhoneTitle">기다림이 부르는 질문</p>
+              <p class="ps-ref" id="mockPhoneRef">마태복음 11:2–11 · 박규성 목사</p>
+              <div class="ps-row"><span>찬송</span><span>찬 102장</span></div>
+              <div class="ps-row"><span>기도</span><span>다함께</span></div>
+              <div class="ps-row"><span>봉독</span><span>마태복음 11:2–11</span></div>
+              <div class="ps-row is-sermon"><span>설교</span><span>기다림이 부르는 질문</span></div>
+              <div class="ps-row"><span>축도</span><span>박규성 목사</span></div>
+              <div class="ps-photo"></div>
+            </div>
+          </div>
+
+          <div class="badge-float"><i>✓</i><span>3분 완성<small>대화 8단계</small></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="wrap-app">
+        <div class="sec-head">
+          <p class="kicker">할 수 있는 일</p>
+          <h2>교회 홈페이지에 필요한 것을 한곳에</h2>
+          <p>홈페이지 · 주보 · 소식 · 설교 영상 · 일정 · 새가족 접수까지, 따로 만들던 것을 하나의 스튜디오에서.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feat">
+            <div class="f-ico">🏛</div>
+            <h3>교회 홈페이지 제작</h3>
+            <p>교회명·표어·예배 시간·설교를 대화로 입력하면 완성형 홈페이지가 됩니다. 세 가지 테마와 대표 컬러까지.</p>
+            <span class="f-tag">대화 8단계 →</span>
+          </article>
+          <article class="feat">
+            <div class="f-ico">📄</div>
+            <h3>모바일 주보</h3>
+            <p>기존 주보 텍스트를 붙여넣으면 예배 순서·설교·광고를 자동으로 정리해 한 장 주보로 만듭니다.</p>
+            <span class="f-tag">붙여넣기 파서</span>
+          </article>
+          <article class="feat">
+            <div class="f-ico">📢</div>
+            <h3>교회 소식</h3>
+            <p>이번 주 광고와 소식을 주보에 담고, 지난 주보는 날짜별로 보관해 언제든 다시 엽니다.</p>
+            <span class="f-tag">주보 아카이브</span>
+          </article>
+          <article class="feat">
+            <div class="f-ico">▶</div>
+            <h3>설교 영상 · 쇼츠</h3>
+            <p>유튜브 링크를 넣으면 홈페이지에 바로 임베드되고, 1분 쇼츠 제목과 SNS 문구를 만들어 줍니다.</p>
+            <span class="f-tag">임베드 + 문구 생성</span>
+          </article>
+          <article class="feat">
+            <div class="f-ico">🗓</div>
+            <h3>일정 캘린더</h3>
+            <p>성탄절 칸타타, 전도회 모임, 심방 일정을 홈페이지에 올려 성도들이 한눈에 보게 합니다.</p>
+            <span class="f-tag">다음 일정 3개 자동 노출</span>
+          </article>
+          <article class="feat">
+            <div class="f-ico">✍</div>
+            <h3>새가족 · 기도제목</h3>
+            <p>새가족 등록과 기도제목을 홈페이지에서 받습니다. 남겨진 요청은 목사님 확인용으로 모입니다.</p>
+            <span class="f-tag">로컬 저장</span>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="section alt">
+      <div class="wrap-app">
+        <div class="sec-head">
+          <p class="kicker">기존 방식과 비교</p>
+          <h2>준비물도, 기다림도 줄었습니다</h2>
+          <p>홈페이지를 따로 주문하고 주보를 따로 만들던 일을 한자리에서 정리합니다.</p>
+        </div>
+        <div class="compare-wrap">
+          <table class="compare">
+            <thead>
+              <tr><th scope="col"></th><th scope="col">기존 홈페이지 제작</th><th scope="col">종이 주보</th><th scope="col">하베스터 스튜디오</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">준비물</th><td>업체 상담 · 자료 정리 · 디자인 시안</td><td>한글/워드 편집 · 인쇄소</td><td>교회 이름과 예배 시간</td></tr>
+              <tr><th scope="row">걸리는 시간</th><td class="x">2~4주</td><td class="x">매주 1~2시간</td><td>3분 대화</td></tr>
+              <tr><th scope="row">수정</th><td>업체에 다시 요청</td><td>파일을 다시 편집</td><td>빌더에서 바로</td></tr>
+              <tr><th scope="row">주보 배포</th><td class="x">별도 제작</td><td>예배당에서 종이로</td><td>링크 하나로 · 인쇄도 가능</td></tr>
+              <tr><th scope="row">비용</th><td class="x">견적 · 유지비</td><td class="x">인쇄비</td><td>무료 · 정적 파일</td></tr>
+              <tr><th scope="row">결과물</th><td>홈페이지만</td><td>주보만</td><td>홈페이지 + 주보 + 소식 + 일정</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="wrap-app">
+        <div class="sec-head center">
+          <p class="kicker">자주 묻는 질문</p>
+          <h2>궁금한 점</h2>
+        </div>
+        <div class="faq">
+          <details open>
+            <summary>정말 3분이면 되나요?</summary>
+            <div class="faq-a"><p>교회 이름, 표어, 교역자, 예배 시간, 주소, 이번 주 설교 — 여섯 가지만 답하면 홈페이지가 완성됩니다.
+              나머지 두 단계(테마·컬러)는 취향대로 고르면 됩니다. 오른쪽 미리보기가 입력하는 즉시 바뀝니다.</p></div>
+          </details>
+          <details>
+            <summary>내려받은 파일은 어떻게 쓰나요?</summary>
+            <div class="faq-a"><p><b>index.html 내려받기</b>를 누르면 CSS·기능이 모두 들어 있는 단독 파일이 저장됩니다.
+              교회 서버나 GitHub Pages, Netlify 어디에나 그대로 올리면 홈페이지가 됩니다. 인터넷에 연결하면 글꼴만 불러옵니다.</p></div>
+          </details>
+          <details>
+            <summary>주보는 어떻게 만드나요?</summary>
+            <div class="faq-a"><p>기존에 쓰던 주보 텍스트를 <b>모바일 주보</b> 화면에 붙여넣고 <b>자동 정리</b>를 누르면
+              날짜·설교 제목·본문·예배 순서·광고를 알아서 나눕니다. 사진을 붙이고 <b>이번 주 주보로 게시</b>하면 홈페이지 주보 탭에 바로 반영됩니다.</p></div>
+          </details>
+          <details>
+            <summary>입력한 내용은 어디에 저장되나요?</summary>
+            <div class="faq-a"><p>이 브라우저의 저장 공간(localStorage)에만 남습니다. 서버로 보내지 않습니다.
+              설정은 <b>JSON 저장</b>으로 파일로 받아 두었다가 다른 기기에서 <b>JSON 불러오기</b>로 그대로 복원할 수 있습니다.</p></div>
+          </details>
+          <details>
+            <summary>다른 교회도 쓸 수 있나요?</summary>
+            <div class="faq-a"><p>그렇습니다. 빌더는 교회 이름만 바꾸면 어떤 교회든 만들 수 있습니다.
+              만든 홈페이지는 각 교회가 자기 주소에 올려 쓰면 됩니다.</p></div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <div class="land-cta">
+      <div class="wrap-app">
+        <h2>이번 주 주보부터 시작해 보세요</h2>
+        <p>답답한 편집 프로그램 없이, 대화하듯 몇 줄이면 충분합니다.</p>
+        <div class="cta-row">
+          <button type="button" class="btn btn-primary" data-go="builder">지금 만들어 보기</button>
+          <button type="button" class="btn btn-ghost" data-go="site">완성된 예시 보기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 2. 대화형 빌더 ══════════════════════════════════════ -->
+  <section class="view" data-view="builder" hidden aria-label="대화형 홈페이지 빌더">
+    <div class="builder">
+      <div class="builder-top">
+        <div>
+          <p class="kicker">대화형 홈페이지 빌더</p>
+          <h1>세 가지만 여쭤볼게요</h1>
+          <p class="sub">답하는 대로 오른쪽 미리보기가 완성됩니다 · 8단계</p>
+        </div>
+        <div class="builder-tools">
+          <button type="button" class="btn btn-ghost btn-sm" id="fillSampleBtn">세리토스 장로교회로 채우기</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearBtn">처음부터</button>
+        </div>
+      </div>
+
+      <div class="builder-grid">
+        <section class="chat card" aria-label="대화형 입력">
+          <div class="chat-head">
+            <span class="who"><i>✝</i> 스튜디오</span>
+            <div class="dots" id="stepDots" role="group" aria-label="단계 이동"></div>
+            <span class="prog"><b id="stepNow">1</b> / 8</span>
+          </div>
+          <div class="chat-log" id="chatLog" aria-live="polite"></div>
+          <form class="chat-input" id="chatForm" autocomplete="off">
+            <p class="chat-q" id="chatQ">교회 이름을 알려 주세요.</p>
+            <div id="chatFields" class="chat-form"></div>
+            <div class="chat-actions">
+              <span class="hintline" id="chatHint">Enter 로 다음 단계</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="prevBtn">← 이전</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="nextBtn">다음 →</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="preview card" aria-label="실시간 미리보기">
+          <div class="preview-head">
+            <span>실시간 미리보기</span>
+            <div class="seg" role="group" aria-label="미리보기 기기">
+              <button type="button" data-device="desktop" class="is-on" aria-pressed="true">🖥 데스크톱</button>
+              <button type="button" data-device="mobile" aria-pressed="false">📱 모바일</button>
+            </div>
+          </div>
+          <div class="preview-stage" id="previewStage">
+            <iframe id="builderPreview" title="홈페이지 미리보기" data-autosize="0"></iframe>
+          </div>
+          <div class="preview-actions">
+            <button type="button" class="btn btn-primary" id="applyBtn">이 내용으로 홈페이지 적용하기</button>
+            <button type="button" class="btn btn-ghost" id="downloadBtn">index.html 내려받기</button>
+            <button type="button" class="btn btn-ghost" id="saveJsonBtn">설정 JSON 저장</button>
+            <label class="btn btn-ghost" for="loadJson">JSON 불러오기
+              <input type="file" id="loadJson" accept="application/json,.json" hidden>
+            </label>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 3. 올인원 교회 홈페이지 ═════════════════════════════ -->
+  <section class="view" data-view="site" hidden aria-label="교회 홈페이지">
+    <div class="site-view">
+      <div class="site-bar">
+        <span class="live"><i></i> 우리 교회 홈페이지 · 실제 공개 화면</span>
+        <div class="acts">
+          <button type="button" class="btn btn-ghost btn-sm" id="editSiteBtn">✎ 빌더에서 수정</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="openSiteBtn">새 창에서 보기</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="downloadSiteBtn">HTML 내려받기</button>
+        </div>
+      </div>
+      <div class="site-frame">
+        <iframe id="siteFrame" title="교회 홈페이지 공개 화면" data-autosize="1"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 4. 모바일 주보 제작기 ═══════════════════════════════ -->
+  <section class="view" data-view="bulletin" hidden aria-label="모바일 주보 제작기">
+    <div class="maker">
+      <div class="builder-top">
+        <div>
+          <p class="kicker">모바일 주보 제작기</p>
+          <h1>주보 텍스트를 붙여넣으세요</h1>
+          <p class="sub">붙여넣으면 순서·설교·광고를 정리해 한 장 주보로 만듭니다 · 사진 첨부 가능</p>
+        </div>
+        <div class="builder-tools">
+          <button type="button" class="btn btn-ghost btn-sm" id="bulSampleBtn">예시 주보 채우기</button>
+        </div>
+      </div>
+
+      <div class="maker-grid">
+        <section class="maker-card card">
+          <h3>주보 내용</h3>
+          <p class="sub">기존 주보를 그대로 붙여넣어도 되고, 아래 칸에 직접 적어도 됩니다.</p>
+
+          <div class="paste-box">
+            <textarea id="pasteArea" placeholder="기존 주보 텍스트를 붙여넣으세요.&#10;예)&#10;2026년 12월 13일 주일예배&#10;설교 제목: 기다림이 부르는 질문&#10;본문: 마태복음 11:2-11&#10;찬송: 102장&#10;기도: 김집사&#10;설교: 박규성 목사&#10;광고: 오후 4시 성탄절 칸타타 연습이 있습니다."></textarea>
+            <div class="paste-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="parseBtn">✨ 자동 정리</button>
+              <span class="parse-note" id="parseNote"></span>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="form-3">
+              <label>주보 날짜<input type="date" id="bDate"></label>
+              <label>설교자<input type="text" id="bPreacher" placeholder="박규성 목사"></label>
+              <label>찬송<input type="text" id="bHymns" placeholder="찬 102장 · 94장 · 96장"></label>
+            </div>
+            <label>설교 제목<input type="text" id="bTitle" placeholder="기다림이 부르는 질문"></label>
+            <label>본문<input type="text" id="bRef" placeholder="마태복음 11:2–11"></label>
+            <label>예배 순서 <span style="font-weight:600;color:var(--muted)">— 한 줄에 하나, “순서: 내용”</span>
+              <textarea id="bOrder" placeholder="예배로의 부름: 인도자&#10;찬송: 찬 102장 (다함께)&#10;기도: 다함께&#10;성경봉독: 마태복음 11:2–11&#10;설교: 기다림이 부르는 질문&#10;축도: 박규성 목사"></textarea>
+            </label>
+            <label>교회 소식 <span style="font-weight:600;color:var(--muted)">— 한 줄에 하나</span>
+              <textarea id="bNews" placeholder="오후 4시 성탄절 칸타타 연습이 본당에서 있습니다."></textarea>
+            </label>
+            <div class="photo-drop" id="photoDrop" role="button" tabindex="0">
+              <span class="thumb" id="photoThumb">🖼</span>
+              <span>
+                <b>주보 사진 첨부</b>
+                <small>예배 사진 · 성탄 장식 · 주보 표지 이미지 (선택)</small>
+              </span>
+              <button type="button" class="rm" id="photoRemove" hidden>지우기</button>
+              <input type="file" id="photoInput" accept="image/*" hidden>
+            </div>
+          </div>
+
+          <div class="maker-actions">
+            <button type="button" class="btn btn-primary" id="publishBtn">이번 주 주보로 게시</button>
+            <button type="button" class="btn btn-ghost" id="openBulletinBtn">홈페이지 주보 보기</button>
+            <button type="button" class="btn btn-ghost" id="printBulletinBtn">🖨 인쇄용으로 열기</button>
+          </div>
+        </section>
+
+        <section class="maker-card card" aria-label="모바일 주보 미리보기">
+          <h3>미리보기</h3>
+          <p class="sub">성도가 휴대폰에서 보는 모습입니다.</p>
+          <div class="phone-wrap">
+            <div class="phone">
+              <div class="phone-screen-app" id="miniPhone"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="app-foot">
+  <div class="in">
+    <span><b>하베스터 주보·홈페이지 스튜디오</b> — 세리토스 장로교회 사역 도구</span>
+    <span>입력한 내용은 이 브라우저에만 저장됩니다 · 정적 파일 · 무료</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="site.js?v=20261208a"></script>
+<script src="app.js?v=20261208a"></script>
+<script src="../portal-nav.js?v=20261208a"></script>
+</body>
+</html>
