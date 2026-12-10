@@ -144,7 +144,7 @@
     { name: '세리토스 장로교회 사역 허브', href: './hub/', ico: '🧭', cat: 'admin', desc: '교회 사역 앱을 한눈에 열어 주는 안내판' },
     { name: '하베스터 교적부', href: './directory/', ico: '🗂️', cat: 'admin', desc: '교인 명부 · 심방 기록 · 전도회 분류', lock: true },
     { name: 'CPC 행정 도우미', href: './cpc-admin/', ico: '🏛️', cat: 'admin', desc: '주보 · 장례 · 연말 행정 서류' },
-    { name: '교회 홈페이지 · 주보 빌더', href: './church-web/', ico: '⛪', cat: 'admin', desc: '3분 대화로 교회 홈페이지와 모바일 주보 만들기' },
+    { name: '하베스터 주보·홈페이지 스튜디오', href: './church-web/', ico: '⛪', cat: 'admin', desc: '교회 홈페이지 · 모바일 주보 · 관리자/성도 화면 분리 게시' },
     { name: '전체 교인 주일 QR 출석체크', href: './sunday-checkin/', ico: '✅', cat: 'admin', desc: '주일 출석을 QR로 확인하고 기록' },
     { name: '주간 사역보고서', href: './report/', ico: '📋', cat: 'admin', desc: '주일 제출용 사역보고서 작성' },
     { name: '담당사역 인수인계 · 2027', href: './handover/', ico: '🔁', cat: 'admin', desc: '맡은 사역의 인수인계 문서 정리' },
