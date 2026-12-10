@@ -245,6 +245,8 @@
     if (!v.mode) v.mode = 'same';
     if (!v.slot) v.slot = 'l';
     if (!v.font || !FONTS[v.font]) v.font = 'myeongjo';
+    /* 2026-12-10: 기본 글씨를 원래 크기(12)로 되돌림 — 예전에 저장된 16은 한 번만 새 기본값으로 */
+    if (v.fsVer !== 2) { v.fs = FS_DEF; v.fsVer = 2; }
     if (!v.fs) v.fs = FS_DEF;
     if (v.slot === 'r' && !v.R) v.slot = 'l';
     return v;
