@@ -383,7 +383,7 @@
       const avail = half.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 1;
       let need = box.offsetHeight;
       let sc = 1;
-      for (let i = 0; i < 3 && need > avail && sc > 0.72; i++) {
+      for (let i = 0; i < 3 && need > avail + 2 && sc > 0.72; i++) {
         sc = Math.max(0.72, sc * (avail / need) * 0.995);
         box.style.transform = 'scale(' + sc + ')';
         box.style.width = (100 / sc) + '%';
