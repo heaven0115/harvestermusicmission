@@ -8,12 +8,12 @@
   /* 잠금 해제 뒤에 차례로 불러올 앱 스크립트 (templates.js 는 암호문 안에서 먼저 실행) */
   var APP = [
     'assets.js', 'core.js', 'ui.js', 'docx.js',
-    'cat-bulletin.js', 'cat-funeral.js', 'cat-family.js', 'cat-visit.js',
+    'cat-bulletin.js', 'cat-funeral.js', 'cat-family.js', 'cat-visit.js', 'cat-vcard.js',
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
     'app.js'
   ];
-  var V = '?v=20261203d';
-  var BUILT = '2026-12-03';
+  var V = '?v=20261210a';
+  var BUILT = '2026-12-10';
 
   var $ = function (id) { return document.getElementById(id); };
   var lockEl = $('lockScreen'), form = $('lockForm'), pwEl = $('pw'), msgEl = $('lockMsg'),
@@ -182,6 +182,10 @@
       var payload;
       try { payload = JSON.parse(new TextDecoder().decode(plain)); } catch (e) { throw new Error('format'); }
       if (!payload || !payload.seed || !payload.tpl) throw new Error('format');
+      /* 비밀번호는 메모리에만 둔다 — 심방 교적부 탭이 교적부(/directory/)의
+         같은 암호문을 이 화면에서 풀어 교인 명부를 쓰기 위해 필요하다.
+         저장소(localStorage)에는 남기지 않는다. */
+      try { window.CPC_PASS = pass; } catch (e) {}
       submitBtn.textContent = '열었습니다';
       start(payload);
       return;

@@ -118,6 +118,7 @@ window.DX = (function () {
       const trPr = [];
       if (row.h) trPr.push(`<w:trHeight w:val="${row.h}" w:hRule="${row.hRule || 'atLeast'}"/>`);
       if (row.header) trPr.push('<w:tblHeader/>');
+      if (row.noSplit) trPr.push('<w:cantSplit/>');
       const cells = row.cells || row;
       let col = 0;
       const tcs = cells.map(c => {
