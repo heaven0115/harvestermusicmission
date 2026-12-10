@@ -1301,6 +1301,15 @@
     return known.concat(rest);
   }
   function renderGroups() {
+    /* 📷 사진으로 보기 — 주일 출석 명단 사진 지면은 photolist.js 가 그립니다 */
+    if (PHOTO_VIEW) {
+      var gHost = $('v-groups');
+      gHost.innerHTML = pvTabsHTML() + '<div id="pvRoot"></div>';
+      var gRoot = document.getElementById('pvRoot');
+      if (window.HarvesterPhotoList && gRoot) window.HarvesterPhotoList.render(gRoot);
+      else if (gRoot) gRoot.innerHTML = '<p class="vc-empty">사진 목록 도구를 불러오지 못했습니다 — 화면을 새로 고쳐 주세요.</p>';
+      return;
+    }
     var tree = buildTree();
     var names = commOrder(Array.from(tree.keys()));
     var h = '<div class="sec-head"><h2>공동체 · 교구 · 순</h2><p>' + names.length + '개 공동체 · ' + nf(TOTAL) + '명</p></div><div class="stack">';
@@ -1353,7 +1362,14 @@
       h += '</div>';
     });
     h += '</div>';
-    $('v-groups').innerHTML = h;
+    $('v-groups').innerHTML = pvTabsHTML() + h;
+  }
+  /* 공동체 화면의 두 가지 — 목록(공동체·교구·순) / 📷 사진으로 보기(주일 출석 명단 사진) */
+  function pvTabsHTML() {
+    return '<div class="vcsub" role="tablist" aria-label="공동체 화면 고르기">' +
+      '<button type="button" role="tab" aria-selected="' + (!PHOTO_VIEW) + '" class="vcs' + (PHOTO_VIEW ? '' : ' on') + '" data-act="pvTab" data-k="list">공동체·교구·순</button>' +
+      '<button type="button" role="tab" aria-selected="' + (PHOTO_VIEW) + '" class="vcs' + (PHOTO_VIEW ? ' on' : '') + '" data-act="pvTab" data-k="photo">📷 사진으로 보기</button>' +
+      '</div>';
   }
 
   /* ---------- 전도회 · 청년부 ---------- */
@@ -1817,6 +1833,7 @@
       favorites: FAV, memos: MEMO, photos: photos, visits: visits, visitMeta: vmeta,
       people: { added: ADDED.map(plainPerson), deleted: DELKEY },
       vcards: window.HarvesterVcard ? window.HarvesterVcard.exportData() : null,
+      photolist: window.HarvesterPhotoList ? window.HarvesterPhotoList.exportData() : null,
       jdDocs: window.HarvesterJdDocs ? window.HarvesterJdDocs.exportData() : null };
   }
   function openBackup() {
@@ -1893,6 +1910,7 @@
     /* 심방관리에 보관한 교적부(가정별)도 함께 복원한다 */
     var nvc = 0;
     if (o.vcards && window.HarvesterVcard) { try { nvc = window.HarvesterVcard.importData(o.vcards) || 0; } catch (e) { nvc = 0; } }
+    if (o.photolist && window.HarvesterPhotoList) { try { window.HarvesterPhotoList.importData(o.photolist); } catch (e) { } }
     /* 명단에 추가·삭제한 교인도 함께 복원한다 */
     var peopleChanged = false;
     if (o.people && typeof o.people === 'object') {
@@ -2537,6 +2555,7 @@
   var VSQ = '';
   var HH_MODE = false;
   var VC_TAB = 'status';   /* 심방관리 안의 두 화면 — 'status'(현황) · 'card'(📄 심방 교적부) */
+  var PHOTO_VIEW = false;  /* 공동체 화면 — false(목록) · true(📷 사진으로 보기) */
 
   function cutText(t, n) {
     var x = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
@@ -2926,6 +2945,7 @@
         if (a === 'visitPrint') { visitPrint(S.modal); return; }
         if (a === 'vcOpen') { openVcard(+act.dataset.m); return; }
         if (a === 'vcTab') { VC_TAB = act.dataset.k === 'card' ? 'card' : 'status'; renderVisit(); return; }
+        if (a === 'pvTab') { PHOTO_VIEW = act.dataset.k === 'photo'; renderGroups(); return; }
         if (a === 'toggleFav') { toggleFav(S.modal); return; }
         if (a === 'pickPhoto') { pickPhoto(S.modal); return; }
         if (a === 'delPhoto') { askDeletePhoto(S.modal); return; }
@@ -2936,6 +2956,8 @@
           if (S.view === 'visit') {
             if (VC_TAB === 'card' && window.HarvesterVcard) window.HarvesterVcard.print();
             else visitPlanPrint();
+          } else if (S.view === 'groups' && PHOTO_VIEW && window.HarvesterPhotoList) {
+            window.HarvesterPhotoList.print();
           } else doPrint();
           return;
         }
@@ -3062,6 +3084,15 @@
         fam: function () { return FAM; },
         visit: function () { return VISIT; },
         jdName: function (m) { return (m && m._jd && m._jd !== 'nb' && JD_MAP[m._jd]) ? JD_MAP[m._jd].name : ''; }
+      });
+    }
+    if (window.HarvesterPhotoList) {
+      window.HarvesterPhotoList.init({
+        esc: esc, toast: toast, openDlg: openDlg, closeDlg: closeDlg, icon: icon,
+        ensurePdfLibs: ensurePdfLibs, isStandaloneApp: isStandaloneApp, pdfSave: pdfSave, pdfDownload: pdfDownload,
+        households: function () { return households(); },
+        photo: function (id) { return PHOTO[id] || ''; },
+        rows: function () { return ROWS; }
       });
     }
     if (!storeOK) showStoreBanner();

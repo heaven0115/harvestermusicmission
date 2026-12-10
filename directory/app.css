@@ -1183,3 +1183,73 @@ table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-web
   #vcard-area .vc-sheet{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ============================================================
+   📷 사진으로 보기 — 공동체 · 교구·순 「주일 출석 명단 사진」
+   Letter 세로(816×1056px = 8.5×11in) 한 장에 2열.
+   왼쪽: 교구장 ☐ · 순장 ☐ · 세대주 · 연락처 · 배우자 / 오른쪽: 가정 사진
+   ============================================================ */
+#photo-area{display:none}
+.pv-stage{position:fixed;left:-20000px;top:0;width:816px;background:#fff;pointer-events:none;z-index:0}
+.pv-sheetinfo{font-size:12px;font-weight:800;color:var(--faint);margin:12px 0 6px}
+.pv-page{
+  box-sizing:border-box;position:relative;width:816px;height:1056px;background:#fff;color:#1c1c1c;
+  padding:34px 38px 30px;overflow:hidden;display:flex;flex-direction:column;
+  font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:12px;line-height:1.3}
+.pv-band{height:34px;margin-bottom:8px;display:flex;align-items:center;
+  font-size:21px;font-weight:800;letter-spacing:.05em;border-bottom:2px solid #2b2b2b;color:#111}
+.pv-body{display:flex;gap:18px;flex:1 1 auto;min-height:0;overflow:hidden}
+.pv-col{flex:0 0 361px;width:361px;min-width:0;overflow:hidden}
+.pv-sec{height:28px;margin-bottom:6px;display:flex;align-items:center;gap:7px;
+  font-size:15.5px;font-weight:800;border-bottom:1px solid #3a3a3a;color:#111}
+.pv-sn{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;
+  border-radius:50%;background:#e7efe9;color:#17452F;font-size:10.5px;font-weight:800;flex:0 0 auto}
+.pv-card{height:168px;margin-bottom:8px;display:flex;gap:8px;align-items:flex-start;overflow:hidden}
+.pv-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pv-lead{display:flex;gap:12px;font-size:12px;font-weight:700;color:#333;white-space:nowrap}
+.pv-lead label{display:inline-flex;align-items:center;gap:4px}
+.pv-lead input{width:13px;height:13px;margin:0;accent-color:#1F5B3F}
+.pv-name{font-size:17px;font-weight:800;line-height:1.25;margin-top:3px;color:#111;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-tel{font-size:13.5px;font-weight:600;color:#2b2b2b;white-space:nowrap}
+.pv-sp{font-size:13.5px;font-weight:600;color:#2b2b2b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-photo{flex:0 0 200px;width:200px;height:148px;border:1px solid #6f6f6f;background:#f4f4f4;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pv-photo img{width:100%;height:100%;object-fit:contain;display:block}
+.pv-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#a0a0a0}
+.pv-none b{font-size:26px;font-weight:800;color:#bdbdbd;line-height:1}
+.pv-none i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.02em}
+.pv-foot{height:20px;display:flex;align-items:flex-end;font-size:10.5px;font-weight:600;color:#666;
+  border-top:1px solid #dcdcdc;padding-top:3px}
+.pv-prev{display:flex;flex-direction:column;gap:16px}
+.pv-prev-page{position:relative;width:100%;background:#fff;border:1px solid var(--line);border-radius:9px;
+  overflow:hidden;box-shadow:0 6px 18px rgba(18,36,26,.07)}
+.pv-prev-page .pv-page{position:absolute;top:0;left:0;transform-origin:top left}
+
+/* 도구 막대 */
+.pv-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.pv-bt{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);
+  background:#fff;color:var(--muted);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:800;
+  min-height:40px;font-family:inherit;line-height:1.2}
+.pv-bt.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.pv-bt.go{background:var(--forest-deep);border-color:var(--forest-deep);color:#fff}
+.pv-bt.ghost{background:#fff;border-style:dashed}
+.pv-date{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:var(--muted)}
+.pv-date span{white-space:nowrap}
+.pv-date input{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700;
+  min-height:40px;font-family:inherit;background:#fff;color:var(--ink)}
+@media (max-width:560px){
+  .pv-date{flex:1 1 100%}
+  .pv-date input{flex:1 1 auto}
+}
+
+/* 인쇄 — Letter 세로 */
+@media print{
+  body.pv-printing .app,body.pv-printing .modal,body.pv-printing .dlg,body.pv-printing #toast,
+  body.pv-printing #print-area,body.pv-printing #visit-area,body.pv-printing #vcard-area,
+  body.pv-printing #jd-print-area{display:none !important}
+  body.pv-printing{background:#fff !important;overflow:visible}
+  body.pv-printing #photo-area{display:block !important;width:816px;margin:0;padding:0}
+  #photo-area .pv-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
