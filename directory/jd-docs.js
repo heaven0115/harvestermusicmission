@@ -1430,7 +1430,12 @@
   function rptPreviewPaint() {
     var host = document.getElementById('rptPreview');
     if (!host) return;
-    if (!RPT_PREV) { host.hidden = true; return; }
+    if (!RPT_PREV) {
+      host.hidden = true;
+      var st0 = document.getElementById('rptPrevStage');
+      if (st0) st0.innerHTML = '';
+      return;
+    }
     host.hidden = false;
     var stage = document.getElementById('rptPrevStage');
     if (!stage) {
@@ -1776,6 +1781,7 @@
 
     if (tab === 'officers') renderPreviewPlate();
     if (tab === 'report') rptPreviewPaint();
+    else { var ps = document.getElementById('rptPrevStage'); if (ps) ps.innerHTML = ''; }
     autoGrowLines(el);
   }
 
