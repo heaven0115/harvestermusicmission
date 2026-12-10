@@ -1072,7 +1072,7 @@
       '<div class="kvsec"><h3>심방 기록</h3><div id="visitSec">' + visitSecHTML(x) + '</div></div>';
 
     mFoot.innerHTML =
-      '<button class="fbtn print" data-act="vcOpen" data-m="' + x.i + '">' + icon('print') + '심방교적부</button>' +
+      '<button class="fbtn print" data-act="vcOpen" data-mid="' + x.i + '">' + icon('print') + '심방교적부</button>' +
       '<button class="fbtn' + (FAV[x.i] ? ' on' : '') + '" data-act="toggleFav" id="footFav">' + icon('star') + (FAV[x.i] ? '즐겨찾기 해제' : '즐겨찾기') + '</button>' +
       '<button class="fbtn del" data-act="delMember">' + icon('trash') + '삭제</button>' +
       '<button class="fbtn primary" data-act="closeSheet">닫기</button>';
@@ -2477,7 +2477,7 @@
     }
     h += '<div class="vacts">' +
       '<button class="plink" data-act="visitAdd">＋ 심방 기록 추가</button>' +
-      '<button class="plink print" data-act="vcOpen" data-m="' + x.i + '">' + icon('print') + '심방교적부 작성·출력</button></div>' +
+      '<button class="plink print" data-act="vcOpen" data-mid="' + x.i + '">' + icon('print') + '심방교적부 작성·출력</button></div>' +
       visitHintHTML();
     return h;
   }
@@ -2686,7 +2686,7 @@
       '<div class="vs-why">' + r.why.map(function (w) { return '<span class="vs-b ' + w.k + '">' + esc(w.t) + '</span>'; }).join('') + '</div>' +
       ((meta.prayer || '').trim() ? '<div class="vs-memo">기도제목 · ' + esc(cutText(meta.prayer, 80)) + '</div>' : '') +
       '<div class="vs-acts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
-        '<button class="plink ghost" data-act="vcOpen" data-m="' + h.head.i + '">교적부</button>' +
+        '<button class="plink ghost" data-act="vcOpen" data-mid="' + h.head.i + '">교적부</button>' +
         '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모 · 사유</button>' +
         '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
   }
@@ -2722,7 +2722,7 @@
         (String(meta.prayer || '').trim() ? '<span class="vs-rprayer">기도제목 · ' + esc(cutText(meta.prayer, 90)) + '</span>' : '') +
         '</div><div class="vs-rside">' + tags + '</div>' +
         '<div class="vs-racts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
-          '<button class="plink ghost" data-act="vcOpen" data-m="' + h.head.i + '">교적부</button>' +
+          '<button class="plink ghost" data-act="vcOpen" data-mid="' + h.head.i + '">교적부</button>' +
           '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모</button>' +
           '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
     }).join('') + '</div>' +
@@ -2943,7 +2943,7 @@
         if (a === 'visitEdit') { visitForm(+act.dataset.k); return; }
         if (a === 'visitDel') { visitAskDelete(+act.dataset.k); return; }
         if (a === 'visitPrint') { visitPrint(S.modal); return; }
-        if (a === 'vcOpen') { openVcard(+act.dataset.m); return; }
+        if (a === 'vcOpen') { openVcard(+act.dataset.mid); return; }
         if (a === 'vcTab') { VC_TAB = act.dataset.k === 'card' ? 'card' : 'status'; renderVisit(); return; }
         if (a === 'pvTab') { PHOTO_VIEW = act.dataset.k === 'photo'; renderGroups(); return; }
         if (a === 'toggleFav') { toggleFav(S.modal); return; }
