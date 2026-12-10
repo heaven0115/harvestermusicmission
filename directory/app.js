@@ -1072,7 +1072,7 @@
       '<div class="kvsec"><h3>심방 기록</h3><div id="visitSec">' + visitSecHTML(x) + '</div></div>';
 
     mFoot.innerHTML =
-      '<button class="fbtn print" data-act="visitPrint">' + icon('print') + '심방교적부</button>' +
+      '<button class="fbtn print" data-act="vcOpen" data-m="' + x.i + '">' + icon('print') + '심방교적부</button>' +
       '<button class="fbtn' + (FAV[x.i] ? ' on' : '') + '" data-act="toggleFav" id="footFav">' + icon('star') + (FAV[x.i] ? '즐겨찾기 해제' : '즐겨찾기') + '</button>' +
       '<button class="fbtn del" data-act="delMember">' + icon('trash') + '삭제</button>' +
       '<button class="fbtn primary" data-act="closeSheet">닫기</button>';
@@ -1811,10 +1811,12 @@
       if (!mv || typeof mv !== 'object') continue;
       if ((mv.reasons && mv.reasons.length) || (mv.prayer || '').trim() || (mv.note || '').trim()) { vmeta[mk] = mv; vmN++; }
     }
-    return { app: '하베스터 교적부', version: 5, exportedAt: new Date().toISOString(),
-      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN, added: ADDED.length, deleted: Object.keys(DELKEY).length },
+    return { app: '하베스터 교적부', version: 6, exportedAt: new Date().toISOString(),
+      counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN, added: ADDED.length, deleted: Object.keys(DELKEY).length,
+        vcards: window.HarvesterVcard ? window.HarvesterVcard.count() : 0 },
       favorites: FAV, memos: MEMO, photos: photos, visits: visits, visitMeta: vmeta,
       people: { added: ADDED.map(plainPerson), deleted: DELKEY },
+      vcards: window.HarvesterVcard ? window.HarvesterVcard.exportData() : null,
       jdDocs: window.HarvesterJdDocs ? window.HarvesterJdDocs.exportData() : null };
   }
   function openBackup() {
@@ -1823,6 +1825,7 @@
     var big = json.length > 1200000;
     openDlg('<h3>메모 · 사진 백업</h3><p>즐겨찾기 <b>' + nf(p.counts.favorites) + '명</b> · 메모 <b>' + nf(p.counts.memos) + '건</b> · 사진 <b>' + nf(p.counts.photos) + '명</b>을 JSON 하나로 저장합니다.<br>' +
       (p.counts.added ? '직접 추가한 교인 <b>' + nf(p.counts.added) + '명</b>과 삭제 표시 <b>' + nf(p.counts.deleted) + '명</b>도 함께 담깁니다.<br>' : '') +
+      (p.counts.vcards ? '심방관리에 보관한 <b>심방 교적부 ' + nf(p.counts.vcards) + '가정</b>도 함께 담깁니다.<br>' : '') +
       (big ? '사진이 많아 내용이 커서 화면에는 싣지 않았습니다. 아래 <b>[JSON 파일로 저장]</b>을 눌러 주세요.' : '아이폰에서 파일 저장이 안 되면 아래 내용을 복사해 두세요.') + '</p>' +
       (big ? '' : '<textarea readonly id="backupText">' + esc(json) + '</textarea>') +
       '<div class="dlg-actions"><button class="primary" data-dlg="download">JSON 파일로 저장</button>' +
@@ -1887,6 +1890,9 @@
       });
     }
     if (o.jdDocs && window.HarvesterJdDocs) window.HarvesterJdDocs.importData(o.jdDocs);
+    /* 심방관리에 보관한 교적부(가정별)도 함께 복원한다 */
+    var nvc = 0;
+    if (o.vcards && window.HarvesterVcard) { try { nvc = window.HarvesterVcard.importData(o.vcards) || 0; } catch (e) { nvc = 0; } }
     /* 명단에 추가·삭제한 교인도 함께 복원한다 */
     var peopleChanged = false;
     if (o.people && typeof o.people === 'object') {
@@ -1927,7 +1933,7 @@
       done = true;
       PHOTO_LOADED = true;
       if (peopleChanged) refreshPeople(); else refreshAfterEdit();
-      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 심방 메모 ' + nf(nvm) + '건, 사진 ' + nf(nph) + '명');
+      toast('복원 완료 · 즐겨찾기 ' + nf(nf2) + '명, 메모 ' + nf(nm) + '건, 심방 ' + nf(nvs) + '건, 심방 메모 ' + nf(nvm) + '건, 사진 ' + nf(nph) + '명' + (nvc ? ', 교적부 ' + nf(nvc) + '가정' : ''));
     }
     if (!pend) finishRestore();
     closeDlg();
@@ -2453,7 +2459,7 @@
     }
     h += '<div class="vacts">' +
       '<button class="plink" data-act="visitAdd">＋ 심방 기록 추가</button>' +
-      '<button class="plink print" data-act="visitPrint">' + icon('print') + '심방교적부 출력</button></div>' +
+      '<button class="plink print" data-act="vcOpen" data-m="' + x.i + '">' + icon('print') + '심방교적부 작성·출력</button></div>' +
       visitHintHTML();
     return h;
   }
@@ -2530,6 +2536,7 @@
   var HH_CACHE = null;
   var VSQ = '';
   var HH_MODE = false;
+  var VC_TAB = 'status';   /* 심방관리 안의 두 화면 — 'status'(현황) · 'card'(📄 심방 교적부) */
 
   function cutText(t, n) {
     var x = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
@@ -2701,6 +2708,15 @@
       (list.length > shown.length ? '<p class="vs-more">' + nf(list.length - shown.length) + '가정 더 있습니다 — 이름·주소로 찾아보세요.</p>' : '');
   }
   function renderVisit() {
+    var hostEl = $('v-visit');
+    /* 📄 심방 교적부 — 작성·출력·보관함은 vcard.js 가 그립니다 */
+    if (VC_TAB === 'card') {
+      hostEl.innerHTML = vcTabsHTML() + '<div id="vcRoot"></div>';
+      var root = document.getElementById('vcRoot');
+      if (window.HarvesterVcard && root) window.HarvesterVcard.render(root);
+      else if (root) root.innerHTML = '<p class="vc-empty">교적부 도구를 불러오지 못했습니다 — 화면을 새로 고쳐 주세요.</p>';
+      return;
+    }
     var recs = recommendVisits(5);
     var st = visitStats();
     var h = '<div class="sec-head"><h2>심방 관리</h2><p>가정별 기록 · 이번 주 추천</p></div>';
@@ -2735,8 +2751,22 @@
       '<button class="plink ghost" data-act="vsAll">전체 가정</button></div>' +
       '<div id="vsResults"></div></div>';
     h += '<div class="footnote" style="margin-top:12px">심방 기록·기도제목·특수 사유는 이 기기 브라우저에만 저장되며, 상단 <b>[백업]</b> JSON에 함께 담깁니다. 교인 주소·병명·기도제목은 외부로 내보내지 않습니다(공개 링크를 만들지 않습니다).</div>';
-    $('v-visit').innerHTML = h;
+    hostEl.innerHTML = vcTabsHTML() + h;
     renderVsResults();
+  }
+  /* 심방관리 안의 두 화면(현황 / 교적부) 고르는 줄 */
+  function vcTabsHTML() {
+    return '<div class="vcsub" role="tablist" aria-label="심방관리 화면 고르기">' +
+      '<button type="button" role="tab" aria-selected="' + (VC_TAB !== 'card') + '" class="vcs' + (VC_TAB !== 'card' ? ' on' : '') + '" data-act="vcTab" data-k="status">심방 현황</button>' +
+      '<button type="button" role="tab" aria-selected="' + (VC_TAB === 'card') + '" class="vcs' + (VC_TAB === 'card' ? ' on' : '') + '" data-act="vcTab" data-k="card">📄 심방 교적부</button>' +
+      '</div>';
+  }
+  /* 교인 상세·심방 목록에서 곧바로 그 교인의 교적부로 채워 열기 */
+  function openVcard(id) {
+    if (modal.classList.contains('on')) closeMember();
+    VC_TAB = 'card';
+    if (S.view !== 'visit') setView('visit'); else renderVisit();
+    if (window.HarvesterVcard) window.HarvesterVcard.open(id);
   }
   function hhAddVisit(key) {
     var h = hhByKey(key);
@@ -2892,13 +2922,21 @@
         if (a === 'visitEdit') { visitForm(+act.dataset.k); return; }
         if (a === 'visitDel') { visitAskDelete(+act.dataset.k); return; }
         if (a === 'visitPrint') { visitPrint(S.modal); return; }
+        if (a === 'vcOpen') { openVcard(+act.dataset.m); return; }
+        if (a === 'vcTab') { VC_TAB = act.dataset.k === 'card' ? 'card' : 'status'; renderVisit(); return; }
         if (a === 'toggleFav') { toggleFav(S.modal); return; }
         if (a === 'pickPhoto') { pickPhoto(S.modal); return; }
         if (a === 'delPhoto') { askDeletePhoto(S.modal); return; }
         if (a === 'photoMatch') { openPhotoMatch(); return; }
         if (a === 'backup') { openBackup(); return; }
         if (a === 'restore') { openRestore(); return; }
-        if (a === 'print') { if (S.view === 'visit') visitPlanPrint(); else doPrint(); return; }
+        if (a === 'print') {
+          if (S.view === 'visit') {
+            if (VC_TAB === 'card' && window.HarvesterVcard) window.HarvesterVcard.print();
+            else visitPlanPrint();
+          } else doPrint();
+          return;
+        }
         if (a === 'csv') { doCSV(); return; }
         if (a === 'ics') { exportBirthIcs(); return; }
         if (a === 'hhAdd') { hhAddVisit(act.dataset.k); return; }
@@ -3011,6 +3049,18 @@
     bind();
     if (window.HarvesterJdDocs) {
       window.HarvesterJdDocs.init({ toast: toast, openDlg: openDlg, ensurePdfLibs: ensurePdfLibs, isStandaloneApp: isStandaloneApp });
+    }
+    if (window.HarvesterVcard) {
+      window.HarvesterVcard.init({
+        esc: esc, toast: toast, openDlg: openDlg, closeDlg: closeDlg, icon: icon,
+        ensurePdfLibs: ensurePdfLibs, isStandaloneApp: isStandaloneApp,
+        pdfSave: pdfSave, pdfDownload: pdfDownload,
+        rows: function () { return ROWS; },
+        live: function () { return LIVE; },
+        fam: function () { return FAM; },
+        visit: function () { return VISIT; },
+        jdName: function (m) { return (m && m._jd && m._jd !== 'nb' && JD_MAP[m._jd]) ? JD_MAP[m._jd].name : ''; }
+      });
     }
     if (!storeOK) showStoreBanner();
     setMode(S.mode, true);
