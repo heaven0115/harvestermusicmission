@@ -909,13 +909,13 @@
         return true;
       }
       if (act === 'vArchOpen') {
-        archOpen(btn.dataset.value);
+        archOpen(btn.dataset.v);
         redraw();
-        toast((v.archName || '교적부') + ' — 보관한 교적부를 열었습니다', 'ok', 2400);
+        toast((V().archName || '교적부') + ' — 보관한 교적부를 열었습니다', 'ok', 2400);
         return true;
       }
       if (act === 'vArchDel') {
-        DELARM = btn.dataset.value || '';
+        DELARM = btn.dataset.v || '';
         CPC.renderEditor();
         return true;
       }
@@ -925,7 +925,7 @@
         return true;
       }
       if (act === 'vArchDelOk') {
-        const k = btn.dataset.value || '';
+        const k = btn.dataset.v || '';
         const e = (V().arch || {})[k];
         if (e) {
           const nm = e.name || '교적부';
