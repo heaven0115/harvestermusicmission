@@ -36,12 +36,24 @@
       <button type="button" data-act="${prefix}Down" ${attrs} title="아래로">↓</button>
     </span>`;
   }
-  /* 행정 연도(admin.year)를 바꾸면 위원회·교사 제목의 4자리 연도도 같이 바꿔 적는다 */
+  /* 행정 연도(admin.year)를 바꾸면 위원회·교사 제목의 4자리 연도도 같이 바꿔 적는다.
+     행사계획표처럼 아직 카드(ctree·ttree)를 만들지 않은 탭에서 눌러도 반영되도록,
+     카드를 먼저 만들어 고친 뒤 원본 줄(committees·teachers)까지 되싞는다. */
   function applyYear(v) {
-    const T = get('admin.ctree');
-    if (T && T.title) T.title = String(T.title).replace(/20\d\d/, v);
-    const TT = get('admin.ttree');
-    if (TT && TT.title) TT.title = String(TT.title).replace(/20\d\d/, v);
+    try {
+      const T = ctree();
+      if (T && typeof T.title === 'string' && /20\d\d/.test(T.title)) {
+        T.title = T.title.replace(/20\d\d/, v);
+        syncCommittees(T);
+      }
+    } catch (e) { }
+    try {
+      const TT = ttree();
+      if (TT && typeof TT.title === 'string' && /20\d\d/.test(TT.title)) {
+        TT.title = TT.title.replace(/20\d\d/, v);
+        syncTeachers(TT);
+      }
+    } catch (e) { }
     const tl = get('admin.teachers');
     if (Array.isArray(tl) && tl.length) tl[0] = String(tl[0]).replace(/20\d\d/, v);
   }
