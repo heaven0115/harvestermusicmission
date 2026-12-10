@@ -402,8 +402,8 @@
   const EU = { top: false, left: false, right: false, bottom: ['single', 6] };
   const EW = { top: ['single', 6], bottom: ['single', 6], left: ['single', 6], right: ['single', 6] };
 
-  /* 워드(DOCX)도 종이 칸 간격은 그대로 두고 글씨만 키운다 — Letter 한 장에 담기게 18까지 */
-  const DOCX_MAX_FS = 18;
+  /* 워드(DOCX)도 종이 칸 간격은 그대로 두고 글씨만 키운다 — Letter 한 장에 담기게 16까지 */
+  const DOCX_MAX_FS = 16;
   function dims(v) {
     const fs = Math.min(fsNum(v), DOCX_MAX_FS);
     const k = fs / FS_DEF, pt = fs * 0.78;
