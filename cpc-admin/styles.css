@@ -811,6 +811,8 @@ table.vc-t th{font-weight:700;text-align:center;font-size:.74em;height:1.55em;le
 table.vc-t td{height:1.55em;font-size:.82em;line-height:1.12;white-space:nowrap;text-overflow:ellipsis}
 table.vc-t td.c{text-align:center}
 table.vc-t.t-many td{height:1.36em;font-size:.76em}
+/* 가족관계 표는 남는 높이를 나눠 가져 속지를 채운다 */
+table.vc-fam{flex:1 1 auto;min-height:0}
 
 /* 하단 (도미·이전교회·세례·비고 / 사진·참고 칸) */
 .vc-bottom{display:flex;gap:.5em;margin-top:.3em}

@@ -278,7 +278,7 @@
         '<td class="c">' + esc(r.bday) + '</td><td class="c">' + esc(r.bapt) + '</td>' +
         '<td class="c">' + esc(r.role) + '</td><td>' + esc(r.note) + '</td></tr>';
     }
-    return '<table class="vc-t' + (n > 6 ? ' t-many' : '') + '"><colgroup>' +
+    return '<table class="vc-t vc-fam' + (n > 6 ? ' t-many' : '') + '"><colgroup>' +
       '<col style="width:8%"><col style="width:16%"><col style="width:16%"><col style="width:7%"><col style="width:17%"><col>' +
       '</colgroup><thead><tr><th>관계</th><th>성 명</th><th>생년월일</th><th>세례</th><th>직분</th>' +
       '<th>비&nbsp;&nbsp;&nbsp;&nbsp;고</th></tr></thead><tbody>' + rows + '</tbody></table>';
@@ -370,7 +370,9 @@
   let fitTimer = null;
   function scheduleFit() {
     clearTimeout(fitTimer);
-    fitTimer = setTimeout(fitCards, 60);
+    fitTimer = setTimeout(fitCards, 50);
+    setTimeout(fitCards, 400);
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCards); } catch (e) { }
   }
   function fitCards() {
     const st = document.getElementById('previewStage');
