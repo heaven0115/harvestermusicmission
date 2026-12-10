@@ -249,6 +249,9 @@
   var RPT_FIELDS = ['social', 'prayer', 'preacher', 'place', 'attendees', 'nextMeeting', 'memberNews', 'plan', 'finance', 'etc'];
   var rpt = { view: 'form', items: null, total: 0, unread: 0, filter: 'all', loading: false, sending: false, msg: '', msgOk: false, openId: '' };
 
+  /* 보고서 미리보기 — 입력한 내용을 보고서 양식 그대로 보여 줍니다 (기본 펼침) */
+  var RPT_PREV = true, rptPrevTimer = null;
+
   function rptToken() { try { return sessionStorage.getItem(RPT_TOKEN_KEY) || ''; } catch (e) { return ''; } }
   function rptSetToken(t) {
     try { if (t) sessionStorage.setItem(RPT_TOKEN_KEY, t); else sessionStorage.removeItem(RPT_TOKEN_KEY); } catch (e) {}
@@ -1413,6 +1416,48 @@
     return rpt.view === 'sent' ? rptCollectPanel() : (reportFormPanel() + rptTeaserHTML());
   }
 
+  /* ---- 미리보기 (인쇄·PDF 와 같은 지면을 화면 폭에 맞춰 축소) ---- */
+  function rptPreviewScale() {
+    var host = document.getElementById('rptPreview');
+    var page = document.getElementById('jdpPrevPage');
+    if (!host || !page) return;
+    var w = host.clientWidth || 640;
+    var sc = Math.min(1, w / 816);
+    page.style.height = Math.round(1056 * sc) + 'px';
+    var pg = page.querySelector('.jdp-page');
+    if (pg) pg.style.transform = 'scale(' + sc + ')';
+  }
+  function rptPreviewPaint() {
+    var host = document.getElementById('rptPreview');
+    if (!host) return;
+    if (!RPT_PREV) { host.hidden = true; return; }
+    host.hidden = false;
+    var stage = document.getElementById('rptPrevStage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.id = 'rptPrevStage';
+      stage.className = 'jdp-stage';
+      stage.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(stage);
+    }
+    stage.innerHTML = reportPageHTML('');
+    fitReportText(stage);
+    host.innerHTML = '<div class="jdp-prev-page" id="jdpPrevPage">' + stage.innerHTML + '</div>';
+    rptPreviewScale();
+  }
+  function rptPreviewSoon() {
+    if (rptPrevTimer) clearTimeout(rptPrevTimer);
+    rptPrevTimer = setTimeout(rptPreviewPaint, 180);
+  }
+  function rptPreviewToggle() {
+    RPT_PREV = !RPT_PREV;
+    var host = document.getElementById('rptPreview');
+    var btn = document.getElementById('rptPrevBtn');
+    if (host) host.hidden = !RPT_PREV;
+    if (btn) btn.textContent = RPT_PREV ? '👁️ 미리보기 접기' : '👁️ 미리보기 펼치기';
+    if (RPT_PREV) rptPreviewPaint();
+  }
+
   function reportFormPanel() {
     return '<div class="jdf-card">' +
         '<div class="jdf-rpt-formhead">' +
@@ -1450,6 +1495,13 @@
           field('서기', 'report.clerk') +
         '</div>' +
         '<p class="jdf-rpt-msg' + (rpt.msgOk ? ' ok' : '') + (rpt.msg && !rpt.msgOk ? ' bad' : '') + '" id="rpt-msg">' + esc(rpt.msg) + '</p>' +
+        '<div class="jdf-rpt-prevhead">' +
+          '<h3 class="jdf-sub">보고서 미리보기</h3>' +
+          '<span>입력한 내용이 인쇄·PDF 와 같은 양식으로 바로 보입니다</span>' +
+          '<button type="button" class="jdf-btn ghost" id="rptPrevBtn" data-act="rptPreviewToggle">' +
+            (RPT_PREV ? '👁️ 미리보기 접기' : '👁️ 미리보기 펼치기') + '</button>' +
+        '</div>' +
+        '<div class="jdf-rpt-prev" id="rptPreview"' + (RPT_PREV ? '' : ' hidden') + '></div>' +
         actionsHTML([
           { act: 'rptSubmit', label: '📤 모임보고서 제출', cls: 'primary' },
           { act: 'pdfReport', label: '📄 보고서 PDF' },
@@ -1723,6 +1775,7 @@
       body;
 
     if (tab === 'officers') renderPreviewPlate();
+    if (tab === 'report') rptPreviewPaint();
     autoGrowLines(el);
   }
 
@@ -1824,6 +1877,7 @@
       if (t.dataset && t.dataset.f) {
         setPath(t.dataset.f, t.value);
         saveState();
+        if (String(t.dataset.f).indexOf('report.') === 0) rptPreviewSoon();
         return;
       }
       if (t.dataset && t.dataset.g !== undefined && t.dataset.k) {
@@ -1850,7 +1904,7 @@
     document.addEventListener('change', function (e) {
       var t = e.target;
       if (!t.closest || !t.closest('#v-jdform')) return;
-      if (t.dataset && t.dataset.f) { setPath(t.dataset.f, t.value); saveState(); }
+      if (t.dataset && t.dataset.f) { setPath(t.dataset.f, t.value); saveState(); if (String(t.dataset.f).indexOf('report.') === 0) rptPreviewSoon(); }
     });
 
     document.addEventListener('click', function (e) {
@@ -1971,6 +2025,7 @@
         return;
       }
       if (act === 'rptSubmit') { rptSubmitReport(); return; }
+      if (act === 'rptPreviewToggle') { rptPreviewToggle(); return; }
       if (act === 'rptCollect') {
         rpt.view = 'sent'; rpt.msg = ''; rpt.msgOk = false; rpt.openId = '';
         render(containerRef);
@@ -2010,6 +2065,9 @@
       if (act === 'docxViceAll') { exportDocx('viceAll'); return; }
     });
   }
+
+  /* 화면 폭이 바뀌면 보고서 미리보기 배율도 다시 맞춥니다 */
+  window.addEventListener('resize', function () { rptPreviewScale(); });
 
   /* 기도자 칸을 고치면 첫 줄을 따라 바꿉니다 (입력이 멈추면 반영) */
   var prayerTimer = null;

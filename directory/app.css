@@ -1213,7 +1213,7 @@ table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-web
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv-tel{font-size:13.5px;font-weight:600;color:#2b2b2b;white-space:nowrap}
 .pv-sp{font-size:13.5px;font-weight:600;color:#2b2b2b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv-photo{flex:0 0 200px;width:200px;height:148px;border:1px solid #6f6f6f;background:#f4f4f4;
+.pv-photo{flex:0 0 200px;width:200px;height:148px;border:1px solid #6f6f6f;background:#fff;
   display:flex;align-items:center;justify-content:center;overflow:hidden}
 .pv-photo img{width:100%;height:100%;object-fit:contain;display:block}
 .pv-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#a0a0a0}
@@ -1253,3 +1253,14 @@ table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-web
   #photo-area .pv-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ---------- 전도회 정기모임 보고서 · 미리보기 ---------- */
+.jdf-rpt-prevhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 8px}
+.jdf-rpt-prevhead h3{margin:0}
+.jdf-rpt-prevhead span{font-size:12.5px;color:#5A6D63;font-weight:600}
+.jdf-rpt-prevhead .jdf-btn{margin-left:auto}
+.jdf-rpt-prev{background:#F4F9F6;border:1px solid var(--line);border-radius:14px;padding:10px}
+.jdp-prev-page{position:relative;width:100%;max-width:816px;background:#fff;border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;margin:0 auto;box-shadow:0 8px 22px rgba(18,36,26,.08)}
+.jdp-prev-page .jdp-page{position:absolute;top:0;left:0;transform-origin:top left}
+@media print{ .jdf-rpt-prev,#rptPrevStage{display:none !important} }
