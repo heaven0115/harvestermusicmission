@@ -2667,6 +2667,7 @@
       '<div class="vs-why">' + r.why.map(function (w) { return '<span class="vs-b ' + w.k + '">' + esc(w.t) + '</span>'; }).join('') + '</div>' +
       ((meta.prayer || '').trim() ? '<div class="vs-memo">기도제목 · ' + esc(cutText(meta.prayer, 80)) + '</div>' : '') +
       '<div class="vs-acts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
+        '<button class="plink ghost" data-act="vcOpen" data-m="' + h.head.i + '">교적부</button>' +
         '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모 · 사유</button>' +
         '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
   }
@@ -2702,6 +2703,7 @@
         (String(meta.prayer || '').trim() ? '<span class="vs-rprayer">기도제목 · ' + esc(cutText(meta.prayer, 90)) + '</span>' : '') +
         '</div><div class="vs-rside">' + tags + '</div>' +
         '<div class="vs-racts"><button class="plink" data-act="hhAdd" data-k="' + h.key + '">심방 기록</button>' +
+          '<button class="plink ghost" data-act="vcOpen" data-m="' + h.head.i + '">교적부</button>' +
           '<button class="plink ghost" data-act="hhEdit" data-k="' + h.key + '">메모</button>' +
           '<button class="plink ghost" data-act="hhOpen" data-m="' + h.head.i + '">상세</button></div></div>';
     }).join('') + '</div>' +

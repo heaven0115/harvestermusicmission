@@ -762,6 +762,9 @@ window.HarvesterVcard = (function () {
   function paintEditor() {
     if (!MOUNT) return;
     MOUNT.innerHTML = editorHTML();
+    /* 편집 화면을 다시 그리면 미리보기 자리도 비므로, 비어 있으면 곧바로 다시 채운다 */
+    var host = MOUNT.querySelector('#vcPrev');
+    if (host && !host.childNodes.length) paintPreview();
   }
 
   /* ---------- 동작 ---------- */
