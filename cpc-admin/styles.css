@@ -834,8 +834,8 @@ table.vc-t.t-many td{height:23px;font-size:.8em}
 .vc-log-t{font-size:1.35em;font-weight:800;letter-spacing:.5em;text-align:center;margin:0 0 8px;padding-left:.5em}
 table.vc-log th{height:23px}
 table.vc-log td{height:29px;font-size:.86em}
-table.vc-log td.note{padding:1px 4px;white-space:normal}
-table.vc-log td.note div{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+table.vc-log td.vc-note{padding:1px 4px;white-space:normal}
+table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
   overflow:hidden;word-break:break-word;text-overflow:ellipsis;font-size:.9em;line-height:1.14;text-align:left}
 
 /* 편집 화면 */

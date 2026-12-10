@@ -336,7 +336,7 @@
       const r = (recs && recs[i]) || blankRec();
       rows += '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + esc(r.d) + '</td>' +
         '<td class="c">' + esc(r.h) + '</td><td class="c">' + esc(r.b) + '</td>' +
-        '<td class="c">' + esc(r.w) + '</td><td class="note"><div>' + esc(r.t) + '</div></td></tr>';
+        '<td class="c">' + esc(r.w) + '</td><td class="vc-note"><div>' + esc(r.t) + '</div></td></tr>';
     }
     return '<div class="vc-log-t">심 방 기 록</div>' +
       '<table class="vc-t vc-log"><colgroup><col style="width:7%"><col style="width:11%"><col style="width:9%">' +
