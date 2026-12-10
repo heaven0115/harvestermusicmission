@@ -14,7 +14,7 @@
   const SRC = '../directory/data.enc.json';
   const LOGO = (window.CPC_ASSETS && window.CPC_ASSETS.logo) || '';
   const LOG_ROWS = 24;
-  const FS_MIN = 10, FS_MAX = 20, FS_DEF = 16;
+  const FS_MIN = 10, FS_MAX = 20, FS_DEF = 12;
   const FONTS = {
     myeongjo: { label: '명조 (바탕)', css: "'Noto Serif KR','Nanum Myeongjo',Batang,'바탕',serif", docx: '바탕' },
     gothic: { label: '고딕 (산돌다솔)', css: "'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif", docx: '산돌다솔 L' },
@@ -278,7 +278,7 @@
         '<td class="c">' + esc(r.bday) + '</td><td class="c">' + esc(r.bapt) + '</td>' +
         '<td class="c">' + esc(r.role) + '</td><td>' + esc(r.note) + '</td></tr>';
     }
-    return '<table class="vc-t vc-fam' + (n > 6 ? ' t-many' : '') + '"><colgroup>' +
+    return '<table class="vc-t' + (n > 6 ? ' t-many' : '') + '"><colgroup>' +
       '<col style="width:8%"><col style="width:16%"><col style="width:16%"><col style="width:7%"><col style="width:17%"><col>' +
       '</colgroup><thead><tr><th>관계</th><th>성 명</th><th>생년월일</th><th>세례</th><th>직분</th>' +
       '<th>비&nbsp;&nbsp;&nbsp;&nbsp;고</th></tr></thead><tbody>' + rows + '</tbody></table>';
@@ -401,7 +401,7 @@
   const EW = { top: ['single', 6], bottom: ['single', 6], left: ['single', 6], right: ['single', 6] };
 
   function dims(v) {
-    const fs = fsNum(v), k = fs / 16, pt = fs * 0.75;
+    const fs = fsNum(v), k = fs / FS_DEF, pt = fs * 0.78;
     return {
       k: k, pt: pt,
       title: pt * 1.35, v: pt, l: pt * 0.86, t: pt * 0.8, th: pt * 0.76, bx: pt * 0.62, dt: pt * 0.66,
@@ -603,7 +603,7 @@
         </div>
         <select data-path="vcard.font" data-rerender="1" aria-label="글꼴">${fontOpts}</select>
       </div>
-      <div class="vc-stat">글씨 크기 ${fs} (기본 16, ${FS_MIN}~${FS_MAX}) · 글꼴 ${esc(fontOf(v).label)} — 종이·PDF·인쇄·DOCX 에 그대로 들어갑니다.</div>
+      <div class="vc-stat">글씨 크기 ${fs} (기본 12, ${FS_MIN}~${FS_MAX}) · 글꼴 ${esc(fontOf(v).label)} — 종이·PDF·인쇄·DOCX 에 그대로 들어갑니다.</div>
     `)}
     ${UI.section('① 교인 찾기 — 이름을 치면 자동으로 채웁니다', `
       <div class="vc-find">
