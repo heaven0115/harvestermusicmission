@@ -379,6 +379,14 @@
     if (typeof v.archName !== 'string') v.archName = '';
     if (typeof v.mn !== 'string') v.mn = '';
     if (!v.arch || typeof v.arch !== 'object' || Array.isArray(v.arch)) v.arch = {};
+    /* 보관함이 생기기 전에 쓰던 교적부도 그 가정의 열쇠를 붙여 이어서 담는다 */
+    if (!v.archKey && v.L) {
+      const mn0 = String(v.L.mn || '').trim(), nm0 = String(v.L.name || '').trim();
+      if (mn0 || nm0) {
+        v.archKey = mn0 ? 'h:' + mn0 : 'p:' + norm(nm0) + '|' + String(v.L.by || '');
+        if (!v.archName) v.archName = nm0;
+      }
+    }
     /* 2026-12-10: 기본 글씨를 원래 크기(12)로 되돌림 — 예전에 저장된 16은 한 번만 새 기본값으로 */
     if (v.fsVer !== 2) { v.fs = FS_DEF; v.fsVer = 2; }
     if (!v.fs) v.fs = FS_DEF;
@@ -670,8 +678,15 @@
   }
 
   /* ── 편집 화면 ─────────────────────────────── */
+  let ADOPTED = '';
   function editor() {
     const v = V();
+    /* 지금 쓰고 있는 교적부가 아직 보관함에 없으면 목록에 보이도록 한 번 담아 둔다 */
+    if (v.archKey && !(v.arch || {})[v.archKey] && ADOPTED !== v.archKey &&
+      ((v.L && v.L.name) || (v.L && v.L.mn))) {
+      ADOPTED = v.archKey;
+      try { archSave(false); } catch (e) { }
+    }
     const fs = fsNum(v);
     const slot = v.slot === 'r' && v.R ? 'r' : 'l';
     const P = slot === 'r' ? 'vcard.R' : 'vcard.L';

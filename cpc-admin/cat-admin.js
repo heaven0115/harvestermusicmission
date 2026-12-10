@@ -655,7 +655,7 @@
         cls: 'pg-portrait',
         html: `<div style="padding:2mm 4mm">
           <div class="adm-h" style="font-size:16pt">${esc(o.year)}년 제직 명단${pages.length ? ' (계속)' : ''}</div>
-          ${o.clerk ? '<div style="text-align:center;font-size:8.6pt;margin:-1mm 0 2mm">' + esc(o.clerk) + '</div>' : ''}
+          ${(!pages.length && o.clerk) ? '<div style="text-align:center;font-size:8.6pt;margin:-1mm 0 2mm">' + esc(o.clerk) + '</div>' : ''}
           <table class="adm-table off-print"><tbody>${body}</tbody></table>
           <div style="margin-top:3mm;font-size:8pt;color:#555">유지 표시는 생략 · 신임 / 은퇴 / 이명·제외는 이름 뒤에 표시</div>
         </div>`
