@@ -12,7 +12,7 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
     'app.js'
   ];
-  var V = '?v=20261210w';
+  var V = '?v=20261210x';
   var BUILT = '2026-12-10';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -82,7 +82,7 @@
      장례 1주기·위원회·교사·세례 명단이 빈 배열로 남아 있다. 비어 있는 칸만
      암호문에서 푼 초기값으로 채우고, 사용자가 고친 내용은 건드리지 않는다. */
   var MIGRATE_KEY = 'cpc-admin-seedfill-20261201';
-  var MIGRATE_KEY2 = 'cpc-admin-seedfill-20261210b';
+  var MIGRATE_KEY2 = 'cpc-admin-seedfill-20261210c';
   function fillRosters() {
     try {
       if (localStorage.getItem(MIGRATE_KEY) === '1') return [];
@@ -90,7 +90,7 @@
       if (!S || !S.data || !seed) return [];
       var changed = [];
       var a = S.data.admin || (S.data.admin = {});
-      var sa = seed.admin || {};
+      var sa = seed.admin || seed;   /* _seed_data 는 admin 없이 평평한 구조 */
       var pairs = [
         [S.data, 'funeralList', seed.funeralList],
         [a, 'committees', sa.committees],
@@ -131,7 +131,7 @@
       if (!S || !S.data || !seed) return [];
       var cp = function (o) { return JSON.parse(JSON.stringify(o)); };
       var a = S.data.admin || (S.data.admin = {});
-      var sa = seed.admin || {};
+      var sa = seed.admin || seed;   /* _seed_data 는 admin 없이 평평한 구조 */
       var changed = [];
       var emptyArr = function (x) { return !Array.isArray(x) || !x.length; };
 

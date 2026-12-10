@@ -1145,7 +1145,7 @@
         const which = d.v;
         /* templates.js 의 SEED 에는 위원회·교사만 있으므로, 제직·찬양대는 암호문 원본(_seed_data)에서 */
         const s1 = (window.CPC_SEED || {}).admin || {};
-        const s2 = (window.CPC_SEED_DATA || {}).admin || {};
+        const s2 = window.CPC_SEED_DATA || {};   /* _seed_data 는 평평한 구조 */
         const seed = {
           committees: s1.committees || s2.committees || [],
           teachers: s1.teachers || s2.teachers || [],
