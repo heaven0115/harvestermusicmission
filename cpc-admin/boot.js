@@ -12,7 +12,7 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
     'app.js'
   ];
-  var V = '?v=20261210s';
+  var V = '?v=20261210u';
   var BUILT = '2026-12-10';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -82,6 +82,7 @@
      장례 1주기·위원회·교사·세례 명단이 빈 배열로 남아 있다. 비어 있는 칸만
      암호문에서 푼 초기값으로 채우고, 사용자가 고친 내용은 건드리지 않는다. */
   var MIGRATE_KEY = 'cpc-admin-seedfill-20261201';
+  var MIGRATE_KEY2 = 'cpc-admin-seedfill-20261210';
   function fillRosters() {
     try {
       if (localStorage.getItem(MIGRATE_KEY) === '1') return [];
@@ -118,6 +119,66 @@
     } catch (e) { return []; }
   }
 
+  /* 한 번 더 하는 명단 채우기 (2026-12-10) — 위원회·교사·제직·찬양대의
+     ‘비어 있는 칸’만 암호문 안의 2026 원본 문서 값으로 채운다.
+     이미 채워 둔 칸(사용자가 고친 내용)은 건드리지 않는다. */
+  function fillYearly() {
+    try {
+      if (localStorage.getItem(MIGRATE_KEY2) === '1') return [];
+      var S = window.CPC && window.CPC.S, seed = window.CPC_SEED;
+      if (!S || !S.data || !seed) return [];
+      var cp = function (o) { return JSON.parse(JSON.stringify(o)); };
+      var a = S.data.admin || (S.data.admin = {});
+      var sa = seed.admin || {};
+      var changed = [];
+      var emptyArr = function (x) { return !Array.isArray(x) || !x.length; };
+
+      if (Array.isArray(sa.committees) && sa.committees.length && emptyArr(a.committees)) {
+        a.committees = cp(sa.committees); changed.push('committees');
+        try { delete a.ctree; } catch (e) {}
+      }
+      if (Array.isArray(sa.teachers) && sa.teachers.length && emptyArr(a.teachers)) {
+        a.teachers = cp(sa.teachers); changed.push('teachers');
+        try { delete a.ttree; } catch (e) {}
+      }
+
+      var o = a.officers;
+      if (sa.officers && (!o || typeof o !== 'object' || !Array.isArray(o.people) || !o.people.length)) {
+        var keep = (o && typeof o === 'object') ? o : {};
+        var fresh = cp(sa.officers);
+        fresh.year = keep.year || fresh.year;
+        fresh.office = keep.office || fresh.office;
+        fresh.status = keep.status || 'all';
+        fresh.q = keep.q || '';
+        a.officers = fresh; changed.push('officers');
+      } else if (o && typeof o === 'object' && !o.clerk && sa.officers && sa.officers.clerk) {
+        o.clerk = sa.officers.clerk; changed.push('officers.clerk');
+      }
+
+      var c = a.choir, sc = sa.choir;
+      if (sc && Array.isArray(sc.teams) && sc.teams.length) {
+        var blank = !c || !Array.isArray(c.teams) || !c.teams.length || c.teams.every(function (t) {
+          var lead = (t && t.leaders ? t.leaders : []).filter(function (x) { return x && String(x.n || '').trim(); });
+          var mems = (t && t.parts ? t.parts : []).reduce(function (n, p) {
+            return n + ((p && p.members) ? p.members.filter(function (m) { return String(m || '').trim(); }).length : 0);
+          }, 0);
+          return !lead.length && !mems;
+        });
+        if (blank) {
+          var ch = cp(sc);
+          ch.year = (c && c.year) || ch.year;
+          a.choir = ch; changed.push('choir');
+        }
+      }
+
+      if (changed.length) {
+        try { window.CPC.save(true); window.CPC.rerenderAll(); } catch (e) {}
+      }
+      localStorage.setItem(MIGRATE_KEY2, '1');
+      return changed;
+    } catch (e) { return []; }
+  }
+
   function loadApp(i, cb) {
     if (i >= APP.length) { cb(null); return; }
     var s = document.createElement('script');
@@ -143,7 +204,7 @@
           fail('앱 파일을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.');
           return;
         }
-        try { window.__cpcFilled = fillRosters(); } catch (e) {}
+        try { window.__cpcFilled = fillRosters().concat(fillYearly()); } catch (e) {}
         document.body.classList.remove('locked');
         document.documentElement.classList.remove('locked');
         lockEl.classList.add('gone');

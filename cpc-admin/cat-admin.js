@@ -276,6 +276,7 @@
       <div class="row" style="margin-top:2px">
         <button type="button" class="btn sm ghost" data-act="ctTextOn">전체 텍스트로 일괄 편집</button>
         <button type="button" class="btn sm" data-act="ctGroupAdd">＋ 위원회(제1·2…) 추가</button>
+        <button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="committee">↺ 2026 원본으로 되돌리기</button>
       </div>
     `, { note: '카드에서 이름·팀·위원회를 고치면 아래 ‘전체 텍스트’와 미리보기·PDF·DOCX에 그대로 반영됩니다.' });
 
@@ -377,12 +378,146 @@
     return pages;
   }
 
-  /* ── 3. 교사 임명 (기존) ───────────────────── */
+  /* ── 3. 교사 임명 ─────────────────────────────
+     저장은 지금처럼 admin.teachers(줄 배열) 하나만 쓴다.
+     화면에서는 그 줄을 부서 · 직책 · 교사 · TA 로 나눠 카드로 보여 주고,
+     카드에서 고치면 곧바로 줄 배열로 다시 적어 넣는다. */
+  function tname(t) {
+    const s = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    /* ‘최   진’처럼 자간을 맞추려고 넣은 칸은 ‘최진’으로 붙인다. 영어 이름(John Lee)은 그대로 */
+    if (/^[가-힣 ]{2,5}$/.test(s) && s.indexOf(' ') > 0) return s.replace(/ /g, '');
+    return s;
+  }
+  function tnames(s) {
+    return String(s == null ? '' : s).split(/[,、]/).map(tname).filter(Boolean);
+  }
+  function parseTeachers(list) {
+    const arr = (Array.isArray(list) ? list : [])
+      .map(l => String(l == null ? '' : l).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const T = { title: '', blocks: [] };
+    let b = null, target = null;
+    arr.forEach((line, idx) => {
+      if (idx === 0 && line.charAt(0) !== '[') { T.title = line; return; }
+      const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
+      if (m) {
+        b = { title: m[1].trim(), heads: [], teachers: [], tas: [], extras: [] };
+        T.blocks.push(b); target = null;
+        const rest = m[2] || '';
+        rest.split(/\s*(?=(?:부장|부감|행정|총무|부서기|교역자)\s*[:：])/).forEach(seg => {
+          const h = seg.match(/^(부장|부감|행정|총무|부서기|교역자)\s*[:：]\s*(.*)$/);
+          if (h) b.heads.push({ r: h[1], n: h[2].replace(/^[,\s]+/, '').trim() });
+          else if (seg.trim()) b.extras.push(seg.trim());
+        });
+        return;
+      }
+      if (!b) return;
+      const mt = line.match(/^교사\s*[:：]\s*(.*)$/);
+      if (mt) { b.teachers = b.teachers.concat(tnames(mt[1])); target = b.teachers; return; }
+      const mta = line.match(/^\(TA\)\s*(.*)$/i);
+      if (mta) { b.tas = b.tas.concat(tnames(mta[1])); target = b.tas; return; }
+      if (target && target !== b.extras) { tnames(line).forEach(n => target.push(n)); return; }
+      b.extras.push(line);
+    });
+    return T;
+  }
+  function serializeTeachers(T) {
+    const out = [];
+    if (T.title) out.push(T.title);
+    (T.blocks || []).forEach(b => {
+      const head = (b.heads || []).filter(h => String(h.r || '').trim() || String(h.n || '').trim())
+        .map(h => (String(h.r || '').trim() + ': ' + String(h.n || '').trim()).trim()).join(' ');
+      out.push('[' + String(b.title || '').trim() + ']' + (head ? ' ' + head : ''));
+      (b.extras || []).forEach(v => { if (String(v || '').trim()) out.push(String(v).trim()); });
+      const tt = (b.teachers || []).map(tname).filter(Boolean);
+      const ta = (b.tas || []).map(tname).filter(Boolean);
+      if (tt.length) out.push('교사: ' + tt.join(', '));
+      if (ta.length) out.push('(TA) ' + ta.join(', '));
+    });
+    return out;
+  }
+  function ttree() {
+    const list = get('admin.teachers') || [];
+    const h = hashLines(list);
+    let T = get('admin.ttree');
+    if (!T || typeof T !== 'object' || Array.isArray(T) || !Array.isArray(T.blocks) || T.src !== h) {
+      const keepText = !!(T && T.textMode);
+      T = parseTeachers(list);
+      T.src = h;
+      T.textMode = keepText;
+      set('admin.ttree', T);
+    }
+    if (typeof T.textMode !== 'boolean') T.textMode = false;
+    return T;
+  }
+  function syncTeachers(T) {
+    const arr = serializeTeachers(T);
+    set('admin.teachers', arr);
+    T.src = hashLines(arr);
+  }
+
   function editorTeacher() {
-    return UI.section('교사 임명', `
-      ${UI.ta('한 줄에 하나씩 ([부서] 표기로 구분)', 'admin.teachers', { rows: 18, mono: true, array: true })}
-      <div class="hint">‘[영아부]’처럼 대괄호로 시작하는 줄이 새 부서 블록이 됩니다.</div>
-    `, { note: '연도를 바꾸면 제목의 연도도 함께 바뀝니다.' });
+    const T = ttree();
+    const head = UI.section('연도 · 제목', `
+      ${UI.grid(2, inp('admin.year', YEAR(), { cls: 'ct-in', ph: '2026' }) + inp('admin.ttree.title', T.title, { cls: 'ct-in', ph: YEAR() + '년 교사 임명' }))}
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="btn sm ghost" data-act="ttTextOn">전체 텍스트로 일괄 편집</button>
+        <button type="button" class="btn sm" data-act="ttBlockAdd">＋ 부서 추가</button>
+        <button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="teacher">↺ 2026 원본으로 되돌리기</button>
+      </div>
+    `, { note: '부서 · 직책 · 교사 · TA 이름을 카드에서 그 자리에서 더하고 지웁니다. 고친 내용은 아래 전체 텍스트와 미리보기·PDF·DOCX에 그대로 반영됩니다.' });
+
+    if (T.textMode) {
+      return head + UI.section('교사 임명 · 전체 텍스트', `
+        ${UI.ta('한 줄에 하나씩 ([부서] 표기로 구분)', 'admin.teachers', { rows: 20, mono: true, array: true })}
+        <div class="hint">${(get('admin.teachers') || []).length}줄. ‘[영아부]’처럼 대괄호로 시작하는 줄이 새 부서가 됩니다. 다 고친 뒤 ‘카드로 보기’를 누르면 다시 카드로 나눕니다.</div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="ttTextOff">카드로 보기</button></div>
+      `);
+    }
+
+    const cards = (T.blocks || []).map((b, bi) => {
+      const base = `admin.ttree.blocks.${bi}`;
+      const heads = (b.heads || []).map((x, hi) => `<span class="ct-mem">
+        ${inp(base + '.heads.' + hi + '.r', x.r, { cls: 'ct-in ct-role', ph: '직책' })}
+        ${inp(base + '.heads.' + hi + '.n', x.n, { cls: 'ct-in ct-name', ph: '이름' })}
+        ${xbtn('ttHeadDel', `data-b="${bi}" data-h="${hi}"`, '이 직책 삭제')}
+      </span>`).join('');
+      const extras = (b.extras || []).map((v, ei) => `<div class="ct-desc">
+        ${inp(base + '.extras.' + ei, v, { cls: 'ct-in' })}
+        ${xbtn('ttExtraDel', `data-b="${bi}" data-e="${ei}"`, '줄 삭제')}
+      </div>`).join('');
+      const mems = (arr, key, kind, label) => (arr || []).map((n, mi) => `<span class="ct-mem">
+        ${inp(base + '.' + key + '.' + mi, n, { cls: 'ct-in ct-name', ph: label })}
+        ${xbtn('ttMemDel', `data-b="${bi}" data-k="${kind}" data-m="${mi}"`, '이 이름 삭제')}
+      </span>`).join('');
+      return `<div class="ct-group">
+        <div class="ct-group-head">
+          <span class="ct-group-no">${bi + 1}</span>
+          ${inp(base + '.title', b.title, { cls: 'ct-in ct-group-title', ph: '부서 이름 (예: 영아부)' })}
+          ${mvbtns('ttBlock', `data-b="${bi}"`)}
+          ${xbtn('ttBlockDel', `data-b="${bi}"`, '이 부서 삭제')}
+        </div>
+        <div class="ct-leaders"><span class="ct-lb">직책</span>${heads}
+          <button type="button" class="ct-add" data-act="ttHeadAdd" data-b="${bi}">＋ 직책</button>
+        </div>
+        ${extras}
+        <div class="ct-part">
+          <div class="ct-part-head"><b class="ct-part-title">교사 <span class="ct-cnt">${(b.teachers || []).length}명</span></b>
+            <button type="button" class="ct-add" data-act="ttMemAdd" data-b="${bi}" data-k="teachers">＋ 교사</button></div>
+          <div class="ct-mems">${mems(b.teachers, 'teachers', 'teachers', '교사 이름')}</div>
+        </div>
+        <div class="ct-part">
+          <div class="ct-part-head"><b class="ct-part-title">TA <span class="ct-cnt">${(b.tas || []).length}명</span></b>
+            <button type="button" class="ct-add" data-act="ttMemAdd" data-b="${bi}" data-k="tas">＋ TA</button></div>
+          <div class="ct-mems">${mems(b.tas, 'tas', 'tas', 'TA 이름')}</div>
+        </div>
+        <div class="ct-addrow"><button type="button" class="ct-add" data-act="ttExtraAdd" data-b="${bi}">＋ 글줄</button></div>
+      </div>`;
+    }).join('');
+
+    return head + UI.section('부서 (' + (T.blocks || []).length + '개)', `
+      ${cards || '<div class="note">교사 명단이 비어 있습니다. ‘＋ 부서 추가’로 시작하거나 전체 텍스트에 붙여넣으세요.</div>'}
+      <div class="hint" style="margin-top:8px">총 ${(T.blocks || []).length}부서 · 교사 ${(T.blocks || []).reduce((n, b) => n + (b.teachers || []).length, 0)}명 · TA ${(T.blocks || []).reduce((n, b) => n + (b.tas || []).length, 0)}명 · ${(get('admin.teachers') || []).length}줄</div>
+    `, { note: '‘직책’ 칸은 ‘부장·부감·행정’처럼 두고 ‘이름’ 칸만 바꾸면 됩니다. 이름은 띄어쓰기 없이 쓰시면 그대로 인쇄됩니다.' });
   }
   function previewTeacher() {
     const tlist = stripTitle(get('admin.teachers'), '교사 임명');
@@ -420,6 +555,7 @@
     if (!o.office || o.offices.indexOf(o.office) < 0) o.office = o.offices[0];
     if (!o.status) o.status = 'all';
     if (!o.year) o.year = YEAR();
+    if (typeof o.clerk !== 'string') o.clerk = '';
     o.people.forEach(p => {
       if (!p || typeof p !== 'object' || Array.isArray(p)) p = {};
       if (p.status === undefined || OSTATUS.indexOf(p.status) < 0) p.status = '유지';
@@ -474,11 +610,15 @@
 
     return `
     ${UI.section('연말 제직 확인', `
-      ${UI.grid(2, inp('admin.officers.year', o.year, { cls: 'ct-in', ph: '2026' }) + `<label class="field"><span class="field-label">찾기</span>
-        <input type="text" data-path="admin.officers.q" data-rerender-typing="1" value="${esc(o.q || '')}" placeholder="이름·비고 검색"></label>`)}
+      ${UI.grid(2, inp('admin.officers.year', o.year, { cls: 'ct-in', ph: '2026' }) + inp('admin.officers.clerk', o.clerk, { cls: 'ct-in', ph: '제직서기: ○○○ 집사 · 부서기: ○○○ 집사' }))}
+      <label class="field" style="margin-top:6px"><span class="field-label">찾기</span>
+        <input type="text" data-path="admin.officers.q" data-rerender-typing="1" value="${esc(o.q || '')}" placeholder="이름·비고 검색"></label>
       <div class="tagbar">${chips}</div>
       <div class="tagbar" style="margin-top:6px">${stChips}</div>
       <div class="hint" style="margin-top:8px">전체 ${o.people.length}명 · ${totals}</div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="officer">↺ 2026 원본 명단으로 되돌리기</button>
+      </div>
     `, { note: '직분을 눌러 그 직분만 보고, 이름·직분·상태·비고를 그 자리에서 고칩니다. 직분을 바꾸면 그 직분 목록으로 옮겨집니다.' })}
     ${UI.section(o.office + ' · ' + rows.length + '명', `
       ${rows.length ? `<div class="o-list">${rowHtml}</div>` : `<div class="note">${esc(o.office)} 명단이 비어 있습니다. 아래 ‘＋ ${esc(o.office)} 추가’로 한 명씩 넣거나 명단을 붙여넣으세요.</div>`}
@@ -515,6 +655,7 @@
         cls: 'pg-portrait',
         html: `<div style="padding:2mm 4mm">
           <div class="adm-h" style="font-size:16pt">${esc(o.year)}년 제직 명단${pages.length ? ' (계속)' : ''}</div>
+          ${o.clerk ? '<div style="text-align:center;font-size:8.6pt;margin:-1mm 0 2mm">' + esc(o.clerk) + '</div>' : ''}
           <table class="adm-table off-print"><tbody>${body}</tbody></table>
           <div style="margin-top:3mm;font-size:8pt;color:#555">유지 표시는 생략 · 신임 / 은퇴 / 이명·제외는 이름 뒤에 표시</div>
         </div>`
@@ -626,7 +767,8 @@
     }).join('');
 
     return `
-    ${UI.section('연도', UI.grid(2, inp('admin.choir.year', C.year, { cls: 'ct-in', ph: '2026' }) + '<div></div>'),
+    ${UI.section('연도', UI.grid(2, inp('admin.choir.year', C.year, { cls: 'ct-in', ph: '2026' }) + '<div></div>') +
+      `<div class="row" style="margin-top:6px"><button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="choir">↺ 2026 원본으로 되돌리기</button></div>`,
       { note: '찬양대 · 임원 · 파트 · 이름을 그 자리에서 더하고 지웁니다. 빈 칸은 인쇄에 나오지 않습니다.' })}
     ${UI.section('찬양대 (' + C.teams.length + '팀)', teams + `
       <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="chTeamAdd">＋ 찬양대 추가</button></div>
@@ -752,6 +894,7 @@
     if (sub.id === 'officer') {
       const o = odata();
       const P = [DX.p(o.year + '년 제직 명단', { align: 'center', sz: 18, b: true, after: 240 })];
+      if (o.clerk) P.push(DX.p(o.clerk, { align: 'center', sz: 9, color: '444444', after: 160 }));
       o.offices.forEach(office => {
         const list = o.people.filter(p => p.office === office);
         if (!list.length) return;
@@ -941,6 +1084,95 @@
         blk(t2, gi, ci, bi).members.splice(mi, 1); syncCommittees(t2); return true;
       }
 
+      /* ── 교사 카드 ── */
+      const TT = () => ttree();
+      const ttb = (t, b) => (t.blocks || [])[b];
+      const bi2 = d.b != null ? parseInt(d.b, 10) : -1;
+      const hi = d.h != null ? parseInt(d.h, 10) : -1;
+      const ei = d.e != null ? parseInt(d.e, 10) : -1;
+      let t3;
+      if (act === 'ttTextOn') { t3 = TT(); t3.textMode = true; return true; }
+      if (act === 'ttTextOff') {
+        const arr = get('admin.teachers') || [];
+        set('admin.ttree', Object.assign(parseTeachers(arr), { textMode: false, src: hashLines(arr) }));
+        return true;
+      }
+      if (act === 'ttBlockAdd') {
+        t3 = TT();
+        t3.blocks.push({ title: '새 부서', heads: [], teachers: [], tas: [], extras: [] });
+        syncTeachers(t3); return true;
+      }
+      if (act === 'ttBlockDel' && bi2 >= 0) {
+        t3 = TT();
+        if (!window.confirm('이 부서와 그 안의 교사·TA 이름을 모두 지울까요?')) return false;
+        t3.blocks.splice(bi2, 1); syncTeachers(t3); return true;
+      }
+      if ((act === 'ttBlockUp' || act === 'ttBlockDown') && bi2 >= 0) {
+        t3 = TT();
+        const to = act === 'ttBlockUp' ? bi2 - 1 : bi2 + 1;
+        if (to < 0 || to >= t3.blocks.length) return false;
+        const x = t3.blocks.splice(bi2, 1)[0]; t3.blocks.splice(to, 0, x); syncTeachers(t3); return true;
+      }
+      if (act === 'ttHeadAdd' && bi2 >= 0) {
+        t3 = TT();
+        ttb(t3, bi2).heads.push({ r: '부장', n: '' }); syncTeachers(t3); return true;
+      }
+      if (act === 'ttHeadDel' && bi2 >= 0 && hi >= 0) {
+        t3 = TT();
+        ttb(t3, bi2).heads.splice(hi, 1); syncTeachers(t3); return true;
+      }
+      if (act === 'ttMemAdd' && bi2 >= 0) {
+        t3 = TT();
+        const k = d.k === 'tas' ? 'tas' : 'teachers';
+        ttb(t3, bi2)[k].push(''); syncTeachers(t3); return true;
+      }
+      if (act === 'ttMemDel' && bi2 >= 0 && mi >= 0) {
+        t3 = TT();
+        const k = d.k === 'tas' ? 'tas' : 'teachers';
+        ttb(t3, bi2)[k].splice(mi, 1); syncTeachers(t3); return true;
+      }
+      if (act === 'ttExtraAdd' && bi2 >= 0) {
+        t3 = TT();
+        ttb(t3, bi2).extras.push(''); syncTeachers(t3); return true;
+      }
+      if (act === 'ttExtraDel' && bi2 >= 0 && ei >= 0) {
+        t3 = TT();
+        ttb(t3, bi2).extras.splice(ei, 1); syncTeachers(t3); return true;
+      }
+
+      /* ── 2026 원본(암호문 속 초기값)으로 되돌리기 ── */
+      if (act === 'restoreSeed') {
+        const which = d.v;
+        const seed = (window.CPC_SEED || {}).admin || {};
+        const label = { committee: '위원회 조직', teacher: '교사 임명', officer: '제직 명단', choir: '찬양대 임명' }[which] || '';
+        if (!label) return false;
+        if (!window.confirm('「2026 원본 문서」의 ' + label + '(으)로 되돌릴까요?\n이 화면에서 고친 내용은 지워집니다.')) return false;
+        if (which === 'committee') {
+          const arr = clone(seed.committees || []);
+          set('admin.committees', arr);
+          set('admin.ctree', Object.assign(parseCommittees(arr), { textMode: false, src: hashLines(arr) }));
+        } else if (which === 'teacher') {
+          const arr = clone(seed.teachers || []);
+          set('admin.teachers', arr);
+          set('admin.ttree', Object.assign(parseTeachers(arr), { textMode: false, src: hashLines(arr) }));
+        } else if (which === 'officer') {
+          const keep = get('admin.officers') || {};
+          const fr = clone(seed.officers || {});
+          if (keep.year) fr.year = keep.year;
+          if (keep.office && (fr.offices || []).indexOf(keep.office) >= 0) fr.office = keep.office;
+          fr.status = 'all'; fr.q = '';
+          set('admin.officers', fr);
+        } else if (which === 'choir') {
+          const keep = get('admin.choir') || {};
+          const ch = clone(seed.choir || {});
+          if (keep.year) ch.year = keep.year;
+          set('admin.choir', ch);
+        }
+        save0();
+        window.CPC.toast(label + ' — 2026 원본으로 되돌렸습니다', 'ok');
+        return true;
+      }
+
       /* ── 제직 ── */
       const o = () => odata();
       if (act === 'oOffice') { const O = o(); O.office = d.v; save0(); return true; }
@@ -1088,12 +1320,25 @@
     if (!el || !el.dataset || !el.dataset.path) return;
     const p = el.dataset.path;
     if (p === 'admin.committees') { delete (window.CPC.S.data.admin || {}).ctree; return; }
+    if (p === 'admin.teachers') { delete (window.CPC.S.data.admin || {}).ttree; return; }
+    if (p.indexOf('admin.ttree.') === 0) {
+      window.CPC.set(p, el.value);
+      const TT = get('admin.ttree');
+      if (TT && window.CPC.S.data.admin) {
+        const arr = serializeTeachers(TT);
+        window.CPC.S.data.admin.teachers = arr;
+        TT.src = hashLines(arr);
+      }
+      return;
+    }
     if (p.indexOf('admin.ctree.') !== 0 && p !== 'admin.year' && p !== 'admin.officers.year' && p !== 'admin.choir.year') return;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     window.CPC.set(p, v);
     if (p === 'admin.year') {
       const T = get('admin.ctree');
       if (T && T.title) T.title = String(T.title).replace(/20\d\d/, v);
+      const TT = get('admin.ttree');
+      if (TT && TT.title) TT.title = String(TT.title).replace(/20\d\d/, v);
       const tl = get('admin.teachers');
       if (Array.isArray(tl) && tl.length) tl[0] = String(tl[0]).replace(/20\d\d/, v);
     }

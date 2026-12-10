@@ -226,6 +226,134 @@
     return (fam || []).filter(r => r && (r.rel || r.name || r.bday || r.role || r.note)).length;
   }
 
+  /* ── 보관함 (가정별 저장) ─────────────────────
+     교인(교인번호)별로 작성한 교적부·심방기록을 이 기기(localStorage)에 쌓아 두고,
+     목록에서 눌러 언제든 이어서 고치고 다시 출력한다. 상단 ⇅ 백업 JSON에도 함께 담긴다. */
+  let ARCHTIMER = null, DELARM = '';
+  function personKey(m) {
+    if (!m) return '';
+    if (m.mn) return 'h:' + m.mn;
+    return 'p:' + norm(m.n) + '|' + String(m.b || m.by || '');
+  }
+  function archKeyNow(v) {
+    if (v && v.archKey) return v.archKey;
+    const mn = String((v.L && v.L.mn) || v.mn || '').trim();
+    if (mn) return 'h:' + mn;
+    const nm = String((v.L && v.L.name) || '').trim();
+    if (!nm) return '';
+    return 'p:' + norm(nm) + '|' + String(v.L.by || '');
+  }
+  function archSub(v) {
+    const parts = [];
+    (v.famL || []).forEach(r => { if (r && r.name) parts.push((r.rel ? r.rel + ' ' : '') + r.name); });
+    return parts.slice(0, 4).join(' · ');
+  }
+  function snapshot(v) {
+    return {
+      L: clone(v.L) || blankCard(), R: v.R ? clone(v.R) : null,
+      famL: clone(v.famL) || emptyFam(), famR: clone(v.famR) || emptyFam(),
+      recs: clone(v.recs) || [], mode: v.mode, pages: v.pages, fs: v.fs, font: v.font,
+      slot: v.slot, spName: v.spName || '', mn: v.mn || ''
+    };
+  }
+  function archList() {
+    const v = V(), a = v.arch;
+    return Object.keys(a || {}).filter(k => a[k] && a[k].data)
+      .sort((x, y) => (a[y].savedAt || 0) - (a[x].savedAt || 0));
+  }
+  function archSave(announce) {
+    const v = V();
+    const k = archKeyNow(v);
+    if (!k) { if (announce) toast('먼저 교인을 찾아 채워 주세요', '', 2600); return false; }
+    const L = v.L || {};
+    if (!String(L.name || '').trim() && !String(L.mn || '').trim()) {
+      if (announce) toast('성명이나 교인번호를 먼저 적어 주세요', '', 2600); return false;
+    }
+    v.archKey = k;
+    if (!v.archName) v.archName = L.name || '';
+    v.mn = L.mn || v.mn || '';
+    v.arch[k] = {
+      key: k, name: v.archName || L.name || '(이름 없음)', mn: v.mn,
+      sub: archSub(v), savedAt: Date.now(), data: snapshot(v)
+    };
+    CPC.save(true);
+    if (announce) toast('보관함에 저장했습니다 — ' + v.arch[k].name, 'ok', 2200);
+    return true;
+  }
+  function archOpen(k) {
+    const v = V(), e = (v.arch || {})[k];
+    if (!e || !e.data) return;
+    if (v.archKey && v.archKey !== k) archSave(false);
+    const d = e.data;
+    v.archKey = k;
+    v.archName = e.name || '';
+    v.mn = e.mn || '';
+    v.q = (d.L && d.L.name) || e.name || '';
+    v.L = Object.assign(blankCard(), clone(d.L) || {});
+    v.R = d.R ? clone(d.R) : null;
+    v.famL = (Array.isArray(d.famL) && d.famL.length) ? clone(d.famL) : emptyFam();
+    v.famR = (Array.isArray(d.famR) && d.famR.length) ? clone(d.famR) : emptyFam();
+    v.recs = clone(d.recs) || [];
+    v.mode = (d.mode === 'couple' && v.R) ? 'couple' : 'same';
+    v.pages = d.pages === 'front' ? 'front' : 'both';
+    v.fs = fsNum({ fs: d.fs });
+    v.font = FONTS[d.font] ? d.font : 'myeongjo';
+    v.slot = (d.slot === 'r' && v.R) ? 'r' : 'l';
+    v.spName = d.spName || '';
+    DELARM = '';
+    CPC.save(true);
+  }
+  function dtText(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function archHTML() {
+    const v = V();
+    const keys = archList();
+    const cur = v.archKey || '';
+    let h = `<div class="vc-stat">이 기기에만 저장되고, 교인을 바꾸면 지금 쓰던 교적부가 자동으로 담깁니다. 상단 ⇅ 백업에도 함께 들어갑니다.</div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="btn sm primary" data-act="vArchSave">💾 보관함에 저장</button>
+        <span class="vc-stat" style="margin:0">${keys.length ? keys.length + '가정 저장됨' : '아직 보관한 교적부가 없습니다'}</span>
+      </div>`;
+    if (!keys.length) return h + `<div class="note" style="margin-top:8px">교인을 찾아 채운 뒤 <b>[💾 보관함에 저장]</b>을 누르면 가정별로 쌓이고, 목록에서 눌러 언제든 이어서 고치고 다시 출력할 수 있습니다.</div>`;
+    h += '<div class="vc-arch">' + keys.map(k => {
+      const e = v.arch[k];
+      const ops = (DELARM === k)
+        ? `<button type="button" class="btn sm danger" data-act="vArchDelOk" data-v="${esc(k)}">정말 삭제</button><button type="button" class="btn sm" data-act="vArchCancel">취소</button>`
+        : `<button type="button" class="btn sm" data-act="vArchOpen" data-v="${esc(k)}">열기</button><button type="button" class="btn sm ghost" data-act="vArchDel" data-v="${esc(k)}" aria-label="보관함에서 삭제">✕</button>`;
+      const sub = [e.sub, e.mn ? '교인번호 ' + e.mn : ''].filter(Boolean).join(' · ') || '저장한 교적부';
+      return `<div class="vc-arch-row${k === cur ? ' on' : ''}">
+        <span class="vc-arch-nm"><b>${esc(e.name)}</b><small>${esc(sub)}</small></span>
+        <span class="vc-arch-dt">${esc(dtText(e.savedAt))}</span>
+        <span class="vc-arch-op">${ops}</span></div>`;
+    }).join('') + '</div>';
+    return h;
+  }
+  /* 글자를 칠 때마다 저장 — 0.7초 쉬면 그 가정의 교적부로 다시 담는다 */
+  function archTouch() {
+    let v;
+    try { v = get('vcard'); } catch (e) { return; }
+    if (!v || !v.archKey) return;
+    clearTimeout(ARCHTIMER);
+    ARCHTIMER = setTimeout(function () { try { archSave(false); } catch (e) { } }, 700);
+  }
+  document.addEventListener('input', function (e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.path) return;
+    const p = el.dataset.path;
+    if (p.indexOf('vcard.') !== 0) return;
+    if (p.indexOf('vcard.arch') === 0 || p === 'vcard.q') return;
+    archTouch();
+  }, true);
+  document.addEventListener('change', function (e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.path) return;
+    if (el.dataset.path.indexOf('vcard.') !== 0) return;
+    archTouch();
+  }, true);
+
   /* ── 상태 ─────────────────────────────────── */
   function V() {
     let v = get('vcard');
@@ -233,7 +361,8 @@
       v = {
         q: '', pick: -1, mode: 'same', slot: 'l', pages: 'both',
         fs: FS_DEF, font: 'myeongjo',
-        L: blankCard(), R: null, famL: emptyFam(), famR: emptyFam(), recs: [], spName: ''
+        L: blankCard(), R: null, famL: emptyFam(), famR: emptyFam(), recs: [], spName: '',
+        archKey: '', archName: '', mn: '', arch: {}
       };
       set('vcard', v);
     }
@@ -245,6 +374,11 @@
     if (!v.mode) v.mode = 'same';
     if (!v.slot) v.slot = 'l';
     if (!v.font || !FONTS[v.font]) v.font = 'myeongjo';
+    /* 보관함(가정별 저장) */
+    if (typeof v.archKey !== 'string') v.archKey = '';
+    if (typeof v.archName !== 'string') v.archName = '';
+    if (typeof v.mn !== 'string') v.mn = '';
+    if (!v.arch || typeof v.arch !== 'object' || Array.isArray(v.arch)) v.arch = {};
     /* 2026-12-10: 기본 글씨를 원래 크기(12)로 되돌림 — 예전에 저장된 16은 한 번만 새 기본값으로 */
     if (v.fsVer !== 2) { v.fs = FS_DEF; v.fsVer = 2; }
     if (!v.fs) v.fs = FS_DEF;
@@ -559,6 +693,12 @@
 
     const spouse = v.spName ? '<div class="vc-stat">배우자: <b>' + esc(v.spName) + '</b></div>' : '';
 
+    const curHint = v.archKey
+      ? '<div class="vc-stat">작성 중 — <b>' + esc(v.archName || (v.L && v.L.name) || '교적부') + '</b>' +
+        ((v.L && v.L.mn) ? ' · 교인번호 ' + esc(v.L.mn) : '') +
+        ' <span style="color:var(--muted)">(고치면 자동으로 보관함에 담깁니다)</span></div>'
+      : '';
+
     const modeBtns = '<div class="row" style="gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="btn sm ' + (v.mode === 'same' ? 'primary' : '') + '" data-act="vMode" data-value="same">두 장 똑같이 (2부)</button>' +
       (v.spName ? '<button type="button" class="btn sm ' + (v.mode === 'couple' ? 'primary' : '') + '" data-act="vMode" data-value="couple">부부 각각 (왼쪽 본인 · 오른쪽 배우자)</button>' : '') +
@@ -616,8 +756,11 @@
       </div>
       ${load}
       ${spouse}
+      ${curHint}
       ${hitList}
     `, { aside: DIR ? DIR.length.toLocaleString() + '명' : '' })}
+    ${UI.section('💾 저장된 교적부' + (archList().length ? ' (' + archList().length + '가정)' : ''), archHTML(),
+      { id: 'vcArchSec', note: '가정별로 담아 둔 교적부를 목록에서 눌러 이어서 고치고 다시 출력합니다. 글씨 크기·글꼴·부부 각각/앞뒤 설정도 함께 되살아납니다.' })}
     ${UI.section('② 인쇄 방식', `
       ${modeBtns}
       ${pagesBtns}
@@ -671,6 +814,15 @@
   }
   function pick(m) {
     const v = V();
+    const nk = personKey(m);
+    /* 같은 교인을 다시 골랐으면 고친 내용을 덮어쓰지 않는다 */
+    if (nk && v.archKey === nk && ((v.L && v.L.name) || (v.L && v.L.mn))) {
+      v.pick = m._i; v.q = m.n;
+      CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+      toast((m.n || '교적부') + ' — 작성 중인 교적부를 그대로 엽니다', '', 2400);
+      return;
+    }
+    if (v.archKey && v.archKey !== nk) archSave(false);
     v.pick = m._i;
     v.q = m.n;
     v.slot = 'l';
@@ -691,10 +843,14 @@
       const d = new Date();
       v.recs = [{ d: (d.getMonth() + 1) + '/' + d.getDate(), h: '', b: '', w: '', t: '' }];
     }
+    v.archKey = nk || archKeyNow(v);
+    v.archName = m.n || '';
+    v.mn = m.mn || '';
+    archSave(false);
     CPC.save(true);
     CPC.renderEditor();
     CPC.refreshPreview(30);
-    toast(m.n + ' 님의 교적부를 채웠습니다' + (sp ? ' (배우자 ' + sp.n + ')' : ''), 'ok');
+    toast(m.n + ' 님의 교적부를 채웠습니다' + (sp ? ' (배우자 ' + sp.n + ')' : '') + ' — 보관함에 담았습니다', 'ok');
   }
 
   window.CPC.register({
@@ -715,6 +871,7 @@
     docxName: function () { return this.pdfName(); },
     toolbar: function () {
       return '<button class="btn sm" data-act="vBlank">빈 양식</button>' +
+        '<button class="btn sm" data-act="vArchive">보관함</button>' +
         '<button class="btn sm" data-act="vSearch">찾기</button>';
     },
     action: function (act, btn) {
@@ -723,6 +880,47 @@
       if (act === 'vSearch') {
         const el = document.getElementById('vcQ');
         doSearch(el ? el.value : v.q);
+        return true;
+      }
+      if (act === 'vArchive') {
+        setTimeout(function () {
+          const el = document.getElementById('vcArchSec');
+          if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+        return false;
+      }
+      if (act === 'vArchSave') {
+        if (archSave(true)) redraw();
+        return true;
+      }
+      if (act === 'vArchOpen') {
+        archOpen(btn.dataset.value);
+        redraw();
+        toast((v.archName || '교적부') + ' — 보관한 교적부를 열었습니다', 'ok', 2400);
+        return true;
+      }
+      if (act === 'vArchDel') {
+        DELARM = btn.dataset.value || '';
+        CPC.renderEditor();
+        return true;
+      }
+      if (act === 'vArchCancel') {
+        DELARM = '';
+        CPC.renderEditor();
+        return true;
+      }
+      if (act === 'vArchDelOk') {
+        const k = btn.dataset.value || '';
+        const e = (V().arch || {})[k];
+        if (e) {
+          const nm = e.name || '교적부';
+          delete V().arch[k];
+          if (V().archKey === k) { V().archKey = ''; V().archName = ''; }
+          DELARM = '';
+          CPC.save(true);
+          redraw();
+          toast(nm + ' — 보관함에서 지웠습니다', 'ok', 2400);
+        }
         return true;
       }
       if (act === 'vPick') {
@@ -800,7 +998,9 @@
         return true;
       }
       if (act === 'vBlank') {
+        if (v.archKey) archSave(false);
         v.pick = -1; v.q = ''; v.slot = 'l'; v.mode = 'same'; v.spName = '';
+        v.archKey = ''; v.archName = ''; v.mn = '';
         v.L = blankCard(); v.R = null; v.famL = emptyFam(); v.famR = emptyFam(); v.recs = [];
         redraw();
         toast('빈 교적부로 바꿨습니다', 'ok');
