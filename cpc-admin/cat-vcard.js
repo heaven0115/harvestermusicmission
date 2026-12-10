@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const CPC = window.CPC, UI = window.UI;
-  const esc = CPC.esc, get = CPC.get, set = CPC.set, toast = CPC.toast;
+  const esc = CPC.esc, get = CPC.get, set = CPC.set, toast = CPC.toast, clone = CPC.clone;
 
   const SRC = '../directory/data.enc.json';
   const LOGO = (window.CPC_ASSETS && window.CPC_ASSETS.logo) || '';
