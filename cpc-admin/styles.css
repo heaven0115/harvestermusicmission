@@ -877,3 +877,13 @@ table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-web
   .vc-arch-dt{order:3}
   .vc-arch-op{order:2;margin-left:0}
 }
+
+/* ── 연도 1년 이동 단추 (▼ 1년 전 / ▲ 1년 후, 2026-12-10) ── */
+.yr-row{display:flex;align-items:stretch;gap:6px}
+.yr-row .yr-in{flex:1 1 auto;min-width:64px;text-align:center;font-weight:800;font-size:14px;letter-spacing:.04em;min-height:40px}
+.yr-btn{flex:0 0 auto;min-width:48px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:9px;
+  background:#f4f7fa;color:var(--ink);font-size:15px;font-weight:800;line-height:1;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.yr-btn:hover{background:#e9eff5}
+.yr-btn:active{transform:translateY(1px);background:#dde6ee}
+@media (max-width:560px){ .yr-btn{min-width:54px;min-height:44px} .yr-row .yr-in{min-height:44px} }

@@ -18,6 +18,15 @@
     return `<textarea class="ct-in ${opts.cls || ''}" data-path="${path}" rows="${opts.rows || 1}"
       placeholder="${esc(opts.ph || '')}">${esc(value)}</textarea>`;
   }
+  /* 연도 입력칸 + 1년 이동 단추(▼ 1년 전 / ▲ 1년 후) */
+  function yearRow(path, value, opts) {
+    opts = opts || {};
+    return `<div class="yr-row">
+      <button type="button" class="yr-btn" data-act="yearStep" data-ypath="${path}" data-d="-1" title="1년 전" aria-label="1년 전">▼</button>
+      <input type="text" class="ct-in yr-in" data-path="${path}" value="${esc(value)}" placeholder="2026" inputmode="numeric"${opts.rr ? ' data-rerender="1"' : ''}>
+      <button type="button" class="yr-btn" data-act="yearStep" data-ypath="${path}" data-d="1" title="1년 후" aria-label="1년 후">▲</button>
+    </div>`;
+  }
   function xbtn(act, attrs, title) {
     return `<button type="button" class="ct-x" data-act="${act}" ${attrs || ''} title="${esc(title || '삭제')}" aria-label="${esc(title || '삭제')}">✕</button>`;
   }
@@ -26,6 +35,15 @@
       <button type="button" data-act="${prefix}Up" ${attrs} title="위로">↑</button>
       <button type="button" data-act="${prefix}Down" ${attrs} title="아래로">↓</button>
     </span>`;
+  }
+  /* 행정 연도(admin.year)를 바꾸면 위원회·교사 제목의 4자리 연도도 같이 바꿔 적는다 */
+  function applyYear(v) {
+    const T = get('admin.ctree');
+    if (T && T.title) T.title = String(T.title).replace(/20\d\d/, v);
+    const TT = get('admin.ttree');
+    if (TT && TT.title) TT.title = String(TT.title).replace(/20\d\d/, v);
+    const tl = get('admin.teachers');
+    if (Array.isArray(tl) && tl.length) tl[0] = String(tl[0]).replace(/20\d\d/, v);
   }
 
   /* ── 1. 행사계획표 (기존) ─────────────────── */
@@ -48,6 +66,7 @@
     const idx = all.findIndex(e => e.id === sel);
     return `
     ${UI.section('행사계획표', `
+      <label class="field" style="max-width:220px"><span class="field-label">연도 (행사계획표·위원회·교사 임명에 함께 쓰입니다)</span>${yearRow('admin.year', get('admin.year') || '2026')}</label>
       <div class="filter-row">
         <select data-path="admin.filter.month" data-rerender="1">
           <option value="all" ${f.month === 'all' ? 'selected' : ''}>전체 월</option>
@@ -272,7 +291,7 @@
     const T = ctree();
     const year = YEAR();
     const head = UI.section('연도 · 제목', `
-      ${UI.grid(2, inp('admin.year', year, { cls: 'ct-in', ph: '2026' }) + inp('admin.ctree.title', T.title, { cls: 'ct-in', ph: year + '년 CPC 위원회 조직' }))}
+      ${UI.grid(2, `<label class="field"><span class="field-label">연도</span>${yearRow('admin.year', year)}</label>` + inp('admin.ctree.title', T.title, { cls: 'ct-in', ph: year + '년 CPC 위원회 조직' }))}
       <div class="row" style="margin-top:2px">
         <button type="button" class="btn sm ghost" data-act="ctTextOn">전체 텍스트로 일괄 편집</button>
         <button type="button" class="btn sm" data-act="ctGroupAdd">＋ 위원회(제1·2…) 추가</button>
@@ -458,7 +477,7 @@
   function editorTeacher() {
     const T = ttree();
     const head = UI.section('연도 · 제목', `
-      ${UI.grid(2, inp('admin.year', YEAR(), { cls: 'ct-in', ph: '2026' }) + inp('admin.ttree.title', T.title, { cls: 'ct-in', ph: YEAR() + '년 교사 임명' }))}
+      ${UI.grid(2, `<label class="field"><span class="field-label">연도</span>${yearRow('admin.year', YEAR())}</label>` + inp('admin.ttree.title', T.title, { cls: 'ct-in', ph: YEAR() + '년 교사 임명' }))}
       <div class="row" style="margin-top:6px">
         <button type="button" class="btn sm ghost" data-act="ttTextOn">전체 텍스트로 일괄 편집</button>
         <button type="button" class="btn sm" data-act="ttBlockAdd">＋ 부서 추가</button>
@@ -544,6 +563,97 @@
   const OFFICES = ['시무장로', '은퇴장로', '협동장로', '안수집사', '은퇴안수집사', '협동안수집사', '명예권사', '서리집사(남)', '서리집사(여)'];
   const OSTATUS = ['유지', '신임', '은퇴', '이명·제외'];
 
+  /* ── 만 65세 이상 안수집사 → 은퇴안수집사 자동 이동 ──────────────
+     · 기준: 그 해 12월 31일 기준 만 65세 이상 = birthYear <= targetYear - 65
+       (2026년이면 1961년생 이하, 2027년이면 1962년생 이하)
+     · 생년월일은 제직 데이터의 birth(교인명부에서 옮겨 둔 값)를 먼저 보고, 없으면
+       교적부(/directory/) 명부를 비동기로 한 번 받아 이름으로 찾는다(cat-vcard.js 와 같은 방식). */
+  const DIR_SRC = '../directory/data.enc.json';
+  let DIRB = null, DIRBUSY = false;
+  const normName = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+  function validBirth(b) {
+    const s = String(b || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+    if (s.slice(0, 4) === '0000' || s.slice(5, 7) === '00' || s.slice(8, 10) === '00') return '';
+    return s;
+  }
+  function birthYearOf(p, fill) {
+    let b = validBirth(p && p.birth);
+    if (!b && DIRB) {
+      const list = DIRB[normName(p && p.name)] || [];
+      if (list.length) { b = list[0]; if (fill && p) p.birth = b; }
+    }
+    return b ? parseInt(b.slice(0, 4), 10) : 0;
+  }
+  function deaconsNeedBirth(o) {
+    if (!o || !Array.isArray(o.people) || DIRB) return false;
+    return o.people.some(p => p && p.office === '안수집사' && !validBirth(p.birth));
+  }
+  function b64d(s) {
+    const bin = atob(s), n = bin.length, out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function decryptDir(blob, pass) {
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64d(blob.salt), iterations: blob.iter, hash: 'SHA-256' },
+      km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(blob.iv), tagLength: 128 }, key, b64d(blob.ct));
+    return new TextDecoder().decode(plain);
+  }
+  function loadBirths() {
+    if (DIRB || DIRBUSY) return;
+    if (!window.CPC_PASS || !(window.crypto && window.crypto.subtle)) { DIRB = {}; return; }
+    DIRBUSY = true;
+    (async () => {
+      try {
+        const res = await fetch(DIR_SRC, { cache: 'no-store', credentials: 'omit' });
+        if (!res.ok) throw new Error('http:' + res.status);
+        const arr = JSON.parse(await decryptDir(await res.json(), window.CPC_PASS));
+        const map = {};
+        (Array.isArray(arr) ? arr : []).forEach(m => {
+          const b = validBirth(m && m.b), n = normName(m && m.n);
+          if (!b || !n) return;
+          (map[n] || (map[n] = [])).push(b);
+        });
+        DIRB = map;
+      } catch (e) { DIRB = {}; }
+      DIRBUSY = false;
+      try {
+        const o = odata();
+        const moved = promoteDeaconsOver65(o, false);
+        if (moved.length) { window.CPC.renderEditor(); window.CPC.renderPreview(); }
+      } catch (e) { }
+    })();
+  }
+  /* 만 65세 이상 안수집사를 은퇴안수집사로 옮긴다. 옮긴 이름들을 돌려준다. */
+  function promoteDeaconsOver65(o, silent) {
+    const moved = [];
+    if (!o || !Array.isArray(o.people)) return moved;
+    const targetYear = parseInt(o.year, 10) || 2026;
+    const limit = targetYear - 65;
+    o.people.forEach(p => {
+      if (!p || typeof p !== 'object' || p.office !== '안수집사') return;
+      const by = birthYearOf(p, true);
+      if (!by || by > limit) return;
+      p.office = '은퇴안수집사';
+      moved.push(String(p.name || '').trim() || '(이름 없음)');
+    });
+    if (!moved.length) return moved;
+    if (!Array.isArray(o.offices)) o.offices = OFFICES.slice();
+    if (o.offices.indexOf('은퇴안수집사') < 0) {
+      const at = o.offices.indexOf('안수집사');
+      o.offices.splice(at < 0 ? o.offices.length : at + 1, 0, '은퇴안수집사');
+    }
+    try { save0(); } catch (e) { }
+    if (!silent) {
+      window.CPC.toast('만 65세 이상 안수집사 ' + moved.length + '명(' + moved.join(', ') +
+        ')을 은퇴안수집사로 이동했습니다', 'ok', 5000);
+    }
+    return moved;
+  }
+
   function odata() {
     let o = get('admin.officers');
     if (!o || typeof o !== 'object' || Array.isArray(o)) {
@@ -583,6 +693,9 @@
 
   function editorOfficer() {
     const o = odata();
+    /* 탭에 들어올 때 · 연도가 바뀔 때마다 만 65세 이상 안수집사를 은퇴안수집사로 정리 */
+    promoteDeaconsOver65(o, false);
+    if (deaconsNeedBirth(o)) loadBirths();
     const q = String(o.q || '').trim();
     const rows = oRows(o, o.office, o.status, q);
     const chips = o.offices.map(name =>
@@ -610,7 +723,7 @@
 
     return `
     ${UI.section('연말 제직 확인', `
-      ${UI.grid(2, inp('admin.officers.year', o.year, { cls: 'ct-in', ph: '2026' }) + '<div></div>')}
+      ${UI.grid(2, `<label class="field"><span class="field-label">연도</span>${yearRow('admin.officers.year', o.year, { rr: true })}</label>` + '<div></div>')}
       <label class="field" style="margin-top:6px"><span class="field-label">제직서기 · 부서기 (명단 위에 한 줄로 인쇄됩니다)</span>
         <input type="text" class="ct-in" data-path="admin.officers.clerk" value="${esc(o.clerk)}" placeholder="제직서기: ○○○ 집사 · 부서기: ○○○ 집사"></label>
       <label class="field" style="margin-top:6px"><span class="field-label">찾기</span>
@@ -619,6 +732,7 @@
       <div class="tagbar" style="margin-top:6px">${stChips}</div>
       <div class="hint" style="margin-top:8px">전체 ${o.people.length}명 · ${totals}</div>
       <div class="row" style="margin-top:8px">
+        <button type="button" class="btn sm" data-act="oPromote65">🔄 만 65세 이상 안수집사 → 은퇴안수집사 정리</button>
         <button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="officer">↺ 2026 원본 명단으로 되돌리기</button>
       </div>
     `, { note: '직분을 눌러 그 직분만 보고, 이름·직분·상태·비고를 그 자리에서 고칩니다. 직분을 바꾸면 그 직분 목록으로 옮겨집니다.' })}
@@ -769,7 +883,7 @@
     }).join('');
 
     return `
-    ${UI.section('연도', UI.grid(2, inp('admin.choir.year', C.year, { cls: 'ct-in', ph: '2026' }) + '<div></div>') +
+    ${UI.section('연도', UI.grid(2, `<label class="field"><span class="field-label">연도</span>${yearRow('admin.choir.year', C.year)}</label>` + '<div></div>') +
       `<div class="row" style="margin-top:6px"><button type="button" class="btn sm ghost" data-act="restoreSeed" data-v="choir">↺ 2026 원본으로 되돌리기</button></div>`,
       { note: '찬양대 · 임원 · 파트 · 이름을 그 자리에서 더하고 지웁니다. 빈 칸은 인쇄에 나오지 않습니다.' })}
     ${UI.section('찬양대 (' + C.teams.length + '팀)', teams + `
@@ -981,6 +1095,7 @@
       { id: 'choir', label: '찬양대 임명' }
     ],
     hint: '해마다 되풀이되는 행사·조직·제직·임명을 고칩니다.',
+    promoteOver65: promoteDeaconsOver65,
     previewTitle(sub) {
       return { event: '행사계획표', committee: '위원회 조직', officer: '제직 명단', teacher: '교사 임명', choir: '찬양대 임명' }[sub.id];
     },
@@ -1013,6 +1128,18 @@
       const ti = d.t != null ? parseInt(d.t, 10) : -1;
       const pi = d.p != null ? parseInt(d.p, 10) : -1;
       const li = d.l != null ? parseInt(d.l, 10) : -1;
+
+      /* ── 연도 1년 이동 (▼ 1년 전 / ▲ 1년 후) ── */
+      if (act === 'yearStep') {
+        const path = d.ypath || 'admin.year';
+        const cur = parseInt(get(path), 10) || 2026;
+        const step = parseInt(d.d, 10) || 0;
+        const next = String(cur + step);
+        window.CPC.set(path, next);
+        if (path === 'admin.year') applyYear(next);
+        save0();
+        return true;
+      }
 
       /* ── 위원회 카드 ── */
       const T = () => ctree();
@@ -1210,6 +1337,14 @@
       }
       if (act === 'oCSV') { officerCSV(); return true; }
       if (act === 'oXLSX') { officerXLSX(); return true; }
+      if (act === 'oPromote65') {
+        const O = o();
+        const moved = promoteDeaconsOver65(O, true);
+        if (!moved.length) window.CPC.toast('만 65세 이상 안수집사가 없습니다 (생년월일이 있는 분만 판별합니다)', '', 3200);
+        else window.CPC.toast('만 65세 이상 안수집사 ' + moved.length + '명(' + moved.join(', ') +
+          ')을 은퇴안수집사로 이동했습니다', 'ok', 5000);
+        return true;
+      }
 
       /* ── 찬양대 ── */
       const C = () => cdata();
@@ -1344,14 +1479,7 @@
     if (p.indexOf('admin.ctree.') !== 0 && p !== 'admin.year' && p !== 'admin.officers.year' && p !== 'admin.choir.year') return;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     window.CPC.set(p, v);
-    if (p === 'admin.year') {
-      const T = get('admin.ctree');
-      if (T && T.title) T.title = String(T.title).replace(/20\d\d/, v);
-      const TT = get('admin.ttree');
-      if (TT && TT.title) TT.title = String(TT.title).replace(/20\d\d/, v);
-      const tl = get('admin.teachers');
-      if (Array.isArray(tl) && tl.length) tl[0] = String(tl[0]).replace(/20\d\d/, v);
-    }
+    if (p === 'admin.year') applyYear(v);
     if (p.indexOf('admin.ctree.') === 0 || p === 'admin.year') {
       const T = get('admin.ctree');
       if (T) {

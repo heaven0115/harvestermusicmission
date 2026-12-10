@@ -12,7 +12,7 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
     'app.js'
   ];
-  var V = '?v=20261210ab';
+  var V = '?v=20261210ac';
   var BUILT = '2026-12-10';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -83,6 +83,7 @@
      암호문에서 푼 초기값으로 채우고, 사용자가 고친 내용은 건드리지 않는다. */
   var MIGRATE_KEY = 'cpc-admin-seedfill-20261201';
   var MIGRATE_KEY2 = 'cpc-admin-seedfill-20261210c';
+  var MIGRATE_KEY3 = 'cpc-admin-deacon65-20261210';
   function fillRosters() {
     try {
       if (localStorage.getItem(MIGRATE_KEY) === '1') return [];
@@ -181,6 +182,43 @@
     } catch (e) { return []; }
   }
 
+  /* 한 번 더 (2026-12-10) — 이미 기기에 제직 명단을 저장해 둔 경우에도
+     암호문에 담아 둔 생년월일(birth)을 이름으로 맞춰 보강하고, 그 해 기준
+     만 65세 이상 안수집사를 은퇴안수집사로 옮긴다. */
+  function fillDeacon65() {
+    try {
+      if (localStorage.getItem(MIGRATE_KEY3) === '1') return [];
+      var S = window.CPC && window.CPC.S, seed = window.CPC_SEED_DATA;
+      if (!S || !S.data || !seed) return [];
+      var o = (S.data.admin || {}).officers;
+      if (!o || !Array.isArray(o.people)) { localStorage.setItem(MIGRATE_KEY3, '1'); return []; }
+      var sp = (seed.officers && seed.officers.people) || [];
+      var byName = {};
+      sp.forEach(function (p) {
+        var n = p && String(p.name || '').replace(/\s+/g, '');
+        if (n && p.birth && !byName[n]) byName[n] = p.birth;
+      });
+      var filled = 0;
+      o.people.forEach(function (p) {
+        if (!p || typeof p !== 'object') return;
+        if (p.birth) return;
+        var b = byName[String(p.name || '').replace(/\s+/g, '')];
+        if (b) { p.birth = b; filled++; }
+      });
+      var moved = [];
+      var c = (window.CPC.cats || []).filter(function (x) { return x && x.id === 'admin'; })[0];
+      if (c && typeof c.promoteOver65 === 'function') moved = c.promoteOver65(o, false) || [];
+      if (filled || moved.length) {
+        try { window.CPC.save(true); window.CPC.rerenderAll(); } catch (e) {}
+      }
+      localStorage.setItem(MIGRATE_KEY3, '1');
+      var out = [];
+      if (filled) out.push('officers.birth');
+      if (moved.length) out.push('officers.promote');
+      return out;
+    } catch (e) { return []; }
+  }
+
   function loadApp(i, cb) {
     if (i >= APP.length) { cb(null); return; }
     var s = document.createElement('script');
@@ -206,7 +244,7 @@
           fail('앱 파일을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.');
           return;
         }
-        try { window.__cpcFilled = fillRosters().concat(fillYearly()); } catch (e) {}
+        try { window.__cpcFilled = fillRosters().concat(fillYearly()).concat(fillDeacon65()); } catch (e) {}
         document.body.classList.remove('locked');
         document.documentElement.classList.remove('locked');
         lockEl.classList.add('gone');
