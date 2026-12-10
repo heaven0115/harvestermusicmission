@@ -181,7 +181,7 @@
     c.bm = b[1] ? String(+b[1]) : '';
     c.bd = b[2] ? String(+b[2]) : '';
     c.lunar = m.l === '음' ? '음' : '양';
-    c.role = m.r || m.rs || '';
+    c.role = m.rs || m.r || '';
     c.addr1 = ad.l1; c.addr2 = ad.l2; c.zip = ad.zip;
     c.inv = m.inv || '';
     const info = [];
@@ -197,12 +197,13 @@
     const rows = [];
     if (m) {
       const sp = spouseOf(m);
-      if (sp) rows.push({ rel: relOf(sp) || '배우자', name: sp.n || '', bday: sp.b ? mmddyyyy(sp.b) : (sp.by || ''), bapt: '', role: sp.r || sp.rs || '', note: sp.p1 || '' });
+      const spRel = relOf(sp) || (sp.s === '여' ? '처' : '남편');
+      if (sp) rows.push({ rel: spRel, name: sp.n || '', bday: sp.b ? mmddyyyy(sp.b) : (sp.by || ''), bapt: '', role: sp.rs || sp.r || '', note: sp.p1 || '' });
       const rest = households(m).filter(x => x !== m && x !== sp)
         .sort((a, b) => String(a.b || a.by || '').localeCompare(String(b.b || b.by || '')));
       rest.forEach(x => rows.push({
         rel: relOf(x) || '가족', name: x.n || '', bday: x.b ? mmddyyyy(x.b) : (x.by || ''),
-        bapt: '', role: x.r || x.rs || '', note: x.p1 || ''
+        bapt: '', role: x.rs || x.r || '', note: x.p1 || ''
       }));
     }
     while (rows.length < 6) rows.push(emptyRow());
@@ -234,7 +235,7 @@
         '<td class="c">' + esc(r.role) + '</td><td>' + esc(r.note) + '</td></tr>';
     }
     return '<table class="vc-t' + (n > 6 ? ' t-many' : '') + '"><colgroup>' +
-      '<col style="width:8%"><col style="width:16%"><col style="width:16%"><col style="width:8%"><col style="width:15%"><col>' +
+      '<col style="width:8%"><col style="width:16%"><col style="width:16%"><col style="width:7%"><col style="width:17%"><col>' +
       '</colgroup><thead><tr><th>관계</th><th>성 명</th><th>생년월일</th><th>세례</th><th>직분</th>' +
       '<th>비&nbsp;&nbsp;&nbsp;&nbsp;고</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
@@ -438,14 +439,14 @@
     for (let i = 0; i < n; i++) {
       const r = (fam && fam[i]) || emptyRow();
       frows.push({
-        h: 340, cells: [
+        h: 420, cells: [
           { t: r.rel || '', sz: 8.5, align: 'center' }, { t: r.name || '', sz: 9 },
           { t: r.bday || '', sz: 8.5, align: 'center' }, { t: r.bapt || '', sz: 8.5, align: 'center' },
           { t: r.role || '', sz: 8.5, align: 'center' }, { t: r.note || '', sz: 8.5 }
         ]
       });
     }
-    P.push(DX.table(frows, { widths: [1.0, 2.0, 2.0, 1.0, 1.8, 3.97], border: 'single', borderSz: 6, pad: 30, sz: 8.5 }));
+    P.push(DX.table(frows, { widths: [0.9, 1.9, 1.9, 0.9, 2.0, 4.17], border: 'single', borderSz: 6, pad: 30, sz: 8.5 }));
 
     const lp = [];
     const line = (parts) => DX.p(parts.map(p => DX.runs(p[0], { sz: 9, u: !!p[1] })).join(''), { runs: true, after: 70, line: 250 });
@@ -461,13 +462,14 @@
       ? info.map(t => DX.p(t, { sz: 7.5, after: 40 })).concat([DX.p('', { sz: 7.5 })])
       : [DX.p('', { sz: 7.5 })];
     P.push(DX.table([{
-      h: 2200, cells: [
+      h: 2400, cells: [
         { paras: lp, valign: 'top', edges: E0 },
         { paras: boxParas, valign: 'top', edges: EW }
       ]
     }], { widths: [7.5, 4.27], border: 'none', pad: 60, sz: 9 }));
 
     const now = new Date();
+    P.push(DX.p('', { sz: 9, before: 200, after: 60 }));
     P.push(DX.table([{
       cells: [
         { t: '', edges: E0 },
