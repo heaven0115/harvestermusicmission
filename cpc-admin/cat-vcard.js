@@ -402,13 +402,16 @@
   const EU = { top: false, left: false, right: false, bottom: ['single', 6] };
   const EW = { top: ['single', 6], bottom: ['single', 6], left: ['single', 6], right: ['single', 6] };
 
+  const DOCX_MAX_FS = 15;   /* 워드에서도 Letter 한 장에 담기도록 이 크기까지만 키운다 */
   function dims(v) {
-    const fs = fsNum(v), k = fs / FS_DEF, pt = fs * 0.78;
+    const fs = Math.min(fsNum(v), DOCX_MAX_FS);
+    const k = fs / FS_DEF, pt = fs * 0.78;
     return {
       k: k, pt: pt,
       title: pt * 1.35, v: pt, l: pt * 0.86, t: pt * 0.8, th: pt * 0.76, bx: pt * 0.62, dt: pt * 0.66,
-      rowF: Math.round(300 * k), rowH: Math.round(270 * k), rowT: Math.round(330 * k),
-      rowLog: Math.round(390 * k), boxH: Math.round(2200 * k), sp: Math.round(180 * k)
+      rowF: Math.round(300 * k), rowH: Math.round(420 * k),
+      rowLog: Math.round(Math.min(400 * k, 452)),
+      boxH: Math.round(2400 * k), sp: Math.round(160 * k)
     };
   }
   function Lb(t, K) { return { t: t, sz: K.l, align: 'right', edges: E0 }; }
@@ -529,7 +532,7 @@
     }
     return DX.build({
       body: body, title: '심방 교적부', defaultSz: K.v,
-      sect: { w: 11, h: 8.5, landscape: true, margins: [0.3, 0, 0.22, 0], cols: 1 }
+      sect: { w: 11, h: 8.5, landscape: true, margins: [0.2, 0, 0.14, 0], cols: 1 }
     });
   }
 
