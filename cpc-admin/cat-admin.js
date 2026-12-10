@@ -1143,7 +1143,15 @@
       /* ── 2026 원본(암호문 속 초기값)으로 되돌리기 ── */
       if (act === 'restoreSeed') {
         const which = d.v;
-        const seed = (window.CPC_SEED || {}).admin || {};
+        /* templates.js 의 SEED 에는 위원회·교사만 있으므로, 제직·찬양대는 암호문 원본(_seed_data)에서 */
+        const s1 = (window.CPC_SEED || {}).admin || {};
+        const s2 = (window.CPC_SEED_DATA || {}).admin || {};
+        const seed = {
+          committees: s1.committees || s2.committees || [],
+          teachers: s1.teachers || s2.teachers || [],
+          officers: s1.officers || s2.officers || null,
+          choir: s1.choir || s2.choir || null
+        };
         const label = { committee: '위원회 조직', teacher: '교사 임명', officer: '제직 명단', choir: '찬양대 임명' }[which] || '';
         if (!label) return false;
         if (!window.confirm('「2026 원본 문서」의 ' + label + '(으)로 되돌릴까요?\n이 화면에서 고친 내용은 지워집니다.')) return false;

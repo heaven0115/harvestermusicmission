@@ -12,7 +12,7 @@
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
     'app.js'
   ];
-  var V = '?v=20261210u';
+  var V = '?v=20261210v';
   var BUILT = '2026-12-10';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -125,7 +125,9 @@
   function fillYearly() {
     try {
       if (localStorage.getItem(MIGRATE_KEY2) === '1') return [];
-      var S = window.CPC && window.CPC.S, seed = window.CPC_SEED;
+      var S = window.CPC && window.CPC.S, seed = window.CPC_SEED_DATA;
+      /* templates.js 의 SEED 는 위원회·교사만 담으므로, 제직·찬양대 초기값은
+         암호문에서 푼 원본(_seed_data) 에서 직접 읽는다. */
       if (!S || !S.data || !seed) return [];
       var cp = function (o) { return JSON.parse(JSON.stringify(o)); };
       var a = S.data.admin || (S.data.admin = {});
