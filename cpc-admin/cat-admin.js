@@ -610,7 +610,9 @@
 
     return `
     ${UI.section('연말 제직 확인', `
-      ${UI.grid(2, inp('admin.officers.year', o.year, { cls: 'ct-in', ph: '2026' }) + inp('admin.officers.clerk', o.clerk, { cls: 'ct-in', ph: '제직서기: ○○○ 집사 · 부서기: ○○○ 집사' }))}
+      ${UI.grid(2, inp('admin.officers.year', o.year, { cls: 'ct-in', ph: '2026' }) + '<div></div>')}
+      <label class="field" style="margin-top:6px"><span class="field-label">제직서기 · 부서기 (명단 위에 한 줄로 인쇄됩니다)</span>
+        <input type="text" class="ct-in" data-path="admin.officers.clerk" value="${esc(o.clerk)}" placeholder="제직서기: ○○○ 집사 · 부서기: ○○○ 집사"></label>
       <label class="field" style="margin-top:6px"><span class="field-label">찾기</span>
         <input type="text" data-path="admin.officers.q" data-rerender-typing="1" value="${esc(o.q || '')}" placeholder="이름·비고 검색"></label>
       <div class="tagbar">${chips}</div>
