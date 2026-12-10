@@ -1,9 +1,10 @@
 /* cat-vcard.js — 🗂️ 심방 교적부 (종이 양식 · Letter 가로 1장 = 왼쪽·오른쪽 같은 교적부 2부)
+   1쪽 앞면 「교 적 부」 · 2쪽 뒷면 「심 방 기 록」(24줄) — 둘 다 좌우 2부.
    · 교인 이름(또는 초성)을 치면 교적부(/directory/)의 암호화된 교인 명부에서 찾아
      성명·교인번호·생년월일·직분·주소·전화·가족관계를 자동으로 채웁니다.
    · 부부면 가족관계 표에 배우자와 자녀가 함께 들어가고, 「부부 각각」을 고르면
      오른쪽 반이 배우자 카드가 됩니다. 혼자만 등록된 교인은 혼자만 기입됩니다.
-   · Letter 가로(279.4 × 215.9mm) 한 장을 가운데 점선으로 자르면 14 × 21.5cm 속지 2장.
+   · 글씨 크기(기본 16)와 글꼴(명조·고딕·맑은 고딕)을 고를 수 있고, 지면·PDF·인쇄·DOCX 에 그대로 반영됩니다.
    · 이 파일에는 교인 개인정보가 들어 있지 않습니다 — 명부는 화면에서 그때 풉니다. */
 (function () {
   'use strict';
@@ -12,6 +13,13 @@
 
   const SRC = '../directory/data.enc.json';
   const LOGO = (window.CPC_ASSETS && window.CPC_ASSETS.logo) || '';
+  const LOG_ROWS = 24;
+  const FS_MIN = 10, FS_MAX = 20, FS_DEF = 16;
+  const FONTS = {
+    myeongjo: { label: '명조 (바탕)', css: "'Noto Serif KR','Nanum Myeongjo',Batang,'바탕',serif", docx: '바탕' },
+    gothic: { label: '고딕 (산돌다솔)', css: "'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif", docx: '산돌다솔 L' },
+    malgun: { label: '맑은 고딕', css: "'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif", docx: '맑은 고딕' }
+  };
   let DIR = null, DIRBUSY = false, DIRERR = '', BYMN = null;
 
   /* ── 교인 명부(교적부) 풀기 ────────────────── */
@@ -138,9 +146,9 @@
   }
 
   /* ── 카드 만들기 ───────────────────────────── */
-  const FAM_KEYS = ['rel', 'name', 'bday', 'bapt', 'role', 'note'];
   function emptyRow() { return { rel: '', name: '', bday: '', bapt: '', role: '', note: '' }; }
   function emptyFam() { const a = []; for (let i = 0; i < 6; i++) a.push(emptyRow()); return a; }
+  function blankRec() { return { d: '', h: '', b: '', w: '', t: '' }; }
   function households(m) {
     if (!m || !m.mn || !BYMN) return [m].filter(Boolean);
     const list = BYMN[String(m.mn)] || [];
@@ -197,8 +205,13 @@
     const rows = [];
     if (m) {
       const sp = spouseOf(m);
-      const spRel = relOf(sp) || (sp.s === '여' ? '처' : '남편');
-      if (sp) rows.push({ rel: spRel, name: sp.n || '', bday: sp.b ? mmddyyyy(sp.b) : (sp.by || ''), bapt: '', role: sp.rs || sp.r || '', note: sp.p1 || '' });
+      if (sp) {
+        const spRel = relOf(sp) || (sp.s === '여' ? '처' : '남편');
+        rows.push({
+          rel: spRel, name: sp.n || '', bday: sp.b ? mmddyyyy(sp.b) : (sp.by || ''),
+          bapt: '', role: sp.rs || sp.r || '', note: sp.p1 || ''
+        });
+      }
       const rest = households(m).filter(x => x !== m && x !== sp)
         .sort((a, b) => String(a.b || a.by || '').localeCompare(String(b.b || b.by || '')));
       rest.forEach(x => rows.push({
@@ -212,6 +225,37 @@
   function famCount(fam) {
     return (fam || []).filter(r => r && (r.rel || r.name || r.bday || r.role || r.note)).length;
   }
+
+  /* ── 상태 ─────────────────────────────────── */
+  function V() {
+    let v = get('vcard');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) {
+      v = {
+        q: '', pick: -1, mode: 'same', slot: 'l', pages: 'both',
+        fs: FS_DEF, font: 'myeongjo',
+        L: blankCard(), R: null, famL: emptyFam(), famR: emptyFam(), recs: [], spName: ''
+      };
+      set('vcard', v);
+    }
+    if (!v.L) v.L = blankCard();
+    if (!Array.isArray(v.famL)) v.famL = emptyFam();
+    if (!Array.isArray(v.famR)) v.famR = emptyFam();
+    if (!Array.isArray(v.recs)) v.recs = [];
+    if (!v.pages) v.pages = 'both';
+    if (!v.mode) v.mode = 'same';
+    if (!v.slot) v.slot = 'l';
+    if (!v.font || !FONTS[v.font]) v.font = 'myeongjo';
+    if (!v.fs) v.fs = FS_DEF;
+    if (v.slot === 'r' && !v.R) v.slot = 'l';
+    return v;
+  }
+  function fsNum(v) {
+    const n = Math.round(Number((v && v.fs) || FS_DEF));
+    return Math.min(FS_MAX, Math.max(FS_MIN, isFinite(n) ? n : FS_DEF));
+  }
+  function fontOf(v) { return FONTS[(v && v.font) || 'myeongjo'] || FONTS.myeongjo; }
+  function rightCard(v) { return (v.mode === 'couple' && v.R) ? v.R : v.L; }
+  function rightFam(v) { return (v.mode === 'couple' && v.R) ? v.famR : v.famL; }
 
   /* ── 지면(미리보기) ───────────────────────── */
   function field(label, val, cls) {
@@ -270,8 +314,8 @@
       '</div>' +
       '<div class="vc-sec-t">가 족 관 계</div>' + famTable(fam) +
       '<div class="vc-bottom"><div class="vc-bl">' +
-      '<div class="vc-f"><span class="vc-l">도미:</span><span class="vc-v" style="max-width:86px">' + esc(c.tomiY) + '</span>' +
-      '<span class="vc-l">년</span><span class="vc-v" style="max-width:64px">' + esc(c.tomiM) + '</span>' +
+      '<div class="vc-f"><span class="vc-l">도미:</span><span class="vc-v" style="max-width:5.4em">' + esc(c.tomiY) + '</span>' +
+      '<span class="vc-l">년</span><span class="vc-v" style="max-width:4em">' + esc(c.tomiM) + '</span>' +
       '<span class="vc-l">월</span></div>' +
       field('이전한국교회:', esc(c.prevKr)) +
       field('이전미국교회:', esc(c.prevUs)) +
@@ -284,32 +328,214 @@
       (LOGO ? '<img src="' + LOGO + '" alt="">' : '<span class="vc-lt"><span class="en">CERRITOS PRESBYTERIAN CHURCH</span><span class="kr">세리토스장로교회</span></span>') +
       '</div><div class="vc-date"><b>' + now.getFullYear() + '</b> 년 <b>' + (now.getMonth() + 1) + '</b> 월 <b>' + now.getDate() + '</b> 일</div></div>';
   }
-
-  /* ── 상태 ─────────────────────────────────── */
-  function V() {
-    let v = get('vcard');
-    if (!v || typeof v !== 'object' || Array.isArray(v)) {
-      v = { q: '', pick: -1, mode: 'same', slot: 'l', L: blankCard(), R: null, famL: emptyFam(), famR: emptyFam(), spName: '' };
-      set('vcard', v);
+  function logHtml(recs) {
+    let rows = '';
+    for (let i = 0; i < LOG_ROWS; i++) {
+      const r = (recs && recs[i]) || blankRec();
+      rows += '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + esc(r.d) + '</td>' +
+        '<td class="c">' + esc(r.h) + '</td><td class="c">' + esc(r.b) + '</td>' +
+        '<td class="c">' + esc(r.w) + '</td><td class="note"><div>' + esc(r.t) + '</div></td></tr>';
     }
-    if (!v.L) v.L = blankCard();
-    if (!Array.isArray(v.famL)) v.famL = emptyFam();
-    if (!Array.isArray(v.famR)) v.famR = emptyFam();
-    if (!v.mode) v.mode = 'same';
-    if (!v.slot) v.slot = 'l';
-    if (v.slot === 'r' && !v.R) v.slot = 'l';
-    return v;
+    return '<div class="vc-log-t">심 방 기 록</div>' +
+      '<table class="vc-t vc-log"><colgroup><col style="width:7%"><col style="width:11%"><col style="width:9%">' +
+      '<col style="width:12%"><col style="width:15%"><col></colgroup>' +
+      '<thead><tr><th>횟수</th><th>일자</th><th>찬송</th><th>성경</th><th>심방인</th>' +
+      '<th>기도제목 및 기타</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
-  function rightCard(v) { return (v.mode === 'couple' && v.R) ? v.R : v.L; }
-  function rightFam(v) { return (v.mode === 'couple' && v.R) ? v.famR : v.famL; }
+  function sheetHtml(left, right, cut, back) {
+    return '<div class="vc-sheet' + (back ? ' vc-sheet-b' : '') + '">' +
+      '<div class="vc-half ' + (back ? 'vc-b ' : '') + 'vc-l"><div class="vc-fit">' + left + '</div></div>' +
+      '<div class="vc-half ' + (back ? 'vc-b ' : '') + 'vc-r"><div class="vc-fit">' + right + '</div></div>' +
+      cut + '</div>';
+  }
+  function preview() {
+    const v = V();
+    const fs = fsNum(v), f = fontOf(v);
+    const cut = '<div class="vc-cut" aria-hidden="true"><i class="t">✂</i><i class="b">✂</i></div>';
+    const style = { cls: 'pg-vcard', w: 279.4, h: 215.9 };
+    const pages = [Object.assign({}, style, {
+      html: sheetHtml(cardHtml(v.L, v.famL), cardHtml(rightCard(v), rightFam(v)), cut, false)
+        .replace('<div class="vc-sheet', '<div style="--fs:' + fs + 'px;font-family:' + f.css + '" class="vc-sheet')
+    })];
+    if (v.pages === 'both') {
+      pages.push(Object.assign({}, style, {
+        html: sheetHtml(logHtml(v.recs), logHtml(v.mode === 'couple' ? [] : v.recs), cut, true)
+          .replace('<div class="vc-sheet', '<div style="--fs:' + fs + 'px;font-family:' + f.css + '" class="vc-sheet')
+      }));
+    }
+    scheduleFit();
+    return pages;
+  }
+  /* 글씨가 커서 속지 한 장을 넘칠 때만 살짝 줄여 넣는다(기본 16에서는 그대로) */
+  let fitTimer = null;
+  function scheduleFit() {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitCards, 60);
+  }
+  function fitCards() {
+    const st = document.getElementById('previewStage');
+    if (!st) return;
+    Array.from(st.querySelectorAll('.vc-half')).forEach(half => {
+      const box = half.querySelector('.vc-fit');
+      if (!box) return;
+      box.style.transform = ''; box.style.width = '';
+      const cs = getComputedStyle(half);
+      const avail = half.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 1;
+      let need = box.offsetHeight;
+      let sc = 1;
+      for (let i = 0; i < 3 && need > avail && sc > 0.72; i++) {
+        sc = Math.max(0.72, sc * (avail / need) * 0.995);
+        box.style.transform = 'scale(' + sc + ')';
+        box.style.width = (100 / sc) + '%';
+        need = box.offsetHeight;
+      }
+      if (sc < 1) box.style.transformOrigin = 'top left';
+    });
+  }
+
+  /* ── DOCX (Letter 가로 · 2열 표로 좌우 2부) ── */
+  const E0 = { top: false, bottom: false, left: false, right: false };
+  const EU = { top: false, left: false, right: false, bottom: ['single', 6] };
+  const EW = { top: ['single', 6], bottom: ['single', 6], left: ['single', 6], right: ['single', 6] };
+
+  function dims(v) {
+    const fs = fsNum(v), k = fs / 16, pt = fs * 0.75;
+    return {
+      k: k, pt: pt,
+      title: pt * 1.35, v: pt, l: pt * 0.86, t: pt * 0.8, th: pt * 0.76, bx: pt * 0.62, dt: pt * 0.66,
+      rowF: Math.round(300 * k), rowH: Math.round(270 * k), rowT: Math.round(330 * k),
+      rowLog: Math.round(390 * k), boxH: Math.round(2200 * k), sp: Math.round(180 * k)
+    };
+  }
+  function Lb(t, K) { return { t: t, sz: K.l, align: 'right', edges: E0 }; }
+  function Vv(t, K) { return { t: t == null ? '' : String(t), sz: K.v, edges: EU }; }
+
+  function dxCard(c, fam, K) {
+    const P = [];
+    const birth = [c.by, '년 ', c.bm, '월 ', c.bd, '일 (', c.lunar === '음' ? '음' : '양', ')'].join('');
+    P.push(DX.p('교 적 부', { align: 'center', sz: K.title, b: true, spacing: 5, after: 60 }));
+    P.push(DX.p([DX.runs('교인번호: ', { sz: K.l }), DX.runs(' ' + (c.mn || '') + ' ', { sz: K.l, u: true })],
+      { runs: true, align: 'right', after: 90 }));
+    P.push(DX.table([
+      { h: K.rowF, cells: [Lb('성명(한글):', K), Vv(c.name, K), Lb('집전화:', K), Vv(c.home, K)] },
+      { h: K.rowF, cells: [Lb('(영어):', K), Vv(c.nameEn, K), Lb('휴대폰:', K), Vv(c.mobile, K)] },
+      { h: Math.round(120 * K.k), cells: [{ t: '', edges: E0 }, { t: '', edges: E0 }, { t: '', edges: E0 }, { t: '', edges: E0 }] },
+      { h: K.rowF, cells: [Lb('생년월일:', K), Vv(birth, K), Lb('직분:', K), Vv(c.role, K)] },
+      { h: K.rowF, cells: [Lb('주소:', K), Vv(c.addr1, K), Lb('인도자:', K), Vv(c.inv, K)] },
+      { h: K.rowF, cells: [Lb('', K), Vv(c.addr2, K), Lb('Tel:', K), Vv(c.tel, K)] },
+      { h: K.rowF, cells: [Lb('ZIP:', K), Vv(c.zip, K), Lb('', K), { t: '', edges: E0 }] },
+      { h: K.rowF, cells: [Lb('직업 및 사업체:', K), Vv(c.job, K), Lb('주소:', K), Vv(c.jaddr1, K)] },
+      { h: K.rowF, cells: [Lb('', K), { t: '', edges: E0 }, Lb('', K), Vv(c.jaddr2, K)] },
+      { h: K.rowF, cells: [Lb('', K), { t: '', edges: E0 }, Lb('ZIP:', K), Vv(c.jzip, K)] }
+    ], { widths: [2.7, 3.3, 1.6, 4.17], border: 'none', pad: 30, sz: K.v }));
+
+    P.push(DX.p('가 족 관 계', { align: 'center', sz: K.t, b: true, spacing: 4, before: 120, after: 50 }));
+    const n = Math.max(6, famCount(fam));
+    const frows = [{ h: Math.round(240 * K.k), header: true, cells: ['관계', '성 명', '생년월일', '세례', '직분', '비     고'].map(t => ({ t: t, sz: K.th, b: true, align: 'center' })) }];
+    for (let i = 0; i < n; i++) {
+      const r = (fam && fam[i]) || emptyRow();
+      frows.push({
+        h: K.rowH, cells: [
+          { t: r.rel || '', sz: K.t, align: 'center' }, { t: r.name || '', sz: K.v },
+          { t: r.bday || '', sz: K.t, align: 'center' }, { t: r.bapt || '', sz: K.t, align: 'center' },
+          { t: r.role || '', sz: K.t, align: 'center' }, { t: r.note || '', sz: K.t }
+        ]
+      });
+    }
+    P.push(DX.table(frows, { widths: [0.9, 1.9, 1.9, 0.9, 2.0, 4.17], border: 'single', borderSz: 6, pad: 20, sz: K.t }));
+
+    const lp = [];
+    const line = (parts) => DX.p(parts.map(p => DX.runs(p[0], { sz: K.v, u: !!p[1] })).join(''), { runs: true, after: 40, line: 240 });
+    lp.push(line([['도미: ', 0], [' ' + (c.tomiY || '') + ' ', 1], [' 년 ', 0], [' ' + (c.tomiM || '') + ' ', 1], [' 월', 0]]));
+    lp.push(line([['이전한국교회: ', 0], [' ' + (c.prevKr || '') + ' ', 1]]));
+    lp.push(line([['이전미국교회: ', 0], [' ' + (c.prevUs || '') + ' ', 1]]));
+    lp.push(line([['세례: ', 0], [' ' + (c.bapt || '') + ' ', 1]]));
+    lp.push(line([['비고: ', 0], [' ' + (c.n1 || '') + ' ', 1]]));
+    lp.push(line([['', 0], [' ' + (c.n2 || '') + ' ', 1]]));
+    lp.push(line([['', 0], [' ' + (c.n3 || '') + ' ', 1]]));
+    const info = c.photoBox ? [] : (c.info || []).filter(Boolean);
+    const boxParas = info.length
+      ? info.map(t => DX.p(t, { sz: K.bx, after: 30 })).concat([DX.p('', { sz: K.bx })])
+      : [DX.p('', { sz: K.bx })];
+    P.push(DX.table([{
+      h: K.boxH, cells: [
+        { paras: lp, valign: 'top', edges: E0 },
+        { paras: boxParas, valign: 'top', edges: EW }
+      ]
+    }], { widths: [7.5, 4.27], border: 'none', pad: 40, sz: K.v }));
+
+    const now = new Date();
+    P.push(DX.p('', { sz: 8, before: K.sp, after: 0 }));
+    P.push(DX.table([{
+      cells: [
+        { t: '', edges: E0 },
+        { paras: [DX.p([DX.img(LOGO, 2.6, 2.6 / 3.0598)], { align: 'center' })], edges: E0 },
+        { paras: [DX.p([DX.runs(now.getFullYear() + ' 년 ', { sz: K.dt }), DX.runs(now.getMonth() + 1 + ' 월 ', { sz: K.dt }), DX.runs(now.getDate() + ' 일', { sz: K.dt })], { runs: true, align: 'right' })], edges: E0 }
+      ]
+    }], { widths: [2.6, 6.0, 3.17], border: 'none', pad: 0, sz: K.dt }));
+    return P;
+  }
+  function dxLog(recs, K) {
+    const P = [];
+    P.push(DX.p('심 방 기 록', { align: 'center', sz: K.title * 0.92, b: true, spacing: 5, after: 90 }));
+    const rows = [{ h: Math.round(260 * K.k), header: true, cells: ['횟수', '일자', '찬송', '성경', '심방인', '기도제목 및 기타'].map(t => ({ t: t, sz: K.th, b: true, align: 'center' })) }];
+    for (let i = 0; i < LOG_ROWS; i++) {
+      const r = (recs && recs[i]) || blankRec();
+      rows.push({
+        h: K.rowLog, cells: [
+          { t: String(i + 1), sz: K.t, align: 'center' },
+          { t: r.d || '', sz: K.t, align: 'center' },
+          { t: r.h || '', sz: K.t, align: 'center' },
+          { t: r.b || '', sz: K.t, align: 'center' },
+          { t: r.w || '', sz: K.v, align: 'center' },
+          { t: r.t || '', sz: K.t }
+        ]
+      });
+    }
+    P.push(DX.table(rows, { widths: [0.9, 1.5, 1.2, 1.6, 2.0, 4.57], border: 'single', borderSz: 6, pad: 20, sz: K.t }));
+    return P;
+  }
+  function dxHalf(blocks, mirror) {
+    return DX.table([{
+      cells: [
+        { paras: [DX.p('', { sz: 2 })] },
+        { paras: blocks.concat([DX.p('', { sz: 2 })]) },
+        { paras: [DX.p('', { sz: 2 })] }
+      ]
+    }], { widths: mirror ? [0.8, 11.77, 1.4] : [1.4, 11.77, 0.8], border: 'none', pad: 0, valign: 'top' });
+  }
+  function dxSheet(left, right, mirror) {
+    return DX.table([{
+      noSplit: true,
+      cells: [
+        { paras: [dxHalf(left, mirror), DX.p('', { sz: 2 })], valign: 'top', edges: { top: false, bottom: false, left: false, right: ['dashed', 6] } },
+        { paras: [dxHalf(right, mirror), DX.p('', { sz: 2 })], valign: 'top', edges: E0 }
+      ]
+    }], { widths: [13.97, 13.97], border: 'none', pad: 0, valign: 'top' });
+  }
+  function docx() {
+    const v = V();
+    DX.reset();
+    DX.setFont(fontOf(v).docx);
+    const K = dims(v);
+    let body = dxSheet(dxCard(v.L, v.famL, K), dxCard(rightCard(v), rightFam(v), K), false);
+    if (v.pages === 'both') {
+      body += DX.p('', { sz: 1 }) + DX.pageBreak() +
+        dxSheet(dxLog(v.recs, K), dxLog(v.mode === 'couple' ? [] : v.recs, K), true);
+    }
+    return DX.build({
+      body: body, title: '심방 교적부', defaultSz: K.v,
+      sect: { w: 11, h: 8.5, landscape: true, margins: [0.3, 0, 0.22, 0], cols: 1 }
+    });
+  }
 
   /* ── 편집 화면 ─────────────────────────────── */
   function editor() {
     const v = V();
+    const fs = fsNum(v);
     const slot = v.slot === 'r' && v.R ? 'r' : 'l';
     const P = slot === 'r' ? 'vcard.R' : 'vcard.L';
     const FP = slot === 'r' ? 'vcard.famR' : 'vcard.famL';
-    const c = (slot === 'r' ? v.R : v.L) || blankCard();
     const fam = (slot === 'r' ? v.famR : v.famL) || emptyFam();
     const hits = v.q ? search(v.q) : [];
 
@@ -319,7 +545,7 @@
     else if (DIR) load = '<div class="vc-stat">교적부 명부 ' + DIR.length.toLocaleString() + '명 연결됨 · 이름이나 초성(ㅇㅎㅅ)으로 찾습니다</div>';
 
     const hitList = hits.length ? '<div class="vc-hits">' + hits.map(m => {
-      const rel = relOf(m) || (m.mn ? '' : '');
+      const rel = relOf(m);
       const sup = [m.r || m.rs, m.mn ? '교인번호 ' + m.mn : '', m.b ? m.b.slice(0, 4) + '년' : '', rel].filter(Boolean).join(' · ');
       return '<button type="button" class="vc-hit ' + (m._i === v.pick ? 'on' : '') + '" data-act="vPick" data-value="' + m._i + '">' +
         '<b>' + esc(m.n) + '</b><small>' + esc(sup) + '</small></button>';
@@ -327,9 +553,14 @@
 
     const spouse = v.spName ? '<div class="vc-stat">배우자: <b>' + esc(v.spName) + '</b></div>' : '';
 
-    const modeBtns = '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' +
+    const modeBtns = '<div class="row" style="gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="btn sm ' + (v.mode === 'same' ? 'primary' : '') + '" data-act="vMode" data-value="same">두 장 똑같이 (2부)</button>' +
       (v.spName ? '<button type="button" class="btn sm ' + (v.mode === 'couple' ? 'primary' : '') + '" data-act="vMode" data-value="couple">부부 각각 (왼쪽 본인 · 오른쪽 배우자)</button>' : '') +
+      '</div>';
+
+    const pagesBtns = '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      '<button type="button" class="btn sm ' + (v.pages !== 'front' ? 'primary' : '') + '" data-act="vPages" data-value="both">앞·뒤 양면 (2쪽: 교적부 + 심방기록)</button>' +
+      '<button type="button" class="btn sm ' + (v.pages === 'front' ? 'primary' : '') + '" data-act="vPages" data-value="front">앞면만 (1쪽: 교적부)</button>' +
       '</div>';
 
     const slotBtns = (v.mode === 'couple' && v.R) ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
@@ -347,7 +578,31 @@
       '<button type="button" class="btn sm" data-act="vFamDel" data-value="' + i + '" title="이 줄 지우기">✕</button>' +
       '</div>').join('');
 
+    const recs = v.recs || [];
+    const recRows = recs.map((r, i) => '<div class="vc-rec-row">' +
+      '<input data-path="vcard.recs.' + i + '.d" value="' + esc(r.d) + '" placeholder="예: 12/10" aria-label="일자">' +
+      '<input data-path="vcard.recs.' + i + '.h" value="' + esc(r.h) + '" placeholder="찬송" aria-label="찬송">' +
+      '<input data-path="vcard.recs.' + i + '.b" value="' + esc(r.b) + '" placeholder="성경" aria-label="성경">' +
+      '<input data-path="vcard.recs.' + i + '.w" value="' + esc(r.w) + '" placeholder="심방인" aria-label="심방인">' +
+      '<input data-path="vcard.recs.' + i + '.t" value="' + esc(r.t) + '" placeholder="기도제목 및 기타" aria-label="기도제목 및 기타">' +
+      '<button type="button" class="btn sm" data-act="vRecDel" data-value="' + i + '" title="이 줄 지우기">✕</button>' +
+      '</div>').join('');
+
+    const fontOpts = Object.keys(FONTS).map(k =>
+      '<option value="' + k + '"' + (v.font === k ? ' selected' : '') + '>' + esc(FONTS[k].label) + '</option>').join('');
+
     return `
+    ${UI.section('글씨 — 크게 보고 크게 찍기', `
+      <div class="vc-fontbar">
+        <div class="vc-fs">
+          <button type="button" class="btn sm" data-act="vFs" data-value="-1" aria-label="글씨 작게">A−</button>
+          <span class="vc-fs-v">${fs}</span>
+          <button type="button" class="btn sm" data-act="vFs" data-value="1" aria-label="글씨 크게">A＋</button>
+        </div>
+        <select data-path="vcard.font" data-rerender="1" aria-label="글꼴">${fontOpts}</select>
+      </div>
+      <div class="vc-stat">글씨 크기 ${fs} (기본 16, ${FS_MIN}~${FS_MAX}) · 글꼴 ${esc(fontOf(v).label)} — 종이·PDF·인쇄·DOCX 에 그대로 들어갑니다.</div>
+    `)}
     ${UI.section('① 교인 찾기 — 이름을 치면 자동으로 채웁니다', `
       <div class="vc-find">
         <input id="vcQ" type="text" value="${esc(v.q)}" placeholder="이름 또는 초성 (예: 유효석, ㅇㅎㅅ)" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -359,7 +614,8 @@
     `, { aside: DIR ? DIR.length.toLocaleString() + '명' : '' })}
     ${UI.section('② 인쇄 방식', `
       ${modeBtns}
-      <div class="note" style="margin-top:8px">Letter <b>가로</b> 한 장에 교적부 <b>2부</b>가 왼쪽·오른쪽으로 나옵니다. 가운데 점선으로 자르면 14 × 21.5cm 속지 두 장이 됩니다. 부부는 가족관계 표에 배우자·자녀가 함께 들어갑니다.</div>
+      ${pagesBtns}
+      <div class="note" style="margin-top:8px">Letter <b>가로</b> 한 장에 <b>같은 양식 2부</b>가 왼쪽·오른쪽으로 나옵니다. 가운데 점선으로 자르면 14 × 21.5cm 속지 두 장이 됩니다. 1쪽은 교적부, 2쪽은 뒷면 심방 기록이며, 양면 인쇄(짧은 쪽 넘김)로 뽑으면 앞뒤 타공 자리가 맞습니다. 부부는 가족관계 표에 배우자·자녀가 함께 들어갑니다.</div>
     `)}
     ${UI.section('③ 교적부 내용' + (v.mode === 'couple' && v.R ? ' — 고칠 반을 고르세요' : ''), `
       ${slotBtns}
@@ -392,116 +648,12 @@
     ${UI.section('⑥ 오른쪽 칸 (사진 자리 / 참고)', `
       ${UI.chk('빈 칸으로 두기 (사진 붙이는 자리)', P + '.photoBox', { rerender: true })}
       ${UI.ta('참고 줄 (한 줄에 하나씩)', P + '.info', { rows: 4, array: true })}
-    `, { note: '기본값은 교회 등록일·교구·순·최근 심방일입니다. 사진을 붙이시려면 ‘빈 칸으로 두기’를 켜세요.' })}`;
-  }
-
-  function preview() {
-    const v = V();
-    const cut = '<div class="vc-cut" aria-hidden="true"><i class="t">✂</i><i class="b">✂</i></div>';
-    return [{
-      cls: 'pg-vcard', w: 279.4, h: 215.9,
-      html: '<div class="vc-sheet">' +
-        '<div class="vc-half vc-l">' + cardHtml(v.L, v.famL) + '</div>' +
-        '<div class="vc-half vc-r">' + cardHtml(rightCard(v), rightFam(v)) + '</div>' +
-        cut + '</div>'
-    }];
-  }
-
-  /* ── DOCX (Letter 가로 · 2열 표로 좌우 2부) ── */
-  const E0 = { top: false, bottom: false, left: false, right: false };
-  const EU = { top: false, left: false, right: false, bottom: ['single', 6] };
-  const EW = { top: ['single', 6], bottom: ['single', 6], left: ['single', 6], right: ['single', 6] };
-  const L = (t) => ({ t: t, sz: 8.5, align: 'right', edges: E0 });
-  const Vv = (t) => ({ t: t == null ? '' : String(t), sz: 9.5, edges: EU });
-
-  function dxCard(c, fam) {
-    const P = [];
-    const birth = [c.by, '년 ', c.bm, '월 ', c.bd, '일 (', c.lunar === '음' ? '음' : '양', ')'].join('');
-    P.push(DX.p('교 적 부', { align: 'center', sz: 15, b: true, spacing: 5, after: 60 }));
-    P.push(DX.p([DX.runs('교인번호: ', { sz: 9 }), DX.runs(' ' + (c.mn || '') + ' ', { sz: 9, u: true })],
-      { runs: true, align: 'right', after: 90 }));
-    P.push(DX.table([
-      { h: 300, cells: [L('성명(한글):'), Vv(c.name), L('집전화:'), Vv(c.home)] },
-      { h: 300, cells: [L('(영어):'), Vv(c.nameEn), L('휴대폰:'), Vv(c.mobile)] },
-      { h: 140, cells: [{ t: '', edges: E0 }, { t: '', edges: E0 }, { t: '', edges: E0 }, { t: '', edges: E0 }] },
-      { h: 300, cells: [L('생년월일:'), Vv(birth), L('직분:'), Vv(c.role)] },
-      { h: 300, cells: [L('주소:'), Vv(c.addr1), L('인도자:'), Vv(c.inv)] },
-      { h: 300, cells: [L(''), Vv(c.addr2), L('Tel:'), Vv(c.tel)] },
-      { h: 300, cells: [L('ZIP:'), Vv(c.zip), L(''), { t: '', edges: E0 }] },
-      { h: 300, cells: [L('직업 및 사업체:'), Vv(c.job), L('주소:'), Vv(c.jaddr1)] },
-      { h: 300, cells: [L(''), { t: '', edges: E0 }, L(''), Vv(c.jaddr2)] },
-      { h: 300, cells: [L(''), { t: '', edges: E0 }, L('ZIP:'), Vv(c.jzip)] }
-    ], { widths: [2.7, 3.3, 1.6, 4.17], border: 'none', pad: 40, sz: 9.5 }));
-
-    P.push(DX.p('가 족 관 계', { align: 'center', sz: 10.5, b: true, spacing: 4, before: 140, after: 60 }));
-    const n = Math.max(6, famCount(fam));
-    const frows = [{ h: 260, header: true, cells: ['관계', '성 명', '생년월일', '세례', '직분', '비     고'].map(t => ({ t: t, sz: 8.5, b: true, align: 'center' })) }];
-    for (let i = 0; i < n; i++) {
-      const r = (fam && fam[i]) || emptyRow();
-      frows.push({
-        h: 420, cells: [
-          { t: r.rel || '', sz: 8.5, align: 'center' }, { t: r.name || '', sz: 9 },
-          { t: r.bday || '', sz: 8.5, align: 'center' }, { t: r.bapt || '', sz: 8.5, align: 'center' },
-          { t: r.role || '', sz: 8.5, align: 'center' }, { t: r.note || '', sz: 8.5 }
-        ]
-      });
-    }
-    P.push(DX.table(frows, { widths: [0.9, 1.9, 1.9, 0.9, 2.0, 4.17], border: 'single', borderSz: 6, pad: 30, sz: 8.5 }));
-
-    const lp = [];
-    const line = (parts) => DX.p(parts.map(p => DX.runs(p[0], { sz: 9, u: !!p[1] })).join(''), { runs: true, after: 70, line: 250 });
-    lp.push(line([['도미: ', 0], [' ' + (c.tomiY || '') + ' ', 1], [' 년 ', 0], [' ' + (c.tomiM || '') + ' ', 1], [' 월', 0]]));
-    lp.push(line([['이전한국교회: ', 0], [' ' + (c.prevKr || '') + ' ', 1]]));
-    lp.push(line([['이전미국교회: ', 0], [' ' + (c.prevUs || '') + ' ', 1]]));
-    lp.push(line([['세례: ', 0], [' ' + (c.bapt || '') + ' ', 1]]));
-    lp.push(line([['비고: ', 0], [' ' + (c.n1 || '') + ' ', 1]]));
-    lp.push(line([['', 0], [' ' + (c.n2 || '') + ' ', 1]]));
-    lp.push(line([['', 0], [' ' + (c.n3 || '') + ' ', 1]]));
-    const info = c.photoBox ? [] : (c.info || []).filter(Boolean);
-    const boxParas = info.length
-      ? info.map(t => DX.p(t, { sz: 7.5, after: 40 })).concat([DX.p('', { sz: 7.5 })])
-      : [DX.p('', { sz: 7.5 })];
-    P.push(DX.table([{
-      h: 2400, cells: [
-        { paras: lp, valign: 'top', edges: E0 },
-        { paras: boxParas, valign: 'top', edges: EW }
-      ]
-    }], { widths: [7.5, 4.27], border: 'none', pad: 60, sz: 9 }));
-
-    const now = new Date();
-    P.push(DX.p('', { sz: 9, before: 200, after: 60 }));
-    P.push(DX.table([{
-      cells: [
-        { t: '', edges: E0 },
-        { paras: [DX.p([DX.img(LOGO, 2.9, 2.9 / 3.0598)], { align: 'center' })], edges: E0 },
-        { paras: [DX.p([DX.runs(now.getFullYear() + ' 년 ', { sz: 8 }), DX.runs(now.getMonth() + 1 + ' 월 ', { sz: 8 }), DX.runs(now.getDate() + ' 일', { sz: 8 })], { runs: true, align: 'right' })], edges: E0 }
-      ]
-    }], { widths: [2.6, 6.0, 3.17], border: 'none', pad: 0, sz: 8 }));
-    return P;
-  }
-  function dxHalf(c, fam) {
-    return DX.table([{
-      cells: [
-        { paras: [DX.p('', { sz: 2 })] },
-        { paras: dxCard(c, fam).concat([DX.p('', { sz: 2 })]) },
-        { paras: [DX.p('', { sz: 2 })] }
-      ]
-    }], { widths: [1.4, 11.77, 0.8], border: 'none', pad: 0, valign: 'top' });
-  }
-  function docx() {
-    DX.reset();
-    const v = V();
-    const body = DX.table([{
-      noSplit: true,
-      cells: [
-        { paras: [dxHalf(v.L, v.famL), DX.p('', { sz: 2 })], valign: 'top', edges: { top: false, bottom: false, left: false, right: ['dashed', 6] } },
-        { paras: [dxHalf(rightCard(v), rightFam(v)), DX.p('', { sz: 2 })], valign: 'top', edges: E0 }
-      ]
-    }], { widths: [13.97, 13.97], border: 'none', pad: 0, valign: 'top' });
-    return DX.build({
-      body: body, title: '심방 교적부', defaultSz: 9,
-      sect: { w: 11, h: 8.5, landscape: true, margins: [0.35, 0, 0.25, 0], cols: 1 }
-    });
+    `, { note: '기본값은 교회 등록일·교구·순·최근 심방일입니다. 사진을 붙이시려면 ‘빈 칸으로 두기’를 켜세요.' })}
+    ${v.pages === 'both' ? UI.section('⑦ 심방 기록 (뒷면 2쪽)', recRows + `
+      <div class="row" style="gap:6px;margin-top:6px">
+        <button type="button" class="btn sm" data-act="vRecAdd">＋ 줄 추가</button>
+      </div>
+    `, { note: '뒷면 「심 방 기 록」 표 24줄에 인쇄됩니다. 횟수는 자동으로 매겨집니다. 비워 두면 손으로 적는 빈 양식이 됩니다.' }) : ''}`;
   }
 
   /* ── 동작 ─────────────────────────────────── */
@@ -528,6 +680,10 @@
       v.R = null;
       v.famR = emptyFam();
       v.mode = 'same';
+    }
+    if (!v.recs.length) {
+      const d = new Date();
+      v.recs = [{ d: (d.getMonth() + 1) + '/' + d.getDate(), h: '', b: '', w: '', t: '' }];
     }
     CPC.save(true);
     CPC.renderEditor();
@@ -557,6 +713,7 @@
     },
     action: function (act, btn) {
       const v = V();
+      const redraw = () => { CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30); };
       if (act === 'vSearch') {
         const el = document.getElementById('vcQ');
         doSearch(el ? el.value : v.q);
@@ -568,12 +725,23 @@
         if (m) pick(m);
         return true;
       }
+      if (act === 'vFs') {
+        const step = parseInt(btn.dataset.value, 10) || 0;
+        v.fs = Math.min(FS_MAX, Math.max(FS_MIN, fsNum(v) + step));
+        redraw();
+        return true;
+      }
       if (act === 'vMode') {
         const mode = btn.dataset.value;
         if (mode === 'couple' && !v.R) { toast('배우자가 등록되어 있지 않습니다 — 혼자만 기입합니다', '', 2600); return true; }
         v.mode = mode;
         if (mode === 'same') v.slot = 'l';
-        CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+        redraw();
+        return true;
+      }
+      if (act === 'vPages') {
+        v.pages = btn.dataset.value === 'front' ? 'front' : 'both';
+        redraw();
         return true;
       }
       if (act === 'vSlot') {
@@ -585,7 +753,7 @@
         const arr = v.slot === 'r' && v.R ? v.famR : v.famL;
         if (arr.length < 10) arr.push(emptyRow());
         else toast('가족관계 표는 10줄까지입니다', '', 2400);
-        CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+        redraw();
         return true;
       }
       if (act === 'vFamDel') {
@@ -593,7 +761,7 @@
         const i = parseInt(btn.dataset.value, 10);
         if (arr.length > 6) arr.splice(i, 1);
         else arr.splice(i, 1, emptyRow());
-        CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+        redraw();
         return true;
       }
       if (act === 'vFamReset') {
@@ -609,14 +777,26 @@
           const sp = spouseOf(m);
           v.spName = sp ? sp.n : '';
         }
-        CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+        redraw();
         toast('명부대로 다시 채웠습니다', 'ok');
+        return true;
+      }
+      if (act === 'vRecAdd') {
+        if (v.recs.length < LOG_ROWS) v.recs.push(blankRec());
+        else toast('심방 기록은 ' + LOG_ROWS + '줄까지입니다', '', 2400);
+        redraw();
+        return true;
+      }
+      if (act === 'vRecDel') {
+        const i = parseInt(btn.dataset.value, 10);
+        v.recs.splice(i, 1);
+        redraw();
         return true;
       }
       if (act === 'vBlank') {
         v.pick = -1; v.q = ''; v.slot = 'l'; v.mode = 'same'; v.spName = '';
-        v.L = blankCard(); v.R = null; v.famL = emptyFam(); v.famR = emptyFam();
-        CPC.save(true); CPC.renderEditor(); CPC.refreshPreview(30);
+        v.L = blankCard(); v.R = null; v.famL = emptyFam(); v.famR = emptyFam(); v.recs = [];
+        redraw();
         toast('빈 교적부로 바꿨습니다', 'ok');
         return true;
       }

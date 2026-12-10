@@ -753,21 +753,21 @@ input.ct-name{width:100px;font-size:12.5px;padding:3px 5px;min-height:28px;borde
 .o-line3{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .off-print .off-ofc{background:#ececec;font-weight:700;font-size:9.6pt;text-align:left;padding:1.4mm}
 
-/* ── 🗂️ 심방 교적부 (종이 양식 · Letter 가로 1장 = 왼쪽·오른쪽 2부) ─────────
+/* ── 🗂️ 심방 교적부 (종이 양식 · Letter 가로 1장 = 왼쪽·오른쪽 같은 교적부 2부) ─
    Letter 가로(279.4 × 215.9mm) 한 장을 가운데 점선으로 반 자르면
    왼쪽·오른쪽 절반(139.7 × 215.9mm ≈ 14 × 21.5cm)이 종이 교적부 속지와 같습니다.
-   두 반쪽 모두 같은 교적부(2부)이고, 왼쪽 여백 14mm는 3공 바인더 타공 자리,
-   오른쪽 8mm는 재단 여백입니다.  */
+   안쪽 글씨는 모두 em 이라 --fs(글씨 크기, 기본 16px)만 바꾸면 지면 전체가 함께 커집니다.
+   앞면: 위 9mm · 좌 14mm(3공 타공) · 우 8mm(재단) / 뒷면은 좌우를 뒤집습니다(양면 인쇄용). */
 .pg-vcard{width:279.4mm;height:215.9mm;padding:0}
 .vc-sheet{
   position:relative;width:1056px;height:816px;background:#fff;color:#1c1c1c;overflow:hidden;
-  font-family:"Apple Myungjo","AppleMyungjo","Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR",Batang,"바탕",serif;
-  font-size:11px;line-height:1.22;letter-spacing:-.01em;
+  font-size:var(--fs,16px);line-height:1.24;letter-spacing:-.01em;
 }
-.vc-half{position:absolute;top:0;width:528px;height:812px;display:flex;flex-direction:column;overflow:hidden;
-  padding:38px 30px 18px 53px}          /* 위 10mm · 좌 14mm(타공) · 우 8mm(재단) */
+.vc-half{position:absolute;top:0;width:528px;height:812px;overflow:hidden;padding:9mm 8mm 5mm 14mm}
 .vc-half.vc-l{left:0}
 .vc-half.vc-r{left:528px}
+.vc-half.vc-b{padding:9mm 14mm 5mm 8mm}
+.vc-fit{display:flex;flex-direction:column;min-height:100%;transform-origin:top left}
 .vc-cut{position:absolute;top:0;left:528px;height:816px;border-left:1px dashed #9a9a9a;pointer-events:none}
 .vc-cut i{position:absolute;left:-5px;font-style:normal;font-size:11px;line-height:1;color:#8f8f8f;background:#fff}
 .vc-cut i.t{top:1px}
@@ -775,65 +775,77 @@ input.ct-name{width:100px;font-size:12.5px;padding:3px 5px;min-height:28px;borde
 .vc-sheet b,.vc-sheet strong{font-weight:700}
 
 /* 제목 · 교인번호 */
-.vc-title{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
-  font-size:20px;font-weight:800;letter-spacing:11px;text-align:center;margin:0 0 3px 11px;line-height:1.1}
-.vc-no{display:flex;align-items:flex-end;justify-content:flex-end;gap:3px;margin-top:8px}
-.vc-no .vc-l{font-size:10.5px}
-.vc-no .vc-v{width:104px;border-bottom:1px solid #232323;padding:0 4px 1px;font-size:11.5px;min-height:17px;text-align:left}
-.vc-no .vc-v.num{letter-spacing:.02em}
+.vc-title{font-size:1.5em;font-weight:800;letter-spacing:.42em;text-align:center;margin:0 0 .1em;padding-left:.42em;line-height:1.1}
+.vc-no{display:flex;align-items:flex-end;justify-content:flex-end;gap:.2em;margin:.26em 0 .04em}
+.vc-no .vc-l{font-size:.92em}
+.vc-no .vc-v{width:7.2em;border-bottom:1px solid #232323;padding:0 .25em .06em;font-size:.95em;min-height:1.25em;text-align:left}
 
 /* 칸 (라벨 + 밑줄) */
-.vc-f{display:flex;align-items:flex-end;gap:3px;min-width:0}
-.vc-f .vc-l{flex:0 0 auto;white-space:nowrap;font-size:10.5px;padding-bottom:1px}
-.vc-f .vc-v{flex:1 1 auto;min-width:0;border-bottom:1px solid #232323;padding:0 3px 1px;
-  font-size:11.5px;line-height:18px;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-f{display:flex;align-items:flex-end;gap:.14em;min-width:0}
+.vc-f .vc-l{flex:0 0 auto;white-space:nowrap;font-size:.92em;padding-bottom:.06em}
+.vc-f .vc-v{flex:1 1 auto;min-width:0;border-bottom:1px solid #232323;padding:0 .18em .06em;
+  font-size:1em;line-height:1.3;min-height:1.32em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 인적란 (2열 격자) */
-.vc-grid{display:grid;grid-template-columns:1fr .94fr;column-gap:16px;row-gap:7px;margin-top:15px}
+.vc-grid{display:grid;grid-template-columns:1fr .96fr;column-gap:.7em;row-gap:.14em;margin-top:.4em}
 .vc-grid>div{min-width:0}
-.vc-gap{height:12px}
-.vc-addr{display:flex;flex-direction:column;gap:3px;min-width:0}
-.vc-addr .vc-v{font-size:11px}
+.vc-gap{height:.45em}
+.vc-addr{display:flex;flex-direction:column;gap:.08em;min-width:0}
 .vc-zip .vc-v{flex:1 1 auto}
-.vc-zl{flex:0 0 auto;font-size:9.5px;letter-spacing:.06em;padding:0 2px 2px;align-self:flex-end}
-.vc-zip .vc-zvv{flex:0 0 44px;border-bottom:1px solid #232323;min-height:20px;padding:0 3px 1px;font-size:11px}
-.vc-bd{display:inline-flex;align-items:flex-end;gap:1px;flex:1 1 auto;border-bottom:0 !important;overflow:visible !important}
-.vc-bd b{border-bottom:1px solid #232323;padding:0 1px 1px;font-weight:400;font-size:11.5px;min-height:20px;line-height:18px;text-align:center}
-.vc-bd b.y{min-width:32px}.vc-bd b.m,.vc-bd b.d{min-width:20px}
-.vc-bd em{font-style:normal;font-size:10px;padding:0 1px 2px}
-.vc-lun{display:inline-flex;align-items:center;gap:1px;font-size:9.5px;padding:0 0 2px;margin-left:-2px}
-.vc-lun i{display:inline-block;font-style:normal;width:15px;height:15px;line-height:13.5px;text-align:center;border-radius:50%;border:1.2px solid transparent}
+.vc-zl{flex:0 0 auto;font-size:.8em;letter-spacing:.05em;padding:0 .15em .12em;align-self:flex-end}
+.vc-zip .vc-zvv{flex:0 0 3.1em;border-bottom:1px solid #232323;min-height:1.32em;padding:0 .18em .06em;font-size:1em}
+.vc-bd{display:inline-flex;align-items:flex-end;gap:.02em;flex:1 1 auto;border-bottom:0 !important;overflow:visible !important}
+.vc-bd b{border-bottom:1px solid #232323;padding:0 .06em .06em;font-weight:400;font-size:1em;min-height:1.32em;line-height:1.3;text-align:center}
+.vc-bd b.y{min-width:2.3em}
+.vc-bd b.m,.vc-bd b.d{min-width:1.4em}
+.vc-bd em{font-style:normal;font-size:.82em;padding:0 .06em .1em}
+.vc-lun{display:inline-flex;align-items:center;gap:.04em;font-size:.8em;padding:0 0 .12em;margin-left:-.1em}
+.vc-lun i{display:inline-block;font-style:normal;width:1.15em;height:1.15em;line-height:1.05em;text-align:center;border-radius:50%;border:1.1px solid transparent}
 .vc-lun i.on{border-color:#1c1c1c}
 
 /* 가족관계 표 */
-.vc-sec-t{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
-  text-align:center;font-size:14px;font-weight:800;letter-spacing:5px;margin:18px 0 8px;padding-left:5px}
+.vc-sec-t{text-align:center;font-size:1.05em;font-weight:800;letter-spacing:.32em;margin:.42em 0 .22em;padding-left:.32em}
 table.vc-t{border-collapse:collapse;width:100%;table-layout:fixed}
-table.vc-t th,table.vc-t td{border:1px solid #2b2b2b;padding:0 4px;vertical-align:middle;overflow:hidden}
-table.vc-t th{font-weight:700;text-align:center;font-size:10px;height:23px;letter-spacing:.03em;white-space:nowrap;padding:0 2px}
-table.vc-t td{height:29px;font-size:10.5px;line-height:1.18;white-space:nowrap;text-overflow:ellipsis}
+table.vc-t th,table.vc-t td{border:1px solid #2b2b2b;padding:0 .2em;vertical-align:middle;overflow:hidden}
+table.vc-t th{font-weight:700;text-align:center;font-size:.74em;height:1.55em;letter-spacing:.02em;white-space:nowrap;padding:0 .1em}
+table.vc-t td{height:1.62em;font-size:.82em;line-height:1.12;white-space:nowrap;text-overflow:ellipsis}
 table.vc-t td.c{text-align:center}
-table.vc-t.t-many td{height:23px;font-size:10px}
+table.vc-t.t-many td{height:1.36em;font-size:.76em}
 
 /* 하단 (도미·이전교회·세례·비고 / 사진·참고 칸) */
-.vc-bottom{display:flex;gap:13px;margin-top:16px}
+.vc-bottom{display:flex;gap:.5em;margin-top:.4em}
 .vc-bl{flex:1 1 auto;min-width:0}
-.vc-bl .vc-f{margin-bottom:7px}
-.vc-lines i{display:block;border-bottom:1px solid #232323;height:21px}
-.vc-box{flex:0 0 184px;border:1.2px solid #2b2b2b;padding:8px 9px;font-size:9.5px;line-height:1.9;align-self:stretch}
+.vc-bl .vc-f{margin-bottom:.14em}
+.vc-lines i{display:block;border-bottom:1px solid #232323;height:1.32em}
+.vc-box{flex:0 0 8.6em;border:1px solid #2b2b2b;padding:.25em .35em;font-size:.6em;line-height:1.5;align-self:stretch}
 .vc-box div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 로고 · 출력일 */
-.vc-foot{margin-top:auto;padding-top:12px;display:flex;align-items:flex-end;justify-content:center;position:relative}
-.vc-logo{display:flex;align-items:center;gap:8px;color:#3a3a3a}
-.vc-logo img{height:42px;width:auto;display:block}
-.vc-lt{display:flex;flex-direction:column;gap:1px;color:#1c1c1c}
-.vc-lt .en{font-family:"Helvetica Neue",Arial,"Noto Sans KR",sans-serif;font-size:6.4px;letter-spacing:1px;font-weight:600;white-space:nowrap}
-.vc-lt .kr{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:13px;font-weight:800;letter-spacing:.9px;white-space:nowrap}
-.vc-date{position:absolute;right:0;bottom:2px;font-size:10px;letter-spacing:.12em}
-.vc-date b{font-weight:400;letter-spacing:0;padding:0 1px}
+.vc-foot{margin-top:auto;padding-top:.3em;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.vc-logo{display:flex;align-items:center;gap:.3em;color:#3a3a3a}
+.vc-logo img{height:2.6em;width:auto;display:block}
+.vc-lt{display:flex;flex-direction:column;gap:.05em;color:#1c1c1c}
+.vc-lt .en{font-family:"Helvetica Neue",Arial,sans-serif;font-size:.4em;letter-spacing:1px;font-weight:600;white-space:nowrap}
+.vc-lt .kr{font-size:.8em;font-weight:800;letter-spacing:.05em;white-space:nowrap}
+.vc-date{position:absolute;right:0;bottom:0;font-size:.66em;letter-spacing:.1em}
+.vc-date b{font-weight:400;letter-spacing:0;padding:0 .05em}
 
-/* 편집 화면 — 교인 찾기 */
+/* 뒷면 「심 방 기 록」 — 24줄이 속지 한 장을 채운다 */
+.vc-sheet-b{background:#fff}
+.vc-log-t{font-size:1.3em;font-weight:800;letter-spacing:.5em;text-align:center;margin:0 0 .18em;padding-left:.5em}
+table.vc-log{flex:1 1 auto;min-height:0}
+table.vc-log th{height:1.6em}
+table.vc-log td{height:1.62em;font-size:.8em}
+table.vc-log td.note{padding:.05em .2em;white-space:normal}
+table.vc-log td.note div{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden;word-break:break-word;text-overflow:ellipsis;font-size:.92em;line-height:1.14;text-align:left}
+
+/* 편집 화면 */
+.vc-fontbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vc-fs{display:flex;align-items:center;gap:6px}
+.vc-fs-v{min-width:2.2em;text-align:center;font-size:17px;font-weight:800;color:var(--ink)}
+.vc-fontbar select{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+  font-size:14px;min-height:38px;background:#fff}
 .vc-find{display:flex;gap:6px}
 .vc-find input{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px;min-height:40px;background:#fff}
 .vc-hits{display:flex;flex-direction:column;gap:5px;margin-top:8px}
@@ -845,5 +857,9 @@ table.vc-t.t-many td{height:23px;font-size:10px}
 .vc-stat{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:6px}
 .vc-fam-row{display:grid;grid-template-columns:44px 1fr 1fr 44px 60px 1fr auto;gap:4px;margin-bottom:4px;align-items:center}
 .vc-fam-row input{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:13px;min-width:0}
-.vc-fam-row .h{font-size:10.5px;color:var(--muted);font-weight:700;text-align:center}
-@media (max-width:560px){.vc-fam-row{grid-template-columns:38px 1fr 1fr 38px 52px 1fr auto}}
+.vc-rec-row{display:grid;grid-template-columns:72px 52px 80px 80px 1fr auto;gap:4px;margin-bottom:4px;align-items:center}
+.vc-rec-row input{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:13px;min-width:0}
+@media (max-width:560px){
+  .vc-fam-row{grid-template-columns:38px 1fr 1fr 38px 52px 1fr auto}
+  .vc-rec-row{grid-template-columns:64px 44px 1fr 1fr 1fr auto}
+}

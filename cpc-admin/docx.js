@@ -2,10 +2,12 @@
 window.DX = (function () {
   const CM = 567; // 1cm = 567 twips
   const EMU = 360000; // 1cm = 360000 EMU
-  const FONT = '산돌다솔 L';
+  const FONT_DEFAULT = '산돌다솔 L';
+  let FONT = FONT_DEFAULT;
   let IMGS = [];
 
-  function reset() { IMGS = []; }
+  function reset() { IMGS = []; FONT = FONT_DEFAULT; }
+  function setFont(f) { if (f) FONT = f; }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -247,5 +249,5 @@ window.DX = (function () {
     });
   }
 
-  return { reset, p, empty, runs, table, cell, colBreak, pageBreak, dots, img, build, cm, esc, FONT };
+  return { reset, setFont, p, empty, runs, table, cell, colBreak, pageBreak, dots, img, build, cm, esc, FONT };
 })();
