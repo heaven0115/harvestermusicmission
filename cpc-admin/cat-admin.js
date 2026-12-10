@@ -36,26 +36,28 @@
       <button type="button" data-act="${prefix}Down" ${attrs} title="아래로">↓</button>
     </span>`;
   }
-  /* 행정 연도(admin.year)를 바꾸면 위원회·교사 제목의 4자리 연도도 같이 바꿔 적는다.
-     행사계획표처럼 아직 카드(ctree·ttree)를 만들지 않은 탭에서 눌러도 반영되도록,
-     카드를 먼저 만들어 고친 뒤 원본 줄(committees·teachers)까지 되싞는다. */
+  /* 행정 연도(admin.year)를 바꾸면 위원회·교사 제목의 4자리 연도를 같이 바꿔 적는다.
+     카드 전체를 다시 쓰지 않고 원본 줄의 첫 줄(제목)만 고치므로, 사용자가 쓴 팀·이름 줄의
+     모양(쉼표·띄어쓰기)이 바뀌지 않는다. 행사계획표처럼 카드를 아직 안 만든 탭에서도 반영된다. */
   function applyYear(v) {
-    try {
-      const T = ctree();
-      if (T && typeof T.title === 'string' && /20\d\d/.test(T.title)) {
-        T.title = T.title.replace(/20\d\d/, v);
-        syncCommittees(T);
-      }
-    } catch (e) { }
-    try {
-      const TT = ttree();
-      if (TT && typeof TT.title === 'string' && /20\d\d/.test(TT.title)) {
-        TT.title = TT.title.replace(/20\d\d/, v);
-        syncTeachers(TT);
-      }
-    } catch (e) { }
-    const tl = get('admin.teachers');
-    if (Array.isArray(tl) && tl.length) tl[0] = String(tl[0]).replace(/20\d\d/, v);
+    const c = get('admin.committees');
+    if (Array.isArray(c) && c.length && /20\d\d/.test(String(c[0]))) {
+      c[0] = String(c[0]).replace(/20\d\d/, v);
+    }
+    const t = get('admin.teachers');
+    if (Array.isArray(t) && t.length && /20\d\d/.test(String(t[0]))) {
+      t[0] = String(t[0]).replace(/20\d\d/, v);
+    }
+    const T = get('admin.ctree');
+    if (T && typeof T === 'object' && typeof T.title === 'string') {
+      T.title = T.title.replace(/20\d\d/, v);
+      T.src = hashLines(Array.isArray(c) ? c : []);
+    }
+    const TT = get('admin.ttree');
+    if (TT && typeof TT === 'object' && typeof TT.title === 'string') {
+      TT.title = TT.title.replace(/20\d\d/, v);
+      TT.src = hashLines(Array.isArray(t) ? t : []);
+    }
   }
 
   /* ── 1. 행사계획표 (기존) ─────────────────── */
@@ -1492,7 +1494,7 @@
     const v = el.type === 'checkbox' ? el.checked : el.value;
     window.CPC.set(p, v);
     if (p === 'admin.year') applyYear(v);
-    if (p.indexOf('admin.ctree.') === 0 || p === 'admin.year') {
+    if (p.indexOf('admin.ctree.') === 0) {
       const T = get('admin.ctree');
       if (T) {
         const arr = serializeCommittees(T);
