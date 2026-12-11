@@ -768,6 +768,24 @@
     });
     return (lines.length - 1) * size * lh + size;
   }
+  /* 명조(Noto Serif KR) 글자 조각을 미리 불러온 뒤 다시 그립니다.
+     캔버스는 글꼴을 늦게 받으면 대체 글꼴로 한 번 그려지고 멈추기 때문입니다. */
+  var fontTimer = 0;
+  function ensureFonts(){
+    if(!document.fonts || !document.fonts.load) return;
+    clearTimeout(fontTimer);
+    fontTimer = setTimeout(function(){
+      var txt = (state.headline + ' ' + state.sub + ' ' + state.caption +
+                 ' 가나다라마바사아자차카타파하 ABC 0123456789');
+      var jobs = ['500','600','700'].map(function(w){
+        try { return document.fonts.load(w + ' 40px "Noto Serif KR"', txt); }
+        catch(e){ return null; }
+      }).filter(Boolean);
+      if(!jobs.length) return;
+      Promise.all(jobs).then(function(){ render(); }, function(){});
+    }, 200);
+  }
+
   function textColor(def){ return state.textColor === 'auto' ? def : state.textColor; }
   function sizeMul(){ return state.textSize === 's' ? .85 : state.textSize === 'l' ? 1.16 : 1; }
   function anchorY(pos, top, bottom, blockH){
@@ -1175,6 +1193,7 @@
     syncControls();
     render();
     saveState();
+    ensureFonts();
     return true;
   }
   function readShareHash(){
@@ -1283,7 +1302,7 @@
       state.textTouched = false;
     }
     if(!state.presetTouched){ state.preset = t.preset; buildLayer(); }
-    syncControls(); render(); saveState();
+    syncControls(); render(); saveState(); ensureFonts();
   }
 
   /* ------------------------------------------------------------ photo input */
@@ -1514,9 +1533,9 @@
       }
     });
 
-    $('inHeadline').addEventListener('input', function(e){ state.headline = e.target.value; state.textTouched = true; render(); saveState(); });
-    $('inSub').addEventListener('input', function(e){ state.sub = e.target.value; state.textTouched = true; render(); saveState(); });
-    $('inCaption').addEventListener('input', function(e){ state.caption = e.target.value; state.textTouched = true; render(); saveState(); });
+    $('inHeadline').addEventListener('input', function(e){ state.headline = e.target.value; state.textTouched = true; render(); saveState(); ensureFonts(); });
+    $('inSub').addEventListener('input', function(e){ state.sub = e.target.value; state.textTouched = true; render(); saveState(); ensureFonts(); });
+    $('inCaption').addEventListener('input', function(e){ state.caption = e.target.value; state.textTouched = true; render(); saveState(); ensureFonts(); });
 
     Array.prototype.forEach.call($('segSize').children, function(b){
       b.addEventListener('click', function(){ state.textSize = b.dataset.size; render(); syncControls(); saveState(); });
@@ -1596,8 +1615,9 @@
     renderLibrary();
     bind();
     if(document.fonts && document.fonts.ready){
-      document.fonts.ready.then(function(){ render(); });
+      document.fonts.ready.then(function(){ render(); ensureFonts(); });
     }
+    else ensureFonts();
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
