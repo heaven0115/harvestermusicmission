@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>포털 카드 방문자 배지 임시 점검</title>
+<link rel="stylesheet" href="../portal.css?v=20261212a">
+<style>body{padding:20px;font-family:-apple-system,system-ui,sans-serif}#out{white-space:pre-wrap;background:#f4f6fb;padding:12px;border-radius:10px;font-size:13px;margin-bottom:16px}</style>
+</head>
+<body>
+<p id="out">…</p>
+<p class="visit-total" id="portalVisits" hidden></p>
+<div class="filters" id="filters"></div>
+<label class="search"><input type="search" id="toolSearch"></label>
+<p class="tool-status" id="toolStatus"></p>
+<div class="tool-grid" id="toolGrid"></div>
+<p class="empty" id="toolEmpty" hidden></p>
+<script>
+(function () {
+  var orig = window.fetch;
+  window.fetch = function (url, opts) {
+    var u = String(url);
+    if (u.indexOf('get_all_app_stats') !== -1) {
+      return Promise.resolve(new Response(JSON.stringify({
+        weekly: { today_visits: 41, total_visits: 1204 },
+        'choir-ppt': { today_visits: 7, total_visits: 233 },
+        report: { today_visits: 0, total_visits: 88 }
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return orig.apply(this, arguments);
+  };
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var cards = document.querySelectorAll('#toolGrid .tool');
+      var texts = [];
+      ['weekly', 'choir-ppt', 'report', 'conti'].forEach(function (slug) {
+        var el = document.querySelector('#toolGrid .tool-visits[data-app="' + slug + '"]');
+        texts.push(slug + ': ' + (el ? el.textContent.replace(/\s+/g, ' ').trim() : '(없음)'));
+      });
+      var total = document.getElementById('portalVisits');
+      document.getElementById('out').textContent =
+        '카드 수: ' + cards.length + '\n' + texts.join('\n') +
+        '\n합계 줄(hidden=' + total.hidden + '): ' + total.textContent.replace(/\s+/g, ' ').trim();
+    }, 1500);
+  });
+})();
+</script>
+<script src="../portal.js?v=20261212a" defer></script>
+</body>
+</html>

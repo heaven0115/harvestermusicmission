@@ -502,7 +502,20 @@
         return res.json();
       })
       .then(function (d) {
-        if (Array.isArray(d)) d = d[0];
+        if (Array.isArray(d)) {
+          /* RPC가 행 배열을 돌려주는 경우에도 slug 키 맵으로 맞춰 둔다 */
+          var map = {};
+          d.forEach(function (r) {
+            if (r && r.app_id) map[r.app_id] = { today_visits: r.today_visits, total_visits: r.total_visits };
+          });
+          d = map;
+        } else if (Array.isArray(d && d.stats)) {
+          var map2 = {};
+          d.stats.forEach(function (r) {
+            if (r && r.app_id) map2[r.app_id] = { today_visits: r.today_visits, total_visits: r.total_visits };
+          });
+          d = map2;
+        }
         if (!d || typeof d !== 'object') return;
         APP_STATS = d;
         paintToolVisits();
