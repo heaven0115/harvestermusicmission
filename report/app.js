@@ -189,6 +189,129 @@
   }
 
   /* ------------------------------------------------------------------ *
+   *  URL 해시(#fill=...) 자동 입력
+   *  - 링크 하나를 누르면 그 주 사역 기록·심방·비고가 채워집니다.
+   *  - 형식: #fill=<UTF-8 JSON의 Base64URL> (-, _ 사용, = 패딩 없어도 됨)
+   *    { "start": "2026-12-08", "days": { "2026-12-08": "헌금 디파짓" },
+   *      "visits": [ { "name": "찬양대", "text": "..." } ], "memo": "..." }
+   *  - 이미 적어 둔 내용은 그대로 두고, 없는 내용만 덧붙입니다(중복 방지).
+   * ------------------------------------------------------------------ */
+  function b64urlToUtf8(s) {
+    var b = String(s == null ? '' : s).replace(/-/g, '+').replace(/_/g, '/').replace(/[\s=]+/g, '');
+    if (!b) { return ''; }
+    while (b.length % 4) { b += '='; }
+    var bin = atob(b);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    if (window.TextDecoder) { return new TextDecoder('utf-8').decode(bytes); }
+    var out = '';
+    for (var j = 0; j < bytes.length; j++) { out += '%' + ('0' + bytes[j].toString(16)).slice(-2); }
+    return decodeURIComponent(out);
+  }
+
+  /* 어떤 날짜가 속한 주간(화요일 시작)의 시작일 */
+  function weekStartOf(dateISO) {
+    var back = (parseISO(dateISO).getDay() - 2 + 7) % 7;
+    return addDays(dateISO, -back);
+  }
+
+  function isISODate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s == null ? '' : s)); }
+
+  /* 기존 글에 새 글을 덧붙임: 비어 있으면 그대로, 이미 들어 있으면 그대로(중복 방지) */
+  function mergeText(cur, add) {
+    var a = String(cur == null ? '' : cur);
+    var b = String(add == null ? '' : add).trim();
+    if (!b) { return a; }
+    if (!a.trim()) { return b; }
+    if (a.indexOf(b) >= 0) { return a; }
+    return a.replace(/[\s,]+$/, '') + '\n' + b;
+  }
+
+  function applyFillHash() {
+    var h = String(location.hash || '');
+    if (h.indexOf('#fill=') !== 0) { return false; }
+
+    var data = null;
+    try {
+      data = JSON.parse(b64urlToUtf8(h.slice(6)));
+    } catch (e) {
+      data = null;
+    }
+    if (!data || typeof data !== 'object') {
+      toast('자동 입력 링크를 읽지 못했습니다. 링크가 잘리지 않았는지 확인해 주세요.', 4000);
+      history.replaceState(null, '', location.pathname + location.search);
+      return false;
+    }
+
+    var dayMap = (data.days && typeof data.days === 'object' && !Array.isArray(data.days)) ? data.days : {};
+    var dayKeys = Object.keys(dayMap).filter(isISODate).sort();
+
+    var start = isISODate(data.start) ? weekStartOf(String(data.start))
+      : (dayKeys.length ? weekStartOf(dayKeys[0]) : thisWeekStart());
+
+    /* 이번 주 + 날짜가 걸친 다른 주까지 확보 */
+    function ensureWeek(ws) {
+      if (!state.weeks[ws]) { state.weeks[ws] = blankWeek(ws); }
+      normalizeWeek(ws);
+      return state.weeks[ws];
+    }
+
+    var touched = [];
+    var filledDays = [];
+
+    dayKeys.forEach(function (d) {
+      var txt = dayMap[d];
+      if (typeof txt !== 'string' || !txt.trim()) { return; }
+      var ws = weekStartOf(d);
+      var wk = ensureWeek(ws);
+      var idx = -1;
+      wk.days.forEach(function (x, i) { if (x.date === d) { idx = i; } });
+      if (idx < 0) { return; }
+      wk.days[idx].text = mergeText(wk.days[idx].text, txt);
+      filledDays.push(md(d));
+      touched.push(ws);
+    });
+
+    var visits = Array.isArray(data.visits) ? data.visits : [];
+    if (visits.length) {
+      var wkv = ensureWeek(start);
+      visits.forEach(function (v) {
+        if (!v || typeof v !== 'object') { return; }
+        var name = String(v.name == null ? '' : v.name).trim();
+        var text = String(v.text == null ? '' : v.text);
+        if (!name) { return; }
+        var found = null;
+        wkv.visits.forEach(function (x) { if (!found && x.name.trim() === name) { found = x; } });
+        if (found) { found.text = mergeText(found.text, text); }
+        else { wkv.visits.push({ name: name, text: String(text).trim() }); }
+      });
+      touched.push(start);
+    }
+
+    if (typeof data.memo === 'string' && data.memo.trim()) {
+      var wkm = ensureWeek(start);
+      if (!wkm.note || typeof wkm.note !== 'object') { wkm.note = { memo: '', photos: [] }; }
+      wkm.note.memo = mergeText(wkm.note.memo, data.memo);
+      touched.push(start);
+    }
+
+    state.current = start;
+    currentWeek();
+    flushSave();
+    renderAll();
+    setTimeout(fitPaper, 60);
+
+    /* 새로고침 때 다시 적용되지 않도록 주소에서 해시를 지웁니다. */
+    history.replaceState(null, '', location.pathname + location.search);
+
+    var parts = filledDays.slice();
+    if (visits.length) { parts.push('심방 ' + visits.length + '건'); }
+    if (typeof data.memo === 'string' && data.memo.trim()) { parts.push('비고'); }
+    toast('✅ 자동 입력 완료' + (parts.length ? ' (' + parts.join(', ') + ')' : ''), 4000);
+    return true;
+  }
+
+  /* ------------------------------------------------------------------ *
    *  화면 그리기
    * ------------------------------------------------------------------ */
   function dateLabel(wk, i) {
@@ -1518,12 +1641,13 @@
    *  토스트
    * ------------------------------------------------------------------ */
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var el = qs('#toast');
+    if (!el) { return; }
     el.textContent = msg;
     el.hidden = false;
     if (toastTimer) { clearTimeout(toastTimer); }
-    toastTimer = setTimeout(function () { el.hidden = true; }, 3200);
+    toastTimer = setTimeout(function () { el.hidden = true; }, Number(ms) > 0 ? Number(ms) : 3200);
   }
 
   /* ------------------------------------------------------------------ *
@@ -1536,8 +1660,13 @@
   });
 
   load();
-  renderAll();
+  if (!applyFillHash()) { renderAll(); }
   setTimeout(fitPaper, 120);
+
+  /* 앱을 켜 둔 상태에서 #fill= 링크를 다시 누른 경우 */
+  window.addEventListener('hashchange', function () {
+    if (String(location.hash || '').indexOf('#fill=') === 0) { applyFillHash(); }
+  });
   if (window.ResizeObserver) {
     try {
       new ResizeObserver(function () { fitPaper(); }).observe(qs('#paperScroll'));
