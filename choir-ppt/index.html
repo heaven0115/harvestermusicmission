@@ -770,6 +770,7 @@
     state.youtubeUrl = $('ytUrl').value.trim();
     $('fileBase').textContent = fileBase();
     $('ytTitle').textContent = state.title || '(제목을 직접 입력해 주세요)';
+    $('stageFirst').textContent = state.part || '';
     touch();
   }
 
