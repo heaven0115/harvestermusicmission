@@ -674,6 +674,7 @@ strong{font-weight:700;}
   font-variant-numeric:tabular-nums;
 }
 .visit-total b{color:#5C430A;font-weight:800;}
+.visit-total[hidden]{display:none;}
 .tool-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;}
 .tool-cat{
   font-size:10.5px;font-weight:700;letter-spacing:.02em;
