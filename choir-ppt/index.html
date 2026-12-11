@@ -470,7 +470,7 @@
   function blankState() {
     return {
       date: nextSunday(), part: '2부', title: '', youtubeUrl: '', channel: '', thumb: '',
-      slides: [{ a: '', b: '' }, { a: '', b: '' }],
+      slides: [{ a: '', b: '' }],
       sel: 0, maxLen: 18
     };
   }
@@ -616,23 +616,33 @@
 
   /* ── 가사 나누기 ────────────────────────────────────── */
   function wrapSeg(s, maxLen) {
+    s = String(s || '').trim();
+    if (s.length <= maxLen) return [s];
     var words = s.split(/\s+/).filter(Boolean);
-    var out = [], cur = '';
-    function pushLong(w) {
-      for (var i = 0; i < w.length; i += maxLen) out.push(w.slice(i, i + maxLen));
+    if (words.length === 1) {
+      var hard = [];
+      for (var i = 0; i < s.length; i += maxLen) hard.push(s.slice(i, i + maxLen));
+      return hard;
     }
-    words.forEach(function (w) {
-      if (!cur) {
-        if (w.length > maxLen) { pushLong(w); }
-        else cur = w;
-        return;
+    /* 필요한 줄 수만큼 '고르게' 나눕니다 — 18자에 맞춰 채우다가 말 중간에서
+       끊기는 일 없이, 원래 구절 경계에서 나뉘도록 목표 길이를 씁니다. */
+    var need = Math.ceil(s.length / maxLen);
+    var target = Math.ceil(s.length / need);
+    var lines = [], cur = '';
+    for (var k = 0; k < words.length; k++) {
+      var w = words[k];
+      if (!cur) { cur = w; continue; }
+      var joined = cur + ' ' + w;
+      var leftLines = need - lines.length - 1;
+      if (joined.length > maxLen || (leftLines > 0 && joined.length > target)) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = joined;
       }
-      if ((cur + ' ' + w).length <= maxLen) { cur += ' ' + w; return; }
-      out.push(cur);
-      if (w.length > maxLen) { pushLong(w); cur = ''; } else { cur = w; }
-    });
-    if (cur) out.push(cur);
-    return out;
+    }
+    if (cur) lines.push(cur);
+    return lines;
   }
   function splitLyrics(text, maxLen) {
     var lines = [];
@@ -1017,7 +1027,7 @@
       state.slides = p.slides.map(function (x) { return { a: x[0], b: x[1] }; });
       state.title = p.title;
       state.sel = 0;
-      $('lyrics').value = p.slides.map(function (x) { return x[0] + (x[1] ? ' ' + x[1] : ''); }).join('\n');
+      $('lyrics').value = p.slides.map(function (x) { return [x[0], x[1]].filter(Boolean).join('\n'); }).join('\n');
       renderAll(); touch();
       toast('🎵 예시 「' + p.title + '」 ' + p.slides.length + '장을 불러왔습니다');
     }
