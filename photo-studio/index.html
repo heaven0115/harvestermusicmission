@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>포토 변환 &amp; 꾸미기 스튜디오 · 사진 한 장으로 잡지 표지·말씀 카드·엽서</title>
+<meta name="description" content="사진을 올리면 브라우저 안에서 바로 잡지 표지·폴라로이드·말씀 카드·필름 프레임·감사 카드·주일 소식·미니멀 엽서로 꾸며 주는 스튜디오. 이미지 코드 188개와 한국어 프롬프트 123개, 고화질 저장과 설정 링크 공유.">
+<meta name="theme-color" content="#16120c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316120c'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='none' stroke='%23f6e3ba' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f0a91b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap">
+<style>
+  :root{
+    --bg:#f2ece0; --card:#fffdf7; --ink:#1c1811; --muted:#726756;
+    --line:#e2d9c7; --line-soft:#efe7d7; --accent:#a55a0b; --accent-2:#f0a91b;
+    --accent-soft:#fdf0d4; --on-accent:#23160a; --film:#16120c; --filmink:#f6e3ba;
+    --shadow:0 10px 26px rgba(72,52,20,.10);
+    --danger:#b23a2e;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#100d09; --card:#191510; --ink:#f6efe1; --muted:#a99b85;
+      --line:#2c251b; --line-soft:#241e16; --accent:#f5b642; --accent-2:#f0a91b;
+      --accent-soft:#2a2013; --on-accent:#1b1204; --film:#080604; --filmink:#f8e2b0;
+      --shadow:0 10px 26px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    font-size:15px;line-height:1.55;padding-bottom:60px;-webkit-text-size-adjust:100%;
+  }
+  button{font-family:inherit;color:inherit}
+  .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 14px}
+
+  /* masthead */
+  .mast{background:var(--film);color:var(--filmink);position:relative}
+  .sprocket{height:15px;background-color:var(--film);
+    background-image:repeating-linear-gradient(90deg,rgba(246,227,186,0) 0 6px,rgba(246,227,186,.4) 6px 14px,rgba(246,227,186,0) 14px 23px);
+    background-size:23px 100%;background-repeat:repeat-x;background-position:center}
+  .sprocket.top{border-bottom:1px solid rgba(255,255,255,.06)}
+  .sprocket.bottom{border-top:1px solid rgba(255,255,255,.06)}
+  .mast-in{padding:16px 16px 20px;max-width:1180px;margin:0 auto}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.22em;
+    text-transform:uppercase;color:rgba(246,227,186,.72);font-weight:700}
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:#e2564a;box-shadow:0 0 8px #e2564a}
+  .mast h1{margin:8px 0 4px;font-family:"Noto Serif KR","AppleMyungjo","Batang",Georgia,serif;font-weight:700;
+    font-size:clamp(24px,5vw,40px);line-height:1.2;letter-spacing:-.01em;color:#fbf1d8}
+  .mast .lead{margin:0;color:rgba(246,227,186,.74);font-size:14px;max-width:820px}
+  .mast-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .mast-tags span{font-size:11px;letter-spacing:.04em;padding:4px 9px;border-radius:999px;
+    border:1px solid rgba(246,227,186,.28);color:rgba(246,227,186,.8);background:rgba(246,227,186,.05)}
+
+  /* layout */
+  .studio{display:grid;grid-template-columns:minmax(0,1fr) 404px;gap:16px;align-items:start;margin-top:18px}
+  @media (max-width:960px){.studio{grid-template-columns:1fr}}
+  .stage-col{min-width:0}
+  @media (min-width:961px){
+    .stage-col{align-self:stretch}
+    .stage-inner{position:sticky; top:12px}
+  }
+  .stage{background:#0d0b08;border-radius:14px;padding:14px;display:flex;align-items:center;
+    justify-content:center;min-height:280px;border:1px solid rgba(255,255,255,.06);
+    box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stage.is-drop{outline:2px dashed var(--accent-2);outline-offset:-8px}
+  #canvas{display:block;max-width:100%;max-height:min(70vh,780px);width:auto;height:auto;
+    border-radius:4px;box-shadow:0 6px 22px rgba(0,0,0,.45);background:#1a1510}
+  .stage-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;
+    color:rgba(246,227,186,.7);pointer-events:none;transition:opacity .2s}
+  .stage-hint[hidden]{display:none}
+  .stage-bar{display:flex;justify-content:space-between;gap:10px;align-items:center;
+    padding:8px 4px 0;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .stage-bar .file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+  .upload-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .tiny{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.5}
+
+  /* buttons */
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;
+    padding:10px 14px;font-size:13.5px;font-weight:600;cursor:pointer;transition:transform .08s,border-color .15s,background .15s}
+  .btn:hover{border-color:var(--accent)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:var(--on-accent)}}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:8px 10px;font-size:12.5px}
+  .btn.wide{width:100%}
+  .btn[disabled]{opacity:.5;cursor:default}
+
+  /* panel cards */
+  .panel-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:800}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .card-head .hint-inline{font-size:11px;color:var(--muted)}
+
+  .tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tpl{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);
+    background:var(--bg);border-radius:10px;padding:9px 10px;cursor:pointer;font-size:13px;font-weight:600;
+    line-height:1.25;transition:border-color .15s,background .15s}
+  .tpl .em{font-size:18px;line-height:1}
+  .tpl small{display:block;font-weight:500;font-size:10.5px;color:var(--muted);margin-top:2px}
+  .tpl:hover{border-color:var(--accent)}
+  .tpl.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
+
+  .fld{display:block;margin-bottom:10px}
+  .fld>span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;font-weight:600}
+  .fld textarea,.fld input[type=text],.fld input[type=search],input[type=search]{
+    width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;
+    padding:8px 10px;font-size:14px;font-family:inherit;resize:vertical;line-height:1.4}
+  .fld textarea:focus,.fld input:focus,input[type=search]:focus{outline:2px solid var(--accent-2);outline-offset:-1px}
+
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+  .mini-l{display:block;font-size:11.5px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  .swatches{display:flex;flex-wrap:wrap;gap:5px}
+  .sw{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;
+    background-clip:padding-box;position:relative}
+  .sw[data-c="auto"]{background:linear-gradient(135deg,#fff 0 50%,#1c1811 50% 100%)}
+  .sw.on{box-shadow:0 0 0 2px var(--accent);border-color:var(--card)}
+  .sw input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .sw.rainbow{background:conic-gradient(#e2564a,#f0a91b,#2f9e77,#3a6ea5,#a55ab0,#e2564a)}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--bg)}
+  .seg button{flex:1;border:0;background:transparent;padding:7px 4px;font-size:12.5px;font-weight:600;
+    cursor:pointer;color:var(--muted);border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.seg button.on{color:var(--on-accent)}}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;
+    font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink);transition:border-color .15s,background .15s}
+  .chip:hover{border-color:var(--accent)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.chip.on{color:var(--on-accent)}}
+
+  .slider{display:grid;grid-template-columns:52px 1fr 40px;align-items:center;gap:8px;
+    font-size:12px;color:var(--muted);margin-top:9px}
+  .slider input[type=range]{width:100%;accent-color:var(--accent)}
+  .slider b{font-size:12px;color:var(--ink);text-align:right;font-weight:600}
+
+  .save-row{display:flex;gap:8px;margin-bottom:8px}
+  .save-row.two>*{flex:1}
+
+  .note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:8px 0 10px;
+    padding:8px 10px;background:var(--accent-soft);border-radius:8px}
+
+  /* library */
+  .library{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:16px;box-shadow:var(--shadow)}
+  .lib-head h2{margin:0 0 4px;font-family:"Noto Serif KR","AppleMyungjo","Batang",Georgia,serif;font-size:20px}
+  .lib-head p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+  .lib-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 13px;
+    font-size:12.5px;font-weight:700;cursor:pointer;color:var(--muted)}
+  .tabs button b{font-weight:800;font-size:11px;opacity:.8;margin-left:3px}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  @media (prefers-color-scheme: dark){.tabs button.on{color:var(--on-accent)}}
+  #libSearch{flex:1;min-width:220px;max-width:460px}
+  #libChips{margin-top:10px}
+  .lib-list{margin-top:10px;max-height:540px;overflow-y:auto;overscroll-behavior:contain;
+    border:1px solid var(--line-soft);border-radius:10px;background:var(--bg)}
+  .lib-row{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+  .lib-row:last-child{border-bottom:0}
+  .lib-row:hover{background:var(--accent-soft)}
+  .lib-row .star{border:0;background:transparent;cursor:pointer;font-size:15px;line-height:1.2;color:var(--accent);
+    padding:2px 0 0;flex:0 0 auto}
+  .lib-row .body{min-width:0;flex:1}
+  .lib-row .l1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .lib-row .code{font-size:12px;font-weight:700;color:var(--accent);overflow-wrap:anywhere;
+    font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+  .lib-row .ttl{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+  .lib-row .ptxt{font-size:12px;color:var(--muted);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .lib-row .go{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:8px;
+    font-size:11px;padding:5px 8px;cursor:pointer;color:var(--muted);align-self:center}
+  .lib-row .go:hover{border-color:var(--accent);color:var(--accent)}
+  .lib-empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:13px}
+  .lib-foot{margin:10px 2px 0;font-size:12px;color:var(--muted)}
+
+  /* guide */
+  .guide{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .guide h2{margin:0 0 10px;font-family:"Noto Serif KR","AppleMyungjo","Batang",Georgia,serif;font-size:20px}
+  .guide ol{margin:0;padding-left:20px;font-size:14px;line-height:1.8}
+  .guide ol b{color:var(--accent)}
+  .guide p{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+
+  footer.foot{max-width:1180px;margin:26px auto 0;padding:0 16px;font-size:11.5px;color:var(--muted);
+    display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  /* toast */
+  #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:rgba(22,18,12,.94);color:#f6e3ba;padding:10px 16px;border-radius:999px;font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .18s,transform .18s;z-index:60;max-width:90vw;text-align:center}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:700px){
+    #libChips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    #libChips .chip{flex:0 0 auto;white-space:nowrap}
+    .lib-list{max-height:62vh}
+  }
+  @media (max-width:520px){
+    .mast-in{padding:12px 12px 16px}
+    .tpl-grid{grid-template-columns:1fr}
+    .row2{grid-template-columns:1fr}
+    .stage{padding:8px;border-radius:10px}
+    #canvas{max-height:58vh}
+    .card{padding:12px}
+    .library{padding:12px}
+  }
+  @media print{.mast,.panel-col,.library,.guide,.stage-bar,.upload-row,footer.foot{display:none}}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="sprocket top"></div>
+  <div class="mast-in">
+    <div class="eyebrow"><span class="dot"></span> Harvester Photo Studio · 세리토스장로교회</div>
+    <h1>포토 변환 &amp; 꾸미기 스튜디오</h1>
+    <p class="lead">사진 한 장을 올리면 잡지 표지·폴라로이드·말씀 카드·엽서로. 서버 없이 이 브라우저 안에서만 그려집니다.</p>
+    <div class="mast-tags">
+      <span>템플릿 8종</span><span>이미지 코드 188</span><span>한국어 프롬프트 123</span><span>고화질 PNG·JPG</span><span>설정 링크 공유</span>
+    </div>
+  </div>
+  <div class="sprocket bottom"></div>
+</header>
+
+<main class="wrap">
+
+  <section class="studio" aria-label="사진 꾸미기">
+    <div class="stage-col">
+      <div class="stage-inner">
+      <div class="stage" id="stage">
+        <canvas id="canvas" width="1080" height="1350" aria-label="꾸민 사진 미리보기"></canvas>
+      </div>
+      <div class="stage-bar">
+        <span class="file-name" id="photoName">사진 없음 · 샘플로 먼저 해 보세요</span>
+        <span class="mono" id="outSize">1080 × 1350 px</span>
+      </div>
+      <div class="upload-row">
+        <button type="button" class="btn primary" id="btnPick">📷 사진 올리기</button>
+        <button type="button" class="btn" id="btnCamera">📸 카메라로 촬영</button>
+        <button type="button" class="btn ghost" id="btnSample">🌄 샘플 사진</button>
+        <input id="fileInput" type="file" accept="image/*" hidden>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+      <p class="tiny">HEIC(아이폰) 사진은 Safari에서 바로 열립니다. 다른 브라우저에서 열리지 않으면 사진 앱에서 JPG로 저장한 뒤 올려 주세요.</p>
+      </div>
+    </div>
+
+    <aside class="panel-col">
+
+      <div class="card">
+        <div class="card-head"><h2>1 · 템플릿</h2><span class="hint-inline">누르면 바로 그려집니다</span></div>
+        <div class="tpl-grid" id="tplGrid"></div>
+      </div>
+
+      <div class="card">
+        <h2>2 · 문구</h2>
+        <label class="fld"><span>제목 (헤드라인)</span><textarea id="inHeadline" rows="2" maxlength="90" placeholder="예: 은혜의 계절"></textarea></label>
+        <label class="fld"><span>부제</span><input type="text" id="inSub" maxlength="90" placeholder="예: 가을, 우리 곁에 머문 이야기"></label>
+        <label class="fld"><span>하단 캡션 · 날짜</span><input type="text" id="inCaption" maxlength="90" placeholder="예: 2026. 12. 14 · 세리토스"></label>
+        <div class="row2">
+          <div>
+            <span class="mini-l">글씨 색</span>
+            <div class="swatches" id="swatches"></div>
+          </div>
+          <div>
+            <span class="mini-l">크기</span>
+            <div class="seg" id="segSize">
+              <button type="button" data-size="s">작게</button>
+              <button type="button" data-size="m">보통</button>
+              <button type="button" data-size="l">크게</button>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <span class="mini-l">위치</span>
+          <div class="seg" id="segPos">
+            <button type="button" data-pos="top">위</button>
+            <button type="button" data-pos="middle">가운데</button>
+            <button type="button" data-pos="bottom">아래</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3 · 사진 다듬기</h2>
+        <div class="chips" id="presetChips"></div>
+        <label class="slider">밝기<input type="range" id="rBright" min="60" max="150" step="1" value="100"><b id="vBright">100</b></label>
+        <label class="slider">대비<input type="range" id="rContrast" min="60" max="150" step="1" value="100"><b id="vContrast">100</b></label>
+        <label class="slider">채도<input type="range" id="rSat" min="0" max="160" step="1" value="100"><b id="vSat">100</b></label>
+        <div class="row2" style="margin-top:10px">
+          <button type="button" class="btn sm" id="btnRotate">↻ 90° 회전</button>
+          <button type="button" class="btn sm" id="btnFlip">⇄ 좌우 반전</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4 · 스티커</h2>
+        <div class="chips" id="stickerChips"></div>
+        <p class="tiny">누를 때마다 켜고 꺼집니다.</p>
+      </div>
+
+      <div class="card">
+        <h2>5 · 저장 &amp; 공유</h2>
+        <div class="save-row">
+          <button type="button" class="btn primary" id="btnPng" style="flex:1">PNG 저장</button>
+          <button type="button" class="btn" id="btnJpg" style="flex:1">JPG 저장</button>
+        </div>
+        <div class="save-row">
+          <button type="button" class="btn wide" id="btnShareImg">📤 완성 이미지 공유</button>
+        </div>
+        <div class="save-row two">
+          <button type="button" class="btn sm" id="btnLink">🔗 이 설정 링크 복사</button>
+          <button type="button" class="btn sm" id="btnApp">📋 앱 주소 복사</button>
+        </div>
+        <p class="note">사진은 서버로 전송되지 않고 이 기기 브라우저 안에서만 처리됩니다. 공유 링크에는 템플릿·문구·필터만 담기고 사진은 담기지 않습니다.</p>
+        <button type="button" class="btn ghost wide" id="btnReset">↺ 이 템플릿 처음 상태로</button>
+      </div>
+
+    </aside>
+  </section>
+
+  <section class="library" id="library" aria-label="이미지 코드와 프롬프트 라이브러리">
+    <div class="lib-head">
+      <h2>이미지 코드 188 · 한국어 프롬프트 123</h2>
+      <p>항목을 누르면 프롬프트가 복사되고, 어울리는 템플릿과 필터가 캔버스에 함께 적용됩니다. ChatGPT에 붙여 넣어 쓰세요.</p>
+    </div>
+    <div class="lib-tools">
+      <div class="tabs" id="libTabs" role="tablist">
+        <button type="button" data-tab="codes" class="on" role="tab">이미지 코드 <b>188</b></button>
+        <button type="button" data-tab="prompts" role="tab">한국어 프롬프트 <b>123</b></button>
+        <button type="button" data-tab="favs" role="tab">즐겨찾기 <b id="favCount">0</b></button>
+      </div>
+      <input id="libSearch" type="search" placeholder="찾기 — 예: /headshot, 수채화, 노을, 가족">
+    </div>
+    <div class="chips" id="libChips"></div>
+    <div class="lib-list" id="libList"></div>
+    <p class="lib-foot" id="libFoot"></p>
+  </section>
+
+  <section class="guide">
+    <h2>쓰는 법</h2>
+    <ol>
+      <li><b>사진 올리기</b> — 파일 선택, 끌어다 놓기, 카메라 촬영. 샘플 사진으로 먼저 눌러 봐도 됩니다.</li>
+      <li><b>템플릿 누르기</b> — 여덟 가지 틀이 캔버스에 바로 그려집니다.</li>
+      <li><b>문구 고치기</b> — 제목·부제·캡션, 색·크기·위치, 필터와 회전, 스티커.</li>
+      <li><b>저장·공유</b> — PNG/JPG로 저장하거나 완성 이미지를 공유. ‘이 설정 링크’를 보내면 받는 사람은 같은 틀에 자기 사진만 넣으면 됩니다.</li>
+    </ol>
+    <p>업로드한 사진은 어디에도 저장되지 않습니다. 창을 닫으면 사진은 사라지고, 템플릿·문구 설정만 이 브라우저에 남습니다.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span>포토 변환 &amp; 꾸미기 스튜디오 · Harvester Music &amp; Ministry</span>
+  <span>세리토스장로교회 · 검색 엔진에 노출하지 않습니다</span>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="photo-data.js?v=20261210a"></script>
+<script>
+(function(){
+  'use strict';
+
+  /* ------------------------------------------------------------ utils */
+  var $ = function(id){ return document.getElementById(id); };
+  var LS = {
+    get: function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+    set: function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+    del: function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  };
+  var toastTimer = 0;
+  function toast(msg){
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 2600);
+  }
+  function copyText(text){
+    return new Promise(function(res){
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){ res(true); }, function(){ res(legacyCopy(text)); });
+      } else { res(legacyCopy(text)); }
+    });
+  }
+  function legacyCopy(text){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly','');
+      ta.style.position='fixed'; ta.style.top='-1000px'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  var SERIF = '"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",Georgia,"Apple SD Gothic Neo",serif';
+  var SANS = 'Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  var MONO = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace';
+  var EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+  function setFont(ctx, weight, size, fam){ ctx.font = weight + ' ' + size + 'px ' + fam; }
+  function lin(ctx, x0, y0, x1, y1, stops){
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach(function(s){ g.addColorStop(s[0], s[1]); });
+    return g;
+  }
+  function rr(ctx, x, y, w, h, r){
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  /* ------------------------------------------------------------ data */
+  var CODES = (window.PHOTO_CODES188 || []).map(function(it){
+    return { code: it.code, title: it.desc, cat: it.cat, text: it.code, kind: 'code' };
+  });
+  var PROMPTS = (window.PHOTO_PROMPTS123 || []).map(function(it){
+    return { code: it.code, title: (it.num ? it.num + '. ' : '') + it.title,
+             cat: it.cat, text: it.prompt, kind: 'prompt' };
+  });
+
+  var CODE_TPL = { '🎬':'magazine', '👤':'magazine', '📦':'postcard', '🔩':'postcard',
+    '📣':'sunday', '🎨':'polaroid', '📱':'magazine', '🛍️':'postcard', '🍽️':'postcard',
+    '🖌️':'polaroid', '📊':'sunday', '🎁':'polaroid' };
+  var PROMPT_STYLE = {
+    '①': { tpl:'original', preset:'vivid' },   '②': { tpl:'postcard', preset:'original' },
+    '③': { tpl:'film', preset:'warm' },        '④': { tpl:'magazine', preset:'warm' },
+    '⑤': { tpl:'film', preset:'vintage' },     '⑥': { tpl:'postcard', preset:'original' },
+    '⑦': { tpl:'thanks', preset:'warm' },      '⑧': { tpl:'polaroid', preset:'pastel' },
+    '⑨': { tpl:'sunday', preset:'original' },  '✨': { tpl:'magazine', preset:'warm' },
+    '🛡️': { tpl:'original', preset:'original' }
+  };
+
+  var PRESETS = {
+    original: { label:'원본', b:100, c:100, s:100, sep:0, tint:null },
+    warm:     { label:'따뜻함', b:104, c:104, s:114, sep:.10, tint:'rgba(255,150,60,.07)' },
+    vivid:    { label:'선명함', b:102, c:114, s:132, sep:0, tint:null },
+    mono:     { label:'흑백', b:104, c:112, s:0, sep:0, tint:null },
+    vintage:  { label:'빈티지', b:97, c:90, s:78, sep:.42, tint:'rgba(120,80,30,.05)' },
+    pastel:   { label:'파스텔', b:110, c:88, s:86, sep:.06, tint:'rgba(255,180,210,.10)' }
+  };
+
+  var STICKERS = [
+    { id:'spark',  ch:'✨', name:'반짝', pos:'tr' },
+    { id:'heart',  ch:'❤️', name:'사랑', pos:'tl' },
+    { id:'pray',   ch:'🙏', name:'기도', pos:'bl' },
+    { id:'party',  ch:'🎉', name:'축하', pos:'br' },
+    { id:'camera', ch:'📸', name:'사진', pos:'tc' }
+  ];
+
+  var T = {
+    original: { name:'원본', emoji:'🖼️', tag:'사진 그대로', w:1080, h:1350, preset:'original', head:'', sub:'', cap:'' },
+    magazine: { name:'잡지 표지', emoji:'📰', tag:'GRACEFUL', w:1080, h:1350, preset:'warm',
+                head:'은혜의 계절', sub:'가을, 우리 곁에 머문 이야기', cap:'2026 · HARVESTER' },
+    polaroid: { name:'폴라로이드', emoji:'📸', tag:'필름 감성', w:1080, h:1080, preset:'vintage',
+                head:'그날의 우리', sub:'기억하고 싶은 하루', cap:'2026. 12. 10' },
+    verse:    { name:'말씀 카드', emoji:'🕊️', tag:'오늘의 말씀', w:1080, h:1350, preset:'original',
+                head:'여호와는 나의 목자시니 내게 부족함이 없으리로다', sub:'', cap:'시편 23:1' },
+    film:     { name:'필름 프레임', emoji:'🎞️', tag:'36 EXP', w:1080, h:1350, preset:'vintage',
+                head:'오늘의 한 컷', sub:'세리토스의 오후', cap:'HARVESTER 400 · 2026' },
+    thanks:   { name:'감사 카드', emoji:'💌', tag:'마음을 전합니다', w:1080, h:1080, preset:'warm',
+                head:'감사합니다', sub:'함께해 주셔서 참 감사합니다', cap:'세리토스장로교회' },
+    sunday:   { name:'주일 소식', emoji:'⛪', tag:'교회 안내', w:1080, h:1350, preset:'vivid',
+                head:'이번 주일, 함께 예배합니다', sub:'말씀과 찬양으로 한 주를 엽니다', cap:'2026. 12. 14 (주일) · 오전 11:00' },
+    postcard: { name:'미니멀 엽서', emoji:'✉️', tag:'안부 인사', w:1350, h:1080, preset:'original',
+                head:'세리토스에서', sub:'평안을 전합니다', cap:'CERRITOS · CALIFORNIA' }
+  };
+
+  /* ------------------------------------------------------------ state */
+  var state = {
+    tpl:'magazine', headline:T.magazine.head, sub:T.magazine.sub, caption:T.magazine.cap,
+    textColor:'auto', textSize:'m', textPos:'bottom',
+    preset:'warm', brightness:100, contrast:100, saturation:100,
+    rotate:0, flip:false, stickers:[],
+    img:null, layer:null, photoName:'', textTouched:false, presetTouched:false
+  };
+
+  var CAN_FILTER = (function(){
+    try{
+      var c = document.createElement('canvas').getContext('2d');
+      c.filter = 'blur(1px)';
+      return c.filter !== 'none' && c.filter !== '';
+    }catch(e){ return false; }
+  })();
+
+  /* ------------------------------------------------------- sample art */
+  function sampleSunset(){
+    var W=1400, H=1800, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    var c=cv.getContext('2d');
+    c.fillStyle=lin(c,0,0,0,H,[[0,'#1b1533'],[.28,'#4c2a4e'],[.46,'#a8443f'],[.58,'#e8823f'],[.66,'#f6b76a'],[.72,'#fbe0ae'],[1,'#efe0bd']]);
+    c.fillRect(0,0,W,H);
+    var sx=W*.63, sy=H*.635, r=W*.11;
+    var glow=c.createRadialGradient(sx,sy,r*.3,sx,sy,r*3.4);
+    glow.addColorStop(0,'rgba(255,224,160,.85)'); glow.addColorStop(.45,'rgba(255,170,80,.30)'); glow.addColorStop(1,'rgba(255,140,60,0)');
+    c.fillStyle=glow; c.beginPath(); c.arc(sx,sy,r*3.4,0,Math.PI*2); c.fill();
+    c.fillStyle='#fff4d2'; c.beginPath(); c.arc(sx,sy,r,0,Math.PI*2); c.fill();
+    // hill layers
+    function hill(y, color, amp){
+      c.beginPath(); c.moveTo(0,H); c.lineTo(0,y);
+      c.bezierCurveTo(W*.22,y-amp,W*.42,y+amp*.7,W*.62,y-amp*.25);
+      c.bezierCurveTo(W*.8,y-amp*1.1,W*.92,y+amp*.3,W,y-amp*.4);
+      c.lineTo(W,H); c.closePath(); c.fillStyle=color; c.fill();
+    }
+    hill(H*.74,'rgba(84,48,66,.55)',70);
+    hill(H*.80,'#43263a',90);
+    hill(H*.885,'#2a1729',70);
+    hill(H*.965,'#160d19',50);
+    // birds
+    c.strokeStyle='rgba(40,22,30,.55)'; c.lineWidth=3;
+    [[W*.32,H*.30,26],[W*.40,H*.265,20],[W*.48,H*.315,16]].forEach(function(b){
+      c.beginPath(); c.moveTo(b[0]-b[2],b[1]); c.quadraticCurveTo(b[0]-b[2]*.4,b[1]-b[2]*.7,b[0],b[1]-b[2]*.1);
+      c.quadraticCurveTo(b[0]+b[2]*.4,b[1]-b[2]*.7,b[0]+b[2],b[1]); c.stroke();
+    });
+    grain(c,W,H,5200,.5);
+    vignette(c,W,H,'rgba(30,12,20,.42)');
+    return cv;
+  }
+  function sampleSea(){
+    var W=1800,H=1300,cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    var c=cv.getContext('2d');
+    c.fillStyle=lin(c,0,0,0,H*.62,[[0,'#050a17'],[.45,'#122040'],[.78,'#2b4468'],[1,'#4d6a8c']]);
+    c.fillRect(0,0,W,H);
+    var rnd=mulberry(77);
+    for(var i=0;i<220;i++){
+      var x=rnd()*W, y=rnd()*H*.5, a=.15+rnd()*.6, s=.6+rnd()*1.8;
+      c.fillStyle='rgba(226,236,255,'+a+')'; c.beginPath(); c.arc(x,y,s,0,Math.PI*2); c.fill();
+    }
+    var mx=W*.72, my=H*.19, mr=W*.043;
+    var g=c.createRadialGradient(mx,my,mr*.4,mx,my,mr*5);
+    g.addColorStop(0,'rgba(236,242,255,.72)'); g.addColorStop(.35,'rgba(190,210,240,.20)'); g.addColorStop(1,'rgba(180,200,240,0)');
+    c.fillStyle=g; c.beginPath(); c.arc(mx,my,mr*5,0,Math.PI*2); c.fill();
+    c.fillStyle='#eef4ff'; c.beginPath(); c.arc(mx,my,mr,0,Math.PI*2); c.fill();
+    c.fillStyle=lin(c,0,H*.58,0,H,[[0,'#16283f'],[.5,'#0e1b2c'],[1,'#070f19']]);
+    c.fillRect(0,H*.58,W,H*.42);
+    // moonlight reflection
+    for(var j=0;j<70;j++){
+      var yy=H*.60+j*(H*.4/70), alpha=.30*(1-j/70);
+      var ww=W*.06+ (j/70)*W*.16, xx=mx-ww/2 + Math.sin(j*.9)*W*.02;
+      c.fillStyle='rgba(226,238,255,'+alpha+')'; c.fillRect(xx,yy,ww,2.2);
+    }
+    // rocks
+    c.fillStyle='#060b12';
+    c.beginPath(); c.moveTo(0,H); c.lineTo(0,H*.84);
+    c.bezierCurveTo(W*.10,H*.80,W*.16,H*.88,W*.24,H*.855);
+    c.bezierCurveTo(W*.30,H*.83,W*.33,H*.90,W*.42,H*.88);
+    c.lineTo(W*.42,H); c.closePath(); c.fill();
+    grain(c,W,H,4200,.42);
+    vignette(c,W,H,'rgba(2,4,10,.5)');
+    return cv;
+  }
+  function sampleGarden(){
+    var W=1400,H=1800,cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    var c=cv.getContext('2d');
+    c.fillStyle=lin(c,0,0,W,H,[[0,'#f0f5df'],[.35,'#cfe0b6'],[.7,'#9cb884'],[1,'#6f8b5e']]);
+    c.fillRect(0,0,W,H);
+    var rnd=mulberry(19);
+    for(var i=0;i<26;i++){
+      var x=rnd()*W, y=rnd()*H*.85, r=W*(.04+rnd()*.13);
+      var g=c.createRadialGradient(x,y,0,x,y,r);
+      var warm=rnd()>.45;
+      g.addColorStop(0, warm?'rgba(255,250,225,.42)':'rgba(255,255,255,.34)');
+      g.addColorStop(.6, warm?'rgba(255,240,200,.13)':'rgba(255,255,255,.10)');
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill();
+    }
+    // soft leaves
+    for(var k=0;k<18;k++){
+      var lx=rnd()*W, ly=H*.55+rnd()*H*.42, lw=W*(.09+rnd()*.16), lh=lw*(.4+rnd()*.35);
+      c.save(); c.translate(lx,ly); c.rotate(rnd()*Math.PI);
+      var lg=c.createLinearGradient(-lw/2,0,lw/2,0);
+      lg.addColorStop(0,'rgba(64,92,50,.55)'); lg.addColorStop(1,'rgba(126,158,96,.35)');
+      c.fillStyle=lg; c.beginPath(); c.ellipse(0,0,lw/2,lh/2,0,0,Math.PI*2); c.fill(); c.restore();
+    }
+    // flowers
+    for(var f=0;f<40;f++){
+      var fx=rnd()*W, fy=H*.45+rnd()*H*.5, fr=3+rnd()*8;
+      c.fillStyle=rnd()>.5?'rgba(255,236,170,.85)':'rgba(255,255,255,.8)';
+      c.beginPath(); c.arc(fx,fy,fr,0,Math.PI*2); c.fill();
+    }
+    grain(c,W,H,3800,.32);
+    vignette(c,W,H,'rgba(40,54,30,.30)');
+    return cv;
+  }
+  function grain(c,W,H,count,alpha){
+    var rnd=mulberry(count);
+    for(var i=0;i<count;i++){
+      var x=rnd()*W, y=rnd()*H, a=rnd()*alpha*.16;
+      c.fillStyle = rnd()>.5 ? 'rgba(255,255,255,'+a+')' : 'rgba(0,0,0,'+a+')';
+      c.fillRect(x,y,1.6,1.6);
+    }
+  }
+  function vignette(c,W,H,color){
+    var g=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.72);
+    g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,color);
+    c.fillStyle=g; c.fillRect(0,0,W,H);
+  }
+  function mulberry(a){
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var SAMPLES = [
+    { name:'샘플 · 노을 언덕', make: sampleSunset },
+    { name:'샘플 · 새벽 바다', make: sampleSea },
+    { name:'샘플 · 정원의 빛', make: sampleGarden }
+  ];
+
+  /* --------------------------------------------------------- photo layer */
+  function filterString(){
+    var p = PRESETS[state.preset] || PRESETS.original;
+    var b = p.b * state.brightness / 100;
+    var c = p.c * state.contrast / 100;
+    var s = p.s * state.saturation / 100;
+    return 'brightness(' + b.toFixed(1) + '%) contrast(' + c.toFixed(1) + '%) saturate(' + s.toFixed(1) +
+           '%) sepia(' + (p.sep*100).toFixed(0) + '%)';
+  }
+
+  function buildLayer(){
+    var img = state.img;
+    if(!img){ state.layer = null; return; }
+    var swap = (state.rotate % 180) !== 0;
+    var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+    if(!w0 || !h0){ state.layer = null; return; }
+    var sc = Math.min(1, 2800 / Math.max(swap ? h0 : w0, swap ? w0 : h0));
+    var ow = Math.round((swap ? h0 : w0) * sc), oh = Math.round((swap ? w0 : h0) * sc);
+    var cv = document.createElement('canvas'); cv.width = ow; cv.height = oh;
+    var c = cv.getContext('2d');
+    var dw = Math.round(w0*sc), dh = Math.round(h0*sc);
+    c.save();
+    c.translate(ow/2, oh/2);
+    c.rotate(state.rotate * Math.PI/180);
+    if(state.flip) c.scale(-1,1);
+    if(CAN_FILTER) c.filter = filterString();
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img, -dw/2, -dh/2, dw, dh);
+    c.restore();
+    if(!CAN_FILTER) applyPixelFilter(cv);
+    var p = PRESETS[state.preset] || PRESETS.original;
+    if(p.tint){ c.fillStyle = p.tint; c.fillRect(0,0,ow,oh); }
+    state.layer = cv;
+  }
+
+  function applyPixelFilter(cv){
+    var c = cv.getContext('2d');
+    var d = c.getImageData(0,0,cv.width,cv.height), px = d.data;
+    var p = PRESETS[state.preset] || PRESETS.original;
+    var b = (p.b * state.brightness) / 10000;
+    var ct = (p.c * state.contrast) / 10000;
+    var st = (p.s * state.saturation) / 10000;
+    var sep = p.sep;
+    var lut = new Uint8ClampedArray(256);
+    for(var k=0;k<256;k++){ lut[k] = (k * b - 128) * ct + 128; }
+    for(var i=0;i<px.length;i+=4){
+      var r = lut[px[i]], g = lut[px[i+1]], bl = lut[px[i+2]];
+      var l = 0.299*r + 0.587*g + 0.114*bl;
+      r = l + (r-l)*st; g = l + (g-l)*st; bl = l + (bl-l)*st;
+      if(sep){
+        var sr = r*0.393 + g*0.769 + bl*0.189;
+        var sg = r*0.349 + g*0.686 + bl*0.168;
+        var sb = r*0.272 + g*0.534 + bl*0.131;
+        r = r + (sr-r)*sep; g = g + (sg-g)*sep; bl = bl + (sb-bl)*sep;
+      }
+      px[i] = r; px[i+1] = g; px[i+2] = bl;
+    }
+    c.putImageData(d,0,0);
+  }
+
+  function setPhoto(img, name){
+    state.img = img;
+    state.photoName = name || '내 사진';
+    buildLayer();
+    $('photoName').textContent = state.photoName;
+    render();
+    saveState();
+  }
+
+  /* ------------------------------------------------------------ draw helpers */
+  function drawCover(ctx, src, x, y, w, h){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    var sw = src.width, sh = src.height;
+    var s = Math.max(w/sw, h/sh);
+    var dw = sw*s, dh = sh*s;
+    ctx.drawImage(src, x + (w-dw)/2, y + (h-dh)/2, dw, dh);
+    ctx.restore();
+  }
+
+  function drawPhoto(ctx, x, y, w, h, dark){
+    if(state.layer){ drawCover(ctx, state.layer, x, y, w, h); return; }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+    ctx.fillStyle = (dark === false) ? '#ece3d1' : '#241d15';
+    ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle = (dark === false) ? 'rgba(120,100,70,.14)' : 'rgba(246,227,186,.10)';
+    ctx.lineWidth = 1;
+    for(var i=-h; i<w; i+=28){
+      ctx.beginPath(); ctx.moveTo(x+i, y+h); ctx.lineTo(x+i+h, y); ctx.stroke();
+    }
+    ctx.fillStyle = (dark === false) ? 'rgba(120,100,70,.55)' : 'rgba(246,227,186,.62)';
+    setFont(ctx,'600', Math.max(18, Math.min(w,h)*0.05), SANS);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('사진을 올려 주세요', x+w/2, y+h/2);
+    ctx.restore();
+  }
+
+  function wrapText(ctx, text, maxW){
+    var out = [];
+    String(text == null ? '' : text).split('\n').forEach(function(seg){
+      if(!seg.trim()){ out.push(''); return; }
+      var words = seg.split(/\s+/), line = '';
+      words.forEach(function(w){
+        var test = line ? line + ' ' + w : w;
+        if(ctx.measureText(test).width > maxW && line){ out.push(line); line = w; }
+        else line = test;
+      });
+      if(line) out.push(line);
+    });
+    return out;
+  }
+  function measureSpaced(ctx, txt, letters){
+    var t = 0;
+    for(var i=0;i<txt.length;i++){ t += ctx.measureText(txt[i]).width + letters; }
+    return Math.max(0, t - letters);
+  }
+  function paintLines(ctx, lines, opt){
+    var size = opt.size, lh = opt.lh || 1.3, letters = opt.letters || 0;
+    setFont(ctx, opt.weight || '700', size, opt.fam || SERIF);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = opt.color ||('#fff');
+    var y = opt.y;
+    lines.forEach(function(L){
+      if(letters){
+        var total = measureSpaced(ctx, L, letters);
+        var sx = opt.align === 'center' ? opt.x - total/2 : opt.align === 'right' ? opt.x - total : opt.x;
+        ctx.textAlign = 'left';
+        var cx = sx;
+        for(var i=0;i<L.length;i++){
+          ctx.fillText(L[i], cx, y);
+          cx += ctx.measureText(L[i]).width + letters;
+        }
+      } else {
+        ctx.textAlign = opt.align || 'left';
+        ctx.fillText(L, opt.x, y);
+      }
+      y += size * lh;
+    });
+    return (lines.length - 1) * size * lh + size;
+  }
+  function textColor(def){ return state.textColor === 'auto' ? def : state.textColor; }
+  function sizeMul(){ return state.textSize === 's' ? .85 : state.textSize === 'l' ? 1.16 : 1; }
+  function anchorY(pos, top, bottom, blockH){
+    if(pos === 'top') return top;
+    if(pos === 'middle') return top + Math.max(0, (bottom - top - blockH)/2);
+    return bottom - blockH;
+  }
+  function scrim(ctx, x, y, w, h, from, to){
+    ctx.fillStyle = lin(ctx, 0, y, 0, y+h, [[0,from],[1,to]]);
+    ctx.fillRect(x, y, w, h);
+  }
+
+  /* ------------------------------------------------------------ templates */
+  function tplOriginal(ctx, W, H){
+    drawPhoto(ctx, 0, 0, W, H, true);
+    var head = state.headline, sub = state.sub, cap = state.caption;
+    if(!head && !sub && !cap) return;
+    var m = Math.round(W * 0.055);
+    var maxW = W - m*2;
+    var sm = sizeMul();
+    var size = Math.round(W * 0.055 * sm);
+    setFont(ctx, '700', size, SERIF);
+    var hl = head ? wrapText(ctx, head, maxW) : [];
+    setFont(ctx, '500', Math.round(W*0.026*sm), SANS);
+    var sl = sub ? wrapText(ctx, sub, maxW) : [];
+    var capSize = Math.round(W*0.019*sm);
+    var hHead = hl.length ? (hl.length-1)*size*1.18 + size : 0;
+    var hSub = sl.length ? (sl.length-1)*Math.round(W*0.026*sm)*1.4 + Math.round(W*0.026*sm) : 0;
+    var hCap = cap ? capSize : 0;
+    var blockH = hHead + (hHead && (hSub||hCap) ? 18 : 0) + hSub + (hCap ? 22 : 0) + hCap;
+    var top = anchorY(state.textPos, m + H*0.10, H - m, blockH);
+    var scTop = Math.max(0, top - 110);
+    var scH = Math.min(H - scTop, blockH + 230);
+    ctx.fillStyle = lin(ctx, 0, scTop, 0, scTop + scH, [[0,'rgba(8,6,4,0)'],[0.45,'rgba(8,6,4,.55)'],[1,'rgba(8,6,4,.78)']]);
+    ctx.fillRect(0, scTop, W, scH);
+    var y = top;
+    if(hl.length){ y += paintLines(ctx, hl, {x:W/2, y:y, size:size, lh:1.18, color:textColor('#ffffff'), align:'center'}) + 18; }
+    if(sl.length){ y += paintLines(ctx, sl, {x:W/2, y:y, size:Math.round(W*0.026*sm), lh:1.4, fam:SANS, weight:'500', color:'rgba(255,255,255,.86)', align:'center'}) + 22; }
+    if(cap){ paintLines(ctx, [cap], {x:W/2, y:y, size:capSize, fam:MONO, weight:'600', color:textColor('#f0a91b'), align:'center', letters:2}); }
+  }
+
+  function tplMagazine(ctx, W, H){
+    var t = T.magazine;
+    drawPhoto(ctx, 0, 0, W, H, true);
+    scrim(ctx, 0, 0, W, H*0.44, 'rgba(8,6,4,.80)', 'rgba(8,6,4,0)');
+    scrim(ctx, 0, H*0.52, W, H*0.48, 'rgba(8,6,4,0)', 'rgba(8,6,4,.90)');
+
+    setFont(ctx, '700', 17, MONO);
+    paintLines(ctx, ['THE WEEKLY ISSUE'], {x:W/2, y:74, size:17, lh:1, fam:MONO, color:'rgba(246,227,186,.82)', align:'center', letters:7});
+    setFont(ctx, '700', 104, SERIF);
+    ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillStyle = textColor('#fdf3d8');
+    ctx.save();
+    var mw = measureSpaced(ctx, 'GRACEFUL', 12);
+    var cx = W/2 - mw/2;
+    for(var i=0;i<'GRACEFUL'.length;i++){
+      ctx.fillText('GRACEFUL'[i], cx, 112);
+      cx += ctx.measureText('GRACEFUL'[i]).width + 12;
+    }
+    ctx.restore();
+    ctx.strokeStyle='rgba(246,227,186,.55)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(W*0.33, 246); ctx.lineTo(W*0.67, 246); ctx.stroke();
+    paintLines(ctx, ['2026 · VOL.12 · CERRITOS'], {x:W/2, y:262, size:15, fam:MONO, color:'rgba(246,227,186,.85)', align:'center', letters:4});
+
+    ctx.save(); ctx.translate(44, H*0.55); ctx.rotate(-Math.PI/2);
+    paintLines(ctx, ['FAITH · HOPE · LOVE'], {x:0, y:0, size:14, fam:MONO, color:'rgba(255,255,255,.55)', align:'left', letters:5});
+    ctx.restore();
+    ctx.save(); ctx.translate(W-44, H*0.55); ctx.rotate(Math.PI/2);
+    paintLines(ctx, ['HARVESTER STUDIO'], {x:0, y:0, size:14, fam:MONO, color:'rgba(255,255,255,.55)', align:'left', letters:5});
+    ctx.restore();
+
+    var sm = sizeMul();
+    var maxW = W*0.86, x = W*0.07;
+    var hs = Math.round(78*sm);
+    setFont(ctx,'700',hs,SERIF);
+    var hl = state.headline ? wrapText(ctx, state.headline, maxW) : [];
+    var ss = Math.round(30*sm);
+    setFont(ctx,'500',ss,SANS);
+    var sl = state.sub ? wrapText(ctx, state.sub, maxW) : [];
+    var cs = Math.round(20*sm);
+    var hHead = hl.length ? (hl.length-1)*hs*1.14 + hs : 0;
+    var hSub = sl.length ? (sl.length-1)*ss*1.4 + ss : 0;
+    var blockH = hHead + (hHead&&hSub?20:0) + hSub + (state.caption?28+cs:0);
+    var y = anchorY(state.textPos, H*0.42, H*0.92, blockH);
+    if(hl.length) y += paintLines(ctx, hl, {x:x, y:y, size:hs, lh:1.14, color:textColor('#ffffff'), align:'left'}) + 20;
+    if(sl.length) y += paintLines(ctx, sl, {x:x, y:y, size:ss, lh:1.4, fam:SANS, weight:'500', color:'rgba(255,255,255,.88)', align:'left'}) + 28;
+    if(state.caption) paintLines(ctx, [state.caption], {x:x, y:y, size:cs, fam:MONO, weight:'600', color:'#f0a91b', align:'left', letters:3});
+  }
+
+  function tplPolaroid(ctx, W, H){
+    ctx.fillStyle='#f4eee1'; ctx.fillRect(0,0,W,H);
+    ctx.save();
+    ctx.shadowColor='rgba(70,50,20,.28)'; ctx.shadowBlur=34; ctx.shadowOffsetY=18;
+    ctx.fillStyle='#fffdf6'; rr(ctx, 54, 54, W-108, H-108, 4); ctx.fill();
+    ctx.restore();
+    drawPhoto(ctx, 88, 88, W-176, H-356, false);
+    ctx.strokeStyle='rgba(80,62,34,.16)'; ctx.lineWidth=1; ctx.strokeRect(88.5,88.5,W-177,H-357);
+
+    var sm = sizeMul();
+    var headY = H - 246;
+    if(state.textPos === 'bottom'){
+      var hs = Math.round(46*sm);
+      setFont(ctx,'700',hs,SERIF);
+      var hl = state.headline ? wrapText(ctx, state.headline, W-240) : [];
+      var y = headY + paintLines(ctx, hl, {x:W/2, y:headY, size:hs, lh:1.2, color:textColor('#241d14'), align:'center'});
+      if(state.sub){
+        setFont(ctx,'500',Math.round(24*sm),SANS);
+        paintLines(ctx, wrapText(ctx, state.sub, W-260), {x:W/2, y:y+10, size:Math.round(24*sm), lh:1.4, fam:SANS, weight:'500', color:'rgba(90,74,52,.9)', align:'center'});
+      }
+      if(state.caption) paintLines(ctx,[state.caption],{x:W/2, y:H-104, size:Math.round(18*sm), fam:MONO, weight:'600', color:'#a55a0b', align:'center', letters:3});
+    } else {
+      var area = { top: 130, bottom: H - 380 };
+      var hs2 = Math.round(52*sm);
+      setFont(ctx,'700',hs2,SERIF);
+      var hl2 = state.headline ? wrapText(ctx, state.headline, W-260) : [];
+      var hh = hl2.length ? (hl2.length-1)*hs2*1.2 + hs2 : 0;
+      var yy = anchorY(state.textPos, area.top, area.bottom, hh);
+      scrim(ctx, 88, Math.max(88, yy-70), W-176, Math.min(H-176-Math.max(0,yy-88), hh+160), 'rgba(10,8,6,0)', 'rgba(10,8,6,.55)');
+      paintLines(ctx, hl2, {x:W/2, y:yy, size:hs2, lh:1.2, color:textColor('#ffffff'), align:'center'});
+      if(state.caption) paintLines(ctx,[state.caption],{x:W/2, y:H-104, size:Math.round(18*sm), fam:MONO, weight:'600', color:'#a55a0b', align:'center', letters:3});
+    }
+  }
+
+  function tplVerse(ctx, W, H){
+    ctx.fillStyle='#14100a'; ctx.fillRect(0,0,W,H);
+    drawPhoto(ctx, 0, 0, W, H*0.60, true);
+    ctx.fillStyle = lin(ctx, 0, H*0.30, 0, H*0.62, [[0,'rgba(20,16,10,0)'],[1,'#14100a']]);
+    ctx.fillRect(0, H*0.30, W, H*0.32);
+
+    ctx.save();
+    setFont(ctx,'700',120,SERIF);
+    ctx.fillStyle='rgba(240,169,27,.85)'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText('“', 76, H*0.575);
+    ctx.restore();
+
+    var sm = sizeMul();
+    var x = 110, maxW = W - 220;
+    var head = state.headline;
+    var hs = Math.round(51*sm);
+    setFont(ctx,'600',hs,SERIF);
+    var hl = head ? wrapText(ctx, head, maxW) : [];
+    var cs = Math.round(23*sm);
+    var hHead = hl.length ? (hl.length-1)*hs*1.52 + hs : 0;
+    var blockH = hHead + 62;
+    var top = anchorY(state.textPos, H*0.635, H*0.915, blockH);
+    var y = top + paintLines(ctx, hl, {x:x, y:top, size:hs, lh:1.52, color:textColor('#f7ecdb'), align:'left'});
+    y += 26;
+    ctx.fillStyle='#f0a91b'; ctx.fillRect(x, y, 68, 3);
+    y += 20;
+    if(state.caption) y += paintLines(ctx,[state.caption],{x:x, y:y, size:cs, fam:MONO, weight:'600', color:'#f0a91b', align:'left', letters:4}) + 12;
+    if(state.sub) paintLines(ctx, wrapText(ctx, state.sub, maxW), {x:x, y:y, size:Math.round(21*sm), lh:1.45, fam:SANS, weight:'500', color:'rgba(247,236,219,.62)', align:'left'});
+
+    paintLines(ctx, ['HARVESTER · 매일의 말씀'], {x:W/2, y:H-64, size:15, fam:MONO, color:'rgba(247,236,219,.38)', align:'center', letters:4});
+  }
+
+  function tplFilm(ctx, W, H){
+    ctx.fillStyle='#0b0906'; ctx.fillRect(0,0,W,H);
+    // sprockets
+    ctx.fillStyle='rgba(226,209,170,.82)';
+    for(var x=26; x<W-26; x+=62){
+      rr(ctx, x, 26, 34, 22, 4); ctx.fill();
+      rr(ctx, x, H-48, 34, 22, 4); ctx.fill();
+    }
+    drawPhoto(ctx, 64, 148, W-128, 880, true);
+    ctx.strokeStyle='rgba(226,209,170,.18)'; ctx.lineWidth=2;
+    ctx.strokeRect(64, 148, W-128, 880);
+
+    paintLines(ctx, ['HARVESTER 400'], {x:70, y:66, size:20, fam:MONO, weight:'700', color:'#e2d1aa', align:'left', letters:3});
+    paintLines(ctx, ['36 EXP'], {x:W-70, y:66, size:20, fam:MONO, weight:'700', color:'#e2d1aa', align:'right', letters:3});
+    paintLines(ctx, ['▸ 12A'], {x:W-76, y:H-96, size:18, fam:MONO, weight:'700', color:'rgba(226,209,170,.75)', align:'right', letters:2});
+
+    var sm = sizeMul();
+    var hs = Math.round(56*sm), ss = Math.round(26*sm), cs = Math.round(19*sm);
+    setFont(ctx,'700',hs,SERIF);
+    var hl = state.headline ? wrapText(ctx, state.headline, W-150) : [];
+    setFont(ctx,'500',ss,SANS);
+    var sl = state.sub ? wrapText(ctx, state.sub, W-150) : [];
+    var hHead = hl.length ? (hl.length-1)*hs*1.15 + hs : 0;
+    var hSub = sl.length ? (sl.length-1)*ss*1.4 + ss : 0;
+    var blockH = hHead + (hHead&&hSub?14:0) + hSub + (state.caption?24+cs:0);
+    var top = anchorY(state.textPos, 1060, 1250, Math.min(blockH, 190));
+    var y = top;
+    if(hl.length) y += paintLines(ctx, hl, {x:70, y:y, size:hs, lh:1.15, color:textColor('#f4ead6'), align:'left'}) + 14;
+    if(sl.length) y += paintLines(ctx, sl, {x:70, y:y, size:ss, lh:1.4, fam:SANS, weight:'500', color:'rgba(244,234,214,.72)', align:'left'}) + 24;
+    if(state.caption) paintLines(ctx,[state.caption],{x:70, y:y, size:cs, fam:MONO, weight:'600', color:'#f0a91b', align:'left', letters:3});
+  }
+
+  function tplThanks(ctx, W, H){
+    ctx.fillStyle='#fbf5e8'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(150,120,70,.35)'; ctx.lineWidth=2;
+    ctx.strokeRect(34, 34, W-68, H-68);
+
+    ctx.save();
+    ctx.shadowColor='rgba(70,50,20,.20)'; ctx.shadowBlur=24; ctx.shadowOffsetY=10;
+    ctx.fillStyle='#fffdf7'; rr(ctx, 190, 82, 700, 588, 6); ctx.fill();
+    ctx.restore();
+    drawPhoto(ctx, 204, 96, 672, 560, false);
+    ctx.strokeStyle='rgba(165,90,11,.35)'; ctx.lineWidth=1.5;
+    ctx.strokeRect(204.5, 96.5, 672, 560);
+
+    var sm = sizeMul();
+    var hs = Math.round(68*sm), ss = Math.round(27*sm);
+    var head = state.headline;
+    setFont(ctx,'700',hs,SERIF);
+    var hl = head ? wrapText(ctx, head, W-260) : [];
+    setFont(ctx,'500',ss,SANS);
+    var sl = state.sub ? wrapText(ctx, state.sub, W-280) : [];
+    var hHead = hl.length ? (hl.length-1)*hs*1.2 + hs : 0;
+    var hSub = sl.length ? (sl.length-1)*ss*1.45 + ss : 0;
+    var blockH = hHead + (hHead&&hSub?14:0) + hSub + (state.caption?30:0);
+    var top = anchorY(state.textPos, 700, 930, blockH);
+    var y = top;
+    if(hl.length) y += paintLines(ctx, hl, {x:W/2, y:y, size:hs, lh:1.2, color:textColor('#241d14'), align:'center'}) + 14;
+    if(sl.length) y += paintLines(ctx, sl, {x:W/2, y:y, size:ss, lh:1.45, fam:SANS, weight:'500', color:'rgba(90,74,52,.9)', align:'center'});
+    if(state.caption) paintLines(ctx,[state.caption],{x:W/2, y:H-96, size:Math.round(19*sm), fam:MONO, weight:'600', color:'#a55a0b', align:'center', letters:3});
+
+    ctx.save(); setFont(ctx,'700',26,EMOJI); ctx.textAlign='center'; ctx.fillStyle='#c9803a';
+    ctx.fillText('✝', W/2, H-52); ctx.restore();
+  }
+
+  function tplSunday(ctx, W, H){
+    ctx.fillStyle='#fffdf8'; ctx.fillRect(0,0,W,H);
+    drawPhoto(ctx, 0, 0, W, 700, true);
+    ctx.fillStyle='rgba(18,12,8,.56)'; ctx.fillRect(0,0,W,116);
+    paintLines(ctx, ['주일 소식'], {x:60, y:34, size:40, fam:SERIF, weight:'700', color:'#ffffff', align:'left'});
+    paintLines(ctx, ['SUNDAY NEWS'], {x:W-60, y:52, size:15, fam:MONO, weight:'700', color:'rgba(255,255,255,.8)', align:'right', letters:4});
+    ctx.fillStyle='rgba(240,169,27,.92)'; ctx.fillRect(0, 700, W, 8);
+
+    var sm = sizeMul();
+    var hs = Math.round(60*sm), ss = Math.round(27*sm);
+    var x = 100, maxW = W - 180;
+    setFont(ctx,'700',hs,SERIF);
+    var hl = state.headline ? wrapText(ctx, state.headline, maxW) : [];
+    setFont(ctx,'500',ss,SANS);
+    var sl = state.sub ? wrapText(ctx, state.sub, maxW) : [];
+    var hHead = hl.length ? (hl.length-1)*hs*1.16 + hs : 0;
+    var hSub = sl.length ? (sl.length-1)*ss*1.45 + ss : 0;
+    var blockH = hHead + (hHead&&hSub?16:0) + hSub;
+    var top = anchorY(state.textPos, 760, 1060, blockH);
+    ctx.fillStyle='#a55a0b'; ctx.fillRect(60, top+8, 7, Math.max(60, Math.min(blockH, 150)));
+    var y = top;
+    if(hl.length) y += paintLines(ctx, hl, {x:x, y:y, size:hs, lh:1.16, color:textColor('#241d14'), align:'left'}) + 16;
+    if(sl.length) paintLines(ctx, sl, {x:x, y:y, size:ss, lh:1.45, fam:SANS, weight:'500', color:'rgba(90,74,52,.9)', align:'left'});
+
+    ctx.strokeStyle='rgba(120,100,70,.25)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(60, 1150); ctx.lineTo(W-60, 1150); ctx.stroke();
+    if(state.caption) paintLines(ctx,[state.caption],{x:60, y:1172, size:Math.round(21*sm), fam:MONO, weight:'600', color:'#726756', align:'left', letters:2});
+    paintLines(ctx, ['세리토스장로교회 · CERRITOS PRESBYTERIAN CHURCH'], {x:60, y:1216, size:15, fam:MONO, weight:'600', color:'rgba(114,103,86,.8)', align:'left', letters:2});
+  }
+
+  function tplPostcard(ctx, W, H){
+    ctx.fillStyle='#fffdf8'; ctx.fillRect(0,0,W,H);
+    drawPhoto(ctx, 54, 54, W-108, H-108, true);
+    scrim(ctx, 54, H-560, W-108, 506, 'rgba(8,6,4,0)', 'rgba(8,6,4,.72)');
+    ctx.strokeStyle='rgba(255,253,248,.9)'; ctx.lineWidth=2;
+    ctx.strokeRect(54, 54, W-108, H-108);
+
+    paintLines(ctx, ['HARVESTER'], {x:W-90, y:88, size:14, fam:MONO, weight:'700', color:'rgba(255,255,255,.85)', align:'right', letters:6});
+
+    var sm = sizeMul();
+    var hs = Math.round(62*sm), ss = Math.round(26*sm), cs = Math.round(18*sm);
+    setFont(ctx,'700',hs,SERIF);
+    var hl = state.headline ? wrapText(ctx, state.headline, W*0.62) : [];
+    setFont(ctx,'500',ss,SANS);
+    var sl = state.sub ? wrapText(ctx, state.sub, W*0.62) : [];
+    var hHead = hl.length ? (hl.length-1)*hs*1.18 + hs : 0;
+    var hSub = sl.length ? (sl.length-1)*ss*1.4 + ss : 0;
+    var blockH = hHead + (hHead&&hSub?14:0) + hSub + (state.caption?26+cs:0);
+    var top = anchorY(state.textPos, H*0.52, H-110, blockH);
+    var x = 92, y = top;
+    if(hl.length) y += paintLines(ctx, hl, {x:x, y:y, size:hs, lh:1.18, color:textColor('#ffffff'), align:'left'}) + 14;
+    if(sl.length) y += paintLines(ctx, sl, {x:x, y:y, size:ss, lh:1.4, fam:SANS, weight:'500', color:'rgba(255,255,255,.86)', align:'left'}) + 26;
+    if(state.caption) paintLines(ctx,[state.caption],{x:x, y:y, size:cs, fam:MONO, weight:'600', color:'#f0a91b', align:'left', letters:4});
+  }
+
+  var DRAW = { original: tplOriginal, magazine: tplMagazine, polaroid: tplPolaroid,
+    verse: tplVerse, film: tplFilm, thanks: tplThanks, sunday: tplSunday, postcard: tplPostcard };
+
+  /* ------------------------------------------------------------ stickers */
+  function drawStickers(ctx, W, H){
+    if(!state.stickers.length) return;
+    var size = Math.round(Math.min(W, H) * 0.075);
+    setFont(ctx, '700', size, EMOJI);
+    ctx.textBaseline = 'middle';
+    var pad = Math.round(Math.min(W,H) * 0.05);
+    STICKERS.forEach(function(s){
+      if(state.stickers.indexOf(s.id) < 0) return;
+      var x, y, align;
+      if(s.pos === 'tl'){ x = pad; y = pad + size*0.7; align='left'; }
+      else if(s.pos === 'tr'){ x = W - pad; y = pad + size*0.7; align='right'; }
+      else if(s.pos === 'bl'){ x = pad; y = H - pad - size*0.7; align='left'; }
+      else if(s.pos === 'br'){ x = W - pad; y = H - pad - size*0.7; align='right'; }
+      else { x = W/2; y = pad + size*0.7; align='center'; }
+      ctx.textAlign = align;
+      ctx.save();
+      ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=8; ctx.shadowOffsetY=2;
+      ctx.fillText(s.ch, x, y);
+      ctx.restore();
+    });
+  }
+
+  /* ------------------------------------------------------------ paint */
+  function canvasSize(){
+    if(state.tpl === 'original'){
+      if(state.layer){
+        var s = Math.min(1, 1600 / Math.max(state.layer.width, state.layer.height));
+        return { w: Math.round(state.layer.width*s), h: Math.round(state.layer.height*s) };
+      }
+      return { w:1080, h:1350 };
+    }
+    var t = T[state.tpl];
+    return { w:t.w, h:t.h };
+  }
+
+  function paint(ctx, W, H){
+    ctx.save();
+    (DRAW[state.tpl] || tplMagazine)(ctx, W, H);
+    drawStickers(ctx, W, H);
+    ctx.restore();
+  }
+
+  function render(){
+    var size = canvasSize();
+    var cv = $('canvas');
+    if(cv.width !== size.w || cv.height !== size.h){ cv.width = size.w; cv.height = size.h; }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,size.w,size.h);
+    paint(ctx, size.w, size.h);
+    $('outSize').textContent = size.w + ' × ' + size.h + ' px';
+  }
+  function renderTo(scale){
+    var size = canvasSize();
+    if(state.tpl === 'original' && state.layer){
+      size = { w: state.layer.width, h: state.layer.height };
+      scale = 1;
+    }
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(size.w*scale); cv.height = Math.round(size.h*scale);
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(scale,0,0,scale,0,0);
+    paint(ctx, size.w, size.h);
+    return cv;
+  }
+
+  /* ------------------------------------------------------------ persistence */
+  var SAVE_KEYS = ['tpl','headline','sub','caption','textColor','textSize','textPos','preset',
+    'brightness','contrast','saturation','rotate','flip','stickers','textTouched','presetTouched'];
+  function saveState(){
+    var o = {};
+    SAVE_KEYS.forEach(function(k){ o[k] = state[k]; });
+    LS.set('photo_studio_v1', JSON.stringify(o));
+  }
+  function loadState(){
+    var raw = LS.get('photo_studio_v1');
+    if(!raw) return false;
+    try{
+      var o = JSON.parse(raw);
+      SAVE_KEYS.forEach(function(k){ if(o[k] !== undefined && o[k] !== null) state[k] = o[k]; });
+      if(!T[state.tpl]) state.tpl = 'magazine';
+      if(!PRESETS[state.preset]) state.preset = 'original';
+      if(!Array.isArray(state.stickers)) state.stickers = [];
+      return true;
+    }catch(e){ return false; }
+  }
+
+  /* ------------------------------------------------------------ share code */
+  function encodeShare(){
+    var o = { v:1, t:state.tpl, h:state.headline, s:state.sub, c:state.caption, p:state.preset,
+      b:state.brightness, ct:state.contrast, sa:state.saturation, r:state.rotate,
+      f:state.flip?1:0, col:state.textColor, sz:state.textSize, pos:state.textPos, st:state.stickers };
+    var json = JSON.stringify(o);
+    var bytes = new TextEncoder().encode(json);
+    var bin = '';
+    for(var i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function decodeShare(str){
+    try{
+      var b64 = str.replace(/-/g,'+').replace(/_/g,'/');
+      while(b64.length % 4) b64 += '=';
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }catch(e){ return null; }
+  }
+  function applyShared(o){
+    if(!o) return false;
+    if(o.t && T[o.t]) state.tpl = o.t;
+    if(typeof o.h === 'string') state.headline = o.h;
+    if(typeof o.s === 'string') state.sub = o.s;
+    if(typeof o.c === 'string') state.caption = o.c;
+    if(o.p && PRESETS[o.p]) state.preset = o.p;
+    if(typeof o.b === 'number') state.brightness = o.b;
+    if(typeof o.ct === 'number') state.contrast = o.ct;
+    if(typeof o.sa === 'number') state.saturation = o.sa;
+    if(typeof o.r === 'number') state.rotate = o.r;
+    state.flip = !!o.f;
+    if(typeof o.col === 'string') state.textColor = o.col;
+    if(o.sz === 's' || o.sz === 'm' || o.sz === 'l') state.textSize = o.sz;
+    if(o.pos === 'top' || o.pos === 'middle' || o.pos === 'bottom') state.textPos = o.pos;
+    if(Array.isArray(o.st)) state.stickers = o.st.filter(function(id){ return STICKERS.some(function(s){ return s.id === id; }); });
+    state.textTouched = true; state.presetTouched = true;
+    buildLayer();
+    syncControls();
+    render();
+    saveState();
+    return true;
+  }
+  function readShareHash(){
+    var m = (location.hash || '').match(/^#t=(.+)$/);
+    if(!m) return false;
+    var o = decodeShare(m[1]);
+    if(!o) return false;
+    return applyShared(o);
+  }
+  function appUrl(){ return location.href.split('#')[0]; }
+
+  /* ------------------------------------------------------------ controls sync */
+  function syncControls(){
+    $('inHeadline').value = state.headline;
+    $('inSub').value = state.sub;
+    $('inCaption').value = state.caption;
+    $('rBright').value = state.brightness; $('vBright').textContent = state.brightness;
+    $('rContrast').value = state.contrast; $('vContrast').textContent = state.contrast;
+    $('rSat').value = state.saturation; $('vSat').textContent = state.saturation;
+    Array.prototype.forEach.call($('tplGrid').children, function(b){
+      b.classList.toggle('on', b.dataset.tpl === state.tpl);
+    });
+    Array.prototype.forEach.call($('presetChips').children, function(b){
+      b.classList.toggle('on', b.dataset.preset === state.preset);
+    });
+    Array.prototype.forEach.call($('stickerChips').children, function(b){
+      b.classList.toggle('on', state.stickers.indexOf(b.dataset.sticker) >= 0);
+    });
+    Array.prototype.forEach.call($('segSize').children, function(b){
+      b.classList.toggle('on', b.dataset.size === state.textSize);
+    });
+    Array.prototype.forEach.call($('segPos').children, function(b){
+      b.classList.toggle('on', b.dataset.pos === state.textPos);
+    });
+    Array.prototype.forEach.call($('swatches').children, function(b){
+      b.classList.toggle('on', b.dataset.c === state.textColor);
+    });
+  }
+
+  function buildControls(){
+    var grid = $('tplGrid');
+    Object.keys(T).forEach(function(key){
+      var t = T[key];
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'tpl'; b.dataset.tpl = key;
+      b.innerHTML = '<span class="em">' + t.emoji + '</span><span>' + t.name + '<small>' + t.tag + '</small></span>';
+      b.addEventListener('click', function(){ setTemplate(key); });
+      grid.appendChild(b);
+    });
+
+    var pc = $('presetChips');
+    Object.keys(PRESETS).forEach(function(key){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.preset = key; b.textContent = PRESETS[key].label;
+      b.addEventListener('click', function(){
+        state.preset = key; state.presetTouched = true;
+        buildLayer(); render(); syncControls(); saveState();
+      });
+      pc.appendChild(b);
+    });
+
+    var sc = $('stickerChips');
+    STICKERS.forEach(function(s){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.sticker = s.id;
+      b.textContent = s.ch + ' ' + s.name;
+      b.addEventListener('click', function(){
+        var i = state.stickers.indexOf(s.id);
+        if(i >= 0) state.stickers.splice(i,1); else state.stickers.push(s.id);
+        render(); syncControls(); saveState();
+      });
+      sc.appendChild(b);
+    });
+
+    var sw = $('swatches');
+    [['auto','기본'],['#ffffff','흰색'],['#1c1811','먹색'],['#f0a91b','금색'],
+     ['#e2564a','산호'],['#3a6ea5','남색'],['#2f7d63','청록']].forEach(function(pair){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.dataset.c = pair[0];
+      if(pair[0] !== 'auto') b.style.background = pair[0];
+      b.title = pair[1]; b.setAttribute('aria-label', '글씨 색 ' + pair[1]);
+      b.addEventListener('click', function(){
+        state.textColor = pair[0]; render(); syncControls(); saveState();
+      });
+      sw.appendChild(b);
+    });
+    var custom = document.createElement('button');
+    custom.type = 'button'; custom.className = 'sw rainbow'; custom.title = '직접 고르기';
+    custom.setAttribute('aria-label', '글씨 색 직접 고르기');
+    var inp = document.createElement('input');
+    inp.type = 'color'; inp.value = '#f0a91b';
+    inp.addEventListener('input', function(){
+      state.textColor = inp.value; render(); syncControls(); saveState();
+    });
+    custom.appendChild(inp);
+    sw.appendChild(custom);
+  }
+
+  function setTemplate(key){
+    if(!T[key]) return;
+    var prev = T[state.tpl];
+    state.tpl = key;
+    var t = T[key];
+    if(!state.textTouched || (state.headline === prev.head && state.sub === prev.sub && state.caption === prev.cap)){
+      state.headline = t.head; state.sub = t.sub; state.caption = t.cap;
+      state.textTouched = false;
+    }
+    if(!state.presetTouched){ state.preset = t.preset; buildLayer(); }
+    syncControls(); render(); saveState();
+  }
+
+  /* ------------------------------------------------------------ photo input */
+  function readFile(file){
+    if(!file) return;
+    var okType = /^image\//.test(file.type || '') || /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i.test(file.name || '');
+    if(!okType){ toast('이미지 파일이 아닙니다. JPG·PNG·HEIC 사진을 골라 주세요.'); return; }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      setPhoto(img, file.name || '내 사진');
+      toast('사진을 올렸습니다 · ' + (file.name || ''));
+    };
+    img.onerror = function(){
+      URL.revokeObjectURL(url);
+      toast('이 사진을 브라우저가 읽지 못했습니다. HEIC라면 사진 앱에서 JPG로 저장한 뒤 올려 주세요.');
+    };
+    img.src = url;
+  }
+
+  function loadSample(i){
+    var s = SAMPLES[i % SAMPLES.length];
+    var cv = s.make();
+    var img = new Image();
+    img.onload = function(){ setPhoto(img, s.name); toast(s.name + ' 을(를) 올렸습니다'); };
+    img.src = cv.toDataURL('image/jpeg', 0.92);
+  }
+
+  /* ------------------------------------------------------------ export & share */
+  function fileName(ext){
+    var d = new Date();
+    var p = function(n){ return (n<10?'0':'') + n; };
+    return 'harvester-' + state.tpl + '-' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) +
+      '-' + p(d.getHours()) + p(d.getMinutes()) + '.' + ext;
+  }
+  function toBlob(cv, mime, quality){
+    return new Promise(function(res){
+      if(cv.toBlob){ cv.toBlob(function(b){ res(b); }, mime, quality); }
+      else {
+        try{ res(dataURLToBlob(cv.toDataURL(mime, quality))); }catch(e){ res(null); }
+      }
+    });
+  }
+  function dataURLToBlob(url){
+    var parts = url.split(','), mime = parts[0].match(/:(.*?);/)[1];
+    var bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  function download(blob, name){
+    if(!blob){ toast('이미지를 만들지 못했습니다.'); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 8000);
+  }
+  function exportImage(kind){
+    if(!state.img && state.tpl !== 'original'){ /* sample-less is fine, template still exports */ }
+    var cv = renderTo(2);
+    var mime = kind === 'jpg' ? 'image/jpeg' : 'image/png';
+    toBlob(cv, mime, 0.94).then(function(blob){
+      download(blob, fileName(kind === 'jpg' ? 'jpg' : 'png'));
+      toast((kind === 'jpg' ? 'JPG' : 'PNG') + '로 저장했습니다 · ' + cv.width + '×' + cv.height);
+    });
+  }
+  function shareImage(){
+    if(!navigator.share || !navigator.canShare){
+      toast('이 브라우저는 파일 공유를 지원하지 않습니다. ‘PNG 저장’한 뒤 사진 앱·카카오톡으로 보내 주세요.');
+      return;
+    }
+    var cv = renderTo(2);
+    toBlob(cv, 'image/png').then(function(blob){
+      if(!blob){ toast('이미지를 만들지 못했습니다.'); return; }
+      var file = new File([blob], fileName('png'), { type:'image/png' });
+      if(!navigator.canShare({ files:[file] })){
+        toast('이 브라우저는 파일 공유를 지원하지 않습니다. ‘PNG 저장’한 뒤 보내 주세요.');
+        return;
+      }
+      navigator.share({ files:[file], title:'포토 변환 & 꾸미기 스튜디오',
+        text:'포토 스튜디오에서 만든 사진입니다.' })
+        .catch(function(err){ if(err && err.name !== 'AbortError') toast('공유 창을 열지 못했습니다. PNG로 저장해 보세요.'); });
+    });
+  }
+  function shareLink(){
+    var url = appUrl() + '#t=' + encodeShare();
+    copyText(url).then(function(ok){
+      if(ok) toast('이 설정 링크를 복사했습니다 — 받는 사람은 자기 사진만 올리면 됩니다.');
+      else window.prompt('아래 주소를 복사해 보내 주세요.', url);
+    });
+  }
+
+  /* ------------------------------------------------------------ library */
+  var lib = { tab:'codes', cat:'ALL', q:'' };
+  function favs(){ try{ return JSON.parse(LS.get('photo_studio_favs') || '[]'); }catch(e){ return []; } }
+  function setFav(item){
+    var list = favs();
+    var key = item.kind + ':' + item.code;
+    var i = list.findIndex(function(f){ return f.kind + ':' + f.code === key; });
+    if(i >= 0) list.splice(i,1); else list.push({ kind:item.kind, code:item.code, title:item.title, cat:item.cat, text:item.text });
+    LS.set('photo_studio_favs', JSON.stringify(list.slice(-300)));
+    $('favCount').textContent = list.length;
+  }
+  function libItems(){
+    var base = lib.tab === 'prompts' ? PROMPTS : lib.tab === 'favs' ? favs() : CODES;
+    if(lib.cat !== 'ALL') base = base.filter(function(it){ return it.cat === lib.cat; });
+    var q = lib.q.trim().toLowerCase();
+    if(q){
+      var t = q.replace(/^\//,'');
+      base = base.filter(function(it){
+        return (it.code||'').toLowerCase().indexOf(t) >= 0 ||
+               (it.title||'').toLowerCase().indexOf(q) >= 0 ||
+               (it.text||'').toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    return base;
+  }
+  function suggestionFor(item){
+    if(item.kind === 'prompt'){
+      var k = (item.cat || '').trim().charAt(0);
+      return PROMPT_STYLE[k] || { tpl:'magazine', preset:'warm' };
+    }
+    var em = (item.cat || '').trim().slice(0,2);
+    return { tpl: CODE_TPL[em] || 'magazine', preset:'warm' };
+  }
+  function renderChips(){
+    var box = $('libChips'); box.textContent = '';
+    if(lib.tab === 'favs'){ return; }
+    var base = lib.tab === 'prompts' ? PROMPTS : CODES;
+    var cats = [];
+    base.forEach(function(it){ if(it.cat && cats.indexOf(it.cat) < 0) cats.push(it.cat); });
+    if(lib.cat !== 'ALL' && cats.indexOf(lib.cat) < 0) lib.cat = 'ALL';
+    var mk = function(v, label){
+      var b = document.createElement('button');
+      b.type='button'; b.className = 'chip' + (lib.cat === v ? ' on' : ''); b.textContent = label;
+      b.addEventListener('click', function(){ lib.cat = v; renderLibrary(); });
+      return b;
+    };
+    box.appendChild(mk('ALL','전체'));
+    cats.forEach(function(c){ box.appendChild(mk(c, c)); });
+  }
+  function renderLibrary(){
+    renderChips();
+    var list = $('libList'); list.textContent = '';
+    var items = libItems();
+    var total = lib.tab === 'prompts' ? PROMPTS.length : lib.tab === 'favs' ? favs().length : CODES.length;
+    $('libFoot').textContent = items.length + ' / ' + total + '개 · 항목을 누르면 프롬프트가 복사되고 템플릿·필터가 적용됩니다.';
+    if(!items.length){
+      var empty = document.createElement('div');
+      empty.className = 'lib-empty';
+      empty.textContent = lib.tab === 'favs' ? '아직 즐겨찾기가 없습니다. 각 항목 왼쪽의 ☆를 눌러 담아 두세요.' : '찾는 항목이 없습니다. 다른 말로 찾아보세요.';
+      list.appendChild(empty); return;
+    }
+    var frag = document.createDocumentFragment();
+    var f = favs().map(function(x){ return x.kind + ':' + x.code; });
+    items.slice(0, 400).forEach(function(it){
+      var row = document.createElement('div'); row.className = 'lib-row';
+      var star = document.createElement('button');
+      star.type='button'; star.className='star';
+      var on = f.indexOf(it.kind + ':' + it.code) >= 0;
+      star.textContent = on ? '★' : '☆'; star.title = '즐겨찾기';
+      star.addEventListener('click', function(ev){ ev.stopPropagation(); setFav(it); renderLibrary(); });
+      var body = document.createElement('div'); body.className = 'body';
+      var l1 = document.createElement('div'); l1.className = 'l1';
+      var code = document.createElement('span'); code.className='code'; code.textContent = it.code || '';
+      var ttl = document.createElement('span'); ttl.className='ttl'; ttl.textContent = it.title || '';
+      l1.appendChild(code); l1.appendChild(ttl); body.appendChild(l1);
+      if(it.kind === 'prompt' && it.text){
+        var p = document.createElement('div'); p.className='ptxt'; p.textContent = it.text;
+        body.appendChild(p);
+      }
+      var go = document.createElement('button');
+      go.type='button'; go.className='go'; go.textContent = '적용';
+      go.addEventListener('click', function(ev){ ev.stopPropagation(); applyItem(it, true); });
+      row.appendChild(star); row.appendChild(body); row.appendChild(go);
+      row.addEventListener('click', function(){ applyItem(it, false); });
+      frag.appendChild(row);
+    });
+    list.appendChild(frag);
+  }
+  function applyItem(it, silentCopy){
+    var sug = suggestionFor(it);
+    state.tpl = sug.tpl;
+    state.preset = sug.preset;
+    state.presetTouched = true;
+    var t = T[sug.tpl];
+    if(!state.textTouched){ state.headline = t.head; state.sub = t.sub; state.caption = t.cap; }
+    buildLayer(); syncControls(); render(); saveState();
+    if(!silentCopy){
+      copyText(it.text || it.code).then(function(ok){
+        toast(ok ? ('복사 · ' + (it.code || '') + ' → ' + T[sug.tpl].name + ' 적용')
+                 : ('템플릿 ' + T[sug.tpl].name + ' 적용 — 복사는 브라우저가 막았습니다'));
+      });
+    } else {
+      toast('템플릿 ' + T[sug.tpl].name + ' · ' + PRESETS[sug.preset].label + ' 적용');
+    }
+  }
+
+  /* ------------------------------------------------------------ bind */
+  function bind(){
+    $('btnPick').addEventListener('click', function(){ $('fileInput').click(); });
+    $('btnCamera').addEventListener('click', function(){ $('cameraInput').click(); });
+    $('fileInput').addEventListener('change', function(e){ readFile(e.target.files && e.target.files[0]); e.target.value=''; });
+    $('cameraInput').addEventListener('change', function(e){ readFile(e.target.files && e.target.files[0]); e.target.value=''; });
+    var si = 0;
+    $('btnSample').addEventListener('click', function(){ loadSample(si++); });
+
+    var stage = $('stage');
+    ['dragenter','dragover'].forEach(function(ev){
+      stage.addEventListener(ev, function(e){ e.preventDefault(); stage.classList.add('is-drop'); });
+    });
+    ['dragleave','dragend'].forEach(function(ev){
+      stage.addEventListener(ev, function(){ stage.classList.remove('is-drop'); });
+    });
+    stage.addEventListener('drop', function(e){
+      e.preventDefault(); stage.classList.remove('is-drop');
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if(files && files.length) readFile(files[0]);
+    });
+    document.addEventListener('paste', function(e){
+      var items = e.clipboardData && e.clipboardData.items;
+      if(!items) return;
+      for(var i=0;i<items.length;i++){
+        if(items[i].type && items[i].type.indexOf('image/') === 0){
+          readFile(items[i].getAsFile()); break;
+        }
+      }
+    });
+
+    $('inHeadline').addEventListener('input', function(e){ state.headline = e.target.value; state.textTouched = true; render(); saveState(); });
+    $('inSub').addEventListener('input', function(e){ state.sub = e.target.value; state.textTouched = true; render(); saveState(); });
+    $('inCaption').addEventListener('input', function(e){ state.caption = e.target.value; state.textTouched = true; render(); saveState(); });
+
+    Array.prototype.forEach.call($('segSize').children, function(b){
+      b.addEventListener('click', function(){ state.textSize = b.dataset.size; render(); syncControls(); saveState(); });
+    });
+    Array.prototype.forEach.call($('segPos').children, function(b){
+      b.addEventListener('click', function(){ state.textPos = b.dataset.pos; render(); syncControls(); saveState(); });
+    });
+
+    var raf = 0;
+    function slider(){
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(function(){ buildLayer(); render(); });
+    }
+    [['rBright','brightness','vBright'],['rContrast','contrast','vContrast'],['rSat','saturation','vSat']].forEach(function(t){
+      var el = $(t[0]);
+      el.addEventListener('input', function(){
+        state[t[1]] = Number(el.value);
+        $(t[2]).textContent = el.value;
+        slider();
+        saveState();
+      });
+    });
+
+    $('btnRotate').addEventListener('click', function(){
+      state.rotate = (state.rotate + 90) % 360;
+      buildLayer(); render(); saveState();
+    });
+    $('btnFlip').addEventListener('click', function(){
+      state.flip = !state.flip; buildLayer(); render(); saveState();
+    });
+    $('btnReset').addEventListener('click', function(){
+      var t = T[state.tpl];
+      state.headline = t.head; state.sub = t.sub; state.caption = t.cap;
+      state.textColor = 'auto'; state.textSize = 'm'; state.textPos = 'bottom';
+      state.preset = t.preset; state.presetTouched = false;
+      state.brightness = 100; state.contrast = 100; state.saturation = 100;
+      state.rotate = 0; state.flip = false; state.stickers = [];
+      state.textTouched = false;
+      buildLayer(); syncControls(); render(); saveState();
+      toast('이 템플릿의 처음 상태로 되돌렸습니다');
+    });
+
+    $('btnPng').addEventListener('click', function(){ exportImage('png'); });
+    $('btnJpg').addEventListener('click', function(){ exportImage('jpg'); });
+    $('btnShareImg').addEventListener('click', shareImage);
+    $('btnLink').addEventListener('click', shareLink);
+    $('btnApp').addEventListener('click', function(){
+      copyText(appUrl()).then(function(ok){
+        toast(ok ? '앱 주소를 복사했습니다' : '주소를 복사하지 못했습니다. 주소창의 주소를 복사해 주세요.');
+      });
+    });
+
+    Array.prototype.forEach.call($('libTabs').children, function(b){
+      b.addEventListener('click', function(){
+        lib.tab = b.dataset.tab; lib.cat = 'ALL';
+        Array.prototype.forEach.call($('libTabs').children, function(x){ x.classList.toggle('on', x === b); });
+        renderLibrary();
+      });
+    });
+    $('libSearch').addEventListener('input', function(e){ lib.q = e.target.value; renderLibrary(); });
+
+    window.addEventListener('hashchange', function(){ readShareHash(); });
+  }
+
+  /* ------------------------------------------------------------ start */
+  function start(){
+    buildControls();
+    var restored = loadState();
+    syncControls();
+    render();
+    if(readShareHash()){
+      toast('공유 링크를 열었습니다 · 같은 템플릿과 문구입니다. 내 사진만 올려 보세요.');
+    } else if(restored){
+      setTimeout(function(){ toast('지난번에 고른 템플릿과 문구를 그대로 불러왔습니다'); }, 600);
+    }
+    $('favCount').textContent = favs().length;
+    renderLibrary();
+    bind();
+    if(document.fonts && document.fonts.ready){
+      document.fonts.ready.then(function(){ render(); });
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script src="../portal-nav.js?v=20261210a" defer></script>
+</body>
+</html>
