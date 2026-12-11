@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>방문자 수 연동 임시 점검</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;padding:24px;font-size:15px;line-height:1.7}#out{white-space:pre-wrap;background:#f4f6fb;padding:14px;border-radius:10px}</style>
+</head>
+<body>
+<h1 style="font-size:18px">방문자 수 연동 임시 점검 (Supabase 응답 흉내)</h1>
+<p id="out">…</p>
+<script>
+(function () {
+  try { localStorage.setItem('hm_portal_owner', '1'); } catch (e) {}
+  var calls = [];
+  window.__calls = calls;
+  var orig = window.fetch;
+  window.fetch = function (url, opts) {
+    var u = String(url);
+    if (u.indexOf('/rest/v1/rpc/') !== -1) {
+      var name = u.split('/rpc/')[1];
+      var body = {};
+      try { body = JSON.parse((opts && opts.body) || '{}'); } catch (e) {}
+      calls.push(name + ' ' + JSON.stringify(body));
+      var payload = name === 'record_app_visit'
+        ? { app_id: body.p_app_id, today_visits: 12, total_visits: 345 }
+        : { app_id: body.p_app_id, today_visits: 13, total_visits: 346 };
+      return Promise.resolve(new Response(JSON.stringify(payload), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      }));
+    }
+    return orig.apply(this, arguments);
+  };
+  function dump(tag) {
+    var nav = document.querySelector('.hm-portal-nav');
+    var stat = nav && nav.shadowRoot ? nav.shadowRoot.querySelector('.stat').textContent.replace(/\s+/g, ' ').trim() : '(바 없음)';
+    document.getElementById('out').textContent =
+      tag + '\n바 배지: ' + stat +
+      '\n창 변수 appId: ' + ((window.__hmAppVisitStats || {}).appId) +
+      ' / today: ' + ((window.__hmAppVisitStats || {}).today_visits) +
+      ' / total: ' + ((window.__hmAppVisitStats || {}).total_visits) +
+      '\nRPC 호출: ' + (calls.join(' ; ') || '(없음)');
+  }
+  window.addEventListener('hm:visit-stats', function (e) {
+    document.getElementById('out').setAttribute('data-event', JSON.stringify(e.detail));
+    setTimeout(function () { dump('이벤트 수신'); }, 50);
+  });
+  window.addEventListener('load', function () { setTimeout(function () { dump('로드 후'); }, 1200); });
+})();
+</script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>
