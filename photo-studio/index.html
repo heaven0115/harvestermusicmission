@@ -840,6 +840,7 @@
     $('photoName').textContent = state.photoName;
     render();
     syncCropUI();
+    if(lib.activeItem && lib.activeSug) syncPickBar(lib.activeItem, lib.activeSug);
     saveState();
   }
 
@@ -1921,7 +1922,8 @@
     var p = PRESETS[sug.preset] || PRESETS.original;
     $('pickMeta').textContent = (sug.lookName ? sug.lookName + ' — ' : '') +
       t.emoji + ' ' + t.name + ' 템플릿 · ' + p.label + ' 필터 · 밝기 ' + sug.brightness +
-      ' / 대비 ' + sug.contrast + ' / 채도 ' + sug.saturation;
+      ' / 대비 ' + sug.contrast + ' / 채도 ' + sug.saturation +
+      (state.img ? '' : ' · 사진을 올리면 필터 변화도 함께 보입니다');
     $('btnPickCopy').disabled = false;
   }
   function saveActive(item, sug){
