@@ -397,6 +397,15 @@
     d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
     return isoOf(d);
   }
+  /* 형식과 값이 모두 맞는 날짜만 받습니다 (예: 61213-02-02 같은 값 거르기) */
+  function validIso(v) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return '';
+    var y = Number(v.slice(0, 4));
+    if (y < 2000 || y > 2100) return '';
+    var d = new Date(v + 'T12:00:00');
+    if (isNaN(d.getTime())) return '';
+    return isoOf(d) === v ? v : '';
+  }
   function fmtDateKr(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     if (!m) return iso || '';
@@ -477,7 +486,7 @@
   function normalize(o) {
     var s = blankState();
     if (!o || typeof o !== 'object') return s;
-    s.date = /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') ? o.date : s.date;
+    s.date = validIso(o.date) || s.date;
     s.part = typeof o.part === 'string' && o.part ? o.part : s.part;
     s.title = typeof o.title === 'string' ? o.title : '';
     s.youtubeUrl = typeof o.youtubeUrl === 'string' ? o.youtubeUrl : '';
@@ -754,8 +763,8 @@
   /* ── 상태 바꾸기 ────────────────────────────────────── */
   function touch() { save(); }
   function updateSong() {
-    var dv = $('date').value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dv || '')) state.date = dv;
+    var dv = validIso($('date').value);
+    if (dv) state.date = dv;
     state.part = $('part').value || state.part;
     state.title = $('title').value.trim();
     state.youtubeUrl = $('ytUrl').value.trim();
