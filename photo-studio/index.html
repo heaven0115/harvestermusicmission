@@ -92,6 +92,7 @@
   .btn.sm{padding:8px 10px;font-size:12.5px}
   .btn.wide{width:100%}
   .btn[disabled]{opacity:.5;cursor:default}
+  .btn.is-off{opacity:.6}
 
   /* panel cards */
   .panel-col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -201,6 +202,30 @@
     box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .18s,transform .18s;z-index:60;max-width:90vw;text-align:center}
   #toast.on{opacity:1;transform:translate(-50%,0)}
 
+  /* crop */
+  .crop-modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
+    background:rgba(10,7,4,.78);padding:12px}
+  .crop-modal.on{display:flex}
+  body.crop-open{overflow:hidden}
+  .crop-dlg{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);width:min(720px,100%);max-height:calc(100vh - 24px);
+    max-height:calc(100dvh - 24px);
+    display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+  .crop-top{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:11px 14px;border-bottom:1px solid var(--line-soft)}
+  .crop-top h2{margin:0;font-size:15px;font-weight:800;letter-spacing:.02em;color:var(--accent)}
+  .crop-top .x{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:9px;
+    width:34px;height:34px;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .crop-top .x:hover{border-color:var(--accent);color:var(--accent)}
+  .crop-ratios{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0}
+  .crop-stage{display:flex;align-items:center;justify-content:center;padding:10px 14px}
+  #cropCanvas{display:block;max-width:100%;touch-action:none;border-radius:6px;
+    box-shadow:0 8px 26px rgba(0,0,0,.28);user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;cursor:crosshair}
+  .crop-hint{margin:0;padding:2px 16px 0;font-size:12px;color:var(--muted);line-height:1.5}
+  .crop-actions{display:flex;gap:8px;padding:12px 14px 14px}
+  .crop-actions .btn{flex:1}
+
   @media (max-width:700px){
     #libChips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
     #libChips .chip{flex:0 0 auto;white-space:nowrap}
@@ -227,7 +252,7 @@
     <h1>포토 변환 &amp; 꾸미기 스튜디오</h1>
     <p class="lead">사진 한 장을 올리면 잡지 표지·폴라로이드·말씀 카드·엽서로. 서버 없이 이 브라우저 안에서만 그려집니다.</p>
     <div class="mast-tags">
-      <span>템플릿 8종</span><span>이미지 코드 188</span><span>한국어 프롬프트 123</span><span>고화질 PNG·JPG</span><span>설정 링크 공유</span>
+      <span>템플릿 8종</span><span>사진 자르기</span><span>이미지 코드 188</span><span>한국어 프롬프트 123</span><span>고화질 PNG·JPG</span><span>설정 링크 공유</span>
     </div>
   </div>
   <div class="sprocket bottom"></div>
@@ -302,6 +327,13 @@
           <button type="button" class="btn sm" id="btnRotate">↻ 90° 회전</button>
           <button type="button" class="btn sm" id="btnFlip">⇄ 좌우 반전</button>
         </div>
+        <div style="margin-top:8px">
+          <button type="button" class="btn sm wide" id="btnCrop">✂️ 사진 자르기</button>
+        </div>
+        <div style="margin-top:8px">
+          <button type="button" class="btn sm wide" id="btnRestore" hidden>↺ 원본 사진으로 되돌리기</button>
+        </div>
+        <p class="tiny" id="cropNote" hidden>지금은 잘라 낸 사진을 쓰고 있습니다. ‘원본 사진으로 되돌리기’를 누르면 처음 올린 사진이 돌아옵니다.</p>
       </div>
 
       <div class="card">
@@ -354,6 +386,7 @@
       <li><b>사진 올리기</b> — 파일 선택, 끌어다 놓기, 카메라 촬영. 샘플 사진으로 먼저 눌러 봐도 됩니다.</li>
       <li><b>템플릿 누르기</b> — 여덟 가지 틀이 캔버스에 바로 그려집니다.</li>
       <li><b>문구 고치기</b> — 제목·부제·캡션, 색·크기·위치, 필터와 회전, 스티커.</li>
+      <li><b>사진 자르기</b> — <b>✂️ 사진 자르기</b>를 누르면 자유·1:1·4:5·4:3·16:9 비율로 영역을 골라 낼 수 있습니다. 자른 뒤에도 <b>원본 사진으로 되돌리기</b>로 처음 사진을 되살릴 수 있습니다.</li>
       <li><b>저장·공유</b> — PNG/JPG로 저장하거나 완성 이미지를 공유. ‘이 설정 링크’를 보내면 받는 사람은 같은 틀에 자기 사진만 넣으면 됩니다.</li>
     </ol>
     <p>업로드한 사진은 어디에도 저장되지 않습니다. 창을 닫으면 사진은 사라지고, 템플릿·문구 설정만 이 브라우저에 남습니다.</p>
@@ -365,6 +398,30 @@
   <span>포토 변환 &amp; 꾸미기 스튜디오 · Harvester Music &amp; Ministry</span>
   <span>세리토스장로교회 · 검색 엔진에 노출하지 않습니다</span>
 </footer>
+
+<div class="crop-modal" id="cropModal" aria-hidden="true">
+  <div class="crop-dlg" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <div class="crop-top">
+      <h2 id="cropTitle">✂️ 사진 자르기</h2>
+      <button type="button" class="x" id="cropClose" aria-label="자르기 닫기">✕</button>
+    </div>
+    <div class="crop-ratios" id="cropRatios">
+      <button type="button" class="chip on" data-ratio="free">자유</button>
+      <button type="button" class="chip" data-ratio="1:1">1:1</button>
+      <button type="button" class="chip" data-ratio="4:5">4:5</button>
+      <button type="button" class="chip" data-ratio="4:3">4:3</button>
+      <button type="button" class="chip" data-ratio="16:9">16:9</button>
+    </div>
+    <div class="crop-stage" id="cropStage">
+      <canvas id="cropCanvas" width="320" height="320" aria-label="사진에서 남길 영역 고르기"></canvas>
+    </div>
+    <p class="crop-hint">모서리나 가장자리를 끌어 크기를 바꾸고, 안쪽을 끌어 영역을 옮기세요. 비율을 고르면 그 비율에 맞춰집니다.</p>
+    <div class="crop-actions">
+      <button type="button" class="btn primary" id="cropApply">자르기 적용</button>
+      <button type="button" class="btn" id="cropCancel">취소</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -491,7 +548,8 @@
     textColor:'auto', textSize:'m', textPos:'bottom',
     preset:'warm', brightness:100, contrast:100, saturation:100,
     rotate:0, flip:false, stickers:[],
-    img:null, layer:null, photoName:'', textTouched:false, presetTouched:false
+    img:null, layer:null, photoName:'', textTouched:false, presetTouched:false,
+    cropped:false, origImg:null, baseCanvas:null
   };
 
   var CAN_FILTER = (function(){
@@ -690,10 +748,306 @@
   function setPhoto(img, name){
     state.img = img;
     state.photoName = name || '내 사진';
+    state.origImg = null;
+    state.cropped = false;
+    state.baseCanvas = null;
     buildLayer();
     $('photoName').textContent = state.photoName;
     render();
+    syncCropUI();
     saveState();
+  }
+
+  /* ------------------------------------------------------------ crop */
+  /* 자르기는 지금 보이는 사진(회전·반전을 반영한 상태)에서 영역을 골라
+     그 부분을 새 사진으로 삼습니다. 처음 올린 사진은 state.origImg에 남겨 두었다가 되돌립니다. */
+  var crop = { open:false, ratio:'free', scale:1, dispW:0, dispH:0, dpr:1,
+    rect:{x:0,y:0,w:0,h:0}, drag:null };
+
+  function orientedBase(){
+    var img = state.img;
+    if(!img) return null;
+    var swap = (state.rotate % 180) !== 0;
+    var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+    if(!w0 || !h0) return null;
+    var sc = Math.min(1, 2800 / Math.max(swap ? h0 : w0, swap ? w0 : h0));
+    var ow = Math.round((swap ? h0 : w0) * sc), oh = Math.round((swap ? w0 : h0) * sc);
+    var cv = document.createElement('canvas'); cv.width = ow; cv.height = oh;
+    var c = cv.getContext('2d');
+    var dw = Math.round(w0*sc), dh = Math.round(h0*sc);
+    c.save();
+    c.translate(ow/2, oh/2);
+    c.rotate(state.rotate * Math.PI/180);
+    if(state.flip) c.scale(-1,1);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img, -dw/2, -dh/2, dw, dh);
+    c.restore();
+    return cv;
+  }
+
+  function ratioValue(){
+    if(crop.ratio === '1:1') return 1;
+    if(crop.ratio === '4:5') return 4/5;
+    if(crop.ratio === '4:3') return 4/3;
+    if(crop.ratio === '16:9') return 16/9;
+    return 0;
+  }
+
+  function fitRect(ratio){
+    var W = crop.dispW, H = crop.dispH;
+    var m = Math.round(Math.min(W,H) * 0.05);
+    var availW = Math.max(24, W - m*2), availH = Math.max(24, H - m*2);
+    var w, h;
+    if(ratio){ w = availW; h = w/ratio; if(h > availH){ h = availH; w = h*ratio; } }
+    else { w = availW; h = availH; }
+    return { x: Math.round((W-w)/2), y: Math.round((H-h)/2), w: Math.round(w), h: Math.round(h) };
+  }
+
+  function layoutCrop(){
+    var base = state.baseCanvas;
+    if(!base) return;
+    var vw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+    var maxW = Math.max(160, Math.min(vw - 44, 660));
+    var maxH = Math.max(150, Math.min(Math.round(window.innerHeight * 0.5), window.innerHeight - 240, 460));
+    var s = Math.min(maxW / base.width, maxH / base.height);
+    var dispW = Math.max(60, Math.round(base.width * s));
+    var dispH = Math.max(60, Math.round(base.height * s));
+    crop.dispW = dispW; crop.dispH = dispH; crop.scale = dispW / base.width;
+    crop.dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+    var cv = $('cropCanvas');
+    cv.style.width = dispW + 'px'; cv.style.height = dispH + 'px';
+    cv.width = Math.round(dispW * crop.dpr); cv.height = Math.round(dispH * crop.dpr);
+    $('cropStage').style.height = (dispH + 20) + 'px';
+    crop.rect = fitRect(ratioValue());
+    drawCrop();
+  }
+
+  function handlePoints(r){
+    return {
+      nw:{x:r.x, y:r.y}, n:{x:r.x + r.w/2, y:r.y}, ne:{x:r.x + r.w, y:r.y},
+      e:{x:r.x + r.w, y:r.y + r.h/2}, se:{x:r.x + r.w, y:r.y + r.h},
+      s:{x:r.x + r.w/2, y:r.y + r.h}, sw:{x:r.x, y:r.y + r.h}, w:{x:r.x, y:r.y + r.h/2}
+    };
+  }
+
+  function drawCrop(){
+    var base = state.baseCanvas;
+    if(!base) return;
+    var cv = $('cropCanvas'), c = cv.getContext('2d');
+    var dpr = crop.dpr, W = crop.dispW, H = crop.dispH, r = crop.rect;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.clearRect(0,0,W,H);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(base, 0, 0, W, H);
+    c.fillStyle = 'rgba(10,7,4,.62)';
+    c.fillRect(0, 0, W, Math.max(0, r.y));
+    c.fillRect(0, r.y + r.h, W, Math.max(0, H - (r.y + r.h)));
+    c.fillRect(0, r.y, Math.max(0, r.x), r.h);
+    c.fillRect(r.x + r.w, r.y, Math.max(0, W - (r.x + r.w)), r.h);
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1;
+    for(var i=1;i<3;i++){
+      c.beginPath(); c.moveTo(r.x + r.w*i/3, r.y); c.lineTo(r.x + r.w*i/3, r.y + r.h); c.stroke();
+      c.beginPath(); c.moveTo(r.x, r.y + r.h*i/3); c.lineTo(r.x + r.w, r.y + r.h*i/3); c.stroke();
+    }
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2;
+    c.strokeRect(r.x + 1, r.y + 1, Math.max(0, r.w - 2), Math.max(0, r.h - 2));
+    var hp = handlePoints(r);
+    c.fillStyle = '#fffdf7'; c.strokeStyle = 'rgba(24,17,8,.6)'; c.lineWidth = 1;
+    ['nw','ne','se','sw'].forEach(function(k){
+      var p = hp[k]; rr(c, p.x - 6.5, p.y - 6.5, 13, 13, 3); c.fill(); c.stroke();
+    });
+    ['n','s'].forEach(function(k){
+      var p = hp[k]; rr(c, p.x - 13, p.y - 4, 26, 8, 3); c.fill(); c.stroke();
+    });
+    ['e','w'].forEach(function(k){
+      var p = hp[k]; rr(c, p.x - 4, p.y - 13, 8, 26, 3); c.fill(); c.stroke();
+    });
+  }
+
+  function cropPoint(e){
+    var b = $('cropCanvas').getBoundingClientRect();
+    return { x: e.clientX - b.left, y: e.clientY - b.top };
+  }
+
+  function cropHit(p){
+    var r = crop.rect, pad = 26, corner = 30;
+    if(p.x < r.x - pad || p.x > r.x + r.w + pad || p.y < r.y - pad || p.y > r.y + r.h + pad) return null;
+    var nearL = Math.abs(p.x - r.x) <= corner, nearR = Math.abs(p.x - (r.x + r.w)) <= corner;
+    var nearT = Math.abs(p.y - r.y) <= corner, nearB = Math.abs(p.y - (r.y + r.h)) <= corner;
+    if(nearL && nearT) return 'nw';
+    if(nearR && nearT) return 'ne';
+    if(nearR && nearB) return 'se';
+    if(nearL && nearB) return 'sw';
+    if(nearT) return 'n';
+    if(nearB) return 's';
+    if(nearL) return 'w';
+    if(nearR) return 'e';
+    if(p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return 'move';
+    return null;
+  }
+
+  function cursorFor(h){
+    if(h === 'move') return 'move';
+    if(h === 'nw' || h === 'se') return 'nwse-resize';
+    if(h === 'ne' || h === 'sw') return 'nesw-resize';
+    if(h === 'n' || h === 's') return 'ns-resize';
+    if(h === 'e' || h === 'w') return 'ew-resize';
+    return 'crosshair';
+  }
+
+  function clampRectToImage(){
+    var r = crop.rect, W = crop.dispW, H = crop.dispH;
+    r.w = Math.min(r.w, W); r.h = Math.min(r.h, H);
+    r.x = Math.min(Math.max(0, r.x), Math.max(0, W - r.w));
+    r.y = Math.min(Math.max(0, r.y), Math.max(0, H - r.h));
+    crop.rect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
+  }
+
+  function resizeCrop(handle, dx, dy){
+    var r0 = crop.drag.r0, W = crop.dispW, H = crop.dispH;
+    var ratio = ratioValue();
+    var minS = Math.max(44, Math.round(Math.min(W,H) * 0.14));
+    if(handle === 'move'){
+      crop.rect = { x: r0.x + dx, y: r0.y + dy, w: r0.w, h: r0.h };
+      clampRectToImage();
+      return;
+    }
+    var hasW = handle.indexOf('w') >= 0, hasE = handle.indexOf('e') >= 0;
+    var hasN = handle.indexOf('n') >= 0, hasS = handle.indexOf('s') >= 0;
+    if(!ratio){
+      var x = r0.x, y = r0.y, w = r0.w, h = r0.h;
+      if(hasW){ var nx = Math.min(Math.max(0, r0.x + dx), r0.x + r0.w - minS); w = r0.x + r0.w - nx; x = nx; }
+      if(hasE){ w = Math.min(Math.max(minS, r0.w + dx), W - r0.x); }
+      if(hasN){ var ny = Math.min(Math.max(0, r0.y + dy), r0.y + r0.h - minS); h = r0.y + r0.h - ny; y = ny; }
+      if(hasS){ h = Math.min(Math.max(minS, r0.h + dy), H - r0.y); }
+      crop.rect = { x: x, y: y, w: w, h: h };
+      clampRectToImage();
+      return;
+    }
+    /* 비율 고정 — 반대쪽 모서리(또는 변)를 기준점으로 삼는다 */
+    var anchorX = hasW ? r0.x + r0.w : r0.x;
+    var anchorY = hasN ? r0.y + r0.h : r0.y;
+    var maxW = hasW ? anchorX : (W - anchorX);
+    var maxH = hasN ? anchorY : (H - anchorY);
+    var newW;
+    if(hasW) newW = r0.w - dx; else if(hasE) newW = r0.w + dx;
+    else newW = (hasN ? r0.h - dy : r0.h + dy) * ratio;
+    newW = Math.max(minS, Math.min(newW, maxW, maxH * ratio, W, H * ratio));
+    var newH = newW / ratio;
+    var px, py;
+    if(hasW) px = anchorX - newW; else if(hasE) px = anchorX; else px = r0.x + (r0.w - newW)/2;
+    if(hasN) py = anchorY - newH; else if(hasS) py = anchorY; else py = r0.y + (r0.h - newH)/2;
+    crop.rect = { x: px, y: py, w: newW, h: newH };
+    clampRectToImage();
+  }
+
+  function cropDown(e){
+    if(!crop.open) return;
+    var p = cropPoint(e);
+    var hit = cropHit(p);
+    if(!hit) return;
+    e.preventDefault();
+    crop.drag = { id:e.pointerId, handle:hit, sx:p.x, sy:p.y,
+      r0:{ x:crop.rect.x, y:crop.rect.y, w:crop.rect.w, h:crop.rect.h } };
+    try{ $('cropCanvas').setPointerCapture(e.pointerId); }catch(err){}
+  }
+
+  function cropMove(e){
+    var cv = $('cropCanvas');
+    if(!crop.drag){
+      if(e.pointerType === 'mouse') cv.style.cursor = cursorFor(cropHit(cropPoint(e)));
+      return;
+    }
+    if(e.pointerId !== crop.drag.id) return;
+    e.preventDefault();
+    var p = cropPoint(e);
+    resizeCrop(crop.drag.handle, p.x - crop.drag.sx, p.y - crop.drag.sy);
+    drawCrop();
+  }
+
+  function cropUp(e){
+    if(crop.drag && e.pointerId === crop.drag.id){
+      try{ $('cropCanvas').releasePointerCapture(e.pointerId); }catch(err){}
+      crop.drag = null;
+    }
+  }
+
+  function setRatio(v){
+    crop.ratio = v;
+    Array.prototype.forEach.call($('cropRatios').children, function(b){
+      b.classList.toggle('on', b.dataset.ratio === v);
+    });
+    crop.rect = fitRect(ratioValue());
+    drawCrop();
+  }
+
+  function openCrop(){
+    if(!state.img){ toast('먼저 사진을 올려 주세요 · 🌄 샘플 사진으로도 해 볼 수 있습니다'); return; }
+    state.baseCanvas = orientedBase();
+    if(!state.baseCanvas){ toast('사진을 준비하지 못했습니다. 다시 올려 주세요.'); return; }
+    crop.open = true;
+    crop.drag = null;
+    crop.ratio = 'free';
+    Array.prototype.forEach.call($('cropRatios').children, function(b){
+      b.classList.toggle('on', b.dataset.ratio === 'free');
+    });
+    $('cropModal').classList.add('on');
+    $('cropModal').setAttribute('aria-hidden','false');
+    document.body.classList.add('crop-open');
+    layoutCrop();
+    setTimeout(function(){ try{ $('cropApply').focus({preventScroll:true}); }catch(e){} }, 30);
+  }
+
+  function closeCrop(){
+    crop.open = false;
+    crop.drag = null;
+    $('cropModal').classList.remove('on');
+    $('cropModal').setAttribute('aria-hidden','true');
+    document.body.classList.remove('crop-open');
+  }
+
+  function applyCrop(){
+    var base = state.baseCanvas;
+    if(!base || !crop.dispW){ closeCrop(); return; }
+    var s = 1 / crop.scale;
+    var x = Math.round(crop.rect.x * s), y = Math.round(crop.rect.y * s);
+    var w = Math.round(crop.rect.w * s), h = Math.round(crop.rect.h * s);
+    x = Math.max(0, Math.min(x, base.width - 1));
+    y = Math.max(0, Math.min(y, base.height - 1));
+    w = Math.max(1, Math.min(w, base.width - x));
+    h = Math.max(1, Math.min(h, base.height - y));
+    if(w < 12 || h < 12){ toast('자를 영역이 너무 작습니다. 조금 더 크게 잡아 주세요.'); return; }
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(base, x, y, w, h, 0, 0, w, h);
+    if(!state.origImg && state.img !== cv) state.origImg = state.img;
+    state.img = cv;
+    state.rotate = 0;
+    state.flip = false;
+    state.cropped = true;
+    state.baseCanvas = null;
+    closeCrop();
+    buildLayer(); render(); syncCropUI(); saveState();
+    toast('사진을 ' + w + ' × ' + h + ' 픽셀로 잘랐습니다');
+  }
+
+  function restoreOriginal(){
+    if(!state.origImg){ toast('되돌릴 원본 사진이 없습니다'); return; }
+    state.img = state.origImg;
+    state.origImg = null;
+    state.cropped = false;
+    state.baseCanvas = null;
+    state.rotate = 0;
+    state.flip = false;
+    buildLayer(); render(); syncCropUI(); saveState();
+    toast('처음 올린 원본 사진으로 되돌렸습니다');
+  }
+
+  function syncCropUI(){
+    $('btnRestore').hidden = !state.cropped;
+    $('cropNote').hidden = !state.cropped;
+    $('btnCrop').classList.toggle('is-off', !state.img);
   }
 
   /* ------------------------------------------------------------ draw helpers */
@@ -1566,6 +1920,27 @@
     $('btnFlip').addEventListener('click', function(){
       state.flip = !state.flip; buildLayer(); render(); saveState();
     });
+    $('btnCrop').addEventListener('click', openCrop);
+    $('btnRestore').addEventListener('click', restoreOriginal);
+    $('cropClose').addEventListener('click', closeCrop);
+    $('cropCancel').addEventListener('click', closeCrop);
+    $('cropApply').addEventListener('click', applyCrop);
+    $('cropModal').addEventListener('click', function(e){ if(e.target === $('cropModal')) closeCrop(); });
+    Array.prototype.forEach.call($('cropRatios').children, function(b){
+      b.addEventListener('click', function(){ setRatio(b.dataset.ratio); });
+    });
+    var ccv = $('cropCanvas');
+    ccv.addEventListener('pointerdown', cropDown);
+    ccv.addEventListener('pointermove', cropMove);
+    ccv.addEventListener('pointerup', cropUp);
+    ccv.addEventListener('pointercancel', cropUp);
+    ccv.addEventListener('lostpointercapture', function(){ crop.drag = null; });
+    document.addEventListener('keydown', function(e){
+      if(!crop.open) return;
+      if(e.key === 'Escape'){ closeCrop(); }
+      else if(e.key === 'Enter'){ e.preventDefault(); applyCrop(); }
+    });
+    window.addEventListener('resize', function(){ if(crop.open) layoutCrop(); });
     $('btnReset').addEventListener('click', function(){
       var t = T[state.tpl];
       state.headline = t.head; state.sub = t.sub; state.caption = t.cap;
@@ -1605,6 +1980,7 @@
     buildControls();
     var restored = loadState();
     syncControls();
+    syncCropUI();
     render();
     if(readShareHash()){
       toast('공유 링크를 열었습니다 · 같은 템플릿과 문구입니다. 내 사진만 올려 보세요.');
