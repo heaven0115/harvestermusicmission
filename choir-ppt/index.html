@@ -49,6 +49,9 @@
   .mast-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
   .mast-tags span{font-size:11px;letter-spacing:.03em;padding:4px 9px;border-radius:999px;
     border:1px solid rgba(226,232,240,.26);color:rgba(226,232,240,.85);background:rgba(255,255,255,.05)}
+  .mast-tags span.visit{background:rgba(242,201,76,.13);border-color:rgba(242,201,76,.42);color:#F6E3A4;font-weight:700;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mast-tags span.visit b{color:#FFF9E6;font-weight:800}
 
   /* ── 레이아웃 ─────────────────────────────────── */
   .wrap{max-width:1240px;margin:0 auto;padding:18px 14px 0}
@@ -205,6 +208,7 @@
     <p class="lead">유튜브 링크와 가사만 넣으면, 보내 주신 원본 양식 그대로 — 10.00×5.62in·40pt 굵은 글씨·두 줄 가운데 정렬 — 의 가사 슬라이드를 브라우저에서 바로 만들어 드립니다.</p>
     <div class="mast-tags">
       <span>원본 양식 100%</span><span>16:9 · 10.00×5.62in</span><span>40pt Bold · 2줄</span><span>PowerPoint · Keynote · Google Slides</span>
+      <span class="visit" id="visitBadge" title="이 앱의 오늘 · 누적 방문자 수 (한국 시간 기준)"><span aria-hidden="true">👥</span> 오늘 <b id="visitToday">–</b> · 누적 <b id="visitTotal">–</b></span>
     </div>
   </div>
 </header>
@@ -1208,6 +1212,37 @@
   else start();
 })();
 </script>
-<script src="../portal-nav.js?v=20261211a" defer></script>
+<script>
+/* 이 앱의 오늘·누적 방문자 수 — portal-nav.js 가 window.__hmAppVisitStats 를 채우고
+   'hm:visit-stats' 이벤트를 보내면 그 값으로 배지를 갱신합니다. 값이 없으면 '–'. */
+(function () {
+  'use strict';
+  var badge = document.getElementById('visitBadge');
+  if (!badge) return;
+  var todayEl = document.getElementById('visitToday');
+  var totalEl = document.getElementById('visitTotal');
+
+  function fmt(n) {
+    try { return Number(n || 0).toLocaleString('ko-KR'); } catch (e) { return String(Number(n || 0)); }
+  }
+
+  function apply(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.today_visits == null && d.total_visits == null) return;
+    todayEl.textContent = d.today_visits == null ? '–' : fmt(d.today_visits);
+    totalEl.textContent = d.total_visits == null ? '–' : fmt(d.total_visits);
+    badge.title = (d.date ? d.date + ' (한국 시간) · ' : '') + '이 앱의 오늘·누적 방문자 수';
+  }
+
+  window.addEventListener('hm:visit-stats', function (e) { apply(e && e.detail); });
+  if (window.__hmAppVisitStats) apply(window.__hmAppVisitStats);
+
+  /* 이벤트가 스크립트보다 먼저 지나간 경우를 대비해 잠깐 한 번 더 확인 */
+  setTimeout(function () {
+    if (todayEl.textContent === '–' && window.__hmAppVisitStats) apply(window.__hmAppVisitStats);
+  }, 1500);
+})();
+</script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

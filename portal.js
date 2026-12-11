@@ -375,6 +375,9 @@
         '<span class="tool-top"><span class="tool-ico" aria-hidden="true">' + t.ico + '</span>' +
         '<span class="tool-name">' + esc(t.name) + '</span></span>' +
         '<span class="tool-desc">' + esc(t.desc) + '</span>' +
+        '<span class="tool-visits" data-app="' + esc(slugOf(t.href)) + '" title="이 앱의 오늘 · 누적 방문자 수">' +
+          '<span aria-hidden="true">👥</span> 오늘 <b>–</b> · 누적 <b>–</b>' +
+        '</span>' +
         '<span class="tool-foot"><span class="tool-cat">' + esc(catLabel) + '</span>' +
         (t.lock ? '<span class="tool-lock">🔒 잠금</span>' : '<span class="tool-arrow">열기 →</span>') +
         '</span></a>';
@@ -398,17 +401,123 @@
       state.cat = b.getAttribute('data-cat');
       renderFilters();
       renderTools();
+      paintToolVisits();
     });
 
     search.addEventListener('input', function () {
       state.q = search.value;
       renderTools();
+      paintToolVisits();
     });
     search.addEventListener('search', function () {
       state.q = search.value;
       renderTools();
+      paintToolVisits();
     });
   }
+
+  /* ── 앱별 오늘·누적 방문자 수 (Supabase) ─────────────────
+     28개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
+     전체 합계를 한 줄로 보여 줍니다.
+     RPC가 아직 없거나 실패하면 조용히 '–' 로 둔 상태로 둡니다. */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var APP_STATS = null;          /* { slug: { today_visits, total_visits } } */
+  var visitTotalEl = $('portalVisits');
+
+  function slugOf(href) {
+    var m = /^\.?\/?([A-Za-z0-9][A-Za-z0-9_-]*)\//.exec(String(href || ''));
+    return m ? m[1] : '';
+  }
+
+  function todayInSeoul() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      var p = {};
+      parts.forEach(function (x) { p[x.type] = x.value; });
+      return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) {
+      return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+  }
+
+  function fmtNum(n) {
+    try { return Number(n || 0).toLocaleString('ko-KR'); } catch (e) { return String(Number(n || 0)); }
+  }
+
+  function paintToolVisits() {
+    if (!grid) return;
+    var nodes = grid.querySelectorAll('.tool-visits');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var slug = el.getAttribute('data-app') || '';
+      var d = APP_STATS && slug ? APP_STATS[slug] : null;
+      var b = el.querySelectorAll('b');
+      if (!b.length) continue;
+      if (!d) {
+        b[0].textContent = '–';
+        if (b[1]) b[1].textContent = '–';
+        continue;
+      }
+      b[0].textContent = fmtNum(d.today_visits);
+      if (b[1]) b[1].textContent = fmtNum(d.total_visits);
+    }
+  }
+
+  function paintToolTotal() {
+    if (!visitTotalEl) return;
+    if (!APP_STATS) { visitTotalEl.hidden = true; return; }
+    var today = 0, total = 0;
+    TOOLS.forEach(function (t) {
+      var d = APP_STATS[slugOf(t.href)];
+      if (!d) return;
+      today += Number(d.today_visits || 0);
+      total += Number(d.total_visits || 0);
+    });
+    visitTotalEl.innerHTML = '👥 전체 앱 합계 · 오늘 <b>' + fmtNum(today) + '</b>명 · 누적 <b>' + fmtNum(total) + '</b>명';
+    visitTotalEl.hidden = false;
+  }
+
+  function loadToolVisits() {
+    var date = todayInSeoul();
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ p_date: date })
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+
+    fetch(SB_URL + '/rest/v1/rpc/get_all_app_stats', opts)
+      .then(function (res) {
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error('rpc get_all_app_stats ' + res.status);
+        return res.json();
+      })
+      .then(function (d) {
+        if (Array.isArray(d)) d = d[0];
+        if (!d || typeof d !== 'object') return;
+        APP_STATS = d;
+        paintToolVisits();
+        paintToolTotal();
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        /* RPC 미생성·실패 — 배지는 '–', 합계 줄은 숨김 */
+        APP_STATS = null;
+        paintToolVisits();
+        paintToolTotal();
+      });
+  }
+
+  loadToolVisits();
 
   /* ── 모바일 메뉴 ──────────────────────────────────────── */
   var toggle = $('navToggle');
