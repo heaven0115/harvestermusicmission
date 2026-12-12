@@ -1,6 +1,6 @@
 /* =========================================================
    호산나 어린이 찬양대 · 오케스트라  (Hosanna Kids Choir & Orchestra)
-   harvestermusicmission/hosanna  ·  v20261211d
+   harvestermusicmission/hosanna  ·  v20261211e
    ========================================================= */
 :root{
   --navy:#142a45; --navy-2:#1d3a5c; --navy-3:#2b4d75;
@@ -83,6 +83,25 @@ body.gate-open{overflow:hidden}
   .gate-card{flex-direction:column;align-items:flex-start;min-height:196px;padding:20px}
   .gate-card .gc-body{gap:4px}
   .gate-card .gc-go{align-self:flex-end;margin-top:auto}
+}
+/* 가로로 눕힌 휴대폰처럼 세로가 짧은 화면 */
+@media (max-height:560px){
+  .gate{padding:14px 16px}
+  .gate-logo{width:44px;height:44px;border-radius:13px}
+  .gate-church{margin-top:6px;font-size:11px}
+  .gate-title{font-size:22px}
+  .gate-sub{font-size:12.5px}
+  .gate .gate-lang{margin-top:10px}
+  .gate-q{margin:12px 0 8px;font-size:14px}
+  .gate-card{min-height:0;padding:11px 13px;flex-direction:row;align-items:center}
+  .gate-card .gc-ic{width:40px;height:40px;font-size:20px;border-radius:11px}
+  .gate-card .gc-body strong{font-size:15px}
+  .gate-card .gc-go{align-self:center;margin-top:0}
+  .gate-foot{margin-top:10px}
+}
+@media (max-height:430px){
+  .gate-foot{display:none}
+  .gate-church{display:none}
 }
 
 /* ---------------- 헤더 ---------------- */
