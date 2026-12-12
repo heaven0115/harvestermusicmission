@@ -28,7 +28,7 @@
       en: 'These are practice sample members. Replace them with real members or clear the samples.'
     },
     'members.clearSamples': { ko: '샘플 지우기', en: 'Clear samples' },
-    'members.searchPh': { ko: '이름 · 부모님 · 연락처 검색', en: 'Search name, parent, phone' },
+    'members.searchPh': { ko: '이름·부모님 검색', en: 'Name or parent' },
     'members.searchAria': { ko: '단원 검색', en: 'Search members' },
     'members.add': { ko: '단원 추가', en: 'Add member' },
     'members.exportJson': { ko: 'JSON 백업', en: 'JSON backup' },
