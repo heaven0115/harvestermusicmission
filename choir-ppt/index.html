@@ -211,6 +211,10 @@
   .ls-empty{border:1px dashed var(--line);border-radius:13px;background:#FBFDFF;padding:16px 14px;
     font-size:12.5px;color:var(--muted);line-height:1.6;text-align:center}
   .ls-empty b{color:var(--ink-2)}
+  .ls-opt{display:flex;align-items:center;gap:6px;padding:2px 15px 8px;font-size:11.5px;color:var(--muted);line-height:1.4;cursor:pointer}
+  .ls-opt input{flex:0 0 auto;width:15px;height:15px;accent-color:var(--indigo)}
+  .ls-opt span{min-width:0}
+  .ls-opt b{color:var(--ink-2);font-weight:700}
   .ls-foot{display:flex;flex-wrap:wrap;gap:8px;padding:11px 15px calc(12px + env(safe-area-inset-bottom,0px));
     border-top:1px solid var(--line-soft);background:var(--card)}
   .ls-foot .btn{flex:1 1 130px;min-width:0;font-size:12.5px;height:38px;text-decoration:none}
@@ -485,6 +489,7 @@
     </div>
     <p class="ls-status" id="lsStatus">곡 제목을 확인하고 검색을 눌러 주세요.</p>
     <div class="ls-list" id="lsList"></div>
+    <label class="ls-opt"><input type="checkbox" id="lsStripAdlib" checked> <span>가사 줄 끝의 괄호 애드리브 <b>(오직 우리 주께)</b> 는 빼고 넣기</span></label>
     <div class="ls-foot">
       <a class="btn" id="lsGoogle" href="https://www.google.com/search?q=%EA%B0%80%EC%82%AC" target="_blank" rel="noopener noreferrer">🌐 구글 가사 검색</a>
       <button class="btn ghost" id="lsPaste" type="button">✍️ 직접 붙여넣기</button>
@@ -806,6 +811,24 @@
       .trim();
   }
 
+  /* 가사 줄 끝의 괄호 애드리브·주석을 뺍니다 — 합창 PPT에는 노래하는 가사만 남깁니다.
+     예) '내 모든 소망 오직 예수 (나무에)' → '내 모든 소망 오직 예수'
+         '(나의 찬양 주께)' 처럼 괄호만 있는 줄은 지웁니다. */
+  function stripAdlibs(t) {
+    var out = [];
+    String(t || '').split(/\n/).forEach(function (line) {
+      var s = String(line);
+      for (var i = 0; i < 4; i++) {
+        var nxt = s.replace(/\s*[\(（][^\)）]{1,24}[\)）]\s*$/, '');
+        if (nxt === s) break;
+        s = nxt;
+      }
+      if (!s.trim() && /[\(（].+[\)）]/.test(line)) return;   /* 괄호뿐인 줄 */
+      out.push(s.replace(/\s+$/, ''));
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
   function bigramSim(a, b) {
     if (!a || !b) return 0;
     if (a === b) return 1;
@@ -954,7 +977,7 @@
   }
 
   /* ── 검색 패널 ──────────────────────────────────────── */
-  var lsState = { items: [], appliedIdx: -1, busy: false, query: '' };
+  var lsState = { items: [], appliedIdx: -1, busy: false, query: '', stripAdlib: true };
 
   function lsStatus(html) { var el = $('lsStatus'); if (el) el.innerHTML = html; }
 
@@ -1028,8 +1051,9 @@
       $('title').value = it.title;
       $('fileBase').textContent = fileBase();
     }
-    applyLyricsText(it.lyrics);
-    rememberLyrics(state.title || it.title, it.lyrics);
+    var body = lsState.stripAdlib ? stripAdlibs(it.lyrics) : it.lyrics;
+    applyLyricsText(body);
+    rememberLyrics(state.title || it.title, body);
     lsState.appliedIdx = i;
     renderLsList();
     lsStatus('✅ <b>' + esc(it.title) + '</b> 가사를 입력칸에 넣고 슬라이드 <b>' + state.slides.length + '장</b>으로 나눴습니다 · 확인하고 PPTX를 내려받으세요.');
@@ -1971,6 +1995,7 @@
       if (!btn) return;
       applyLsItem(Number(btn.getAttribute('data-i')));
     });
+    $('lsStripAdlib').addEventListener('change', function () { lsState.stripAdlib = !!this.checked; });
     $('lsPaste').addEventListener('click', function () {
       closeSheet();
       $('lyrics').focus();
