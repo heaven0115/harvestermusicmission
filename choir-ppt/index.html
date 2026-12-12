@@ -174,6 +174,22 @@
   .lib-empty{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;
     padding:14px;text-align:center;background:#FBFDFF;line-height:1.55}
 
+  /* ── 보관함 탭 (☁️ 공용 / 📱 내 기기) ─────────────── */
+  .lib-tabs{display:flex;gap:6px;margin:0 0 10px;padding:3px;background:#F1F5F9;border:1px solid var(--line);border-radius:13px}
+  .lib-tab{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    height:38px;padding:0 7px;border-radius:10px;font-size:12.5px;font-weight:800;color:var(--ink-2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s,box-shadow .15s}
+  .lib-tab.on{background:#fff;color:var(--navy);box-shadow:0 2px 7px -3px rgba(15,23,42,.28)}
+  .lib-tab .tab-cnt{flex:0 0 auto;font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;
+    background:var(--indigo-soft);color:var(--indigo-deep);font-variant-numeric:tabular-nums}
+  .lib-tab.on .tab-cnt{background:var(--navy);color:#fff}
+  .lib-item.cloud{border-color:#CCE4DC;background:#F7FCFA}
+  .lib-msg{font-size:12.5px;border-radius:12px;padding:12px 13px;line-height:1.6;border:1px dashed var(--line);
+    background:#FBFDFF;color:var(--muted);text-align:center}
+  .lib-msg b{color:var(--ink-2)}
+  .lib-msg.warn{border-color:#F6CFC9;background:#FDF3F1;color:#8E3327}
+  .lib-msg.warn b{color:#7C2A1F}
+
   /* ── 가사 검색 패널(시트) ─────────────────────── */
   .sheet{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px}
   .sheet[hidden]{display:none}
@@ -205,6 +221,7 @@
     border:1px solid #F0E2B4;color:#7A5E00;white-space:nowrap}
   .ls-t .tag.mine{background:var(--indigo-soft);border-color:#D8DDFB;color:var(--indigo-deep)}
   .ls-t .tag.applied{background:#E7F7EE;border-color:#BFE8D1;color:#146C43}
+  .ls-t .tag.cloud{background:#E1F5EE;border-color:#BFE7DA;color:#0B6B57}
   .ls-m{display:block;margin-top:2px;font-size:11.5px;color:var(--muted);line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ls-p{margin-top:5px;font-size:12px;color:var(--ink-2);line-height:1.5;overflow:hidden;display:-webkit-box;
     -webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all}
@@ -227,6 +244,14 @@
 
   /* ── 내보내기 카드 ───────────────────────────── */
   .export .btn + .btn{margin-top:8px}
+  /* 🔗 지금 설정 링크 복사 — 앱 아래쪽에서도 한눈에 보이게 */
+  .btn.share-strong{background:linear-gradient(135deg,#10b981 0%,#0d9488 55%,#047857 100%);
+    border-color:#0b7a68;color:#fff;font-weight:800;height:50px;font-size:14.5px;letter-spacing:-.01em;
+    padding:0 12px;white-space:normal;line-height:1.22;
+    box-shadow:0 12px 24px -12px rgba(4,120,87,.95),inset 0 1px 0 rgba(255,255,255,.28)}
+  .btn.share-strong:hover{background:linear-gradient(135deg,#0fa87a 0%,#0b8a75 55%,#036b4e 100%);border-color:#076554}
+  .btn.share-strong:active{transform:translateY(1px)}
+  .btn.share-strong .s-sub{font-size:11.5px;font-weight:700;opacity:.94}
   .note{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:10px}
   .note b{color:var(--ink-2)}
   .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:#F1F5F9;
@@ -251,10 +276,17 @@
   @media (max-width:720px){
     body{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
     .bottom-bar{display:flex}
+    .bottom-bar .btn{flex:1 1 0;min-width:0;font-size:13px;padding:0 8px}
+    .bottom-bar .btn.share-strong{flex:0 0 auto;height:46px}
     .row.c2,.row.c3{grid-template-columns:1fr}
     .card{padding:14px 13px 16px;border-radius:18px}
     .mast-in{padding:16px 15px 20px}
     .stage-bar .btn.small{display:none}
+    .lib-tab{font-size:12px;padding:0 5px;gap:3px}
+    .lib-top{gap:7px}
+    #btnLibSave{flex:1 1 100%}
+    #btnLibSaveMine{flex:1 1 auto}
+    .btn.share-strong{height:48px;font-size:14px}
   }
   @media (prefers-color-scheme:dark){
     :root{
@@ -274,6 +306,14 @@
     .sc-flag.warn{background:#2A1512;border-color:#5A2A22;color:#F3A79C}
     .cnt-badge{background:#25395A;color:#C7D2FE}
     .lib-item,.lib-btns button{background:var(--card)}
+    .lib-item.cloud{background:#0E1C1A;border-color:#1F3F39}
+    .lib-tabs{background:#0E1626;border-color:var(--line)}
+    .lib-tab.on{background:#1B2740;color:#F1F5F9;box-shadow:0 2px 7px -3px rgba(0,0,0,.6)}
+    .lib-tab .tab-cnt{background:#25395A;color:#C7D2FE}
+    .lib-tab.on .tab-cnt{background:#3F5B8A;color:#fff}
+    .lib-msg{background:#0E1626}
+    .lib-msg.warn{background:#2A1512;border-color:#5A2A22;color:#F3A79C}
+    .lib-msg.warn b{color:#FFD3CB}
     .lib-btns button:hover{background:#1E2A3E}
     .lib-btns button.del:hover{background:#2A1512;border-color:#5A2A22}
     .lib-empty{background:#0E1626}
@@ -283,6 +323,7 @@
     .ls-t .tag{background:#2A2312;border-color:#4A3D15;color:#F2D98B}
     .ls-t .tag.mine{background:#1D2340;border-color:#2F3B66;color:#C7D2FE}
     .ls-t .tag.applied{background:#12301F;border-color:#1E5138;color:#8FE0B4}
+    .ls-t .tag.cloud{background:#0D2A24;border-color:#1E4A3E;color:#7FE0C1}
     .ls-foot{background:var(--card)}
     .bottom-bar{background:rgba(11,18,32,.94)}
   }
@@ -357,20 +398,30 @@
         </div>
       </section>
 
-      <!-- 2. 곡 보관함 -->
+      <!-- 2. 곡 보관함 (☁️ 공용 · 📱 내 기기) -->
       <section class="card library" aria-labelledby="hLib">
         <div class="card-head">
-          <h2 id="hLib">📚 곡 보관함 <span class="cnt-badge" id="libCount" title="보관함에 저장된 곡 수">0</span></h2>
-          <p class="hint">저장해 둔 곡을 누르면 바로 불러옵니다 · 이 브라우저에 저장됩니다.</p>
+          <h2 id="hLib">📚 곡 보관함 <span class="cnt-badge" id="libCount" title="지금 탭에 있는 곡 수">0</span></h2>
+          <p class="hint">곡을 누르면 바로 불러옵니다</p>
+        </div>
+
+        <div class="lib-tabs" role="tablist" aria-label="보관함 종류">
+          <button class="lib-tab on" id="tabCloud" type="button" role="tab" aria-selected="true">☁️ 교회 공용 보관함 <span class="tab-cnt" id="cloudCount">–</span></button>
+          <button class="lib-tab" id="tabMine" type="button" role="tab" aria-selected="false">📱 내 기기 보관함 <span class="tab-cnt" id="mineCount">0</span></button>
         </div>
 
         <div class="lib-top">
-          <button class="btn primary" id="btnLibSave" type="button">💾 현재 곡 보관함에 저장</button>
+          <button class="btn primary" id="btnLibSave" type="button" title="찬양대 모두가 함께 보는 보관함에 올립니다">💾 공용 보관함에 저장 (모두와 공유)</button>
+          <button class="btn" id="btnLibSaveMine" type="button" title="이 기기에만 저장합니다">📱 내 기기에만</button>
+        </div>
+
+        <div class="lib-top" style="margin-top:8px">
           <input class="inp lib-search" type="search" id="libSearch" placeholder="🔎 제목·날짜·부·가사로 찾기" autocomplete="off" spellcheck="false">
+          <button class="btn small" id="btnLibRefresh" type="button" aria-label="공용 보관함 새로고침" title="공용 보관함 새로고침">↻</button>
         </div>
 
         <div class="lib-list" id="libList"></div>
-        <p class="note">보관함은 <b>이 브라우저(기기)에만</b> 저장됩니다 · 곡마다 예배일·부·제목·유튜브 주소·가사 원문·슬라이드 배열·저장 시각이 함께 남습니다. 기기를 바꾸려면 <b>💾 JSON 백업</b>을 쓰세요.</p>
+        <p class="note" id="libNote">☁️ 공용 보관함은 <b>찬양대 모두가 함께 보는 목록</b>입니다.</p>
       </section>
 
       <!-- 3. 가사 입력 -->
@@ -457,7 +508,7 @@
           <p class="hint">원본 양식 그대로 .pptx</p>
         </div>
         <button class="btn gold wide" id="btnDownload" type="button" style="height:46px;font-size:15px">⬇️ PPTX 다운로드</button>
-        <button class="btn wide" id="btnShare" type="button">🔗 지금 설정 링크 복사</button>
+        <button class="btn share-strong wide" id="btnShare" type="button">🔗 지금 설정 링크 복사 <span class="s-sub">(카톡·공유용)</span></button>
         <p class="note">
           슬라이드마다 <b>가운데 정렬 40pt 굵은 글씨 두 줄</b>로 들어가고, 슬라이드 크기는 원본과 같은 <b>10.00 × 5.62in (16:9)</b>입니다.
           PowerPoint·Keynote·Google Slides 어디서나 그대로 열립니다.
@@ -471,6 +522,7 @@
 
 <div class="bottom-bar">
   <button class="btn primary" id="btnDownload2" type="button">⬇️ PPTX 다운로드</button>
+  <button class="btn share-strong" id="btnShare2" type="button">🔗 링크 복사</button>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -1008,6 +1060,7 @@
     box.innerHTML = lsState.items.map(function (it, i) {
       var tags = '';
       if (it.source === 'mine') tags += '<span class="tag mine">내 기록</span>';
+      if (it.source === 'cloud') tags += '<span class="tag cloud">☁️ 공용</span>';
       if (i === lsState.appliedIdx) tags += '<span class="tag applied">적용됨</span>';
       var meta = [it.artist, it.album].filter(Boolean).join(' · ');
       var len = String(it.lyrics || '').replace(/\s/g, '').length;
@@ -1083,9 +1136,31 @@
       parsed.queries = [q].concat(parsed.queries.filter(function (x) { return normKey(x) !== qk; })).slice(0, 4);
       if (!parsed.title) parsed.title = q;
 
-      var items = await findLyrics(parsed, function (used, idx, n) {
+      /* ☁️ 교회 공용 보관함을 가장 먼저 봅니다 — 우리 교회가 이미 만든 곡이면 LRCLIB보다 정확합니다. */
+      lsStatus('<span class="spin"></span>☁️ <b>교회 공용 보관함</b>에서 먼저 찾아보는 중…');
+      var cloudQs = [q, parsed.title].concat(parsed.queries || []).slice(0, 3);
+      if (state && state.youtubeUrl) cloudQs.push(String(state.youtubeUrl));
+      var cloudItems = [];
+      try { cloudItems = await cloudFind(cloudQs, parsed); } catch (e) { cloudItems = []; }
+
+      var wantAuto = !!opts.auto && !String($('lyrics').value || '').trim() && !hasContent();
+      if (wantAuto && cloudItems.length && cloudItems[0].score >= 460) {
+        lsState.items = cloudItems;
+        lsState.appliedIdx = -1;
+        renderLsList();
+        applyLsItem(0);
+        lsStatus('☁️ <b>교회 공용 보관함</b>에서 「' + esc(cloudItems[0].title) + '」 가사를 바로 찾아 넣었습니다 · 슬라이드 <b>' +
+          state.slides.length + '장</b> · 아래 목록에서 다른 버전을 골라도 됩니다.');
+        return;
+      }
+
+      var found = await findLyrics(parsed, function (used, idx, n) {
         lsStatus('<span class="spin"></span>「<b>' + esc(used) + '</b>」로 찾는 중… (' + (idx + 1) + '/' + n + ')' + (parsed.artist ? ' · 아티스트 힌트 ' + esc(parsed.artist) : ''));
       });
+
+      /* 공용 보관함 결과를 맨 앞에 둡니다 (점수가 높으면 자동으로 위로 정렬) */
+      var items = cloudItems.concat(found);
+      items.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
 
       lsState.items = items;
       renderLsList();
@@ -1144,10 +1219,12 @@
     runSearch(parsed.title || t, { auto: true });
   }
 
-  /* ── 곡 보관함 (localStorage) ─────────────────────── */
+  /* ── 곡 보관함 (📱 내 기기 · ☁️ 교회 공용) ─────────── */
   var LIB_KEY = 'choir_ppt_library_v1';
+  var LIB_TAB_KEY = 'choir_ppt_lib_tab_v1';
   var library = [];
   var libCurrentId = '';
+  var libTab = 'cloud';
 
   function uid() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function titleKey(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -1192,64 +1269,99 @@
     return state.slides.some(function (s) { return (s.a || '').trim() || (s.b || '').trim(); });
   }
 
-  function saveToLibrary() {
+  /* 지금 화면의 곡을 보관함에 넣을 수 있는 모양으로 만듭니다 */
+  function buildEntry() {
     var title = String(state.title || '').trim();
     if (!title) {
       toast('곡 제목을 먼저 입력해 주세요 · 제목이 보관함의 이름표가 됩니다');
       $('title').focus();
-      return;
+      return null;
     }
     if (!hasContent()) {
       toast('가사를 먼저 넣어 주세요 · 보관함에는 슬라이드·가사가 함께 저장됩니다');
       $('lyrics').focus();
-      return;
+      return null;
     }
-    var key = titleKey(title);
-    var idx = -1;
-    library.forEach(function (x, i) {
-      if (idx < 0 && titleKey(x.title) === key) idx = i;
-    });
-    /* 같은 제목이면 덮어쓸지 묻고, 취소를 누르면 제목에 (2)·(3)을 붙혀 새로 저장합니다.
-       유튜브 링크만 보고 같은 곡이라 하지는 않습니다 — 예시 곡을 바꿉면 링크는 남아 있어
-       다른 곡인데도 같다고 보일 수 있기 때문입니다. */
-
-    var entry = {
-      id: idx >= 0 ? library[idx].id : uid(),
+    return {
       title: title, date: state.date, part: state.part, maxLen: state.maxLen,
       youtubeUrl: state.youtubeUrl, channel: state.channel, thumb: state.thumb,
       lyrics: lyricsText(),
-      slides: state.slides.map(function (s) { return { a: s.a || '', b: s.b || '' }; }),
+      slides: state.slides.map(function (s) { return { a: s.a || '', b: s.b || '' }; })
+    };
+  }
+
+  /* 같은 제목이면 덮어쓸지 묻고, 취소를 누르면 제목에 (2)·(3)을 붙혀 새로 저장합니다.
+     유튜브 링크만 보고 같은 곡이라 하지는 않습니다 — 예시 곡을 바꿔도 링크는 남아 있어
+     다른 곡인데도 같다고 보일 수 있기 때문입니다. */
+  function saveToLocalEntry(entry, quiet) {
+    var key = titleKey(entry.title);
+    var idx = -1;
+    library.forEach(function (x, i) { if (idx < 0 && titleKey(x.title) === key) idx = i; });
+
+    var e = {
+      id: idx >= 0 ? library[idx].id : uid(),
+      title: entry.title, date: entry.date, part: entry.part, maxLen: entry.maxLen,
+      youtubeUrl: entry.youtubeUrl, channel: entry.channel, thumb: entry.thumb,
+      lyrics: entry.lyrics,
+      slides: entry.slides.map(function (s) { return { a: s.a || '', b: s.b || '' }; }),
       savedAt: new Date().toISOString()
     };
 
     if (idx >= 0) {
-      if (confirm('보관함에 같은 제목의 곡이 이미 있습니다 · 「' + library[idx].title + '」\n\n확인 = 덮어쓰기 · 취소 = 새로 저장')) {
-        library[idx] = entry;
-        libCurrentId = entry.id;
-        if (!persistLibrary()) return;
-        renderLibrary();
-        toast('💾 보관함의 「' + title + '」 내용을 덮어썼습니다 · 보관함 ' + library.length + '곳');
-        return;
+      if (quiet || confirm('보관함에 같은 제목의 곡이 이미 있습니다 · 「' + library[idx].title + '」\n\n확인 = 덮어쓰기 · 취소 = 새로 저장')) {
+        library[idx] = e;
+        libCurrentId = e.id;
+        if (!persistLibrary()) return false;
+        if (libTab === 'mine') renderLibrary(); else updateLibCounts();
+        if (!quiet) toast('💾 내 기기 보관함의 「' + e.title + '」 내용을 덮어썼습니다 · 이 기기에 ' + library.length + '곡');
+        return true;
       }
-      /* 새로 저장 — 제목 뒤에 (2), (3) … */
-      var base = title, n = 2;
+      var base = entry.title, n = 2;
       while (library.some(function (x) { return titleKey(x.title) === titleKey(base); })) {
-        base = title + ' (' + n + ')'; n++;
+        base = entry.title + ' (' + n + ')'; n++;
       }
-      entry.title = base;
-      entry.id = uid();
+      e.title = base;
+      e.id = uid();
     }
 
-    library.push(entry);
-    libCurrentId = entry.id;
-    if (!persistLibrary()) return;
-    renderLibrary();
-    toast('💾 보관함에 저장했습니다 · 「' + entry.title + '」 · 이 브라우저에 ' + library.length + '곡');
+    library.push(e);
+    libCurrentId = e.id;
+    if (!persistLibrary()) return false;
+    if (libTab === 'mine') renderLibrary(); else updateLibCounts();
+    if (!quiet) toast('📱 내 기기 보관함에 저장했습니다 · 「' + e.title + '」 · 이 기기에 ' + library.length + '곡');
+    return true;
   }
 
-  function loadFromLibrary(id) {
-    var e = null;
-    library.forEach(function (x) { if (!e && x.id === id) e = x; });
+  function saveToMyDevice() {
+    var entry = buildEntry();
+    if (!entry) return;
+    if (saveToLocalEntry(entry, false) && libTab !== 'mine') setLibTab('mine');
+  }
+
+  /* ── 작은 도우미 ───────────────────────────────────── */
+  function setLibTab(tab) {
+    libTab = tab === 'mine' ? 'mine' : 'cloud';
+    try { localStorage.setItem(LIB_TAB_KEY, libTab); } catch (e) {}
+    var tc = $('tabCloud'), tm = $('tabMine');
+    if (tc) { tc.classList.toggle('on', libTab === 'cloud'); tc.setAttribute('aria-selected', libTab === 'cloud' ? 'true' : 'false'); }
+    if (tm) { tm.classList.toggle('on', libTab === 'mine'); tm.setAttribute('aria-selected', libTab === 'mine' ? 'true' : 'false'); }
+    var note = $('libNote');
+    if (note) {
+      note.innerHTML = libTab === 'cloud'
+        ? '☁️ 공용 보관함은 <b>찬양대 모두가 함께 보는 목록</b>입니다 · 여기에 올린 곡은 다른 기기·다른 대원도 검색해 바로 불러올 수 있고, 유튜브 링크를 넣고 <b>불러오기</b>만 눌러도 먼저 여기서 가사를 찾습니다 · 지우기는 담당자 코드(0420)가 필요합니다.'
+        : '📱 내 기기 보관함은 <b>이 브라우저에만</b> 저장됩니다 · 다른 기기·대원과 함께 쓰려면 <b>💾 공용 보관함에 저장</b>을 누르거나 <b>💾 JSON 백업</b>을 쓰세요.';
+    }
+    renderLibrary();
+  }
+
+  function updateLibCounts() {
+    if ($('mineCount')) $('mineCount').textContent = library.length;
+    if ($('cloudCount')) $('cloudCount').textContent = cloud.loaded ? cloud.items.length : '–';
+    var n = libTab === 'cloud' ? (cloud.loaded ? cloud.items.length : 0) : library.length;
+    if ($('libCount')) $('libCount').textContent = n;
+  }
+
+  function applyLibraryEntry(e, label) {
     if (!e) return;
     if (hasContent() && titleKey(state.title) !== titleKey(e.title)) {
       if (!confirm('지금 작업 중인 곡을 「' + e.title + '」로 바꿀까요?\n\n(지금 작업은 먼저 💾 버튼으로 보관함에 저장해 둘 수 있습니다)')) return;
@@ -1267,46 +1379,30 @@
     renderAll();
     save();
     renderLibrary();
-    toast('📚 보관함에서 「' + e.title + '」 불러왔습니다 · 슬라이드 ' + state.slides.length + '장');
+    toast((label || '📚') + ' 「' + e.title + '」 불러왔습니다 · 슬라이드 ' + state.slides.length + '장');
   }
 
-  function deleteFromLibrary(id) {
-    var e = null;
-    library.forEach(function (x) { if (!e && x.id === id) e = x; });
-    if (!e) return;
-    if (!confirm('보관함에서 「' + e.title + '」 지울까요?\n\n(지우면 되돌릴 수 없습니다 · 지금 편집 중인 화면은 그대로 남습니다)')) return;
-    library = library.filter(function (x) { return x.id !== id; });
-    if (libCurrentId === id) libCurrentId = '';
-    if (!persistLibrary()) return;
-    renderLibrary();
-    toast('🗑 보관함에서 지웠습니다 · 「' + e.title + '」');
-  }
-
-  function rowHtml(e) {
+  function rowHtml(e, cloudRow) {
     var meta = [
       fmtDateKr(e.date), e.part || '',
       '슬라이드 ' + e.slides.length + '장',
-      (fmtSaved(e.savedAt) ? fmtSaved(e.savedAt) + ' 저장' : '')
+      (cloudRow ? (e.author || '') : ''),
+      (cloudRow ? (e.updatedAt ? fmtSaved(e.updatedAt) + ' 수정' : '') : (e.savedAt ? fmtSaved(e.savedAt) + ' 저장' : ''))
     ].filter(Boolean).join(' · ');
-    return '<div class="lib-item' + (e.id === libCurrentId ? ' on' : '') + '" data-id="' + esc(e.id) + '">' +
+    return '<div class="lib-item' + (cloudRow ? ' cloud' : '') + (e.id === libCurrentId ? ' on' : '') + '" data-id="' + esc(e.id) + '">' +
       '<button class="lib-main" type="button" data-act="load" title="이 곡을 불러옵니다">' +
         '<span class="lib-t">' + esc(e.title || '(제목 없음)') + '</span>' +
         '<span class="lib-m">' + esc(meta) + '</span>' +
       '</button>' +
       '<div class="lib-btns">' +
         '<button type="button" data-act="load">불러오기</button>' +
-        '<button type="button" class="del" data-act="del" aria-label="삭제" title="보관함에서 지우기">🗑</button>' +
+        '<button type="button" class="del" data-act="del" aria-label="삭제" title="' + (cloudRow ? '공용 보관함에서 지우기(담당자 코드)' : '보관함에서 지우기') + '">🗑</button>' +
       '</div>' +
     '</div>';
   }
 
-  function renderLibrary() {
-    var box = $('libList');
-    if (!box) return;
-    var q = String($('libSearch').value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  function renderLocalList(box, q) {
     var total = library.length;
-    if ($('libCount')) $('libCount').textContent = total;
-
     var items = library.slice().sort(function (a, b) {
       return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
     });
@@ -1316,16 +1412,241 @@
         return hay.indexOf(q) >= 0;
       });
     }
-
     if (!total) {
-      box.innerHTML = '<div class="lib-empty">아직 저장한 곡이 없습니다.<br>가사를 만들고 <b>💾 현재 곡 보관함에 저장</b>을 눌러 두면, 다음에 목록에서 바로 불러올 수 있습니다.</div>';
+      box.innerHTML = '<div class="lib-empty">아직 저장한 곡이 없습니다.<br>가사를 만들고 <b>💾 내 기기 보관함에 저장</b>을 눌러 두면, 다음에 목록에서 바로 불러올 수 있습니다.</div>';
       return;
     }
     if (!items.length) {
-      box.innerHTML = '<div class="lib-empty">‘' + esc(q) + '’ 검색 결과가 보관함에 없습니다.<br>다른 말로 찾아보세요.</div>';
+      box.innerHTML = '<div class="lib-empty">‘' + esc(q) + '’ 검색 결과가 내 기기 보관함에 없습니다.<br>다른 말로 찾아보거나 <b>☁️ 교회 공용 보관함</b>을 눌러 보세요.</div>';
       return;
     }
-    box.innerHTML = items.map(rowHtml).join('');
+    box.innerHTML = items.map(function (e) { return rowHtml(e, false); }).join('');
+  }
+
+  function renderCloudList(box) {
+    if (!cloud.loaded && !cloud.items.length) {
+      box.innerHTML = '<div class="lib-msg">☁️ 교회 공용 보관함을 불러오는 중입니다…</div>';
+      return;
+    }
+    if (cloud.error && !cloud.items.length) {
+      box.innerHTML = '<div class="lib-msg warn">☁️ <b>공용 보관함에 연결하지 못했습니다</b><br>' + esc(cloud.error) +
+        '<br>인터넷 연결을 확인하고 <b>↻ 새로고침</b>을 눌러 주세요. (지금도 📱 내 기기 보관함은 그대로 쓸 수 있습니다)</div>';
+      return;
+    }
+    if (!cloud.items.length) {
+      box.innerHTML = '<div class="lib-msg">' + (cloud.q ? '‘' + esc(cloud.q) + '’ 검색 결과가 공용 보관함에 없습니다.' :
+        '☁️ 공용 보관함이 아직 비어 있습니다.') +
+        '<br>가사를 만들고 <b>💾 공용 보관함에 저장</b>을 누르면 <b>찬양대 모두</b>가 이 목록에서 바로 불러올 수 있습니다.</div>';
+      return;
+    }
+    box.innerHTML = cloud.items.map(function (e) { return rowHtml(e, true); }).join('');
+  }
+
+  function renderLibrary() {
+    var box = $('libList');
+    if (!box) return;
+    updateLibCounts();
+    var q = String(($('libSearch') && $('libSearch').value) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (libTab === 'cloud') renderCloudList(box);
+    else renderLocalList(box, q);
+  }
+
+  function loadFromLibrary(id) {
+    var e = null;
+    library.forEach(function (x) { if (!e && x.id === id) e = x; });
+    applyLibraryEntry(e, '📱');
+  }
+
+  function deleteFromLibrary(id) {
+    var e = null;
+    library.forEach(function (x) { if (!e && x.id === id) e = x; });
+    if (!e) return;
+    if (!confirm('내 기기 보관함에서 「' + e.title + '」 지울까요?\n\n(지우면 되돌릴 수 없습니다 · 지금 편집 중인 화면은 그대로 남습니다)')) return;
+    library = library.filter(function (x) { return x.id !== id; });
+    if (libCurrentId === id) libCurrentId = '';
+    if (!persistLibrary()) return;
+    renderLibrary();
+    toast('🗑 내 기기 보관함에서 지웠습니다 · 「' + e.title + '」');
+  }
+
+  /* ── ☁️ 교회 공용 보관함 (Supabase cpc-fellowship) ──── */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var cloud = { items: [], loaded: false, busy: false, error: '', q: '' };
+
+  function cloudErr(msg) { var e = new Error(msg); e.isCloud = true; return e; }
+
+  /* anon 키로 RPC만 부릅니다 — 테이블 직접 접근은 RLS로 막혀 있습니다. */
+  function cloudRpc(name, body, ms) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 9000);
+    var called = false;
+    function stop() { if (!called) { called = true; clearTimeout(timer); } }
+    return fetch(SB_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST', cache: 'no-store', mode: 'cors',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        stop();
+        var j = null;
+        try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (!r.ok) {
+          var msg = (j && (j.message || j.hint || j.error_description)) || ('오류 ' + r.status);
+          throw cloudErr(msg);
+        }
+        return j;
+      });
+    }).catch(function (e) {
+      stop();
+      if (e && e.isCloud) throw e;
+      throw cloudErr(e && e.name === 'AbortError' ? '응답이 늦어 그만두었습니다' : '인터넷에 연결하지 못했습니다');
+    });
+  }
+
+  function mapCloudRow(r) {
+    var slides = [];
+    if (Array.isArray(r.slides)) {
+      slides = r.slides.map(function (s) {
+        if (Array.isArray(s)) return { a: String(s[0] || ''), b: String(s[1] || '') };
+        return { a: String((s && s.a) || ''), b: String((s && s.b) || '') };
+      }).filter(function (s) { return (s.a || '').trim() || (s.b || '').trim(); });
+    }
+    return {
+      id: String(r.id || ''),
+      title: String(r.title || ''),
+      titleNorm: String(r.title_norm || normKey(r.title)),
+      date: String(r.date || ''), part: String(r.part || ''),
+      youtubeUrl: String(r.youtube_url || ''), channel: String(r.channel || ''), thumb: String(r.thumb || ''),
+      lyrics: String(r.lyrics || ''), maxLen: Number(r.max_len) || 18,
+      slides: slides, author: String(r.author || ''),
+      updatedAt: String(r.updated_at || ''), savedAt: String(r.updated_at || '')
+    };
+  }
+
+  async function refreshCloud(q) {
+    cloud.q = q == null ? cloud.q : String(q);
+    cloud.busy = true;
+    if (libTab === 'cloud') renderLibrary();
+    try {
+      var rows = await cloudRpc('list_choir_songs', { p_query: cloud.q }, 10000);
+      cloud.items = (Array.isArray(rows) ? rows : []).map(mapCloudRow);
+      cloud.loaded = true;
+      cloud.error = '';
+    } catch (e) {
+      cloud.loaded = true;
+      cloud.error = (e && e.message) || '연결하지 못했습니다';
+    }
+    cloud.busy = false;
+    if (libTab === 'cloud') renderLibrary(); else updateLibCounts();
+    return cloud.items;
+  }
+
+  function cloudAuthor() {
+    try { return String(localStorage.getItem('choir_ppt_author_v1') || ''); } catch (e) { return ''; }
+  }
+
+  async function saveToCloud() {
+    var entry = buildEntry();
+    if (!entry) return;
+    var key = titleKey(entry.title);
+    var dup = null;
+    cloud.items.forEach(function (x) { if (!dup && x.titleNorm === key) dup = x; });
+    if (!dup && !cloud.loaded) {
+      await refreshCloud(cloud.q);
+      cloud.items.forEach(function (x) { if (!dup && x.titleNorm === key) dup = x; });
+    }
+    if (dup) {
+      if (!confirm('☁️ 공용 보관함에 같은 제목의 곡이 이미 있습니다 · 「' + dup.title + '」\n\n확인 = 이 내용으로 덮어쓰기 (찬양대 모두에게 이 내용이 보입니다) · 취소 = 그만두기')) return;
+    }
+
+    var btn = $('btnLibSave');
+    var old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 공용 보관함에 올리는 중…'; }
+    try {
+      var res = await cloudRpc('save_choir_song', {
+        p_title: entry.title, p_lyrics: entry.lyrics, p_slides: entry.slides,
+        p_date: entry.date, p_part: entry.part, p_youtube_url: entry.youtubeUrl,
+        p_channel: entry.channel, p_thumb: entry.thumb, p_max_len: entry.maxLen,
+        p_author: cloudAuthor()
+      }, 14000);
+      saveToLocalEntry(entry, true);
+      if ($('libSearch').value.trim()) { $('libSearch').value = ''; cloud.q = ''; }
+      await refreshCloud('');
+      toast(res && res.created
+        ? '☁️ 공용 보관함에 「' + entry.title + '」 새로 올렸습니다 · 다른 기기·대원도 바로 불러올 수 있습니다'
+        : '☁️ 공용 보관함의 「' + entry.title + '」 새 내용으로 바꿨습니다 · 이 기기에도 저장했습니다');
+    } catch (e) {
+      toast('❌ 공용 보관함에 저장하지 못했습니다 · ' + ((e && e.message) || '연결하지 못했습니다'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old; }
+    }
+  }
+
+  function loadCloudSong(id) {
+    var e = null;
+    cloud.items.forEach(function (x) { if (!e && x.id === id) e = x; });
+    applyLibraryEntry(e, '☁️ 공용 보관함에서');
+  }
+
+  async function deleteCloudSong(id) {
+    var e = null;
+    cloud.items.forEach(function (x) { if (!e && x.id === id) e = x; });
+    if (!e) return;
+    var pin = window.prompt('☁️ 공용 보관함에서 「' + e.title + '」 지웁니다.\n\n담당자 코드를 넣어 주세요:', '');
+    if (pin === null) return;
+    if (!pin.trim()) { toast('담당자 코드를 넣어야 지울 수 있습니다'); return; }
+    try {
+      var res = await cloudRpc('delete_choir_song', { p_id: e.id, p_pin: pin.trim() }, 10000);
+      if (!res || !res.ok) {
+        toast(res && res.error === 'pin'
+          ? '❌ 담당자 코드가 맞지 않습니다 · 공용 보관함의 곡은 0420으로만 지울 수 있습니다'
+          : '❌ ' + ((res && res.message) || '지우지 못했습니다'));
+        return;
+      }
+      if (libCurrentId === e.id) libCurrentId = '';
+      toast('🗑 공용 보관함에서 「' + e.title + '」 지웠습니다');
+      await refreshCloud(cloud.q);
+    } catch (err) {
+      toast('❌ ' + ((err && err.message) || '지우지 못했습니다'));
+    }
+  }
+
+  /* 가사 검색에서 공용 보관함을 가장 먼저 봅니다 (LRCLIB보다 우리 교회 곡이 정확합니다) */
+  function cloudScore(it, parsed, vid) {
+    var t = normKey(it.title);
+    var core = normKey(parsed && parsed.title);
+    var sc = 420;
+    if (core && t === core) sc = 520;
+    else if (core && (t.indexOf(core) >= 0 || core.indexOf(t) >= 0)) sc = 470;
+    if (vid && it.youtubeUrl && videoId(it.youtubeUrl) === vid) sc = Math.max(sc, 505);
+    return sc;
+  }
+
+  async function cloudFind(qs, parsed) {
+    var out = [], seenQ = {}, seenId = {};
+    var vid = state && state.youtubeUrl ? videoId(state.youtubeUrl) : '';
+    for (var i = 0; i < qs.length && out.length < 5; i++) {
+      var q = String(qs[i] || '').trim();
+      var qk = normKey(q);
+      if (!qk || seenQ[qk]) continue;
+      seenQ[qk] = 1;
+      var rows = [];
+      try { rows = await cloudRpc('list_choir_songs', { p_query: q }, 7000); } catch (e) { rows = []; }
+      (Array.isArray(rows) ? rows : []).forEach(function (r) {
+        var it = mapCloudRow(r);
+        if (!it.id || seenId[it.id]) return;
+        seenId[it.id] = 1;
+        it.score = cloudScore(it, parsed, vid);
+        it.source = 'cloud';
+        it.artist = '☁️ 교회 공용 보관함' + (it.author ? ' · ' + it.author : '');
+        it.album = [fmtDateKr(it.date), it.part || ''].filter(Boolean).join(' ');
+        out.push(it);
+      });
+    }
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out;
   }
 
   /* ── #fill= 링크로 채우기 ───────────────────────────── */
@@ -1368,6 +1689,15 @@
       slides: state.slides.map(function (s) { return [s.a || '', s.b || '']; })
     };
     return location.origin + location.pathname + '#fill=' + b64url(JSON.stringify(payload));
+  }
+  async function copyShareLink() {
+    var link = shareLink();
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('🔗 설정 링크를 복사했습니다 · 카톡에 붙여넣어 열면 그대로 채워집니다');
+    } catch (e) {
+      window.prompt('아래 링크를 복사해 주세요', link);
+    }
   }
 
   /* ── 파일 이름 ──────────────────────────────────────── */
@@ -1965,15 +2295,8 @@
       this.value = '';
     });
 
-    $('btnShare').addEventListener('click', async function () {
-      var link = shareLink();
-      try {
-        await navigator.clipboard.writeText(link);
-        toast('🔗 설정 링크를 복사했습니다 · 붙여넣어 열면 그대로 채워집니다');
-      } catch (e) {
-        window.prompt('아래 링크를 복사해 주세요', link);
-      }
-    });
+    $('btnShare').addEventListener('click', copyShareLink);
+    if ($('btnShare2')) $('btnShare2').addEventListener('click', copyShareLink);
 
     /* 가사 검색 */
     $('btnLyricSearch').addEventListener('click', lyricSearch);
@@ -2006,18 +2329,37 @@
       if (e.key === 'Escape' && !$('lsSheet').hidden) closeSheet();
     });
 
-    /* 곡 보관함 */
-    $('btnLibSave').addEventListener('click', saveToLibrary);
-    $('libSearch').addEventListener('input', renderLibrary);
-    $('libSearch').addEventListener('search', renderLibrary);
+    /* 곡 보관함 (☁️ 공용 · 📱 내 기기) */
+    $('btnLibSave').addEventListener('click', saveToCloud);
+    $('btnLibSaveMine').addEventListener('click', saveToMyDevice);
+    $('tabCloud').addEventListener('click', function () { if (libTab !== 'cloud') { setLibTab('cloud'); refreshCloud(cloud.q); } });
+    $('tabMine').addEventListener('click', function () { if (libTab !== 'mine') setLibTab('mine'); });
+    $('btnLibRefresh').addEventListener('click', function () {
+      if (libTab !== 'cloud') setLibTab('cloud');
+      toast('☁️ 공용 보관함을 새로 고칩니다');
+      refreshCloud($('libSearch').value.trim());
+    });
+    var libTimer = null;
+    function onLibSearch() {
+      if (libTab !== 'cloud') { renderLibrary(); return; }
+      clearTimeout(libTimer);
+      libTimer = setTimeout(function () { refreshCloud($('libSearch').value.trim()); }, 380);
+    }
+    $('libSearch').addEventListener('input', onLibSearch);
+    $('libSearch').addEventListener('search', onLibSearch);
     $('libList').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-act]');
       if (!btn) return;
       var row = e.target.closest('.lib-item');
       if (!row) return;
       var id = row.getAttribute('data-id');
-      if (btn.getAttribute('data-act') === 'del') deleteFromLibrary(id);
-      else loadFromLibrary(id);
+      if (libTab === 'cloud') {
+        if (btn.getAttribute('data-act') === 'del') deleteCloudSong(id);
+        else loadCloudSong(id);
+      } else {
+        if (btn.getAttribute('data-act') === 'del') deleteFromLibrary(id);
+        else loadFromLibrary(id);
+      }
     });
 
     $('btnClearAll').addEventListener('click', function () {
@@ -2054,7 +2396,9 @@
     bind();
     renderAll();
     loadLibrary();
-    renderLibrary();
+    try { libTab = localStorage.getItem(LIB_TAB_KEY) === 'mine' ? 'mine' : 'cloud'; } catch (e) { libTab = 'cloud'; }
+    setLibTab(libTab);
+    refreshCloud('');
     fitStage();
     setTimeout(fitStage, 200);
 
