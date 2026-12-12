@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>호산나 어린이 합창단 · 오케스트라 | Hosanna Kids Choir &amp; Orchestra</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="호산나 합창단">
+<meta name="theme-color" content="#142a45">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="description" content="세리토스장로교회 호산나 어린이 합창단·오케스트라 — 단원·보호자 명부, 연습 출결과 결석 사유, 간식 당번, 유튜브 연습 음원을 한/영 동시 지원으로 관리하는 웹앱.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../hm-logo.jpg">
+<link rel="icon" href="../hm-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css?v=20261211a">
+</head>
+<body>
+
+<!-- ================= 헤더 ================= -->
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <img src="../hm-logo.jpg" alt="">
+      <div>
+        <h1 data-i18n="app.name">호산나 어린이 합창단 · 오케스트라</h1>
+        <p data-i18n="app.sub">세리토스장로교회 · 한/영</p>
+      </div>
+    </div>
+    <div class="lang" role="group" aria-label="Language / 언어">
+      <button type="button" data-lang="ko" aria-pressed="true"><span class="flag" aria-hidden="true">🇰🇷</span>한국어</button>
+      <button type="button" data-lang="en" aria-pressed="false"><span class="flag" aria-hidden="true">🇺🇸</span>English</button>
+    </div>
+  </div>
+</header>
+
+<!-- ================= 탭 ================= -->
+<nav class="tabs" aria-label="Hosanna app sections">
+  <div class="wrap tabs-inner" role="tablist">
+    <button type="button" class="tab" role="tab" data-tab="members" aria-selected="true" aria-controls="panel-members">
+      <span class="ic" aria-hidden="true">👨‍👩‍👧</span><span data-i18n="nav.members">단원·보호자</span>
+    </button>
+    <button type="button" class="tab" role="tab" data-tab="attendance" aria-selected="false" aria-controls="panel-attendance">
+      <span class="ic" aria-hidden="true">✅</span><span data-i18n="nav.attendance">연습 출결</span>
+    </button>
+    <button type="button" class="tab" role="tab" data-tab="snack" aria-selected="false" aria-controls="panel-snack">
+      <span class="ic" aria-hidden="true">🍪</span><span data-i18n="nav.snack">간식 당번</span>
+    </button>
+    <button type="button" class="tab" role="tab" data-tab="audio" aria-selected="false" aria-controls="panel-audio">
+      <span class="ic" aria-hidden="true">🎧</span><span data-i18n="nav.audio">연습 음원</span>
+    </button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ================= 단원 · 보호자 ================= -->
+  <section class="panel" id="panel-members" role="tabpanel">
+
+    <div class="notice">
+      <span class="ni" aria-hidden="true">💾</span>
+      <p data-i18n="members.notice">이 기기 브라우저에만 저장됩니다. 초기화와 백업(내보내기)이 가능합니다.</p>
+    </div>
+
+    <div class="notice sample" id="sampleNotice" hidden>
+      <span class="ni" aria-hidden="true">🧪</span>
+      <p data-i18n="members.sampleNotice">연습용 예시 단원입니다. 실제 단원으로 바꾸거나 샘플을 지우세요.</p>
+      <button type="button" class="btn tiny ghost" id="clearSamples" data-i18n="members.clearSamples">샘플 지우기</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="chips" id="groupFilter" role="group" aria-label="Group filter">
+        <button type="button" class="chip" data-group="all" aria-pressed="true"><span data-i18n="filter.all">전체</span><span class="n" id="gAll">0</span></button>
+        <button type="button" class="chip" data-group="choir" aria-pressed="false"><span data-i18n="filter.choir">합창단</span><span class="n" id="gChoir">0</span></button>
+        <button type="button" class="chip" data-group="orchestra" aria-pressed="false"><span data-i18n="filter.orchestra">오케스트라</span><span class="n" id="gOrch">0</span></button>
+      </div>
+      <label class="search">
+        <span class="s-ic" aria-hidden="true">🔍</span>
+        <input type="search" id="memberSearch" data-i18n-ph="members.searchPh" data-i18n-aria="members.searchAria" placeholder="이름 · 부모님 · 연락처 검색" aria-label="단원 검색" autocomplete="off">
+      </label>
+      <button type="button" class="btn gold" id="addMember"><span aria-hidden="true">＋</span><span data-i18n="members.add">단원 추가</span></button>
+    </div>
+
+    <div class="io-row">
+      <button type="button" class="btn ghost" id="expJson" data-i18n="members.exportJson">JSON 백업</button>
+      <button type="button" class="btn ghost" id="expCsv" data-i18n="members.exportCsv">CSV 내보내기</button>
+      <button type="button" class="btn ghost" id="impOpen" data-i18n="members.import">가져오기</button>
+      <button type="button" class="btn ghost" id="resetAll" data-i18n="members.reset">전체 초기화</button>
+    </div>
+
+    <p class="count" id="memberCount"></p>
+    <div class="list" id="memberList"></div>
+  </section>
+
+  <!-- ================= 연습 출결 ================= -->
+  <section class="panel" id="panel-attendance" role="tabpanel" hidden>
+    <p class="notice" id="attHintWrap">
+      <span class="ni" aria-hidden="true">👆</span>
+      <span data-i18n="att.hint">결석을 누르면 결석 사유를 바로 적을 수 있습니다.</span>
+    </p>
+
+    <div class="practice-bar">
+      <div class="datechips" id="dateChips" role="group" aria-label="Practice dates"></div>
+      <button type="button" class="btn ghost" id="addPractice"><span aria-hidden="true">＋</span><span data-i18n="att.addPractice">연습일 추가</span></button>
+      <button type="button" class="btn tiny danger" id="delPractice" data-i18n="att.deletePractice">연습일 삭제</button>
+    </div>
+
+    <div class="sum" id="attSummary"></div>
+    <div id="absentWrap"></div>
+
+    <div class="card att-list" id="attList"></div>
+  </section>
+
+  <!-- ================= 간식 당번 ================= -->
+  <section class="panel" id="panel-snack" role="tabpanel" hidden>
+    <div class="practice-bar">
+      <p class="count" style="margin:0" data-i18n="snack.notice">연습 날짜별로 당번 가정과 메뉴를 적어 두면 준비 상황까지 한눈에 보입니다.</p>
+      <button type="button" class="btn gold" id="addSnack"><span aria-hidden="true">＋</span><span data-i18n="snack.add">간식 당번 추가</span></button>
+    </div>
+    <div id="snackList"></div>
+  </section>
+
+  <!-- ================= 연습 음원 ================= -->
+  <section class="panel" id="panel-audio" role="tabpanel" hidden>
+    <div class="practice-bar">
+      <p class="count" style="margin:0" data-i18n="audio.notice">유튜브 주소만 붙여 넣으면 앱 안에서 바로 재생됩니다.</p>
+      <button type="button" class="btn gold" id="addSong"><span aria-hidden="true">＋</span><span data-i18n="audio.add">연습 음원 추가</span></button>
+    </div>
+    <p class="notice">
+      <span class="ni" aria-hidden="true">ℹ️</span>
+      <span data-i18n="audio.localNote">로컬 오디오 파일은 이 화면을 닫으면 사라집니다 — 다시 열면 파일을 다시 골라야 합니다.</span>
+    </p>
+    <div class="song-grid" id="songGrid"></div>
+  </section>
+
+</main>
+
+<datalist id="parentList"></datalist>
+<datalist id="partList"></datalist>
+
+<!-- ================= 단원 추가/수정 ================= -->
+<div class="modal" id="memberModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+    <div class="modal-head">
+      <h2 id="memberModalTitle">단원 추가</h2>
+      <button type="button" class="modal-close" data-close="memberModal" aria-label="Close">✕</button>
+    </div>
+    <form class="form" id="memberForm" autocomplete="off">
+      <div class="grid2">
+        <div class="field">
+          <label for="fNameKo" data-i18n="f.nameKo">한글 이름</label>
+          <input id="fNameKo" type="text" autocomplete="off" data-i18n-ph="ph.nameKo" placeholder="예: 김하나">
+        </div>
+        <div class="field">
+          <label for="fNameEn" data-i18n="f.nameEn">영문 이름 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+          <input id="fNameEn" type="text" autocomplete="off" data-i18n-ph="ph.nameEn" placeholder="e.g. Hannah Kim">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="fGroup" data-i18n="f.group">소속</label>
+          <select id="fGroup">
+            <option value="choir">합창단 (Choir)</option>
+            <option value="orchestra">오케스트라 (Orchestra)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fPart" data-i18n="f.part">파트 · 악기</label>
+          <input id="fPart" type="text" list="partList" autocomplete="off" placeholder="Soprano / Violin">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fParent" data-i18n="f.parent">부모님 성함</label>
+        <input id="fParent" type="text" list="parentList" autocomplete="off" data-i18n-ph="ph.parent" placeholder="예: Grace Kim">
+      </div>
+      <div class="field">
+        <label for="fAddress" data-i18n="f.address">주소 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="fAddress" type="text" autocomplete="off" placeholder="12345 Artesia Blvd, Cerritos, CA 90703">
+      </div>
+      <div class="field">
+        <label for="fPhone" data-i18n="f.phone">연락처 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="fPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="(562) 555-0123">
+      </div>
+      <div class="field">
+        <label for="fMemo" data-i18n="f.memo">특이사항 · 메모 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <textarea id="fMemo" rows="2" data-i18n-ph="ph.memo" placeholder="알레르기, 악기 사이즈, 준비물"></textarea>
+      </div>
+      <p class="err" id="memberErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="memberModal" data-i18n="act.cancel">취소</button>
+        <button type="submit" class="btn primary" data-i18n="act.save">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 연습일 추가 ================= -->
+<div class="modal" id="practiceModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="practiceModalTitle">
+    <div class="modal-head">
+      <h2 id="practiceModalTitle">연습일 추가</h2>
+      <button type="button" class="modal-close" data-close="practiceModal" aria-label="Close">✕</button>
+    </div>
+    <form class="form" id="practiceForm">
+      <div class="field">
+        <label for="pDate" data-i18n="practice.date">연습 날짜</label>
+        <input id="pDate" type="date" required>
+      </div>
+      <div class="field">
+        <label for="pNote" data-i18n="practice.note">메모 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="pNote" type="text" data-i18n-ph="ph.practiceNote" placeholder="예: 특별 연습 · 10시">
+      </div>
+      <p class="err" id="practiceErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="practiceModal" data-i18n="act.cancel">취소</button>
+        <button type="submit" class="btn primary" data-i18n="act.save">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 간식 당번 ================= -->
+<div class="modal" id="snackModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="snackModalTitle">
+    <div class="modal-head">
+      <h2 id="snackModalTitle">간식 당번 추가</h2>
+      <button type="button" class="modal-close" data-close="snackModal" aria-label="Close">✕</button>
+    </div>
+    <form class="form" id="snackForm">
+      <div class="field">
+        <label for="sPractice" data-i18n="snack.practice">연습일</label>
+        <select id="sPractice"></select>
+      </div>
+      <div class="field">
+        <label for="sFamily" data-i18n="snack.family">당번 가정 · 부모님</label>
+        <input id="sFamily" type="text" list="parentList" autocomplete="off" data-i18n-ph="ph.snackFamily" placeholder="예: Hannah Kim의 어머니">
+      </div>
+      <div class="field">
+        <label for="sMenu" data-i18n="snack.menu">간식 메뉴 · 메모 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <textarea id="sMenu" rows="2" data-i18n-ph="ph.snackMenu" placeholder="예: 컵케이크와 주스 · 땅콩 알레르기 주의"></textarea>
+      </div>
+      <div class="field">
+        <div class="radio-row">
+          <label><input type="checkbox" id="sDone"><span data-i18n="snack.done">준비 완료</span></label>
+        </div>
+      </div>
+      <p class="err" id="snackErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="snackModal" data-i18n="act.cancel">취소</button>
+        <button type="submit" class="btn primary" data-i18n="act.save">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 연습 음원 ================= -->
+<div class="modal" id="songModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="songModalTitle">
+    <div class="modal-head">
+      <h2 id="songModalTitle">연습 음원 추가</h2>
+      <button type="button" class="modal-close" data-close="songModal" aria-label="Close">✕</button>
+    </div>
+    <form class="form" id="songForm" autocomplete="off">
+      <div class="grid2">
+        <div class="field">
+          <label for="sgTitleKo" data-i18n="audio.titleKo">곡명 (한글)</label>
+          <input id="sgTitleKo" type="text" placeholder="예: 오 신실하신 주">
+        </div>
+        <div class="field">
+          <label for="sgTitleEn" data-i18n="audio.titleEn">곡명 (영문) <span class="opt" data-i18n="f.optional">(선택)</span></label>
+          <input id="sgTitleEn" type="text" placeholder="e.g. Great Is Thy Faithfulness">
+        </div>
+      </div>
+      <div class="field">
+        <label for="sgPart" data-i18n="audio.part">대상 파트</label>
+        <input id="sgPart" type="text" list="partList" placeholder="전체 / Soprano / Violin">
+      </div>
+      <div class="field">
+        <label for="sgYt" data-i18n="audio.ytUrl">유튜브 주소</label>
+        <input id="sgYt" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…">
+        <p class="hint" data-i18n="audio.ytHint">youtube.com/watch?v=, youtu.be/, shorts/ 주소 모두 됩니다.</p>
+      </div>
+      <div class="field">
+        <label for="sgAudio" data-i18n="audio.audioUrl">오디오 파일 주소 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="sgAudio" type="url" inputmode="url" placeholder="https://…/practice.mp3">
+      </div>
+      <div class="field">
+        <label for="sgLocal" data-i18n="audio.local">로컬 오디오 파일 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="sgLocal" type="file" accept="audio/*">
+        <p class="hint" data-i18n="audio.localNote">로컬 오디오 파일은 이 화면을 닫으면 사라집니다 — 다시 열면 파일을 다시 골라야 합니다.</p>
+      </div>
+      <div class="field">
+        <label for="sgMemo" data-i18n="audio.memo">메모 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <textarea id="sgMemo" rows="2" data-i18n-ph="ph.songMemo" placeholder="예: 1절부터 2절까지, 알토는 2절부터"></textarea>
+      </div>
+      <p class="err" id="songErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="songModal" data-i18n="act.cancel">취소</button>
+        <button type="submit" class="btn primary" data-i18n="act.save">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 가져오기 ================= -->
+<div class="modal" id="importModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal-head">
+      <h2 id="importTitle" data-i18n="imp.title">명부 가져오기</h2>
+      <button type="button" class="modal-close" data-close="importModal" aria-label="Close">✕</button>
+    </div>
+    <form class="form" id="importForm">
+      <div class="field">
+        <label for="impFile" data-i18n="imp.file">파일 선택 (JSON · CSV)</label>
+        <input id="impFile" type="file" accept=".json,.csv,text/csv,application/json,text/plain">
+      </div>
+      <div class="field">
+        <label for="impText" data-i18n="imp.paste">또는 여기에 붙여넣기</label>
+        <textarea id="impText" rows="5" placeholder='[{"nameKo":"김하나","group":"choir","part":"Soprano"}]'></textarea>
+      </div>
+      <div class="field">
+        <span class="field-label" style="font-size:12.5px;font-weight:800;color:#46505e" data-i18n="imp.mode">가져오기 방식</span>
+        <div class="radio-row">
+          <label><input type="radio" name="impMode" value="append" checked><span data-i18n="imp.append">명부에 추가</span></label>
+          <label><input type="radio" name="impMode" value="replace"><span data-i18n="imp.replace">명부를 지우고 교체</span></label>
+          <label><input type="radio" name="impMode" value="full"><span data-i18n="imp.full">전체 복원 (출결·간식 포함)</span></label>
+        </div>
+        <p class="hint" data-i18n="imp.hint">JSON과 CSV 모두 됩니다. 아이폰에서 복사한 둥근 따옴표(“ ”)도 자동으로 맞춥니다.</p>
+      </div>
+      <p class="err" id="impErr" role="alert"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close="importModal" data-i18n="act.cancel">취소</button>
+        <button type="submit" class="btn primary" data-i18n="imp.doImport">가져오기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 확인 ================= -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="max-width:440px">
+    <div class="modal-head">
+      <h2 id="confirmTitle">확인</h2>
+      <button type="button" class="modal-close" data-close="confirmModal" aria-label="Close">✕</button>
+    </div>
+    <p class="confirm-msg" id="confirmMsg"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" id="confirmCancel" data-i18n="act.cancel">취소</button>
+      <button type="button" class="btn danger" id="confirmOk" data-i18n="act.delete">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=20261211a" defer></script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>

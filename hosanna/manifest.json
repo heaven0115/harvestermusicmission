@@ -1,0 +1,16 @@
+{
+  "name": "호산나 어린이 합창단 · 오케스트라 — 세리토스장로교회",
+  "short_name": "호산나 합창단",
+  "description": "세리토스장로교회 호산나 어린이 합창단·오케스트라 — 단원·보호자 명부, 연습 출결과 결석 사유, 간식 당번, 유튜브 연습 음원 (한/영)",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f4f7",
+  "theme_color": "#142a45",
+  "icons": [
+    { "src": "../hm-logo.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "any" },
+    { "src": "../hm-logo.jpg", "sizes": "192x192", "type": "image/jpeg", "purpose": "any" }
+  ]
+}

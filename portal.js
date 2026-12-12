@@ -143,6 +143,7 @@
     { name: '포토 변환 & 꾸미기 스튜디오', href: './photo-studio/?v=20261210b', ico: '🎨', cat: 'sermon', desc: '사진 한 장으로 잡지 표지·말씀 카드·엽서 · 브라우저에서 바로' },
     { name: '찬양콘티', href: './conti/', ico: '🎵', cat: 'community', desc: '주일 예배 찬양 순서와 콘티 정리' },
     { name: '찬양대 가사 PPT 스튜디오', href: './choir-ppt/', ico: '🎤', cat: 'community', desc: '유튜브 링크·가사로 원본 양식 그대로 40pt 두 줄 가사 PPT' },
+    { name: '호산나 어린이 합창단·오케스트라', href: './hosanna/', ico: '🎶', cat: 'community', desc: '단원·보호자 명부 · 출결·결석 사유 · 간식 당번 · 연습 음원 (한/영)' },
     { name: '세리토스 장로교회 사역 허브', href: './hub/', ico: '🧭', cat: 'admin', desc: '교회 사역 앱을 한눈에 열어 주는 안내판' },
     { name: '하베스터 교적부', href: './directory/', ico: '🗂️', cat: 'admin', desc: '교인 명부 · 심방 기록 · 전도회 분류', lock: true },
     { name: 'CPC 행정 도우미', href: './cpc-admin/', ico: '🏛️', cat: 'admin', desc: '주보 · 장례 · 연말 행정 서류' },
@@ -417,7 +418,7 @@
   }
 
   /* ── 앱별 오늘·누적 방문자 수 (Supabase) ─────────────────
-     28개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
+     29개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
      전체 합계를 한 줄로 보여 줍니다.
      RPC가 아직 없거나 실패하면 조용히 '–' 로 둔 상태로 둡니다. */
   var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
