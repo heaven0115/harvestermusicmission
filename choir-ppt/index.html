@@ -1105,11 +1105,35 @@
       $('fileBase').textContent = fileBase();
     }
     var body = lsState.stripAdlib ? stripAdlibs(it.lyrics) : it.lyrics;
-    applyLyricsText(body);
-    rememberLyrics(state.title || it.title, body);
+    var stored = applyStoredSlides(it);
+    if (!stored) applyLyricsText(body);
+    rememberLyrics(state.title || it.title, String($('lyrics').value || body));
     lsState.appliedIdx = i;
     renderLsList();
-    lsStatus('✅ <b>' + esc(it.title) + '</b> 가사를 입력칸에 넣고 슬라이드 <b>' + state.slides.length + '장</b>으로 나눴습니다 · 확인하고 PPTX를 내려받으세요.');
+    lsStatus(stored
+      ? '✅ ☁️ <b>' + esc(it.title) + '</b> 가사를 <b>공용 보관함에 저장된 슬라이드 ' + stored + '장 그대로</b> 넣었습니댤 · 확인하고 PPTX를 내려받으세요.'
+      : '✅ <b>' + esc(it.title) + '</b> 가사를 입력칸에 넣고 슬라이드 <b>' + state.slides.length + '장</b>으로 나눴습니댤 · 확인하고 PPTX를 내려받으세요.');
+  }
+
+  /* 공용 보관함에 슬라이드 짜임새까지 저장된 곡은, 다시 나우지 않고 그대로 넣습니다.
+     (대원들이 맞춰 둔 줄바꿈·한 줄짜리 강조 슬라이드를 그대로 살립니다) */
+  function applyStoredSlides(it) {
+    if (!it || it.source !== 'cloud' || !Array.isArray(it.slides) || !it.slides.length) return 0;
+    var slides = it.slides.map(function (s) { return { a: String((s && s.a) || ''), b: String((s && s.b) || '') }; });
+    if (!slides.length) return 0;
+    state.slides = slides;
+    state.sel = 0;
+    if (it.maxLen) {
+      state.maxLen = Number(it.maxLen) || 18;
+      if ($('maxLen')) $('maxLen').value = String(state.maxLen);
+    }
+    $('lyrics').value = it.lyrics || slides.map(function (s) {
+      return [s.a, s.b].filter(function (v) { return v.trim(); }).join('\n');
+    }).filter(Boolean).join('\n');
+    renderAll();
+    touch();
+    toast('☁️ 공용 보관함의 「' + it.title + '」 를 슬라이드 ' + slides.length + '장 그대로 불러왔습니다');
+    return slides.length;
   }
 
   async function runSearch(queryText, opts) {
