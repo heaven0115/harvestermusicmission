@@ -216,8 +216,9 @@
   .ls-foot .btn{flex:1 1 130px;min-width:0;font-size:12.5px;height:38px;text-decoration:none}
   @media (max-width:720px){
     .sheet{align-items:flex-end;padding:0}
-    .sheet-card{width:100%;max-height:90vh;border-radius:20px 20px 0 0;border-bottom:0}
-    .ls-foot .btn{flex:1 1 100%}
+    .sheet-card{width:100%;max-height:90vh;max-height:90dvh;border-radius:20px 20px 0 0;border-bottom:0}
+    .ls-foot .btn{flex:1 1 auto;min-width:96px;font-size:12px;padding:0 8px}
+    .ls-status{padding-bottom:6px}
   }
 
   /* ── 내보내기 카드 ───────────────────────────── */
@@ -485,7 +486,7 @@
     <p class="ls-status" id="lsStatus">곡 제목을 확인하고 검색을 눌러 주세요.</p>
     <div class="ls-list" id="lsList"></div>
     <div class="ls-foot">
-      <a class="btn" id="lsGoogle" href="https://www.google.com/search?q=%EA%B0%80%EC%82%AC" target="_blank" rel="noopener noreferrer">🌐 구글에서 가사 검색</a>
+      <a class="btn" id="lsGoogle" href="https://www.google.com/search?q=%EA%B0%80%EC%82%AC" target="_blank" rel="noopener noreferrer">🌐 구글 가사 검색</a>
       <button class="btn ghost" id="lsPaste" type="button">✍️ 직접 붙여넣기</button>
       <button class="btn ghost" id="lsClose2" type="button">닫기</button>
     </div>
