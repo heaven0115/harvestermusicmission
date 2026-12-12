@@ -1,18 +1,36 @@
 /* =========================================================
-   호산나 어린이 합창단 · 오케스트라  (KO / EN)
-   harvestermusicmission/hosanna/app.js  ·  v20261211a
+   호산나 어린이 찬양대 · 오케스트라  (KO / EN)
+   harvestermusicmission/hosanna/app.js  ·  v20261211c
+   · 부서(찬양대 / 오케스트라)를 골라 들어가는 입장 게이트
    · 모든 기록은 이 기기 브라우저(localStorage)에만 저장됩니다.
    ========================================================= */
 (function () {
   'use strict';
 
   var LS_KEY = 'hosanna_v1';
-  var DATA_VERSION = 1;
+  var LS_DEPT = 'hosanna_dept';
+  var DATA_VERSION = 2;
 
   /* ── 번역 사전 ────────────────────────────────────────── */
   var I18N = {
-    'app.name': { ko: '호산나 어린이 합창단 · 오케스트라', en: 'Hosanna Kids Choir & Orchestra' },
+    'app.name': { ko: '호산나 어린이 찬양대 · 오케스트라', en: 'Hosanna Kids Choir & Orchestra' },
     'app.sub': { ko: '세리토스장로교회 · 한/영', en: 'Cerritos Presbyterian Church · KO/EN' },
+
+    /* ── 입장 게이트 ── */
+    'gate.church': { ko: '세리토스장로교회 어린이 사역', en: 'Cerritos Presbyterian Church · Kids' },
+    'gate.title': { ko: '호산나', en: 'Hosanna' },
+    'gate.sub': { ko: '어린이 찬양대 · 오케스트라', en: 'Kids Choir & Orchestra' },
+    'gate.q': { ko: '어느 부서로 들어갈까요?', en: 'Which group are you joining?' },
+    'gate.choir': { ko: '호산나 어린이 찬양대', en: 'Hosanna Kids Choir' },
+    'gate.choirSub': { ko: '소프라노 · 알토 · 유니슨', en: 'Soprano · Alto · Unison' },
+    'gate.orchestra': { ko: '호산나 오케스트라', en: 'Hosanna Kids Orchestra' },
+    'gate.orchSub': {
+      ko: '바이올린 · 비올라 · 첼로 · 플루트 · 클라리넷 · 트럼펫 · 피아노',
+      en: 'Violin · Viola · Cello · Flute · Clarinet · Trumpet · Piano'
+    },
+    'gate.foot': { ko: '명부 · 연습 출결 · 간식 당번 · 연습 음원 — 한/영', en: 'Roster · Attendance · Snack duty · Audio — KO/EN' },
+    'gate.recent': { ko: '지난번에 들어간 부서: {n}', en: 'Last time you entered: {n}' },
+    'gate.switch': { ko: '부서 변경', en: 'Switch group' },
 
     'nav.members': { ko: '단원·보호자', en: 'Members' },
     'nav.attendance': { ko: '연습 출결', en: 'Attendance' },
@@ -34,8 +52,8 @@
     'members.exportJson': { ko: 'JSON 백업', en: 'JSON backup' },
     'members.exportCsv': { ko: 'CSV 내보내기', en: 'Export CSV' },
     'members.import': { ko: '가져오기', en: 'Import' },
-    'members.reset': { ko: '전체 초기화', en: 'Reset all' },
-    'members.count': { ko: '합창단 {c}명 · 오케스트라 {o}명 · 모두 {n}명', en: '{c} choir · {o} orchestra · {n} total' },
+    'members.reset': { ko: '이 부서 초기화', en: 'Reset this group' },
+    'members.count': { ko: '{g} 단원 {n}명', en: '{g} · {n} members' },
     'members.emptyTitle': { ko: '아직 단원이 없습니다', en: 'No members yet' },
     'members.emptyBody': { ko: '단원 추가를 눌러 아이와 부모님 정보를 넣어 주세요.', en: 'Tap Add member to enter a child and parent.' },
     'members.emptySearch': { ko: '검색 결과가 없습니다. 다른 낱말로 찾아보세요.', en: 'No matches. Try another word.' },
@@ -46,10 +64,11 @@
     'filter.choir': { ko: '합창단', en: 'Choir' },
     'filter.orchestra': { ko: '오케스트라', en: 'Orchestra' },
 
-    'group.choir': { ko: '합창단', en: 'Choir' },
+    'group.choir': { ko: '찬양대', en: 'Choir' },
     'group.orchestra': { ko: '오케스트라', en: 'Orchestra' },
-    'group.choirFull': { ko: '합창단 (Choir)', en: 'Choir' },
+    'group.choirFull': { ko: '찬양대 (Choir)', en: 'Choir' },
     'group.orchFull': { ko: '오케스트라 (Orchestra)', en: 'Orchestra' },
+    'group.common': { ko: '공통 (두 부서)', en: 'Both groups' },
 
     'label.parent': { ko: '부모님', en: 'Parent' },
     'label.address': { ko: '주소', en: 'Address' },
@@ -104,7 +123,7 @@
     'att.hint': { ko: '결석을 누르면 결석 사유를 바로 적을 수 있습니다.', en: 'Tap Absent to record the reason right away.' },
     'att.addPractice': { ko: '연습일 추가', en: 'Add practice date' },
     'att.noPractice': { ko: '연습일이 없습니다. “연습일 추가”를 눌러 주세요.', en: 'No practice dates yet. Tap “Add practice date”.' },
-    'att.noMembers': { ko: '먼저 단원을 추가해 주세요.', en: 'Add members first.' },
+    'att.noMembers': { ko: '{g} 단원이 없습니다. 단원을 먼저 추가해 주세요.', en: 'No members in {g} yet. Add members first.' },
     'att.absentTitle': { ko: '결석자', en: 'Absent' },
     'att.none': { ko: '없음', en: 'None' },
     'att.unset': { ko: '미정', en: 'Not set' },
@@ -170,25 +189,27 @@
     'imp.paste': { ko: '또는 여기에 붙여넣기', en: 'or paste here' },
     'imp.mode': { ko: '가져오기 방식', en: 'Import mode' },
     'imp.append': { ko: '명부에 추가', en: 'Append to roster' },
-    'imp.replace': { ko: '명부를 지우고 교체', en: 'Replace roster' },
-    'imp.full': { ko: '전체 복원 (출결·간식 포함)', en: 'Full restore (attendance, snacks)' },
+    'imp.replace': { ko: '이 부서 명부를 지우고 교체', en: 'Replace this group’s roster' },
+    'imp.full': { ko: '전체 복원 (두 부서 모두)', en: 'Full restore (both groups)' },
     'imp.hint': {
-      ko: 'JSON과 CSV 모두 됩니다. 아이폰에서 복사한 둥근 따옴표(“ ”)도 자동으로 맞춥니다.',
-      en: 'JSON or CSV. Curly quotes (“ ”) from iPhone copy-paste are normalized automatically.'
+      ko: 'JSON과 CSV 모두 됩니다. 소속(부서) 열이 없는 파일은 지금 보고 있는 부서로 들어갑니다. 아이폰에서 복사한 둥근 따옴표(“ ”)도 자동으로 맞춥니다.',
+      en: 'JSON or CSV. Files with no group column go into the group you are viewing now. Curly quotes (“ ”) from iPhone copy-paste are normalized automatically.'
     },
     'imp.doImport': { ko: '가져오기', en: 'Import' },
     'imp.nothing': { ko: '가져올 내용이 없습니다.', en: 'Nothing to import.' },
     'imp.done': { ko: '{n}명을 가져왔습니다.', en: 'Imported {n} members.' },
     'imp.fail': { ko: '가져오지 못했습니다. 형식을 확인해 주세요.', en: 'Could not import. Please check the format.' },
 
-    'reset.title': { ko: '전체 초기화할까요?', en: 'Reset everything?' },
+    'reset.title': { ko: '{g} 기록을 초기화할까요?', en: 'Reset {g} records?' },
     'reset.msg': {
-      ko: '이 기기에 저장된 단원·출결·간식·음원이 모두 지워지고 예시 샘플로 돌아갑니다. 먼저 JSON 백업을 받아 두세요.',
-      en: 'All members, attendance, snack duty and audio on this device will be erased and the samples restored. Back up as JSON first.'
+      ko: '{g}의 단원·출결·간식·음원이 지워지고 예시 샘플로 돌아갑니다. 다른 부서 기록은 그대로 남습니다. 먼저 JSON 백업을 받아 두세요.',
+      en: 'Members, attendance, snacks and audio for {g} will be erased and the samples restored. The other group is left as it is. Back up as JSON first.'
     },
     'reset.done': { ko: '초기화했습니다.', en: 'Reset complete.' },
     'samples.done': { ko: '예시 단원을 지웠습니다.', en: 'Sample members cleared.' },
     'toast.saved': { ko: '저장했습니다.', en: 'Saved.' },
+    'toast.moved': { ko: '저장했습니다. {g} 부서로 옮겼습니다.', en: 'Saved. Moved to {g}.' },
+    'toast.dept': { ko: '{g}로 들어갔습니다.', en: 'Entered {g}.' },
     'toast.deleted': { ko: '삭제했습니다.', en: 'Deleted.' },
     'toast.practiceAdded': { ko: '연습일을 추가했습니다.', en: 'Practice date added.' },
     'toast.exported': { ko: '파일을 내보냈습니다.', en: 'File exported.' }
@@ -196,8 +217,16 @@
 
   var REASONS = ['sick', 'family', 'school', 'travel', 'other'];
   var PARTS = {
-    choir: ['Soprano', 'Alto', 'Tenor', 'Bass', 'Unison'],
+    choir: ['Soprano', 'Alto', 'Unison'],
     orchestra: ['Violin', 'Viola', 'Cello', 'Double Bass', 'Flute', 'Clarinet', 'Trumpet', 'Piano', 'Percussion']
+  };
+  /* 파트·악기는 영문 토큰으로 저장하고 화면에만 한글 이름을 보여 준다(기존 기록 호환) */
+  var PART_LABELS = {
+    Soprano: { ko: '소프라노' }, Alto: { ko: '알토' }, Unison: { ko: '유니슨' },
+    Tenor: { ko: '테너' }, Bass: { ko: '베이스' },
+    Violin: { ko: '바이올린' }, Viola: { ko: '비올라' }, Cello: { ko: '첼로' },
+    'Double Bass': { ko: '더블베이스' }, Flute: { ko: '플루트' }, Clarinet: { ko: '클라리넷' },
+    Trumpet: { ko: '트럼펫' }, Piano: { ko: '피아노' }, Percussion: { ko: '퍼커션' }
   };
 
   /* ── 상태 ─────────────────────────────────────────────── */
@@ -222,6 +251,21 @@
     return s;
   }
   function uid() { return 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function deptOf(m) { return m && m.group === 'orchestra' ? 'orchestra' : 'choir'; }
+  function groupLabel(g) { return T(g === 'orchestra' ? 'group.orchestra' : 'group.choir'); }
+  function partLabel(p) {
+    if (!p) return '';
+    if (state.lang === 'en') return p;
+    var l = PART_LABELS[p];
+    return l ? l.ko : p;
+  }
+  /* 이 기기에서 지난번에 들어간 부서 */
+  function lastDept() {
+    try { var v = localStorage.getItem(LS_DEPT); return v === 'orchestra' || v === 'choir' ? v : ''; } catch (e) { return ''; }
+  }
+  function rememberDept(g) {
+    try { localStorage.setItem(LS_DEPT, g); } catch (e) {}
+  }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function isoDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function todayISO() { var d = new Date(); d.setHours(12, 0, 0, 0); return isoDate(d); }
@@ -264,6 +308,7 @@
     return {
       lang: 'ko',
       tab: 'members',
+      dept: '',
       group: 'all',
       practiceId: '',
       members: sampleMembers(),
@@ -289,6 +334,7 @@
       var out = {
         lang: d.lang === 'en' ? 'en' : 'ko',
         tab: ['members', 'attendance', 'snack', 'audio'].indexOf(d.tab) >= 0 ? d.tab : 'members',
+        dept: d.dept === 'choir' || d.dept === 'orchestra' ? d.dept : '',
         group: ['all', 'choir', 'orchestra'].indexOf(d.group) >= 0 ? d.group : 'all',
         practiceId: d.practiceId || '',
         members: Array.isArray(d.members) ? d.members : base.members,
@@ -305,7 +351,7 @@
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         version: DATA_VERSION,
-        lang: state.lang, tab: state.tab, group: state.group, practiceId: state.practiceId,
+        lang: state.lang, tab: state.tab, dept: state.dept, group: state.group, practiceId: state.practiceId,
         members: state.members, practices: state.practices,
         attendance: state.attendance, snacks: state.snacks, songs: state.songs
       }));
@@ -323,6 +369,11 @@
     });
     document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
       el.setAttribute('aria-label', T(el.getAttribute('data-i18n-aria')));
+    });
+    /* 다른 언어로 함께 보여 주는 보조 줄 (게이트 카드의 영문/한글) */
+    document.querySelectorAll('[data-alt-i18n]').forEach(function (el) {
+      var e = I18N[el.getAttribute('data-alt-i18n')];
+      if (e) el.textContent = e[state.lang === 'en' ? 'ko' : 'en'] || '';
     });
     document.querySelectorAll('.lang button').forEach(function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-lang') === state.lang ? 'true' : 'false');
@@ -395,12 +446,26 @@
     return a.trim() === memberName(m) ? '' : a.trim();
   }
   function initial(m) { var n = memberName(m); return n ? n.charAt(0).toUpperCase() : '·'; }
-  function groupLabel(g) { return T(g === 'orchestra' ? 'group.orchestra' : 'group.choir'); }
+
+  /* ── 부서(찬양대 / 오케스트라) 기준 ──────────────────── */
+  function inDept(g) { return !g || g === 'common' || g === state.dept; }
+  function deptMembers() {
+    if (!state.dept) return state.members.slice();
+    return state.members.filter(function (m) { return deptOf(m) === state.dept; });
+  }
+  function deptSongs() {
+    return state.songs.filter(function (s) { return inDept(s.group); });
+  }
+  function deptSnacks(pid) {
+    return state.snacks.filter(function (s) {
+      if (pid && s.practiceId !== pid) return false;
+      return inDept(s.group);
+    });
+  }
 
   function filteredMembers() {
     var q = ($('memberSearch') ? $('memberSearch').value : '').trim().toLowerCase();
-    return state.members.filter(function (m) {
-      if (state.group !== 'all' && m.group !== state.group) return false;
+    return deptMembers().filter(function (m) {
       if (!q) return true;
       var hay = [m.nameKo, m.nameEn, m.parent, m.phone, m.part, m.memo, m.address].join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
@@ -408,25 +473,19 @@
   }
 
   function renderMembers() {
-    var counts = { all: state.members.length, choir: 0, orchestra: 0 };
-    state.members.forEach(function (m) { counts[m.group === 'orchestra' ? 'orchestra' : 'choir']++; });
-    $('gAll').textContent = counts.all;
-    $('gChoir').textContent = counts.choir;
-    $('gOrch').textContent = counts.orchestra;
-    document.querySelectorAll('#groupFilter .chip').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-group') === state.group ? 'true' : 'false');
-    });
+    var mine = deptMembers();
+    var g = state.dept || 'choir';
 
-    $('memberCount').innerHTML = T('members.count', { c: counts.choir, o: counts.orchestra, n: counts.all })
+    $('memberCount').innerHTML = T('members.count', { g: groupLabel(g), n: mine.length })
       .replace(/(\d+)/g, '<b>$1</b>');
 
-    $('sampleNotice').hidden = !state.members.some(function (m) { return m.sample; });
+    $('sampleNotice').hidden = !mine.some(function (m) { return m.sample; });
 
     var list = filteredMembers();
     var box = $('memberList');
 
-    if (!state.members.length) {
-      box.innerHTML = '<div class="empty"><span class="big" aria-hidden="true">🎶</span><strong>' + esc(T('members.emptyTitle')) +
+    if (!mine.length) {
+      box.innerHTML = '<div class="empty"><span class="big" aria-hidden="true">' + (g === 'orchestra' ? '🎻' : '🎵') + '</span><strong>' + esc(T('members.emptyTitle')) +
         '</strong><br>' + esc(T('members.emptyBody')) +
         '<br><button type="button" class="btn gold" style="margin-top:12px" data-add-member>＋ ' + esc(T('members.add')) + '</button></div>';
       return;
@@ -450,7 +509,7 @@
           '<div class="m-name"><strong>' + esc(memberName(m)) + '</strong>' +
             (altName(m) ? '<span class="alt">' + esc(altName(m)) + '</span>' : '') +
             '<span class="tag ' + (isOrch ? 'orchestra' : 'choir') + '">' + esc(groupLabel(m.group)) + '</span>' +
-            (m.part ? '<span class="tag part">' + esc(m.part) + '</span>' : '') +
+            (m.part ? '<span class="tag part">' + esc(partLabel(m.part)) + '</span>' : '') +
             (m.sample ? '<span class="tag sample">' + esc(T('sample.badge')) + '</span>' : '') +
           '</div>' +
           (rows ? '<div class="meta">' + rows + '</div>' : '') +
@@ -471,7 +530,7 @@
     $('memberModalTitle').textContent = m ? T('form.editMember') : T('form.addMember');
     $('fNameKo').value = m ? (m.nameKo || '') : '';
     $('fNameEn').value = m ? (m.nameEn || '') : '';
-    $('fGroup').value = m ? (m.group === 'orchestra' ? 'orchestra' : 'choir') : 'choir';
+    $('fGroup').value = m ? (m.group === 'orchestra' ? 'orchestra' : 'choir') : (state.dept || 'choir');
     $('fPart').value = m ? (m.part || '') : '';
     $('fParent').value = m ? (m.parent || '') : '';
     $('fAddress').value = m ? (m.address || '') : '';
@@ -482,13 +541,36 @@
     openModal('memberModal');
   }
 
-  function updatePartList() {
-    var g = $('fGroup').value === 'orchestra' ? 'orchestra' : 'choir';
+  function partsFor(g) {
     var used = {};
     state.members.forEach(function (m) { if (m.part) used[m.part] = 1; });
-    var items = PARTS[g].concat(Object.keys(used)).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    $('partList').innerHTML = items.map(function (p) { return '<option value="' + esc(p) + '"></option>'; }).join('');
+    return PARTS[g === 'orchestra' ? 'orchestra' : 'choir'].concat(Object.keys(used))
+      .filter(function (v, i, a) { return a.indexOf(v) === i; });
   }
+
+  function fillPartPick(datalistId, chipsId, inputId, g) {
+    var sel = g === 'orchestra' ? 'orchestra' : 'choir';
+    var dl = $(datalistId);
+    if (dl) {
+      dl.innerHTML = partsFor(sel).map(function (p) {
+        return '<option value="' + esc(p) + '">' + esc(partLabel(p)) + '</option>';
+      }).join('');
+    }
+    var box = $(chipsId);
+    if (box) {
+      var input = $(inputId);
+      var cur = input ? input.value.trim() : '';
+      box.innerHTML = PARTS[sel].map(function (p) {
+        return '<button type="button" class="pchip" data-part="' + esc(p) + '" aria-pressed="' +
+          (cur === p ? 'true' : 'false') + '">' + esc(partLabel(p)) + '</button>';
+      }).join('');
+    }
+    var inp = $(inputId);
+    if (inp) inp.setAttribute('placeholder', sel === 'orchestra' ? 'Violin / Cello' : 'Soprano / Alto');
+  }
+
+  function updatePartList() { fillPartPick('partList', 'partChips', 'fPart', $('fGroup').value); }
+  function updateSongPartList() { fillPartPick('partList', 'sgPartChips', 'sgPart', $('sgGroup').value); }
 
   function updateParentList() {
     var seen = {};
@@ -503,6 +585,16 @@
     sel.innerHTML = '<option value="choir">' + esc(T('group.choirFull')) + '</option>' +
                     '<option value="orchestra">' + esc(T('group.orchFull')) + '</option>';
     sel.value = v;
+  }
+
+  /* 간식·음원처럼 공통이 되는 항목의 부서 선택 */
+  function fillGroupPick(sel, current) {
+    if (!sel) return;
+    var v = current;
+    sel.innerHTML = '<option value="choir">' + esc(T('group.choirFull')) + '</option>' +
+                    '<option value="orchestra">' + esc(T('group.orchFull')) + '</option>' +
+                    '<option value="common">' + esc(T('group.common')) + '</option>';
+    sel.value = (v === 'orchestra' || v === 'common') ? v : 'choir';
   }
 
   function saveMember(e) {
@@ -531,7 +623,7 @@
     closeModal('memberModal');
     renderMembers();
     updateParentList();
-    toast(T('toast.saved'));
+    toast(data.group !== state.dept ? T('toast.moved', { g: groupLabel(data.group) }) : T('toast.saved'));
   }
 
   function deleteMember(id) {
@@ -601,16 +693,16 @@
       listBox.innerHTML = '<div class="empty">' + esc(T('att.noPractice')) + '</div>';
       return;
     }
-    if (!state.members.length) {
+    if (!deptMembers().length) {
       sum.innerHTML = '';
       absentWrap.innerHTML = '';
-      listBox.innerHTML = '<div class="empty">' + esc(T('att.noMembers')) + '</div>';
+      listBox.innerHTML = '<div class="empty">' + esc(T('att.noMembers', { g: groupLabel(state.dept || 'choir') })) + '</div>';
       return;
     }
 
     var counts = { present: 0, absent: 0, late: 0, unset: 0 };
     var absentees = [];
-    state.members.forEach(function (m) {
+    deptMembers().forEach(function (m) {
       var r = attRecord(cur.id, m.id);
       var s = r.s;
       if (s === 'present' || s === 'absent' || s === 'late') counts[s]++;
@@ -636,8 +728,7 @@
         esc(T('att.absentTitle')) + '</h3><p class="none">' + esc(T('att.none')) + '</p></div>';
     }
 
-    var rows = state.members.slice().sort(function (a, b) {
-      if (a.group !== b.group) return a.group === 'choir' ? -1 : 1;
+    var rows = deptMembers().slice().sort(function (a, b) {
       return memberName(a).localeCompare(memberName(b), state.lang === 'en' ? 'en' : 'ko');
     }).map(function (m) {
       var r = attRecord(cur.id, m.id);
@@ -656,7 +747,7 @@
         '<div class="att-who">' +
           '<div class="n">' + esc(memberName(m)) +
             (altName(m) ? ' <span class="alt">' + esc(altName(m)) + '</span>' : '') +
-            (m.part ? ' <span class="tag part">' + esc(m.part) + '</span>' : '') +
+            (m.part ? ' <span class="tag part">' + esc(partLabel(m.part)) + '</span>' : '') +
           '</div>' +
           '<div class="sub">' + esc(groupLabel(m.group)) + '</div>' +
         '</div>' +
@@ -716,12 +807,14 @@
       return;
     }
     box.innerHTML = ps.map(function (p) {
-      var items = state.snacks.filter(function (s) { return s.practiceId === p.id; });
+      var items = deptSnacks(p.id);
       var body = items.length ? items.map(function (s) {
         return '<div class="snack-item" data-sid="' + esc(s.id) + '">' +
           '<input type="checkbox" class="chk" data-toggle="' + esc(s.id) + '"' + (s.done ? ' checked' : '') + ' aria-label="' + esc(T('snack.done')) + '">' +
           '<div style="min-width:0">' +
-            '<div class="fam' + (s.done ? ' done' : '') + '">' + esc(s.family) + '</div>' +
+            '<div class="fam' + (s.done ? ' done' : '') + '">' + esc(s.family) +
+              (s.group === 'common' ? ' <span class="tag common">' + esc(T('group.common')) + '</span>' : '') +
+            '</div>' +
             (s.menu ? '<div class="menu">' + esc(s.menu) + '</div>' : '') +
           '</div>' +
           '<div class="acts">' +
@@ -755,6 +848,7 @@
     $('sFamily').value = s ? (s.family || '') : '';
     $('sMenu').value = s ? (s.menu || '') : '';
     $('sDone').checked = s ? !!s.done : false;
+    fillGroupPick($('sGroup'), s ? (s.group || state.dept) : state.dept);
     $('snackErr').textContent = '';
     updateParentList();
     openModal('snackModal');
@@ -764,6 +858,7 @@
     e.preventDefault();
     var data = {
       practiceId: $('sPractice').value,
+      group: $('sGroup').value === 'orchestra' || $('sGroup').value === 'common' ? $('sGroup').value : 'choir',
       family: $('sFamily').value.trim(),
       menu: $('sMenu').value.trim(),
       done: $('sDone').checked
@@ -803,11 +898,12 @@
 
   function renderSongs() {
     var box = $('songGrid');
-    if (!state.songs.length) {
+    var mine = deptSongs();
+    if (!mine.length) {
       box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="big" aria-hidden="true">🎧</span>' + esc(T('audio.empty')) + '</div>';
       return;
     }
-    box.innerHTML = state.songs.map(function (s) {
+    box.innerHTML = mine.map(function (s) {
       var frame = '';
       if (s.embed && s.yt) {
         frame = '<div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(s.yt) +
@@ -832,7 +928,8 @@
         '<div class="body">' +
           '<div class="t">' + esc(songTitle(s)) +
             (songAlt(s) ? ' <span class="alt">' + esc(songAlt(s)) + '</span>' : '') +
-            (s.part ? ' <span class="tag part">' + esc(s.part === 'all' ? T('audio.all') : s.part) + '</span>' : '') +
+            (s.group === 'common' ? ' <span class="tag common">' + esc(T('group.common')) + '</span>' : '') +
+            (s.part ? ' <span class="tag part">' + esc(s.part === 'all' ? T('audio.all') : partLabel(s.part)) + '</span>' : '') +
           '</div>' +
           (s.memo ? '<p class="memo">' + esc(s.memo) + '</p>' : '') +
           audio +
@@ -859,7 +956,8 @@
     $('sgMemo').value = s ? (s.memo || '') : '';
     $('sgLocal').value = '';
     $('songErr').textContent = '';
-    updatePartList();
+    fillGroupPick($('sgGroup'), s ? (s.group || state.dept) : state.dept);
+    updateSongPartList();
     openModal('songModal');
   }
 
@@ -880,7 +978,11 @@
       $('songErr').textContent = T('err.songSource'); return;
     }
 
-    var data = { titleKo: titleKo, titleEn: titleEn, part: part, ytUrl: ytUrl, yt: code, audioUrl: audioUrl, memo: memo };
+    var data = {
+      titleKo: titleKo, titleEn: titleEn, part: part,
+      group: $('sgGroup').value === 'orchestra' || $('sgGroup').value === 'common' ? $('sgGroup').value : 'choir',
+      ytUrl: ytUrl, yt: code, audioUrl: audioUrl, memo: memo
+    };
     var id;
     if (existing) {
       id = existing.id;
@@ -936,7 +1038,7 @@
       practices: state.practices,
       attendance: state.attendance,
       snacks: state.snacks,
-      songs: state.songs.map(function (s) { return { id: s.id, titleKo: s.titleKo, titleEn: s.titleEn, part: s.part, ytUrl: s.ytUrl, yt: s.yt, audioUrl: s.audioUrl, memo: s.memo, localName: s.localName || '' }; })
+      songs: state.songs.map(function (s) { return { id: s.id, group: s.group || 'common', titleKo: s.titleKo, titleEn: s.titleEn, part: s.part, ytUrl: s.ytUrl, yt: s.yt, audioUrl: s.audioUrl, memo: s.memo, localName: s.localName || '' }; })
     };
     download('hosanna-backup-' + todayISO() + '.json', JSON.stringify(data, null, 2), 'application/json;charset=utf-8');
   }
@@ -948,12 +1050,13 @@
   }
 
   function exportCSV() {
+    var g = state.dept || 'choir';
     var head = ['nameKo', 'nameEn', 'group', 'part', 'parent', 'address', 'phone', 'memo'];
     var lines = [head.join(',')];
-    state.members.forEach(function (m) {
+    deptMembers().forEach(function (m) {
       lines.push(head.map(function (k) { return csvCell(m[k]); }).join(','));
     });
-    download('hosanna-members-' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    download('hosanna-' + g + '-' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   }
 
   /* JSON: iOS 복사·붙여넣기 둥근 따옴표 정규화 */
@@ -1022,7 +1125,7 @@
     return 'choir';
   }
 
-  function normalizeMember(o) {
+  function normalizeMember(o, fallbackGroup) {
     if (!o || typeof o !== 'object') return null;
     var pick = function (keys) {
       for (var i = 0; i < keys.length; i++) {
@@ -1031,11 +1134,12 @@
       }
       return '';
     };
+    var gRaw = pick(['group', '소속', '구분']);
     var m = {
       id: uid(),
       nameKo: pick(['nameKo', 'nameko', '한글이름', '이름', '성명', 'korean', 'kname']),
       nameEn: pick(['nameEn', 'nameen', '영문이름', 'english', 'ename']),
-      group: normGroup(pick(['group', '소속', '구분'])),
+      group: gRaw ? normGroup(gRaw) : (fallbackGroup === 'orchestra' ? 'orchestra' : 'choir'),
       part: pick(['part', '파트', '악기', 'instrument']),
       parent: pick(['parent', 'parentName', 'parentname', '부모님', '부모', '보호자']),
       address: pick(['address', '주소']),
@@ -1046,7 +1150,7 @@
     return m;
   }
 
-  function membersFromCSV(text) {
+  function membersFromCSV(text, fallbackGroup) {
     var rows = parseCSV(text);
     if (!rows.length) return [];
     var header = rows[0].map(function (h) { return String(h).trim(); });
@@ -1057,11 +1161,11 @@
     return dataRows.map(function (r) {
       var o = {};
       keys.forEach(function (k, i) { if (k) o[k] = r[i]; });
-      return normalizeMember(o);
+      return normalizeMember(o, fallbackGroup);
     }).filter(Boolean);
   }
 
-  function membersFromJSON(text) {
+  function membersFromJSON(text, fallbackGroup) {
     var data = parseJsonLoose(text);
     var arr = null;
     if (Array.isArray(data)) arr = data;
@@ -1069,7 +1173,7 @@
     else if (data && Array.isArray(data.data)) arr = data.data;
     else if (data && typeof data === 'object') arr = [data];
     if (!arr) return [];
-    return arr.map(normalizeMember).filter(Boolean);
+    return arr.map(function (o) { return normalizeMember(o, fallbackGroup); }).filter(Boolean);
   }
 
   function doImport() {
@@ -1077,10 +1181,11 @@
     if (!text) { $('impErr').textContent = T('imp.nothing'); return; }
     var modeEl = document.querySelector('input[name="impMode"]:checked');
     var mode = modeEl ? modeEl.value : 'append';
+    var fallback = state.dept || 'choir';
     try {
       var t = text.replace(/^\uFEFF/, '').trim();
       var isJson = t.charAt(0) === '[' || t.charAt(0) === '{';
-      var imported = isJson ? membersFromJSON(t) : membersFromCSV(t);
+      var imported = isJson ? membersFromJSON(t, fallback) : membersFromCSV(t, fallback);
       var full = null;
       if (isJson) {
         var parsed = parseJsonLoose(t);
@@ -1090,7 +1195,7 @@
 
       if (mode === 'full' && full && Array.isArray(full.members)) {
         state.members = full.members.map(function (m) {
-          var n = normalizeMember(m);
+          var n = normalizeMember(m, fallback);
           if (!n) return null;
           if (m.id) n.id = m.id;
           return n;
@@ -1101,8 +1206,10 @@
         if (Array.isArray(full.snacks)) state.snacks = full.snacks;
         if (Array.isArray(full.songs)) state.songs = full.songs;
         state.practiceId = '';
-      } else if (mode === 'replace' || mode === 'full') {
-        state.members = imported;
+      } else if (mode === 'replace') {
+        /* 이 부서 명부만 교체 — 다른 부서 기록은 그대로 */
+        var keep = state.members.filter(function (m) { return deptOf(m) !== fallback; });
+        state.members = keep.concat(imported.map(function (m) { m.group = fallback; return m; }));
       } else {
         state.members = state.members.concat(imported);
       }
@@ -1116,16 +1223,92 @@
     }
   }
 
-  /* ── 초기화 ───────────────────────────────────────────── */
+  /* ── 초기화 (지금 보고 있는 부서만) ───────────────────── */
   function resetAll() {
-    openConfirm(T('reset.title'), T('reset.msg'), T('members.reset'), function () {
-      var lang = state.lang;
-      state = defaultState();
-      state.lang = lang;
+    var g = state.dept || 'choir';
+    var lbl = groupLabel(g);
+    openConfirm(T('reset.title', { g: lbl }), T('reset.msg', { g: lbl }), T('members.reset'), function () {
+      var fresh = defaultState();
+      var keepMembers = state.members.filter(function (m) { return deptOf(m) !== g; });
+      var keepIds = {};
+      keepMembers.forEach(function (m) { keepIds[m.id] = 1; });
+
+      state.members = keepMembers.concat(fresh.members.filter(function (m) { return deptOf(m) === g; }));
+
+      Object.keys(state.attendance).forEach(function (pid) {
+        var day = state.attendance[pid];
+        if (!day) return;
+        Object.keys(day).forEach(function (mid) { if (!keepIds[mid]) delete day[mid]; });
+      });
+
+      function otherDept(x) { return (x.group === 'choir' || x.group === 'orchestra') && x.group !== g; }
+      state.snacks = state.snacks.filter(otherDept);
+      state.songs = state.songs.filter(otherDept);
+      state.practiceId = '';
       save();
-      applyI18n(); setTab('members'); renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
+      applyI18n(); syncDeptUI(); setTab('members');
+      renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
       toast(T('reset.done'));
     });
+  }
+
+  /* ── 입장 게이트 (부서 선택) ──────────────────────────── */
+  function updateGateRecent() {
+    var el = $('gateRecent');
+    if (!el) return;
+    var last = lastDept();
+    el.hidden = !last;
+    el.textContent = last ? T('gate.recent', { n: groupLabel(last) }) : '';
+  }
+
+  function syncDeptUI() {
+    var g = state.dept === 'orchestra' ? 'orchestra' : 'choir';
+    var pill = $('deptPill');
+    if (pill) pill.className = 'dept-pill ' + g;
+    if ($('deptIcon')) $('deptIcon').textContent = g === 'orchestra' ? '🎻' : '🎵';
+    if ($('deptName')) $('deptName').textContent = groupLabel(g);
+  }
+
+  function showGate() {
+    state.dept = '';
+    document.body.classList.add('gate-open');
+    if ($('gate')) $('gate').hidden = false;
+    if ($('appShell')) $('appShell').hidden = true;
+    updateGateRecent();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    var first = document.querySelector('.gate-card');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+    document.title = T('gate.choir') + ' · ' + T('gate.orchestra') + ' | Hosanna';
+  }
+
+  function enterDept(g) {
+    if (g !== 'choir' && g !== 'orchestra') { showGate(); return; }
+    state.dept = g;
+    rememberDept(g);
+    save();
+    document.body.classList.remove('gate-open');
+    if ($('gate')) $('gate').hidden = true;
+    if ($('appShell')) $('appShell').hidden = false;
+    if ($('memberSearch')) $('memberSearch').value = '';
+    applyI18n();
+    syncDeptUI();
+    setTab(state.tab || 'members');
+    currentPractice();
+    renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
+    document.title = groupLabel(g) + ' · 호산나 | Hosanna · ' + (g === 'orchestra' ? 'Orchestra' : 'Choir');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  /* 부서 변경: 주소에 ?group=이 남아 있으면 지워 새로 고칠 때도 입장 화면이 나오게 */
+  function switchDept() {
+    try {
+      var u = new URL(location.href);
+      if (u.searchParams.has('group')) {
+        u.searchParams.delete('group');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    } catch (e) {}
+    showGate();
   }
 
   /* ── 이벤트 연결 ──────────────────────────────────────── */
@@ -1135,6 +1318,11 @@
         state.lang = b.getAttribute('data-lang') === 'en' ? 'en' : 'ko';
         save();
         applyI18n();
+        syncDeptUI();
+        updateGateRecent();
+        updatePartList();
+        if ($('sgGroup')) updateSongPartList();
+        fillGroupPick($('sGroup'), $('sGroup') ? ($('sGroup').value || state.dept) : '');
         renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
         if (editing.member !== undefined) $('memberModalTitle').textContent = editing.member ? T('form.editMember') : T('form.addMember');
         if (editing.snack !== undefined) $('snackModalTitle').textContent = editing.snack ? T('form.editSnack') : T('form.addSnack');
@@ -1144,13 +1332,6 @@
 
     document.querySelectorAll('.tab').forEach(function (b) {
       b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
-    });
-
-    $('groupFilter').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-group]');
-      if (!b) return;
-      state.group = b.getAttribute('data-group');
-      save(); renderMembers();
     });
 
     $('memberSearch').addEventListener('input', renderMembers);
@@ -1172,7 +1353,7 @@
     $('fGroup').addEventListener('change', updatePartList);
 
     $('clearSamples').addEventListener('click', function () {
-      state.members = state.members.filter(function (m) { return !m.sample; });
+      state.members = state.members.filter(function (m) { return !m.sample || deptOf(m) !== (state.dept || 'choir'); });
       save(); renderMembers(); renderAttendance();
       toast(T('samples.done'));
     });
@@ -1303,6 +1484,32 @@
       closeModal('confirmModal');
       if (cb) cb();
     });
+
+    /* ── 입장 게이트 · 부서 변경 ── */
+    document.querySelectorAll('[data-enter]').forEach(function (b) {
+      b.addEventListener('click', function () { enterDept(b.getAttribute('data-enter')); });
+    });
+    if ($('switchDept')) $('switchDept').addEventListener('click', switchDept);
+
+    /* ── 파트·악기 빠른 선택 칩 ── */
+    function bindPartChips(chipsId, inputId, updater) {
+      var box = $(chipsId);
+      if (!box) return;
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-part]');
+        if (!b) return;
+        var inp = $(inputId);
+        if (!inp) return;
+        var val = b.getAttribute('data-part');
+        inp.value = inp.value.trim() === val ? '' : val;
+        updater();
+      });
+    }
+    bindPartChips('partChips', 'fPart', updatePartList);
+    bindPartChips('sgPartChips', 'sgPart', updateSongPartList);
+    if ($('fPart')) $('fPart').addEventListener('input', updatePartList);
+    if ($('sgPart')) $('sgPart').addEventListener('input', updateSongPartList);
+    if ($('sgGroup')) $('sgGroup').addEventListener('change', updateSongPartList);
   }
 
   /* ── 시작 ─────────────────────────────────────────────── */
@@ -1311,6 +1518,12 @@
     bind();
     fillGroupSelect();
     updateParentList();
+
+    var urlGroup = '';
+    try { urlGroup = new URLSearchParams(location.search).get('group') || ''; } catch (e) {}
+    if (urlGroup === 'choir' || urlGroup === 'orchestra') enterDept(urlGroup);
+    else showGate();
+
     setTab(state.tab || 'members');
     currentPractice();
     renderMembers(); renderAttendance(); renderSnacks(); renderSongs();

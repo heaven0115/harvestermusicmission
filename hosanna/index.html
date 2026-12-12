@@ -2,25 +2,69 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>호산나 어린이 합창단 · 오케스트라 | Hosanna Kids Choir &amp; Orchestra</title>
+<title>호산나 어린이 찬양대 · 오케스트라 | Hosanna Kids Choir &amp; Orchestra</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="호산나 합창단">
+<meta name="apple-mobile-web-app-title" content="호산나 찬양대">
 <meta name="theme-color" content="#142a45">
 <meta name="format-detection" content="telephone=no,address=no,email=no">
-<meta name="description" content="세리토스장로교회 호산나 어린이 합창단·오케스트라 — 단원·보호자 명부, 연습 출결과 결석 사유, 간식 당번, 유튜브 연습 음원을 한/영 동시 지원으로 관리하는 웹앱.">
+<meta name="description" content="세리토스장로교회 호산나 어린이 찬양대·오케스트라 — 부서를 골라 들어가 단원·보호자 명부, 연습 출결과 결석 사유, 간식 당번, 유튜브 연습 음원을 한/영 동시 지원으로 관리하는 웹앱.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="../hm-logo.jpg">
 <link rel="icon" href="../hm-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261211a">
+<link rel="stylesheet" href="styles.css?v=20261211c">
 </head>
 <body>
+
+<!-- ================= 입장 게이트 (부서 선택) ================= -->
+<section class="gate" id="gate" aria-labelledby="gateTitle">
+  <div class="gate-wrap">
+    <img class="gate-logo" src="../hm-logo.jpg" alt="">
+    <p class="gate-church" data-i18n="gate.church">세리토스장로교회 어린이 사역</p>
+    <h1 class="gate-title" id="gateTitle" data-i18n="gate.title">호산나</h1>
+    <p class="gate-sub" data-i18n="gate.sub">어린이 찬양대 · 오케스트라</p>
+
+    <div class="lang gate-lang" role="group" aria-label="Language / 언어">
+      <button type="button" data-lang="ko" aria-pressed="true"><span class="flag" aria-hidden="true">🇰🇷</span>한국어</button>
+      <button type="button" data-lang="en" aria-pressed="false"><span class="flag" aria-hidden="true">🇺🇸</span>English</button>
+    </div>
+
+    <p class="gate-q" data-i18n="gate.q">어느 부서로 들어갈까요?</p>
+
+    <div class="gate-choices">
+      <button type="button" class="gate-card gc-choir" data-enter="choir">
+        <span class="gc-ic" aria-hidden="true">🎵</span>
+        <span class="gc-body">
+          <strong data-i18n="gate.choir">호산나 어린이 찬양대</strong>
+          <span class="gc-en" data-alt-i18n="gate.choir">Hosanna Kids Choir</span>
+          <span class="gc-parts" data-i18n="gate.choirSub">소프라노 · 알토 · 유니슨</span>
+        </span>
+        <span class="gc-go" aria-hidden="true">→</span>
+      </button>
+
+      <button type="button" class="gate-card gc-orchestra" data-enter="orchestra">
+        <span class="gc-ic" aria-hidden="true">🎻</span>
+        <span class="gc-body">
+          <strong data-i18n="gate.orchestra">호산나 오케스트라</strong>
+          <span class="gc-en" data-alt-i18n="gate.orchestra">Hosanna Kids Orchestra</span>
+          <span class="gc-parts" data-i18n="gate.orchSub">바이올린 · 비올라 · 첼로 · 플루트 · 클라리넷 · 트럼펫 · 피아노</span>
+        </span>
+        <span class="gc-go" aria-hidden="true">→</span>
+      </button>
+    </div>
+
+    <p class="gate-recent" id="gateRecent" hidden></p>
+    <p class="gate-foot" data-i18n="gate.foot">명부 · 연습 출결 · 간식 당번 · 연습 음원 — 한/영</p>
+  </div>
+</section>
+
+<div id="appShell" hidden>
 
 <!-- ================= 헤더 ================= -->
 <header class="top">
@@ -28,7 +72,7 @@
     <div class="brand">
       <img src="../hm-logo.jpg" alt="">
       <div>
-        <h1 data-i18n="app.name">호산나 어린이 합창단 · 오케스트라</h1>
+        <h1 data-i18n="app.name">호산나 어린이 찬양대 · 오케스트라</h1>
         <p data-i18n="app.sub">세리토스장로교회 · 한/영</p>
       </div>
     </div>
@@ -36,6 +80,15 @@
       <button type="button" data-lang="ko" aria-pressed="true"><span class="flag" aria-hidden="true">🇰🇷</span>한국어</button>
       <button type="button" data-lang="en" aria-pressed="false"><span class="flag" aria-hidden="true">🇺🇸</span>English</button>
     </div>
+  </div>
+  <div class="wrap deptbar">
+    <span class="dept-pill" id="deptPill">
+      <span class="dp-ic" id="deptIcon" aria-hidden="true">🎵</span>
+      <span id="deptName">찬양대</span>
+    </span>
+    <button type="button" class="switch-btn" id="switchDept">
+      <span aria-hidden="true">⇄</span><span data-i18n="gate.switch">부서 변경</span>
+    </button>
   </div>
 </header>
 
@@ -74,11 +127,6 @@
     </div>
 
     <div class="toolbar">
-      <div class="chips" id="groupFilter" role="group" aria-label="Group filter">
-        <button type="button" class="chip" data-group="all" aria-pressed="true"><span data-i18n="filter.all">전체</span><span class="n" id="gAll">0</span></button>
-        <button type="button" class="chip" data-group="choir" aria-pressed="false"><span data-i18n="filter.choir">합창단</span><span class="n" id="gChoir">0</span></button>
-        <button type="button" class="chip" data-group="orchestra" aria-pressed="false"><span data-i18n="filter.orchestra">오케스트라</span><span class="n" id="gOrch">0</span></button>
-      </div>
       <label class="search">
         <span class="s-ic" aria-hidden="true">🔍</span>
         <input type="search" id="memberSearch" data-i18n-ph="members.searchPh" data-i18n-aria="members.searchAria" placeholder="이름·부모님 검색" aria-label="단원 검색" autocomplete="off">
@@ -90,7 +138,7 @@
       <button type="button" class="btn ghost" id="expJson" data-i18n="members.exportJson">JSON 백업</button>
       <button type="button" class="btn ghost" id="expCsv" data-i18n="members.exportCsv">CSV 내보내기</button>
       <button type="button" class="btn ghost" id="impOpen" data-i18n="members.import">가져오기</button>
-      <button type="button" class="btn ghost" id="resetAll" data-i18n="members.reset">전체 초기화</button>
+      <button type="button" class="btn ghost" id="resetAll" data-i18n="members.reset">이 부서 초기화</button>
     </div>
 
     <p class="count" id="memberCount"></p>
@@ -140,6 +188,8 @@
 
 </main>
 
+</div><!-- /#appShell -->
+
 <datalist id="parentList"></datalist>
 <datalist id="partList"></datalist>
 
@@ -165,13 +215,14 @@
         <div class="field">
           <label for="fGroup" data-i18n="f.group">소속</label>
           <select id="fGroup">
-            <option value="choir">합창단 (Choir)</option>
+            <option value="choir">찬양대 (Choir)</option>
             <option value="orchestra">오케스트라 (Orchestra)</option>
           </select>
         </div>
         <div class="field">
           <label for="fPart" data-i18n="f.part">파트 · 악기</label>
           <input id="fPart" type="text" list="partList" autocomplete="off" placeholder="Soprano / Violin">
+          <div class="part-chips" id="partChips" role="group" aria-label="Part quick pick"></div>
         </div>
       </div>
       <div class="field">
@@ -232,9 +283,15 @@
       <button type="button" class="modal-close" data-close="snackModal" aria-label="Close">✕</button>
     </div>
     <form class="form" id="snackForm">
-      <div class="field">
-        <label for="sPractice" data-i18n="snack.practice">연습일</label>
-        <select id="sPractice"></select>
+      <div class="grid2">
+        <div class="field">
+          <label for="sPractice" data-i18n="snack.practice">연습일</label>
+          <select id="sPractice"></select>
+        </div>
+        <div class="field">
+          <label for="sGroup" data-i18n="f.group">소속</label>
+          <select id="sGroup"></select>
+        </div>
       </div>
       <div class="field">
         <label for="sFamily" data-i18n="snack.family">당번 가정 · 부모님</label>
@@ -276,9 +333,16 @@
           <input id="sgTitleEn" type="text" placeholder="e.g. Great Is Thy Faithfulness">
         </div>
       </div>
-      <div class="field">
-        <label for="sgPart" data-i18n="audio.part">대상 파트</label>
-        <input id="sgPart" type="text" list="partList" placeholder="전체 / Soprano / Violin">
+      <div class="grid2">
+        <div class="field">
+          <label for="sgGroup" data-i18n="f.group">소속</label>
+          <select id="sgGroup"></select>
+        </div>
+        <div class="field">
+          <label for="sgPart" data-i18n="audio.part">대상 파트</label>
+          <input id="sgPart" type="text" list="partList" placeholder="전체 / Soprano / Violin">
+          <div class="part-chips" id="sgPartChips" role="group" aria-label="Part quick pick"></div>
+        </div>
       </div>
       <div class="field">
         <label for="sgYt" data-i18n="audio.ytUrl">유튜브 주소</label>
@@ -358,7 +422,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261211b" defer></script>
+<script src="app.js?v=20261211c" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

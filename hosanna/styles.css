@@ -1,6 +1,6 @@
 /* =========================================================
-   호산나 어린이 합창단 · 오케스트라  (Hosanna Kids Choir & Orchestra)
-   harvestermusicmission/hosanna  ·  v20261211a
+   호산나 어린이 찬양대 · 오케스트라  (Hosanna Kids Choir & Orchestra)
+   harvestermusicmission/hosanna  ·  v20261211c
    ========================================================= */
 :root{
   --navy:#142a45; --navy-2:#1d3a5c; --navy-3:#2b4d75;
@@ -31,6 +31,53 @@ a{color:inherit;text-decoration:none}
 img{max-width:100%}
 .wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 16px}
 
+/* ---------------- 입장 게이트 (부서 선택) ---------------- */
+body.gate-open{overflow:hidden}
+.gate{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(26px + env(safe-area-inset-top,0px)) 16px calc(26px + var(--safe-b));
+  color:#fff;text-align:center;
+  background:
+    radial-gradient(120% 120% at 82% -12%, rgba(195,148,67,.32), rgba(195,148,67,0) 56%),
+    linear-gradient(160deg,#1d3a5c 0%,#142a45 58%,#0f2137 100%);
+}
+.gate-wrap{width:100%;max-width:700px;margin:auto;display:flex;flex-direction:column;align-items:center}
+.gate-logo{width:62px;height:62px;border-radius:18px;background:#fff;object-fit:cover;box-shadow:0 10px 26px rgba(0,0,0,.32)}
+.gate-church{font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.7);font-weight:700;margin-top:12px}
+.gate-title{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:2px}
+.gate-sub{font-size:14px;color:rgba(255,255,255,.82);font-weight:600;margin-top:4px}
+.gate .gate-lang{margin-top:16px}
+.gate-q{font-size:16.5px;font-weight:800;letter-spacing:-.01em;margin:24px 0 12px}
+.gate-choices{display:grid;gap:11px;width:100%}
+.gate-card{
+  display:flex;align-items:center;gap:13px;width:100%;text-align:left;
+  padding:15px 15px;min-height:92px;border-radius:18px;
+  border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;
+  box-shadow:0 10px 26px rgba(0,0,0,.16);
+  transition:background .15s ease,border-color .15s ease,transform .1s ease;
+}
+.gate-card:hover,.gate-card:focus-visible{background:rgba(255,255,255,.13);border-color:rgba(195,148,67,.66);outline:none}
+.gate-card:active{transform:translateY(1px)}
+.gate-card .gc-ic{
+  flex:0 0 auto;width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-size:26px;
+  background:rgba(195,148,67,.22);border:1px solid rgba(195,148,67,.42);
+}
+.gate-card.gc-orchestra .gc-ic{background:rgba(131,175,229,.2);border-color:rgba(131,175,229,.46)}
+.gate-card .gc-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.gate-card .gc-body strong{font-size:17.5px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
+.gate-card .gc-en{font-size:12.5px;color:rgba(255,255,255,.64);font-weight:600}
+.gate-card .gc-parts{font-size:11.5px;color:rgba(255,255,255,.56);margin-top:3px;line-height:1.45}
+.gate-card .gc-go{flex:0 0 auto;font-size:17px;color:rgba(255,255,255,.5);padding-left:2px}
+.gate-recent{margin-top:14px;font-size:12.5px;color:rgba(255,255,255,.74);font-weight:600}
+.gate-foot{margin-top:20px;font-size:11.5px;color:rgba(255,255,255,.46);letter-spacing:.02em;line-height:1.6}
+@media (min-width:720px){
+  .gate-choices{grid-template-columns:1fr 1fr}
+  .gate-card{flex-direction:column;align-items:flex-start;min-height:196px;padding:20px}
+  .gate-card .gc-body{gap:4px}
+  .gate-card .gc-go{align-self:flex-end;margin-top:auto}
+}
+
 /* ---------------- 헤더 ---------------- */
 .top{
   background:
@@ -54,6 +101,22 @@ img{max-width:100%}
 .lang button .flag{font-size:15px;line-height:1}
 .lang button[aria-pressed="true"]{background:var(--gold);color:#251703;box-shadow:0 2px 8px rgba(0,0,0,.22)}
 .lang button:active{transform:translateY(1px)}
+
+/* 현재 부서 배지 + 부서 변경 */
+.deptbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:2px}
+.dept-pill{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 14px;min-height:36px;border-radius:999px;
+  background:rgba(255,255,255,.13);border:1px solid rgba(195,148,67,.6);color:#fff;
+  font-weight:800;font-size:13.5px;letter-spacing:-.01em;
+}
+.dept-pill .dp-ic{font-size:15px;line-height:1}
+.dept-pill.orchestra{background:rgba(131,175,229,.18);border-color:rgba(131,175,229,.62)}
+.switch-btn{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 13px;min-height:36px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.1);color:#fff;
+  font-weight:700;font-size:12.5px;white-space:nowrap;
+}
+.switch-btn:active{transform:translateY(1px);background:rgba(255,255,255,.18)}
 
 /* ---------------- 탭 ---------------- */
 .tabs{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(16,32,54,.05)}
@@ -95,6 +158,11 @@ main.wrap{padding:18px 16px calc(92px + var(--safe-b))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 10px}
+@media (max-width:560px){
+  .toolbar{gap:8px}
+  .toolbar .search{flex:1 1 100%}
+  .toolbar .btn.gold{flex:1 1 100%}
+}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{
   border:1px solid var(--line);background:#fff;color:var(--muted);
@@ -104,6 +172,16 @@ main.wrap{padding:18px 16px calc(92px + var(--safe-b))}
 .chip .n{font-size:12px;font-weight:800;background:var(--line-2);color:var(--muted);border-radius:999px;padding:1px 7px;min-width:22px;text-align:center}
 .chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
 .chip[aria-pressed="true"] .n{background:rgba(255,255,255,.2);color:#fff}
+
+/* 파트·악기 빠른 선택 */
+.part-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.part-chips:empty{display:none}
+.part-chips .pchip{
+  border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;
+  padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:700;
+}
+.part-chips .pchip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tag.common{background:#eef1f6;border-color:var(--line);color:var(--muted)}
 
 .search{position:relative;flex:1 1 200px;min-width:0;display:flex;align-items:center}
 .search .s-ic{position:absolute;left:12px;font-size:15px;opacity:.6;pointer-events:none}
