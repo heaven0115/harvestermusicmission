@@ -1571,15 +1571,25 @@
     try { return String(localStorage.getItem('choir_ppt_author_v1') || ''); } catch (e) { return ''; }
   }
 
+  /* 같은 곡인지는 제목을 정규화해 비교합니다 (공백·특수문자·대소문자 무시) */
+  function findCloudDup(title) {
+    var key = normKey(title);
+    if (!key) return null;
+    var hit = null;
+    cloud.items.forEach(function (x) {
+      if (hit) return;
+      if (x.titleNorm === key || normKey(x.title) === key) hit = x;
+    });
+    return hit;
+  }
+
   async function saveToCloud() {
     var entry = buildEntry();
     if (!entry) return;
-    var key = titleKey(entry.title);
-    var dup = null;
-    cloud.items.forEach(function (x) { if (!dup && x.titleNorm === key) dup = x; });
+    var dup = findCloudDup(entry.title);
     if (!dup && !cloud.loaded) {
       await refreshCloud(cloud.q);
-      cloud.items.forEach(function (x) { if (!dup && x.titleNorm === key) dup = x; });
+      dup = findCloudDup(entry.title);
     }
     if (dup) {
       if (!confirm('☁️ 공용 보관함에 같은 제목의 곡이 이미 있습니다 · 「' + dup.title + '」\n\n확인 = 이 내용으로 덮어쓰기 (찬양대 모두에게 이 내용이 보입니다) · 취소 = 그만두기')) return;
