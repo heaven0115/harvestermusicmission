@@ -93,10 +93,11 @@
   .yt-row{display:flex;gap:8px;align-items:flex-end}
   .yt-row .field{flex:1 1 auto}
   .yt-info{display:none;align-items:center;gap:10px;margin-top:10px;padding:9px;border:1px solid var(--line);
-    border-radius:13px;background:#FBFDFF}
+    border-radius:13px;background:#FBFDFF;flex-wrap:wrap}
   .yt-info.on{display:flex}
   .yt-info img{width:96px;height:54px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:#0F172A}
-  .yt-info .txt{min-width:0}
+  .yt-info .txt{min-width:0;flex:1 1 120px}
+  .yt-info .btn{margin-left:auto;flex:0 0 auto}
   .yt-info .t1{font-size:13.5px;font-weight:800;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .yt-info .t2{font-size:11.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .filename{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);
@@ -146,6 +147,33 @@
   .seg button.on{background:var(--navy);color:#fff}
   .list-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;padding-top:11px;border-top:1px dashed var(--line)}
 
+  /* ── 가사 검색 줄 ────────────────────────────── */
+  .lyr-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+  .lyr-top .sub{flex:1 1 160px;min-width:0;font-size:11.5px;line-height:1.45}
+
+  /* ── 곡 보관함 ───────────────────────────────── */
+  .cnt-badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 7px;
+    border-radius:999px;background:var(--indigo-soft);color:var(--indigo-deep);font-size:11.5px;font-weight:800;
+    font-variant-numeric:tabular-nums;letter-spacing:0}
+  .lib-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .lib-top .btn{flex:0 0 auto}
+  .lib-search{flex:1 1 150px;min-width:120px;height:40px}
+  .lib-list{display:flex;flex-direction:column;gap:8px;margin-top:11px;max-height:min(46vh,420px);overflow:auto;padding:1px}
+  .lib-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:13px;background:#fff;
+    padding:8px 9px;transition:border-color .15s,box-shadow .15s}
+  .lib-item.on{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
+  .lib-main{flex:1 1 auto;min-width:0;text-align:left;display:flex;flex-direction:column;gap:1px;padding:2px}
+  .lib-t{font-size:13.5px;font-weight:800;line-height:1.35;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lib-m{font-size:11.5px;color:var(--muted);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lib-btns{display:flex;gap:4px;flex:0 0 auto}
+  .lib-btns button{height:29px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap}
+  .lib-btns button:hover{background:#F1F5F9;border-color:#CBD5E1}
+  .lib-btns button.del{width:29px;padding:0;color:var(--danger)}
+  .lib-btns button.del:hover{background:#FDECEA;border-color:#F6CFC9}
+  .lib-empty{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;
+    padding:14px;text-align:center;background:#FBFDFF;line-height:1.55}
+
   /* ── 내보내기 카드 ───────────────────────────── */
   .export .btn + .btn{margin-top:8px}
   .note{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:10px}
@@ -193,6 +221,11 @@
     .seg button.on{background:#25395A;color:#fff}
     .sc-flag{background:#2A2312;border-color:#4A3D15;color:#F2D98B}
     .sc-flag.warn{background:#2A1512;border-color:#5A2A22;color:#F3A79C}
+    .cnt-badge{background:#25395A;color:#C7D2FE}
+    .lib-item,.lib-btns button{background:var(--card)}
+    .lib-btns button:hover{background:#1E2A3E}
+    .lib-btns button.del:hover{background:#2A1512;border-color:#5A2A22}
+    .lib-empty{background:#0E1626}
     .bottom-bar{background:rgba(11,18,32,.94)}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
@@ -258,6 +291,7 @@
             <div class="t1" id="ytTitle">—</div>
             <div class="t2" id="ytChannel">—</div>
           </div>
+          <button class="btn small" id="btnYtSearch" type="button">🔍 가사 검색</button>
         </div>
 
         <div class="filename" title="저장될 파일 이름">
@@ -270,6 +304,11 @@
         <div class="card-head">
           <h2 id="hLyrics">✍️ 가사 입력</h2>
           <p class="hint">붙여넣고 <b style="color:var(--ink-2)">2줄씩 자동 나누기</b>만 누르세요.</p>
+        </div>
+
+        <div class="lyr-top">
+          <button class="btn gold" id="btnLyricSearch" type="button">🔍 가사 검색</button>
+          <p class="sub">곡 제목으로 구글에서 가사를 찾아 새 탭에 엽니다 · 찾은 가사를 아래에 붙여넣으세요.</p>
         </div>
 
         <textarea class="inp" id="lyrics" placeholder="가사를 그대로 붙여넣으세요.
@@ -314,6 +353,22 @@
           <input type="file" id="fileRestore" accept=".json,application/json" hidden>
           <button class="btn small ghost" id="btnClearAll" type="button">전체 비우기</button>
         </div>
+      </section>
+
+      <!-- 4. 곡 보관함 -->
+      <section class="card library" aria-labelledby="hLib">
+        <div class="card-head">
+          <h2 id="hLib">📚 곡 보관함 <span class="cnt-badge" id="libCount" title="보관함에 저장된 곡 수">0</span></h2>
+          <p class="hint">저장해 둔 곡을 누르면 바로 불러옵니다 · 이 브라우저에 저장됩니다.</p>
+        </div>
+
+        <div class="lib-top">
+          <button class="btn primary" id="btnLibSave" type="button">💾 현재 곡 보관함에 저장</button>
+          <input class="inp lib-search" type="search" id="libSearch" placeholder="🔎 제목·날짜·부·가사로 찾기" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="lib-list" id="libList"></div>
+        <p class="note">보관함은 <b>이 브라우저(기기)에만</b> 저장됩니다 · 곡마다 예배일·부·제목·유튜브 주소·가사 원문·슬라이드 배열·저장 시각이 함께 남습니다. 기기를 바꾸려면 <b>💾 JSON 백업</b>을 쓰세요.</p>
       </section>
 
     </div>
@@ -365,7 +420,7 @@
 <script src="vendor/jszip.min.js?v=20261211b"></script>
 <script>
 /* =========================================================================
-   찬양대 가사 PPT 스튜디오  ·  choir-ppt/index.html  ·  v20261211b
+   찬양대 가사 PPT 스튜디오  ·  choir-ppt/index.html  ·  v20261212a
    ---------------------------------------------------------------
    · 원본 양식(choir-ppt/template.pptx)을 그대로 열어 슬라이드만 새로 씁니다.
      슬라이드 XML·문단 서식(pPr)·글자 서식(rPr)은 원본 slide2.xml 에서
@@ -520,6 +575,207 @@
     saveTimer = setTimeout(function () {
       try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
     }, 250);
+  }
+
+  /* ── 가사 검색 ──────────────────────────────────────── */
+  function lyricSearch() {
+    var t = String((state && state.title) || $('title').value || '').trim();
+    if (!t) {
+      toast('곡 제목을 먼저 입력하거나, 유튜브 링크로 「불러오기」를 눌러 주세요');
+      $('title').focus();
+      return;
+    }
+    var q = t + ' 가사';
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+    toast('🔍 「' + q + '」 검색을 새 탭에 열었습니다 · 가사를 복사해 아래 칸에 붙여넣으세요');
+  }
+
+  /* ── 곡 보관함 (localStorage) ─────────────────────── */
+  var LIB_KEY = 'choir_ppt_library_v1';
+  var library = [];
+  var libCurrentId = '';
+
+  function uid() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function titleKey(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function pad2x(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtSaved(iso) {
+    var d = new Date(iso);
+    if (!d || isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2x(d.getHours()) + ':' + pad2x(d.getMinutes());
+  }
+  function lyricsText() { return $('lyrics') ? String($('lyrics').value || '') : ''; }
+
+  function loadLibrary() {
+    library = [];
+    try {
+      var arr = JSON.parse(localStorage.getItem(LIB_KEY) || '[]');
+      if (!Array.isArray(arr)) arr = [];
+      library = arr.filter(function (x) {
+        return x && typeof x === 'object' && (x.title || x.slides);
+      }).map(function (x) {
+        var n = normalize(x);
+        return {
+          id: String(x.id || uid()),
+          title: String(x.title || n.title || ''),
+          date: n.date, part: n.part, maxLen: n.maxLen,
+          youtubeUrl: String(x.youtubeUrl || n.youtubeUrl || ''),
+          channel: String(x.channel || n.channel || ''),
+          thumb: String(x.thumb || n.thumb || ''),
+          lyrics: typeof x.lyrics === 'string' ? x.lyrics : '',
+          slides: n.slides,
+          savedAt: String(x.savedAt || new Date().toISOString())
+        };
+      });
+    } catch (e) { library = []; }
+    return library;
+  }
+  function persistLibrary() {
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(library)); return true; }
+    catch (e) { toast('❌ 보관함에 쓰지 못했습니다 · 저장 공간이 가득 찼는지 확인해 주세요'); return false; }
+  }
+
+  function hasContent() {
+    return state.slides.some(function (s) { return (s.a || '').trim() || (s.b || '').trim(); });
+  }
+
+  function saveToLibrary() {
+    var title = String(state.title || '').trim();
+    if (!title) {
+      toast('곡 제목을 먼저 입력해 주세요 · 제목이 보관함의 이름표가 됩니다');
+      $('title').focus();
+      return;
+    }
+    if (!hasContent()) {
+      toast('가사를 먼저 넣어 주세요 · 보관함에는 슬라이드·가사가 함께 저장됩니다');
+      $('lyrics').focus();
+      return;
+    }
+    var vid = videoId(state.youtubeUrl);
+    var key = titleKey(title);
+    var idx = -1;
+    library.forEach(function (x, i) {
+      if (idx < 0 && titleKey(x.title) === key) idx = i;
+    });
+    if (idx < 0 && vid) {
+      library.forEach(function (x, i) {
+        if (idx < 0 && videoId(x.youtubeUrl) === vid) idx = i;
+      });
+    }
+
+    var entry = {
+      id: idx >= 0 ? library[idx].id : uid(),
+      title: title, date: state.date, part: state.part, maxLen: state.maxLen,
+      youtubeUrl: state.youtubeUrl, channel: state.channel, thumb: state.thumb,
+      lyrics: lyricsText(),
+      slides: state.slides.map(function (s) { return { a: s.a || '', b: s.b || '' }; }),
+      savedAt: new Date().toISOString()
+    };
+
+    if (idx >= 0) {
+      if (confirm('「' + library[idx].title + '」이 보관함에 이미 있습니다.\n\n확인 = 덮어쓰기 · 취소 = 새로 저장')) {
+        library[idx] = entry;
+        libCurrentId = entry.id;
+        if (!persistLibrary()) return;
+        renderLibrary();
+        toast('💾 「' + title + '」을 덮어썼습니다 · 보관함 ' + library.length + '곳');
+        return;
+      }
+      /* 새로 저장 — 제목 뒤에 (2), (3) … */
+      var base = title, n = 2;
+      while (library.some(function (x) { return titleKey(x.title) === titleKey(base); })) {
+        base = title + ' (' + n + ')'; n++;
+      }
+      entry.title = base;
+      entry.id = uid();
+    }
+
+    library.push(entry);
+    libCurrentId = entry.id;
+    if (!persistLibrary()) return;
+    renderLibrary();
+    toast('💾 「' + entry.title + '」을 보관함에 저장했습니다 · 보관함 ' + library.length + '곳');
+  }
+
+  function loadFromLibrary(id) {
+    var e = null;
+    library.forEach(function (x) { if (!e && x.id === id) e = x; });
+    if (!e) return;
+    if (hasContent() && titleKey(state.title) !== titleKey(e.title)) {
+      if (!confirm('지금 작업 중인 ' + (String(state.title || '').trim() ? '「' + state.title + '」' : '가사') +
+        '를 「' + e.title + '」로 바꿀까요?\n\n(지금 작업은 먼저 💾 버튼으로 보관함에 저장해 둘 수 있습니다)')) return;
+    }
+    var next = normalize({
+      date: e.date, part: e.part, title: e.title, youtubeUrl: e.youtubeUrl,
+      channel: e.channel, thumb: e.thumb, maxLen: e.maxLen, slides: e.slides
+    });
+    next.sel = 0;
+    state = next;
+    $('lyrics').value = e.lyrics || state.slides.map(function (s) {
+      return [s.a, s.b].filter(function (v) { return (v || '').trim(); }).join('\n');
+    }).filter(Boolean).join('\n');
+    libCurrentId = e.id;
+    renderAll();
+    save();
+    renderLibrary();
+    toast('📚 「' + e.title + '」을 불러왔습니다 · 슬라이드 ' + state.slides.length + '장');
+  }
+
+  function deleteFromLibrary(id) {
+    var e = null;
+    library.forEach(function (x) { if (!e && x.id === id) e = x; });
+    if (!e) return;
+    if (!confirm('보관함에서 「' + e.title + '」을 지울까요?\n\n(지우면 되돌릴 수 없습니다 · 지금 편집 중인 화면은 그대로 남습니다)')) return;
+    library = library.filter(function (x) { return x.id !== id; });
+    if (libCurrentId === id) libCurrentId = '';
+    if (!persistLibrary()) return;
+    renderLibrary();
+    toast('🗑 보관함에서 「' + e.title + '」을 지웠습니다');
+  }
+
+  function rowHtml(e) {
+    var meta = [
+      fmtDateKr(e.date), e.part || '',
+      '슬라이드 ' + e.slides.length + '장',
+      (fmtSaved(e.savedAt) ? fmtSaved(e.savedAt) + ' 저장' : '')
+    ].filter(Boolean).join(' · ');
+    return '<div class="lib-item' + (e.id === libCurrentId ? ' on' : '') + '" data-id="' + esc(e.id) + '">' +
+      '<button class="lib-main" type="button" data-act="load" title="이 곡을 불러옵니다">' +
+        '<span class="lib-t">' + esc(e.title || '(제목 없음)') + '</span>' +
+        '<span class="lib-m">' + esc(meta) + '</span>' +
+      '</button>' +
+      '<div class="lib-btns">' +
+        '<button type="button" data-act="load">불러오기</button>' +
+        '<button type="button" class="del" data-act="del" aria-label="삭제" title="보관함에서 지우기">🗑</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderLibrary() {
+    var box = $('libList');
+    if (!box) return;
+    var q = String($('libSearch').value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    var total = library.length;
+    if ($('libCount')) $('libCount').textContent = total;
+
+    var items = library.slice().sort(function (a, b) {
+      return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
+    });
+    if (q) {
+      items = items.filter(function (e) {
+        var hay = [e.title, e.date, fmtDateKr(e.date), e.part, e.lyrics, e.channel].join(' ').toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+
+    if (!total) {
+      box.innerHTML = '<div class="lib-empty">아직 저장한 곡이 없습니다.<br>가사를 만들고 <b>💾 현재 곡 보관함에 저장</b>을 눌러 두면, 다음에 목록에서 바로 불러올 수 있습니다.</div>';
+      return;
+    }
+    if (!items.length) {
+      box.innerHTML = '<div class="lib-empty">‘' + esc(q) + '’와 맞는 곡이 보관함에 없습니다.<br>다른 말로 찾아보세요.</div>';
+      return;
+    }
+    box.innerHTML = items.map(rowHtml).join('');
   }
 
   /* ── #fill= 링크로 채우기 ───────────────────────────── */
@@ -782,7 +1038,7 @@
   var tplPromise = null;
   function getTemplate() {
     if (!tplPromise) {
-      tplPromise = fetch('template.pptx?v=20261211b', { cache: 'no-store' })
+      tplPromise = fetch('template.pptx?v=20261212a', { cache: 'no-store' })
         .then(function (r) {
           if (!r.ok) throw new Error('원본 양식(template.pptx)을 불러오지 못했습니다 (' + r.status + ')');
           return r.arrayBuffer();
@@ -995,8 +1251,13 @@
         state.channel = info.channel || '';
         state.thumb = info.thumb || '';
         $('title').value = state.title;
-        if (info.partial) toast('썸네일만 불러왔습니다 · 제목을 직접 입력해 주세요');
-        else toast('🎵 「' + state.title + '」 불러왔습니다');
+        if (info.partial) {
+          toast('썸네일만 불러왔습니다 · 제목을 직접 입력해 주세요');
+        } else if (!lyricsText().trim()) {
+          toast('🎵 「' + state.title + '」 제목만 불러왔습니다 · 🔍 가사 검색으로 찾거나 아래에 붙여넣어 주세요');
+        } else {
+          toast('🎵 「' + state.title + '」 불러왔습니다');
+        }
         renderSong(); touch();
       } catch (e) {
         toast('❌ ' + ((e && e.message) || '영상 정보를 불러오지 못했습니다'));
@@ -1144,8 +1405,7 @@
     });
 
     $('btnDownload').addEventListener('click', downloadPptx);
-    $('btnDownload2').addEventListener('click', downloadPptx);
-    $('btnBackup').addEventListener('click', backupJson);
+    $('btnDownload2').addEventListener('click', downloadPptx);    $('btnBackup').addEventListener('click', backupJson);
     $('btnRestore').addEventListener('click', function () { $('fileRestore').click(); });
     $('fileRestore').addEventListener('change', function () {
       if (this.files && this.files[0]) restoreJson(this.files[0]);
@@ -1160,6 +1420,24 @@
       } catch (e) {
         window.prompt('아래 링크를 복사해 주세요', link);
       }
+    });
+
+    /* 가사 검색 */
+    $('btnLyricSearch').addEventListener('click', lyricSearch);
+    $('btnYtSearch').addEventListener('click', lyricSearch);
+
+    /* 곡 보관함 */
+    $('btnLibSave').addEventListener('click', saveToLibrary);
+    $('libSearch').addEventListener('input', renderLibrary);
+    $('libSearch').addEventListener('search', renderLibrary);
+    $('libList').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      var row = e.target.closest('.lib-item');
+      if (!row) return;
+      var id = row.getAttribute('data-id');
+      if (btn.getAttribute('data-act') === 'del') deleteFromLibrary(id);
+      else loadFromLibrary(id);
     });
 
     $('btnClearAll').addEventListener('click', function () {
@@ -1195,6 +1473,8 @@
     renderAll();
     bind();
     renderAll();
+    loadLibrary();
+    renderLibrary();
     fitStage();
     setTimeout(fitStage, 200);
 
