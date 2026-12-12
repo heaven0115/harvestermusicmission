@@ -1,6 +1,6 @@
 /* =========================================================
    호산나 어린이 찬양대 · 오케스트라  (KO / EN)
-   harvestermusicmission/hosanna/app.js  ·  v20261212a
+   harvestermusicmission/hosanna/app.js  ·  v20261212b
    · 입장 번호(네 자리, SHA-256 비교) 잠금 → 부서(찬양대 / 오케스트라) 선택
    · 2026–2027 실제 단원 명부 · 연습 일정 · 간식 당번 · 학부모회(PTA) 안내 탑재
    · 모든 기록은 이 기기 브라우저(localStorage)에만 저장됩니다.
@@ -288,7 +288,7 @@
   /* ── 2026–2027 호산나 명부 (교회 엑셀 「Basic Info」 시트 그대로) ── */
   var ROSTER = [
     { id: 'hos01', nameEn: 'JUWON TJIOE', nameKo: '주원 TJIOE', group: 'choir', grade: 1, gender: 'M', dob: '2020-02-03', parent: 'Jung Sun Kwon (Chloe)', phone: '(714) 495-5526', email: 'chloek1980@naver.com', lunchFall: '2025-11-02', lunchSpring: '2026-03-01', siblings: 'Juwon, Hawon Tjioe' },
-    { id: 'hos02', nameEn: 'ABIGAIL CHANG', nameKo: '장은지', group: 'choir', grade: 1, gender: 'F', dob: '2020-02-05', parent: 'Jayne', phone: '(562)525-9904', email: 'jayne.w.lee@gmail.com' },
+    { id: 'hos02', nameEn: 'ABIGAIL CHANG', nameKo: '장은지', group: 'choir', grade: 1, gender: 'F', dob: '2020-02-05', parent: 'Jayne', phone: '(562) 525-9904', email: 'jayne.w.lee@gmail.com' },
     { id: 'hos03', nameEn: 'ANDERSON', group: 'choir', grade: 1, gender: 'M', memo: '명부에 이름만 있어 성명·생년월일·보호자 확인이 필요합니다.' },
     { id: 'hos04', nameEn: 'Elaine Jung', nameKo: '정이레', group: 'choir', grade: 1, gender: 'F', dob: '2020-07-29', parent: '김혜지', phone: '(213) 663-7415', email: 'hegikim35@gmail.com' },
     { id: 'hos05', nameEn: 'ARORA KIM', nameKo: '김인경', group: 'choir', grade: 2, gender: 'F', dob: '2018-11-22', parent: 'Hailey Kim', phone: '(858) 210-1106', email: 'invu1023@gmail.com', lunchFall: '2025-07-20', lunchSpring: '2026-01-18' },
@@ -1968,6 +1968,7 @@
   }
 
   function openFromUrlOrGate() {
+    hideLock();
     var urlGroup = '';
     try { urlGroup = new URLSearchParams(location.search).get('group') || ''; } catch (e) {}
     if (urlGroup === 'choir' || urlGroup === 'orchestra') enterDept(urlGroup);
