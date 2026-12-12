@@ -1,6 +1,6 @@
 /* =========================================================
    호산나 어린이 찬양대 · 오케스트라  (KO / EN)
-   harvestermusicmission/hosanna/app.js  ·  v20261211c
+   harvestermusicmission/hosanna/app.js  ·  v20261211d
    · 부서(찬양대 / 오케스트라)를 골라 들어가는 입장 게이트
    · 모든 기록은 이 기기 브라우저(localStorage)에만 저장됩니다.
    ========================================================= */
@@ -30,6 +30,7 @@
     },
     'gate.foot': { ko: '명부 · 연습 출결 · 간식 당번 · 연습 음원 — 한/영', en: 'Roster · Attendance · Snack duty · Audio — KO/EN' },
     'gate.recent': { ko: '지난번에 들어간 부서: {n}', en: 'Last time you entered: {n}' },
+    'gate.recentShort': { ko: '최근', en: 'Recent' },
     'gate.switch': { ko: '부서 변경', en: 'Switch group' },
 
     'nav.members': { ko: '단원·보호자', en: 'Members' },
@@ -1253,12 +1254,25 @@
   }
 
   /* ── 입장 게이트 (부서 선택) ──────────────────────────── */
+  function setDocTitle() {
+    document.title = state.dept
+      ? groupLabel(state.dept) + ' · ' + T('gate.title')
+      : T('app.name');
+  }
+
   function updateGateRecent() {
     var el = $('gateRecent');
-    if (!el) return;
     var last = lastDept();
-    el.hidden = !last;
-    el.textContent = last ? T('gate.recent', { n: groupLabel(last) }) : '';
+    if (el) {
+      el.hidden = !last;
+      el.textContent = last ? T('gate.recent', { n: groupLabel(last) }) : '';
+    }
+    document.querySelectorAll('.gate-card').forEach(function (c) {
+      var on = !!last && c.getAttribute('data-enter') === last;
+      c.classList.toggle('is-recent', on);
+      if (on) c.setAttribute('data-recent', T('gate.recentShort'));
+      else c.removeAttribute('data-recent');
+    });
   }
 
   function syncDeptUI() {
@@ -1278,7 +1292,7 @@
     try { window.scrollTo(0, 0); } catch (e) {}
     var first = document.querySelector('.gate-card');
     if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
-    document.title = T('gate.choir') + ' · ' + T('gate.orchestra') + ' | Hosanna';
+    setDocTitle();
   }
 
   function enterDept(g) {
@@ -1295,7 +1309,7 @@
     setTab(state.tab || 'members');
     currentPractice();
     renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
-    document.title = groupLabel(g) + ' · 호산나 | Hosanna · ' + (g === 'orchestra' ? 'Orchestra' : 'Choir');
+    setDocTitle();
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 

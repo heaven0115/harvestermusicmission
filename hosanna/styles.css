@@ -1,6 +1,6 @@
 /* =========================================================
    호산나 어린이 찬양대 · 오케스트라  (Hosanna Kids Choir & Orchestra)
-   harvestermusicmission/hosanna  ·  v20261211c
+   harvestermusicmission/hosanna  ·  v20261211d
    ========================================================= */
 :root{
   --navy:#142a45; --navy-2:#1d3a5c; --navy-3:#2b4d75;
@@ -51,6 +51,7 @@ body.gate-open{overflow:hidden}
 .gate-q{font-size:16.5px;font-weight:800;letter-spacing:-.01em;margin:24px 0 12px}
 .gate-choices{display:grid;gap:11px;width:100%}
 .gate-card{
+  position:relative;
   display:flex;align-items:center;gap:13px;width:100%;text-align:left;
   padding:15px 15px;min-height:92px;border-radius:18px;
   border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;
@@ -69,6 +70,12 @@ body.gate-open{overflow:hidden}
 .gate-card .gc-en{font-size:12.5px;color:rgba(255,255,255,.64);font-weight:600}
 .gate-card .gc-parts{font-size:11.5px;color:rgba(255,255,255,.56);margin-top:3px;line-height:1.45}
 .gate-card .gc-go{flex:0 0 auto;font-size:17px;color:rgba(255,255,255,.5);padding-left:2px}
+.gate-card.is-recent{border-color:rgba(195,148,67,.8);background:rgba(195,148,67,.1)}
+.gate-card.is-recent::after{
+  content:attr(data-recent);position:absolute;top:10px;right:12px;
+  font-size:10.5px;font-weight:800;letter-spacing:.02em;color:#251703;background:var(--gold);
+  padding:2px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2);
+}
 .gate-recent{margin-top:14px;font-size:12.5px;color:rgba(255,255,255,.74);font-weight:600}
 .gate-foot{margin-top:20px;font-size:11.5px;color:rgba(255,255,255,.46);letter-spacing:.02em;line-height:1.6}
 @media (min-width:720px){
