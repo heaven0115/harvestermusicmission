@@ -650,17 +650,14 @@
       $('lyrics').focus();
       return;
     }
-    var vid = videoId(state.youtubeUrl);
     var key = titleKey(title);
     var idx = -1;
     library.forEach(function (x, i) {
       if (idx < 0 && titleKey(x.title) === key) idx = i;
     });
-    if (idx < 0 && vid) {
-      library.forEach(function (x, i) {
-        if (idx < 0 && videoId(x.youtubeUrl) === vid) idx = i;
-      });
-    }
+    /* 같은 제목이면 덮어쓸지 묻고, 취소를 누르면 제목에 (2)·(3)을 붙혀 새로 저장합니다.
+       유튜브 링크만 보고 같은 곡이라 하지는 않습니다 — 예시 곡을 바꿉면 링크는 남아 있어
+       다른 곡인데도 같다고 보일 수 있기 때문입니다. */
 
     var entry = {
       id: idx >= 0 ? library[idx].id : uid(),
@@ -672,12 +669,12 @@
     };
 
     if (idx >= 0) {
-      if (confirm('「' + library[idx].title + '」이 보관함에 이미 있습니다.\n\n확인 = 덮어쓰기 · 취소 = 새로 저장')) {
+      if (confirm('보관함에 같은 제목의 곡이 이미 있습니다 · 「' + library[idx].title + '」\n\n확인 = 덮어쓰기 · 취소 = 새로 저장')) {
         library[idx] = entry;
         libCurrentId = entry.id;
         if (!persistLibrary()) return;
         renderLibrary();
-        toast('💾 「' + title + '」을 덮어썼습니다 · 보관함 ' + library.length + '곳');
+        toast('💾 보관함의 「' + title + '」 내용을 덮어썼습니다 · 보관함 ' + library.length + '곳');
         return;
       }
       /* 새로 저장 — 제목 뒤에 (2), (3) … */
@@ -693,7 +690,7 @@
     libCurrentId = entry.id;
     if (!persistLibrary()) return;
     renderLibrary();
-    toast('💾 「' + entry.title + '」을 보관함에 저장했습니다 · 보관함 ' + library.length + '곳');
+    toast('💾 보관함에 저장했습니다 · 「' + entry.title + '」 · 이 브라우저에 ' + library.length + '곡');
   }
 
   function loadFromLibrary(id) {
@@ -701,8 +698,7 @@
     library.forEach(function (x) { if (!e && x.id === id) e = x; });
     if (!e) return;
     if (hasContent() && titleKey(state.title) !== titleKey(e.title)) {
-      if (!confirm('지금 작업 중인 ' + (String(state.title || '').trim() ? '「' + state.title + '」' : '가사') +
-        '를 「' + e.title + '」로 바꿀까요?\n\n(지금 작업은 먼저 💾 버튼으로 보관함에 저장해 둘 수 있습니다)')) return;
+      if (!confirm('지금 작업 중인 곡을 「' + e.title + '」로 바꿀까요?\n\n(지금 작업은 먼저 💾 버튼으로 보관함에 저장해 둘 수 있습니다)')) return;
     }
     var next = normalize({
       date: e.date, part: e.part, title: e.title, youtubeUrl: e.youtubeUrl,
@@ -717,19 +713,19 @@
     renderAll();
     save();
     renderLibrary();
-    toast('📚 「' + e.title + '」을 불러왔습니다 · 슬라이드 ' + state.slides.length + '장');
+    toast('📚 보관함에서 「' + e.title + '」 불러왔습니다 · 슬라이드 ' + state.slides.length + '장');
   }
 
   function deleteFromLibrary(id) {
     var e = null;
     library.forEach(function (x) { if (!e && x.id === id) e = x; });
     if (!e) return;
-    if (!confirm('보관함에서 「' + e.title + '」을 지울까요?\n\n(지우면 되돌릴 수 없습니다 · 지금 편집 중인 화면은 그대로 남습니다)')) return;
+    if (!confirm('보관함에서 「' + e.title + '」 지울까요?\n\n(지우면 되돌릴 수 없습니다 · 지금 편집 중인 화면은 그대로 남습니다)')) return;
     library = library.filter(function (x) { return x.id !== id; });
     if (libCurrentId === id) libCurrentId = '';
     if (!persistLibrary()) return;
     renderLibrary();
-    toast('🗑 보관함에서 「' + e.title + '」을 지웠습니다');
+    toast('🗑 보관함에서 지웠습니다 · 「' + e.title + '」');
   }
 
   function rowHtml(e) {
@@ -772,7 +768,7 @@
       return;
     }
     if (!items.length) {
-      box.innerHTML = '<div class="lib-empty">‘' + esc(q) + '’와 맞는 곡이 보관함에 없습니다.<br>다른 말로 찾아보세요.</div>';
+      box.innerHTML = '<div class="lib-empty">‘' + esc(q) + '’ 검색 결과가 보관함에 없습니다.<br>다른 말로 찾아보세요.</div>';
       return;
     }
     box.innerHTML = items.map(rowHtml).join('');
