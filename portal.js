@@ -456,13 +456,15 @@
       var d = APP_STATS && slug ? APP_STATS[slug] : null;
       var b = el.querySelectorAll('b');
       if (!b.length) continue;
-      if (!d) {
+      if (!APP_STATS) {
+        /* RPC 미생성·실패 — 조용히 '–' */
         b[0].textContent = '–';
         if (b[1]) b[1].textContent = '–';
         continue;
       }
-      b[0].textContent = fmtNum(d.today_visits);
-      if (b[1]) b[1].textContent = fmtNum(d.total_visits);
+      /* 기록이 아직 없는 앱은 오늘 0 · 누적 0 */
+      b[0].textContent = fmtNum(d ? d.today_visits : 0);
+      if (b[1]) b[1].textContent = fmtNum(d ? d.total_visits : 0);
     }
   }
 
