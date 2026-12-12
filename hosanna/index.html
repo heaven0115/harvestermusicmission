@@ -18,12 +18,40 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261211e">
+<link rel="stylesheet" href="styles.css?v=20261212a">
 </head>
 <body>
 
+<!-- ================= 입장 번호 잠금 ================= -->
+<section class="lock" id="lock" aria-labelledby="lockTitle">
+  <div class="lock-wrap">
+    <img class="lock-logo" src="../hm-logo.jpg" alt="">
+    <p class="lock-church" data-i18n="gate.church">세리토스장로교회 어린이 사역</p>
+    <h1 class="lock-title" id="lockTitle" data-i18n="lock.title">호산나</h1>
+    <p class="lock-sub" data-i18n="lock.sub">어린이 찬양대 · 오케스트라</p>
+
+    <div class="lang lock-lang" role="group" aria-label="Language / 언어">
+      <button type="button" data-lang="ko" aria-pressed="true"><span class="flag" aria-hidden="true">🇰🇷</span>한국어</button>
+      <button type="button" data-lang="en" aria-pressed="false"><span class="flag" aria-hidden="true">🇺🇸</span>English</button>
+    </div>
+
+    <p class="lock-lead" data-i18n="lock.lead">선생님·학부형께 안내받은 네 자리 번호를 입력해 주세요.</p>
+
+    <form class="lock-form" id="pinForm" autocomplete="off">
+      <label class="lock-label" for="pinInput" data-i18n="lock.head">입장 번호</label>
+      <input class="pin" id="pinInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
+             placeholder="••••" aria-label="입장 번호 4자리" data-i18n-aria="lock.aria">
+      <button type="submit" class="btn gold lock-btn" data-i18n="lock.go">들어가기</button>
+      <p class="lock-err" id="pinErr" role="alert"></p>
+    </form>
+
+    <p class="lock-foot" data-i18n="lock.foot">한 번 넣으면 이 탭에서는 다시 묻지 않습니다.</p>
+  </div>
+</section>
+
 <!-- ================= 입장 게이트 (부서 선택) ================= -->
-<section class="gate" id="gate" aria-labelledby="gateTitle">
+<section class="gate" id="gate" aria-labelledby="gateTitle" hidden>
   <div class="gate-wrap">
     <img class="gate-logo" src="../hm-logo.jpg" alt="">
     <p class="gate-church" data-i18n="gate.church">세리토스장로교회 어린이 사역</p>
@@ -107,6 +135,9 @@
     <button type="button" class="tab" role="tab" data-tab="audio" aria-selected="false" aria-controls="panel-audio">
       <span class="ic" aria-hidden="true">🎧</span><span data-i18n="nav.audio">연습 음원</span>
     </button>
+    <button type="button" class="tab" role="tab" data-tab="info" aria-selected="false" aria-controls="panel-info">
+      <span class="ic" aria-hidden="true">📋</span><span data-i18n="nav.info">안내</span>
+    </button>
   </div>
 </nav>
 
@@ -186,6 +217,11 @@
     <div class="song-grid" id="songGrid"></div>
   </section>
 
+  <!-- ================= 안내 (PTA · 일정) ================= -->
+  <section class="panel" id="panel-info" role="tabpanel" hidden>
+    <div id="infoBody"></div>
+  </section>
+
 </main>
 
 </div><!-- /#appShell -->
@@ -209,6 +245,30 @@
         <div class="field">
           <label for="fNameEn" data-i18n="f.nameEn">영문 이름 <span class="opt" data-i18n="f.optional">(선택)</span></label>
           <input id="fNameEn" type="text" autocomplete="off" data-i18n-ph="ph.nameEn" placeholder="e.g. Hannah Kim">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="fGrade" data-i18n="f.grade">학년</label>
+          <input id="fGrade" type="number" min="1" max="12" inputmode="numeric" autocomplete="off" placeholder="1">
+        </div>
+        <div class="field">
+          <label for="fGender" data-i18n="f.gender">성별</label>
+          <select id="fGender">
+            <option value="" data-i18n="f.genderNone">—</option>
+            <option value="F" data-i18n="gender.f">여</option>
+            <option value="M" data-i18n="gender.m">남</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="fDob" data-i18n="f.dob">생년월일</label>
+          <input id="fDob" type="date" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="fEmail" data-i18n="f.email">이메일 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+          <input id="fEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com">
         </div>
       </div>
       <div class="grid2">
@@ -296,6 +356,10 @@
       <div class="field">
         <label for="sFamily" data-i18n="snack.family">당번 가정 · 부모님</label>
         <input id="sFamily" type="text" list="parentList" autocomplete="off" data-i18n-ph="ph.snackFamily" placeholder="예: Hannah Kim의 어머니">
+      </div>
+      <div class="field">
+        <label for="sFamily2" data-i18n="snack.family2">당번 가정 2 <span class="opt" data-i18n="f.optional">(선택)</span></label>
+        <input id="sFamily2" type="text" list="parentList" autocomplete="off" data-i18n-ph="ph.snackFamily" placeholder="예: Hailey Kim (Arora, Chiara, Cara)">
       </div>
       <div class="field">
         <label for="sMenu" data-i18n="snack.menu">간식 메뉴 · 메모 <span class="opt" data-i18n="f.optional">(선택)</span></label>
@@ -422,7 +486,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261211d" defer></script>
+<script src="app.js?v=20261212a" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

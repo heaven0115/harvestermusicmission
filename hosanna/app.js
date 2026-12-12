@@ -1,7 +1,8 @@
 /* =========================================================
    호산나 어린이 찬양대 · 오케스트라  (KO / EN)
-   harvestermusicmission/hosanna/app.js  ·  v20261211d
-   · 부서(찬양대 / 오케스트라)를 골라 들어가는 입장 게이트
+   harvestermusicmission/hosanna/app.js  ·  v20261212a
+   · 입장 번호(네 자리, SHA-256 비교) 잠금 → 부서(찬양대 / 오케스트라) 선택
+   · 2026–2027 실제 단원 명부 · 연습 일정 · 간식 당번 · 학부모회(PTA) 안내 탑재
    · 모든 기록은 이 기기 브라우저(localStorage)에만 저장됩니다.
    ========================================================= */
 (function () {
@@ -9,7 +10,11 @@
 
   var LS_KEY = 'hosanna_v1';
   var LS_DEPT = 'hosanna_dept';
-  var DATA_VERSION = 2;
+  var LS_OPEN = 'hosanna_open';        /* 이 탭(세션)에서 입장 번호를 통과했는지 */
+  var DATA_VERSION = 3;                /* v3: 실제 2026–2027 명부·일정·간식 탑재 */
+  /* 입장 번호 7979 의 SHA-256 — 평문을 코드에 남기지 않는다 */
+  var PIN_HASH = '83e35ecb553ab49c80d163541253ca5161b6d6e6ebbbac2e77a72a6e90da15d6';
+  var didMigrate = false;
 
   /* ── 번역 사전 ────────────────────────────────────────── */
   var I18N = {
@@ -203,8 +208,8 @@
 
     'reset.title': { ko: '{g} 기록을 초기화할까요?', en: 'Reset {g} records?' },
     'reset.msg': {
-      ko: '{g}의 단원·출결·간식·음원이 지워지고 예시 샘플로 돌아갑니다. 다른 부서 기록은 그대로 남습니다. 먼저 JSON 백업을 받아 두세요.',
-      en: 'Members, attendance, snacks and audio for {g} will be erased and the samples restored. The other group is left as it is. Back up as JSON first.'
+      ko: '{g}의 단원·출결·간식·음원이 지워지고 2026–2027 기본 명부로 돌아갑니다. 다른 부서 기록은 그대로 남습니다. 먼저 JSON 백업을 받아 두세요.',
+      en: 'Members, attendance, snacks and audio for {g} will be erased and the 2026–2027 roster restored. The other group is left as it is. Back up as JSON first.'
     },
     'reset.done': { ko: '초기화했습니다.', en: 'Reset complete.' },
     'samples.done': { ko: '예시 단원을 지웠습니다.', en: 'Sample members cleared.' },
@@ -213,7 +218,57 @@
     'toast.dept': { ko: '{g}로 들어갔습니다.', en: 'Entered {g}.' },
     'toast.deleted': { ko: '삭제했습니다.', en: 'Deleted.' },
     'toast.practiceAdded': { ko: '연습일을 추가했습니다.', en: 'Practice date added.' },
-    'toast.exported': { ko: '파일을 내보냈습니다.', en: 'File exported.' }
+    'toast.exported': { ko: '파일을 내보냈습니다.', en: 'File exported.' },
+
+    /* ── 입장 번호 잠금 ── */
+    'lock.docTitle': { ko: '호산나 · 입장 번호', en: 'Hosanna · Entry code' },
+    'lock.title': { ko: '호산나', en: 'Hosanna' },
+    'lock.sub': { ko: '어린이 찬양대 · 오케스트라', en: 'Kids Choir & Orchestra' },
+    'lock.head': { ko: '입장 번호', en: 'Entry code' },
+    'lock.lead': { ko: '선생님·학부형께 안내받은 네 자리 번호를 입력해 주세요.', en: 'Enter the 4-digit code from your teacher or the choir office.' },
+    'lock.aria': { ko: '입장 번호 4자리', en: '4-digit entry code' },
+    'lock.go': { ko: '들어가기', en: 'Enter' },
+    'lock.err': { ko: '번호가 맞지 않습니다. 다시 확인해 주세요.', en: 'That code does not match. Please check and try again.' },
+    'lock.errLen': { ko: '숫자 네 자리를 입력해 주세요.', en: 'Please enter all four digits.' },
+    'lock.foot': { ko: '한 번 넣으면 이 탭에서는 다시 묻지 않습니다.', en: 'Asked once per browser tab.' },
+
+    /* ── 안내 탭 ── */
+    'nav.info': { ko: '안내', en: 'Info' },
+    'info.lead': { ko: '담당 · 지휘 · 맘팀', en: 'Leadership · Conductors · Moms' },
+    'info.events': { ko: '2026–2027 주요 일정', en: '2026–2027 Key Dates' },
+    'info.notes': { ko: '준비 · 안내사항', en: 'What to Bring · Good to Know' },
+    'info.snack': { ko: '간식 준비 안내', en: 'Snack Duty Guide' },
+    'info.policy': { ko: '방침', en: 'Policy' },
+    'info.roles': { ko: '역할', en: 'Role' },
+    'info.src': {
+      ko: '2026–2027 호산나 명부·연습 일정을 교회 엑셀에서 그대로 옮겼습니다. 이 기기에서 직접 고칠 수 있습니다.',
+      en: 'Roster and practice schedule copied from the church workbook. Everything can be edited on this device.'
+    },
+
+    /* ── 명부 추가 정보 ── */
+    'label.grade': { ko: '학년', en: 'Grade' },
+    'label.dob': { ko: '생년월일', en: 'Birthday' },
+    'label.email': { ko: '이메일', en: 'Email' },
+    'label.lunch': { ko: '점심 당번', en: 'Lunch duty' },
+    'label.siblings': { ko: '형제·자매', en: 'Siblings' },
+    'gender.m': { ko: '남', en: 'Boy' },
+    'gender.f': { ko: '여', en: 'Girl' },
+    'f.grade': { ko: '학년', en: 'Grade' },
+    'f.gender': { ko: '성별', en: 'Gender' },
+    'f.dob': { ko: '생년월일', en: 'Birthday' },
+    'f.email': { ko: '이메일', en: 'Email' },
+    'f.genderNone': { ko: '—', en: '—' },
+    'snack.family2': { ko: '당번 가정 2', en: 'Second family' },
+    'snack.open': { ko: '모집 중', en: 'OPEN' },
+
+    /* ── 연습·행사 이름 ── */
+    'event.practice': { ko: '연습', en: 'Practice' },
+    'event.cantata': { ko: '칸타타', en: 'Cantata' },
+    'event.xmas': { ko: '성탄 특송', en: 'Christmas' },
+    'event.extra': { ko: '추가 연습', en: 'Extra practice' },
+    'event.dress': { ko: '총연습', en: 'Dress rehearsal' },
+    'event.concert': { ko: '정기연주회', en: 'Concert' },
+    'event.palm': { ko: '종려주일', en: 'Palm Sunday' }
   };
 
   var REASONS = ['sick', 'family', 'school', 'travel', 'other'];
@@ -228,6 +283,113 @@
     Violin: { ko: '바이올린' }, Viola: { ko: '비올라' }, Cello: { ko: '첼로' },
     'Double Bass': { ko: '더블베이스' }, Flute: { ko: '플루트' }, Clarinet: { ko: '클라리넷' },
     Trumpet: { ko: '트럼펫' }, Piano: { ko: '피아노' }, Percussion: { ko: '퍼커션' }
+  };
+
+  /* ── 2026–2027 호산나 명부 (교회 엑셀 「Basic Info」 시트 그대로) ── */
+  var ROSTER = [
+    { id: 'hos01', nameEn: 'JUWON TJIOE', nameKo: '주원 TJIOE', group: 'choir', grade: 1, gender: 'M', dob: '2020-02-03', parent: 'Jung Sun Kwon (Chloe)', phone: '(714) 495-5526', email: 'chloek1980@naver.com', lunchFall: '2025-11-02', lunchSpring: '2026-03-01', siblings: 'Juwon, Hawon Tjioe' },
+    { id: 'hos02', nameEn: 'ABIGAIL CHANG', nameKo: '장은지', group: 'choir', grade: 1, gender: 'F', dob: '2020-02-05', parent: 'Jayne', phone: '(562)525-9904', email: 'jayne.w.lee@gmail.com' },
+    { id: 'hos03', nameEn: 'ANDERSON', group: 'choir', grade: 1, gender: 'M', memo: '명부에 이름만 있어 성명·생년월일·보호자 확인이 필요합니다.' },
+    { id: 'hos04', nameEn: 'Elaine Jung', nameKo: '정이레', group: 'choir', grade: 1, gender: 'F', dob: '2020-07-29', parent: '김혜지', phone: '(213) 663-7415', email: 'hegikim35@gmail.com' },
+    { id: 'hos05', nameEn: 'ARORA KIM', nameKo: '김인경', group: 'choir', grade: 2, gender: 'F', dob: '2018-11-22', parent: 'Hailey Kim', phone: '(858) 210-1106', email: 'invu1023@gmail.com', lunchFall: '2025-07-20', lunchSpring: '2026-01-18' },
+    { id: 'hos06', nameEn: 'GIO LEE', nameKo: '이지오', group: 'choir', grade: 2, gender: 'M', dob: '2019-06-28', parent: '이현경', phone: '(415) 830-0377', email: 'Hannahindavis@gmail.com', lunchFall: '2025-11-16' },
+    { id: 'hos07', nameEn: 'Kywan Kim', nameKo: '김해원', group: 'choir', grade: 2, gender: 'M', dob: '2018-12-04', parent: 'Susun Kim', phone: '(310) 744-5009', email: 'nssun47@hotmail.com' },
+    { id: 'hos08', nameEn: 'ALENA PARK', nameKo: '박지연', group: 'choir', grade: 2, gender: 'F', dob: '2019-07-14', parent: 'Jennifer Park', phone: '(323) 807-0865', email: 'john_jen2013@yahoo.com' },
+    { id: 'hos09', nameEn: 'MADELINE LEE', nameKo: '이연지', group: 'choir', grade: 2, gender: 'F', dob: '2018-11-26', parent: 'Jihye Lee', phone: '(551) 574-7565', email: 'amyjh09@gmail.com', lunchFall: '2025-08-03', lunchSpring: '2026-03-29', siblings: 'Madeline, Evelyn, Addison Lee' },
+    { id: 'hos10', nameEn: 'AUBREY SHIN', nameKo: '신보배', group: 'choir', grade: 3, gender: 'F', dob: '2018-07-06', parent: 'Hannah Kang', phone: '(213) 545-4178', email: 'tuliplover36@gmail.com', lunchFall: '2025-09-21', lunchSpring: '2026-02-01' },
+    { id: 'hos11', nameEn: 'BENJAMIN PARK', nameKo: '박민준', group: 'choir', grade: 3, gender: 'M', dob: '2018-02-23', parent: '박여경', phone: '(562) 714-0378', email: 'euniicecho@gmail.com', lunchFall: '2025-08-31', lunchSpring: '2026-04-05' },
+    { id: 'hos12', nameEn: 'GIA PARK', nameKo: '박지아', group: 'choir', grade: 3, gender: 'F', dob: '2018-04-22', parent: 'Naery Cho', phone: '(562) 762-5864', email: 'naeryppisooni@yahoo.com', lunchFall: '2025-09-21', lunchSpring: '2026-02-01' },
+    { id: 'hos13', nameEn: 'ZOEY JUNG', nameKo: '정소이', group: 'choir', grade: 3, gender: 'F', dob: '2018-08-04', parent: '김혜지', phone: '(213) 663-7415', email: 'hegikim35@gmail.com', lunchFall: '2025-12-21', lunchSpring: '2026-05-17' },
+    { id: 'hos14', nameEn: 'CAMERON KANG', nameKo: '강찬율', group: 'choir', grade: 4, gender: 'M', dob: '2017-04-19', parent: 'Bomi Park', phone: '(714) 336-3640', email: 'pianobomi@hotmail.com', siblings: 'Cameron, Aileen Kang' },
+    { id: 'hos15', nameEn: 'HAWON TJIOE', nameKo: '하원 TJIOE', group: 'choir', grade: 4, gender: 'M', dob: '2017-02-21', parent: 'Jung Sun Kwon (Chloe)', phone: '(714) 495-5526', email: 'chloek1980@naver.com', lunchFall: '2025-11-02', lunchSpring: '2026-03-01', siblings: 'Juwon, Hawon Tjioe' },
+    { id: 'hos16', nameEn: 'JASON HAN', nameKo: '한태희', group: 'choir', grade: 4, gender: 'M', dob: '2017-08-30', parent: 'Miyeon Kim', phone: '(714) 791-8695', email: 'mook1127@gmail.com', lunchFall: '2025-11-02', lunchSpring: '2026-05-17', siblings: 'Jason, Jacob Han' },
+    { id: 'hos17', nameEn: 'ELIZA PARK', nameKo: '박지혜', group: 'choir', grade: 4, gender: 'F', dob: '2017-04-12', parent: 'Jennifer Park', phone: '(323) 807-0865', email: 'john_jen2013@yahoo.com' },
+    { id: 'hos18', nameEn: 'CHIARA KIM', nameKo: '김인애', group: 'choir', grade: 4, gender: 'F', dob: '2016-12-04', parent: 'Hailey Kim', phone: '(858) 210-1106', email: 'invu1023@gmail.com', siblings: 'Aurora, Chiara, Cara Kim' },
+    { id: 'hos19', nameEn: 'EVELYN LEE', nameKo: '이현지', group: 'choir', grade: 4, gender: 'F', dob: '2017-02-08', parent: 'Jihye Lee', phone: '(551) 574-7565', email: 'amyjh09@gmail.com', lunchFall: '2025-08-03', lunchSpring: '2026-03-29', siblings: 'Madeline, Evelyn, Addison Lee' },
+    { id: 'hos20', nameEn: 'RYAN AHN', nameKo: '안상빈', group: 'choir', grade: 5, gender: 'M', dob: '2016-03-09', parent: 'Hana Ryu', phone: '(714) 737-7404', email: 'qthana1004@gmail.com', lunchFall: '2025-08-31', lunchSpring: '2026-04-05', siblings: 'Ryan, Jacey Ahn' },
+    { id: 'hos21', nameEn: 'ADDISON LEE', nameKo: '이윤지', group: 'choir', grade: 6, gender: 'F', dob: '2015-04-23', parent: 'Jihye Lee', phone: '(551) 574-7565', email: 'amyjh09@gmail.com', lunchFall: '2025-08-03', lunchSpring: '2026-03-29', siblings: 'Madeline, Evelyn, Addison Lee' },
+    { id: 'hos22', nameEn: 'AILEEN KANG', nameKo: '강소율', group: 'choir', grade: 6, gender: 'F', dob: '2015-12-16', parent: 'Bomi Park', phone: '(714) 336-3640', email: 'pianobomi@hotmail.com', siblings: 'Cameron, Aileen Kang' },
+    { id: 'hos23', nameEn: 'AUDREY JUNG', nameKo: '정아연', group: 'choir', grade: 6, gender: 'F', dob: '2014-11-24', parent: 'Seul Kee Noh', phone: '(310) 972-8408', email: 'futureglory023@gmail.com', lunchFall: '2025-07-20' },
+    { id: 'hos24', nameEn: 'GWEN KIM', nameKo: '김채원', group: 'choir', grade: 6, gender: 'F', dob: '2015-08-05', parent: 'Susun Kim', phone: '(310) 744-5009', email: 'nssun47@hotmail.com', lunchFall: '2025-11-16', lunchSpring: '2026-04-19' },
+    { id: 'hos25', nameEn: 'JOELLE SHINTOKKO', nameKo: '신태희', group: 'choir', grade: 6, gender: 'F', dob: '2015-08-07', parent: 'David Shin/ Bona Tokko', phone: '(310) 339-7209', email: 'tbonbonita@gmail.com', lunchFall: '2025-11-02', lunchSpring: '2026-03-15', siblings: 'Joelle, Joshua Shintokko' },
+    { id: 'hos26', nameEn: 'CARA KIM', nameKo: '김인영', group: 'choir', grade: 6, gender: 'F', dob: '2015-04-03', parent: 'Hailey Kim', phone: '(858) 210-1106', email: 'invu1023@gmail.com', lunchFall: '2025-07-20', lunchSpring: '2026-01-18', siblings: 'Aurora, Chiara, Cara Kim' },
+    { id: 'hos27', nameEn: 'ISELLE PARK', nameKo: '박지은', group: 'choir', grade: 6, gender: 'F', dob: '2015-03-05', parent: 'Jennifer Park', phone: '(323) 807-0865', email: 'john_jen2013@yahoo.com', lunchFall: '2025-12-21' },
+    { id: 'hos28', nameEn: 'AIDEN CHOI', nameKo: '최예현', group: 'choir', grade: 7, gender: 'M', dob: '2014-04-02', parent: 'Hyoseon Bang', phone: '(562) 549-0170', email: 'gytjs2266@gmail.com', lunchFall: '2025-11-02', lunchSpring: '2026-05-03' },
+    { id: 'hos29', nameEn: 'JACEY AHN', nameKo: '안다예', group: 'choir', grade: 7, gender: 'F', dob: '2014-03-15', parent: 'Hana Ryu', phone: '(714) 737-7404', email: 'qthana1004@gmail.com', lunchFall: '2025-08-31', lunchSpring: '2026-04-05', siblings: 'Ryan, Jacey Ahn' },
+    { id: 'hos30', nameEn: 'JACOB HAN', nameKo: '한준희', group: 'choir', grade: 7, gender: 'M', dob: '2014-07-17', parent: 'Miyeon Kim', phone: '(714) 791-8695', email: 'mook1127@gmail.com', lunchFall: '2025-11-02', lunchSpring: '2026-05-17', siblings: 'Jason, Jacob Han' },
+    { id: 'hos31', nameEn: 'JUSTIN SHIN', nameKo: '신재민', group: 'choir', grade: 7, gender: 'M', dob: '2013-10-30', parent: '김은혜', phone: '(323) 229-5871', email: 'ehk1979@gmail.com' },
+  ];
+
+  /* ── 2026 가을 ~ 2027 봄 연습·행사 일정 + 간식 당번 (「Snack Sign Up」 시트) ── */
+  var SNACK_SEED = [
+    { date: '2026-08-16', event: 'practice', menu: 'Chicken', v1: 'Jihye Lee (Addison, Evelyn, Madeline)', v2: 'Hailey Kim (Arora, Chiara, Cara)' },
+    { date: '2026-08-30', event: 'practice', menu: 'Panda Express', v1: 'Hyoseon Bang (Aiden Choi)', v2: '김은혜 (Justin Shin)' },
+    { date: '2026-09-20', event: 'practice', menu: 'Pizza', v1: 'Jayne (Abigail)', v2: 'Miyeon Kim (Jacob/ Jason Han)' },
+    { date: '2026-10-04', event: 'practice', menu: 'Chicken', v1: 'Hana Ryu (Jacey, Ryan)', v2: '박여경 (Benjamin)' },
+    { date: '2026-10-18', event: 'practice', menu: 'Panda Express', v1: 'Susun Kim ( Kywan, Gwen)', v2: 'Seul Kee Noh (Audrey)' },
+    { date: '2026-11-01', event: 'practice', menu: 'Chicken', v1: 'Bona Tokko (Joelle)', v2: 'OPEN' },
+    { date: '2026-11-15', event: 'practice', menu: 'Pizza', v1: 'Chloe (Hwawon, Juwon)', v2: '' },
+    { date: '2026-11-29', event: 'practice', menu: 'Thanksgiving Theme', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2026-12-06', event: 'practice', menu: 'Panda Express', v1: 'Hannah Kang (Aubrey S)', v2: 'Naery Cho (Gia)' },
+    { date: '2026-12-13', event: 'cantata', menu: 'Chicken', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2026-12-20', event: 'practice', menu: 'Kimbap', v1: '김혜지 (Zoey & Elaine)', v2: '이현경 (Gio)' },
+    { date: '2026-12-25', event: 'xmas', menu: 'Nugget', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2027-01-17', event: 'practice', menu: 'Chicken', v1: 'Miyeon Kim (Jacob/ Jason Han)', v2: 'Bona Tokko (Joelle)' },
+    { date: '2027-01-31', event: 'practice', menu: 'Panda Express', v1: 'Naery Cho (Gia)', v2: 'Hannah Kang (Aubrey S)' },
+    { date: '2027-02-07', event: 'practice', menu: 'Nugget / Snack / Juice', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2027-02-13', event: 'extra', menu: 'Spring Theme', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2027-02-20', event: 'dress', menu: 'Chicken', v1: 'OPEN', v2: 'OPEN' },
+    { date: '2027-02-21', event: 'concert', menu: 'Panda Express', v1: 'Hyoseon Bang (Aiden Choi)', v2: '김은혜 (Justin Shin)' },
+    { date: '2027-03-07', event: 'practice', menu: 'Pizza', v1: 'Hana Ryu (Jacey, Ryan)', v2: '박여경 (Benjamin)' },
+    { date: '2027-03-21', event: 'palm', menu: 'Simple Snack / Juice', v1: 'Jayne (Abigail)', v2: 'OPEN' },
+    { date: '2027-04-04', event: 'practice', menu: 'Chicken', v1: '김혜지 (Zoey & Elaine)', v2: 'OPEN' },
+    { date: '2027-04-18', event: 'practice', menu: 'Chicken', v1: 'Susun Kim ( Kywan, Gwen)', v2: 'Seul Kee Noh (Audrey)' },
+    { date: '2027-05-02', event: 'practice', menu: 'Panda Express', v1: '이현경 (Gio)', v2: 'OPEN' },
+    { date: '2027-05-16', event: 'practice', menu: 'Chicken', v1: 'Jihye Lee (Addison, Evelyn, Madeline)', v2: 'Hailey Kim (Arora, Chiara, Cara)' },
+  ];
+
+  /* ── 학부모회(PTA) 안내 ── */
+  var PTA_INFO = {
+    leaders: [
+      { roleKo: '담당 장로', roleEn: 'Elder', nameKo: '황경원 장로님', nameEn: 'Elder Kyungwon Hwang' },
+      { roleKo: '단장', roleEn: 'Director', nameKo: '이지준 장로님', nameEn: 'Elder Jijun Lee' },
+      { roleKo: '지휘', roleEn: 'Conductor', nameKo: '박보미 전도사님 (714-336-3640)', nameEn: 'Min. Bomi Park (714-336-3640)' },
+      { roleKo: '지휘', roleEn: 'Conductor', nameKo: '강성진 전도사님', nameEn: 'Min. Sungjin Kang' },
+      { roleKo: '반주', roleEn: 'Accompanist', nameKo: '유미영 사모님', nameEn: 'Mrs. Miyoung Ryu' },
+      { roleKo: '호산나 맘팀', roleEn: 'Hosanna Moms', nameKo: '김미연 집사님 (광고·간식)', nameEn: 'Deaconess Miyeon Kim (PR · Snack)' },
+      { roleKo: '호산나 맘팀', roleEn: 'Hosanna Moms', nameKo: '독고보나 집사님 (디자인)', nameEn: 'Deaconess Bona Tokko (Design)' },
+      { roleKo: 'CPCYO 맘팀', roleEn: 'CPCYO Moms', nameKo: '노슬기 집사님 (총무) · 헤일리 김 집사님 · 류하나 집사님 · 김수선 집사님', nameEn: 'Deaconess Seulgi Noh (Coordinator) · Hailey Kim · Hana Ryu · Susun Kim' },
+      { roleKo: 'CPCYO 선생님', roleEn: 'CPCYO Teachers', nameKo: 'Vn. 윤진영 · 한은혜 · Vc 유승민 · Fl. 박율기 · Cla. Alex Parlee', nameEn: 'Vn. Jinyoung Yoon · Eunhye Han · Vc Seungmin Yu · Fl. Yulgi Park · Cla. Alex Parlee' },
+    ],
+    events: [
+      { date: '2026-08-02', ko: 'CPCYP Mini Concert · 호산나 첫 연습', en: 'CPCYP Mini Concert · First Hosanna practice', noteKo: '', noteEn: '' },
+      { date: '2026-08-16', ko: '26-27 호산나 유니폼 사이즈 확인 · 작아진 유니폼·신발 나누기', en: 'Uniform size check · pass down outgrown uniforms & shoes', noteKo: '', noteEn: '' },
+      { date: '2026-09-20', ko: '사진 촬영 (호산나 + CPCYO)', en: 'Photo day (Hosanna + CPCYO)', noteKo: '개인·그룹 샷 동시 진행', noteEn: 'individual & group shots' },
+      { date: '2026-12-13', ko: '크리스마스 칸타타 (TBD)', en: 'Christmas Cantata (TBD)', noteKo: '', noteEn: '' },
+      { date: '2026-12-25', ko: '성탄절 예배 특송', en: 'Christmas Day service anthem', noteKo: '호산나만', noteEn: 'Hosanna only' },
+      { date: '2027-02-21', ko: '호산나 · CPCYO 제3회 정기연주회 (Sounds of Music)', en: '3rd Annual Concert (Sounds of Music)', noteKo: '전날 리허설에 학부모 발런티어 모두 참석', noteEn: 'all parent volunteers at the dress rehearsal' },
+      { date: '2027-03-21', ko: '종려주일 찬양', en: 'Palm Sunday praise', noteKo: '호산나만', noteEn: 'Hosanna only' },
+      { date: '2027-05-16', ko: '호산나 마지막 연습', en: 'Last Hosanna practice', noteKo: '', noteEn: '' },
+    ],
+    notes: [
+      { ko: '개인 보면대(Music Stand)를 준비하고 바인더에 이름을 적고 곡마다 레이블링을 해 옵니다.', en: 'Bring your own music stand, write your name on the binder, and label each piece.' },
+      { ko: '첫 연습 이후 추가되는 찬양곡 악보는 카톡방 공지 후 각자 집에서 출력해 가져옵니다.', en: 'Scores added after the first practice are announced in the KakaoTalk room; print them at home and bring them.' },
+      { ko: '일정과 관련된 자세한 안내는 카톡방 공지를 참고해 주세요.', en: 'Check the KakaoTalk room for details on the schedule.' },
+      { ko: 'CPCYO 악기 대여비 Violin $200 · Flute/Clarinet $200, Tuition $80.', en: 'CPCYO instrument rental: Violin $200 · Flute/Clarinet $200, Tuition $80.' },
+    ],
+    snackGuide: [
+      { ko: '호산나 — 한 학기에 한 번, 두 분이 함께 준비합니다.', en: 'Hosanna — each family cooks once a semester; two families together.' },
+      { ko: '각 연습 시 담당 부모님은 배식·정리 후 연습시간 동안 아이들 케어를 도와주세요.', en: 'On your day, serve, clean up, then help watch the children during practice.' },
+      { ko: 'CPCYO — 오케스트라 팀에서 연습 간식을 도와줍니다. (간식비 교회 제공)', en: 'CPCYO — the orchestra team helps with practice snacks (provided by the church).' },
+      { ko: '음료는 필수, 과일·과자는 선택입니다. OPEN 은 아직 당번이 비어 있다는 뜻입니다.', en: 'Drinks are required; fruit/snacks optional. OPEN means the slot is still empty.' },
+    ],
+    policy: [
+      { ko: '모든 학생은 선생님·친구들과 좋고 존중하는 관계를 유지합니다.', en: 'All students keep a good, respectful relationship with teachers and friends.' },
+      { ko: '욕설이나 폭력은 어떤 상황에서도 허용되지 않습니다.', en: 'Profanity or violence is not allowed under any circumstances.' },
+      { ko: '시간을 지킵니다.', en: 'Being on time is required.' },
+      { ko: '결석할 때는 미리 지휘자에게 알립니다.', en: 'Give the director prior notice for any absence.' },
+      { ko: '지속적인 결석·지각·참여 부족, 관계 유지 실패 시 정지(Suspension) 정책이 적용됩니다.', en: 'Suspension policy applies for constant absence or tardiness, lack of participation, or failing to keep good relationships.' },
+    ],
   };
 
   /* ── 상태 ─────────────────────────────────────────────── */
@@ -260,6 +422,38 @@
     var l = PART_LABELS[p];
     return l ? l.ko : p;
   }
+  function gradeLabel(g) {
+    var n = parseInt(g, 10);
+    if (!n) return '';
+    if (state.lang === 'en') {
+      var mod100 = n % 100, mod10 = n % 10;
+      var suf = (mod100 > 10 && mod100 < 14) ? 'th' : (mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th');
+      return n + suf;
+    }
+    return n + '학년';
+  }
+  function genderLabel(g) {
+    if (g === 'M') return T('gender.m');
+    if (g === 'F') return T('gender.f');
+    return '';
+  }
+  function fmtBirth(s) {
+    if (!s) return '';
+    var p = String(s).split('-');
+    if (p.length < 3) return s;
+    if (state.lang === 'en') {
+      var Mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return (Mo[+p[1] - 1] || p[1]) + ' ' + (+p[2]) + ', ' + p[0];
+    }
+    return p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일';
+  }
+  function fmtDot(s) { return s ? String(s).replace(/-/g, '.') : ''; }
+  function noteLabel(p) {
+    var n = (p && p.note) ? String(p.note) : '';
+    if (n.indexOf('event:') === 0) return T('event.' + n.slice(6));
+    return n;
+  }
+
   /* 이 기기에서 지난번에 들어간 부서 */
   function lastDept() {
     try { var v = localStorage.getItem(LS_DEPT); return v === 'orchestra' || v === 'choir' ? v : ''; } catch (e) { return ''; }
@@ -292,37 +486,103 @@
   }
 
   /* ── 저장/불러오기 ────────────────────────────────────── */
-  function sampleMembers() {
-    return [
-      { id: uid(), sample: true, nameKo: '김하나', nameEn: 'Hannah Kim', group: 'choir', part: 'Soprano', parent: 'Grace Kim', address: '12345 Artesia Blvd, Cerritos, CA 90703', phone: '(562) 555-0141', memo: '땅콩 알레르기 · 물병 챙기기' },
-      { id: uid(), sample: true, nameKo: '이준', nameEn: 'Jun Lee', group: 'choir', part: 'Alto', parent: 'Susan Lee', address: '18901 Gridley Rd, Cerritos, CA 90703', phone: '(562) 555-0177', memo: '합창 가방에 악보 넣기' },
-      { id: uid(), sample: true, nameKo: '박서연', nameEn: 'Sarah Park', group: 'orchestra', part: 'Violin', parent: 'Michael Park', address: '11222 South St, Cerritos, CA 90703', phone: '(562) 555-0192', memo: '바이올린 1/2 사이즈' },
-      { id: uid(), sample: true, nameKo: '최다니엘', nameEn: 'Daniel Choi', group: 'orchestra', part: 'Cello', parent: 'Esther Choi', address: '13500 Bloomfield Ave, Norwalk, CA 90650', phone: '(562) 555-0128', memo: '첼로 렌탈 · 보관 장소 확인' },
-      { id: uid(), sample: true, nameKo: '정하은', nameEn: 'Grace Chung', group: 'orchestra', part: 'Flute', parent: 'David Chung', address: '9100 Alondra Blvd, Bellflower, CA 90706', phone: '(562) 555-0163', memo: '집에서 플루트 연습' }
-    ];
+  function cloneRoster() {
+    return ROSTER.map(function (m) {
+      var o = {};
+      Object.keys(m).forEach(function (k) { o[k] = m[k]; });
+      return o;
+    });
+  }
+
+  function schedulePractices() {
+    return SNACK_SEED.map(function (s) {
+      return { id: 'p' + s.date, date: s.date, note: 'event:' + s.event };
+    });
+  }
+
+  function seedSnacks(practices) {
+    var byDate = {};
+    SNACK_SEED.forEach(function (s) { byDate[s.date] = s; });
+    return practices.map(function (p) {
+      var s = byDate[p.date];
+      if (!s) return null;
+      return {
+        id: 's' + s.date, practiceId: p.id, group: 'choir',
+        family: s.v1, family2: s.v2, menu: s.menu, done: false
+      };
+    }).filter(Boolean);
   }
 
   function defaultState() {
-    var now = new Date(); now.setHours(12, 0, 0, 0);
-    var diff = (6 - now.getDay() + 7) % 7;          /* 다음 토요일 */
-    function sat(k) { var d = new Date(now); d.setDate(d.getDate() + diff + 7 * k); return isoDate(d); }
+    var practices = schedulePractices();
     return {
       lang: 'ko',
       tab: 'members',
       dept: '',
       group: 'all',
       practiceId: '',
-      members: sampleMembers(),
-      practices: [
-        { id: uid(), date: sat(-1), note: '' },
-        { id: uid(), date: sat(0), note: '' },
-        { id: uid(), date: sat(1), note: '' },
-        { id: uid(), date: sat(2), note: '' }
-      ],
+      members: cloneRoster(),
+      practices: practices,
       attendance: {},
-      snacks: [],
+      snacks: seedSnacks(practices),
       songs: []
     };
+  }
+
+  /* 이전 버전(v1·v2)의 예시 단원과 임시 연습일을 실제 명부로 바꾼다.
+     사용자가 직접 넣거나 고친 단원·출결은 지우지 않는다. */
+  function migrate(out, fromVersion) {
+    if (fromVersion >= DATA_VERSION) return;
+    didMigrate = true;
+
+    /* 1) 예시 단원 제거 + 실제 명부 추가 (이름이 같은 단원은 건너뜀) */
+    var sampleIds = {};
+    out.members.forEach(function (m) { if (m.sample) sampleIds[m.id] = 1; });
+    var haveNames = {};
+    out.members.forEach(function (m) {
+      if (!m.sample) haveNames[String(m.nameEn || m.nameKo || '').toLowerCase()] = 1;
+    });
+    out.members = out.members.filter(function (m) { return !m.sample; })
+      .concat(cloneRoster().filter(function (m) {
+        return !haveNames[String(m.nameEn || m.nameKo || '').toLowerCase()];
+      }));
+
+    /* 2) 사라진 예시 단원의 출결 기록 정리 */
+    Object.keys(out.attendance).forEach(function (pid) {
+      var day = out.attendance[pid];
+      if (!day) return;
+      Object.keys(day).forEach(function (mid) { if (sampleIds[mid]) delete day[mid]; });
+    });
+
+    /* 3) 연습일: 출결 기록이 있는 날짜는 그대로 두고, 나머지는 실제 일정으로 */
+    var kept = [], keptDates = {}, oldByDate = {};
+    out.practices.forEach(function (p) {
+      oldByDate[p.date] = p;
+      var day = out.attendance[p.id];
+      if (day && Object.keys(day).length) { kept.push(p); keptDates[p.date] = 1; }
+    });
+    var fresh = schedulePractices().map(function (p) {
+      var old = oldByDate[p.date];
+      if (!old) return p;
+      return { id: old.id, date: old.date, note: old.note || p.note };
+    });
+    kept.forEach(function (p) {
+      if (!fresh.some(function (q) { return q.date === p.date; })) fresh.push(p);
+    });
+    out.practices = fresh.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+
+    /* 4) 간식 당번: 실제 일정에 아직 없는 날짜만 채운다(직접 고친 항목은 유지) */
+    var validPid = {};
+    out.practices.forEach(function (p) { validPid[p.id] = 1; });
+    out.snacks = out.snacks.filter(function (s) { return validPid[s.practiceId]; });
+    var haveSnack = {};
+    out.snacks.forEach(function (s) { haveSnack[s.practiceId] = 1; });
+    seedSnacks(out.practices).forEach(function (s) {
+      if (!haveSnack[s.practiceId]) out.snacks.push(s);
+    });
+
+    out.practiceId = '';
+    try { localStorage.removeItem('hosanna_samples'); } catch (e) {}
   }
 
   function loadState() {
@@ -334,7 +594,7 @@
       if (!d || typeof d !== 'object') return base;
       var out = {
         lang: d.lang === 'en' ? 'en' : 'ko',
-        tab: ['members', 'attendance', 'snack', 'audio'].indexOf(d.tab) >= 0 ? d.tab : 'members',
+        tab: ['members', 'attendance', 'snack', 'audio', 'info'].indexOf(d.tab) >= 0 ? d.tab : 'members',
         dept: d.dept === 'choir' || d.dept === 'orchestra' ? d.dept : '',
         group: ['all', 'choir', 'orchestra'].indexOf(d.group) >= 0 ? d.group : 'all',
         practiceId: d.practiceId || '',
@@ -344,6 +604,7 @@
         snacks: Array.isArray(d.snacks) ? d.snacks : [],
         songs: Array.isArray(d.songs) ? d.songs : []
       };
+      migrate(out, d.version || 0);
       return out;
     } catch (e) { return base; }
   }
@@ -425,7 +686,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.tabIndex = on ? 0 : -1;
     });
-    ['members', 'attendance', 'snack', 'audio'].forEach(function (t) {
+    ['members', 'attendance', 'snack', 'audio', 'info'].forEach(function (t) {
       var p = $('panel-' + t);
       if (p) p.hidden = t !== tab;
     });
@@ -433,6 +694,7 @@
     if (tab === 'attendance') renderAttendance();
     if (tab === 'snack') renderSnacks();
     if (tab === 'audio') renderSongs();
+    if (tab === 'info') renderInfo();
     if (tab === 'members') renderMembers();
   }
 
@@ -468,7 +730,9 @@
     var q = ($('memberSearch') ? $('memberSearch').value : '').trim().toLowerCase();
     return deptMembers().filter(function (m) {
       if (!q) return true;
-      var hay = [m.nameKo, m.nameEn, m.parent, m.phone, m.part, m.memo, m.address].join(' ').toLowerCase();
+      var hay = [m.nameKo, m.nameEn, m.parent, m.phone, m.part, m.memo, m.address, m.email,
+        m.grade, gradeLabel(m.grade), m.dob, m.siblings, m.lunchFall, m.lunchSpring,
+        genderLabel(m.gender), groupLabel(m.group)].join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
   }
@@ -501,7 +765,14 @@
       var rows = '';
       if (m.parent) rows += '<div class="row"><span class="k">' + esc(T('label.parent')) + '</span><span class="v">' + esc(m.parent) + '</span></div>';
       if (m.phone) rows += '<div class="row"><span class="k">' + esc(T('label.phone')) + '</span><span class="v"><a class="ph" href="' + esc(telHref(m.phone)) + '">' + esc(m.phone) + '</a></span></div>';
+      var gradeTxt = [gradeLabel(m.grade), genderLabel(m.gender)].filter(Boolean).join(' · ');
+      if (gradeTxt) rows += '<div class="row"><span class="k">' + esc(T('label.grade')) + '</span><span class="v">' + esc(gradeTxt) + '</span></div>';
+      if (m.dob) rows += '<div class="row"><span class="k">' + esc(T('label.dob')) + '</span><span class="v">' + esc(fmtBirth(m.dob)) + '</span></div>';
+      if (m.email) rows += '<div class="row"><span class="k">' + esc(T('label.email')) + '</span><span class="v"><a class="ph" href="mailto:' + esc(m.email) + '">' + esc(m.email) + '</a></span></div>';
       if (m.address) rows += '<div class="row"><span class="k">' + esc(T('label.address')) + '</span><span class="v"><a class="map" href="' + esc(mapHref(m.address)) + '" target="_blank" rel="noopener">' + esc(m.address) + '</a></span></div>';
+      var lunchTxt = [fmtDot(m.lunchFall), fmtDot(m.lunchSpring)].filter(Boolean).join(' · ');
+      if (lunchTxt) rows += '<div class="row"><span class="k">' + esc(T('label.lunch')) + '</span><span class="v">' + esc(lunchTxt) + '</span></div>';
+      if (m.siblings) rows += '<div class="row"><span class="k">' + esc(T('label.siblings')) + '</span><span class="v">' + esc(m.siblings) + '</span></div>';
       if (m.memo) rows += '<div class="row"><span class="k">' + esc(T('label.memo')) + '</span><span class="v memo">' + esc(m.memo) + '</span></div>';
 
       return '<article class="member" data-id="' + esc(m.id) + '">' +
@@ -536,6 +807,10 @@
     $('fParent').value = m ? (m.parent || '') : '';
     $('fAddress').value = m ? (m.address || '') : '';
     $('fPhone').value = m ? (m.phone || '') : '';
+    $('fGrade').value = (m && m.grade) ? m.grade : '';
+    $('fGender').value = m && (m.gender === 'M' || m.gender === 'F') ? m.gender : '';
+    $('fDob').value = m ? (m.dob || '') : '';
+    $('fEmail').value = m ? (m.email || '') : '';
     $('fMemo').value = m ? (m.memo || '') : '';
     $('memberErr').textContent = '';
     updatePartList();
@@ -608,6 +883,10 @@
       parent: $('fParent').value.trim(),
       address: $('fAddress').value.trim(),
       phone: $('fPhone').value.trim(),
+      grade: parseInt($('fGrade').value, 10) || 0,
+      gender: $('fGender').value === 'M' ? 'M' : ($('fGender').value === 'F' ? 'F' : ''),
+      dob: $('fDob').value || '',
+      email: $('fEmail').value.trim(),
       memo: $('fMemo').value.trim()
     };
     if (!data.nameKo && !data.nameEn) { $('memberErr').textContent = T('err.name'); return; }
@@ -677,7 +956,7 @@
         var on = cur && p.id === cur.id;
         return '<button type="button" class="dchip" data-pid="' + esc(p.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
           '<span>' + esc(fmtDate(p.date)) + '</span>' +
-          '<span class="d-sub">' + esc(p.note || T('att.practiceNote')) + '</span>' +
+          '<span class="d-sub">' + esc(noteLabel(p) || T('att.practiceNote')) + '</span>' +
         '</button>';
       }).join('');
     }
@@ -800,6 +1079,13 @@
   }
 
   /* ── 간식 당번 ────────────────────────────────────────── */
+  function volHtml(v, done) {
+    var raw = String(v == null ? '' : v).trim();
+    var open = !raw || raw.toUpperCase() === 'OPEN';
+    return '<div class="fam' + (!open && done ? ' done' : '') + (open ? ' open' : '') + '">' +
+      esc(open ? T('snack.open') : raw) + '</div>';
+  }
+
   function renderSnacks() {
     var box = $('snackList');
     var ps = sortedPractices();
@@ -813,9 +1099,9 @@
         return '<div class="snack-item" data-sid="' + esc(s.id) + '">' +
           '<input type="checkbox" class="chk" data-toggle="' + esc(s.id) + '"' + (s.done ? ' checked' : '') + ' aria-label="' + esc(T('snack.done')) + '">' +
           '<div style="min-width:0">' +
-            '<div class="fam' + (s.done ? ' done' : '') + '">' + esc(s.family) +
-              (s.group === 'common' ? ' <span class="tag common">' + esc(T('group.common')) + '</span>' : '') +
-            '</div>' +
+            volHtml(s.family, s.done) +
+            (s.family2 ? volHtml(s.family2, s.done) : '') +
+            (s.group === 'common' ? '<div class="fam2"><span class="tag common">' + esc(T('group.common')) + '</span></div>' : '') +
             (s.menu ? '<div class="menu">' + esc(s.menu) + '</div>' : '') +
           '</div>' +
           '<div class="acts">' +
@@ -827,7 +1113,7 @@
 
       return '<section class="card snack-day">' +
         '<div class="snack-head">' +
-          '<div class="d">' + esc(fmtDate(p.date)) + (p.note ? '<small>' + esc(p.note) + '</small>' : '') + '</div>' +
+          '<div class="d">' + esc(fmtDate(p.date)) + (noteLabel(p) ? '<small>' + esc(noteLabel(p)) + '</small>' : '') + '</div>' +
           '<button type="button" class="btn tiny ghost" data-addsnack="' + esc(p.id) + '">＋ ' + esc(T('snack.add')) + '</button>' +
         '</div>' +
         '<div class="snack-body">' + body + '</div>' +
@@ -847,6 +1133,7 @@
     var cur = currentPractice();
     sel.value = s ? s.practiceId : (practiceId || (cur ? cur.id : ''));
     $('sFamily').value = s ? (s.family || '') : '';
+    $('sFamily2').value = s ? (s.family2 || '') : '';
     $('sMenu').value = s ? (s.menu || '') : '';
     $('sDone').checked = s ? !!s.done : false;
     fillGroupPick($('sGroup'), s ? (s.group || state.dept) : state.dept);
@@ -861,6 +1148,7 @@
       practiceId: $('sPractice').value,
       group: $('sGroup').value === 'orchestra' || $('sGroup').value === 'common' ? $('sGroup').value : 'choir',
       family: $('sFamily').value.trim(),
+      family2: $('sFamily2').value.trim(),
       menu: $('sMenu').value.trim(),
       done: $('sDone').checked
     };
@@ -1499,6 +1787,17 @@
       if (cb) cb();
     });
 
+    /* ── 입장 번호 잠금 ── */
+    if ($('pinForm')) $('pinForm').addEventListener('submit', submitPin);
+    if ($('pinInput')) {
+      $('pinInput').addEventListener('input', function () {
+        this.value = String(this.value || '').replace(/\D/g, '').slice(0, 4);
+        var e = $('pinErr');
+        if (e) e.textContent = '';
+        if (this.value.length === 4) submitPin();
+      });
+    }
+
     /* ── 입장 게이트 · 부서 변경 ── */
     document.querySelectorAll('[data-enter]').forEach(function (b) {
       b.addEventListener('click', function () { enterDept(b.getAttribute('data-enter')); });
@@ -1526,13 +1825,149 @@
     if ($('sgGroup')) $('sgGroup').addEventListener('change', updateSongPartList);
   }
 
-  /* ── 시작 ─────────────────────────────────────────────── */
-  function init() {
-    applyI18n();
-    bind();
-    fillGroupSelect();
-    updateParentList();
+  /* ── 안내 (PTA) ───────────────────────────────────────── */
+  function infoList(items) {
+    return items.map(function (x) {
+      return '<li>' + esc(x) + '</li>';
+    }).join('');
+  }
+  function renderInfo() {
+    var box = $('infoBody');
+    if (!box) return;
+    var en = state.lang === 'en';
 
+    var leaders = PTA_INFO.leaders.map(function (l) {
+      return '<div class="info-row"><span class="info-role">' + esc(en ? l.roleEn : l.roleKo) + '</span>' +
+        '<span class="info-val">' + esc(en ? l.nameEn : l.nameKo) + '</span></div>';
+    }).join('');
+
+    var events = PTA_INFO.events.map(function (e) {
+      var p = e.date.split('-');
+      var d = (en ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + (+p[2])
+                  : (+p[1]) + '월 ' + (+p[2]) + '일');
+      var note = en ? e.noteEn : e.noteKo;
+      return '<div class="info-ev"><span class="d">' + esc(d) + '</span><span class="t">' +
+        esc(en ? e.en : e.ko) + (note ? '<small>' + esc(note) + '</small>' : '') + '</span></div>';
+    }).join('');
+
+    function bullets(key) {
+      return PTA_INFO[key].map(function (x) { return esc(en ? x.en : x.ko); });
+    }
+
+    box.innerHTML =
+      '<div class="notice"><span class="ni" aria-hidden="true">📋</span><p>' + esc(T('info.src')) + '</p></div>' +
+      '<section class="card info-card"><h3>' + esc(T('info.lead')) + '</h3>' +
+        '<div class="info-rows">' + leaders + '</div></section>' +
+      '<section class="card info-card"><h3>' + esc(T('info.events')) + '</h3>' +
+        '<div class="info-events">' + events + '</div></section>' +
+      '<section class="card info-card"><h3>' + esc(T('info.notes')) + '</h3><ul class="info-ul">' + infoList(bullets('notes')) + '</ul></section>' +
+      '<section class="card info-card"><h3>' + esc(T('info.snack')) + '</h3><ul class="info-ul">' + infoList(bullets('snackGuide')) + '</ul></section>' +
+      '<section class="card info-card"><h3>' + esc(T('info.policy')) + '</h3><ul class="info-ul">' + infoList(bullets('policy')) + '</ul></section>';
+  }
+
+  /* ── 입장 번호 잠금 (4자리 · SHA-256 비교) ─────────────── */
+  function sha256Hex(str) {
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var text = String(str == null ? '' : str);
+    var bytes = [], i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0xd800 || c >= 0xe000) bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else {
+        c = 0x10000 + (((c & 0x3ff) << 10) | (text.charCodeAt(++i) & 0x3ff));
+        bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var w = new Array(64), a, b, cc, d, e, f, g, h, t1, t2, j;
+    for (i = 0; i < bytes.length; i += 64) {
+      for (j = 0; j < 16; j++) {
+        w[j] = (bytes[i + j * 4] << 24) | (bytes[i + j * 4 + 1] << 16) | (bytes[i + j * 4 + 2] << 8) | bytes[i + j * 4 + 3];
+      }
+      for (j = 16; j < 64; j++) {
+        var s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+        var s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+        w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+      }
+      a = H[0]; b = H[1]; cc = H[2]; d = H[3]; e = H[4]; f = H[5]; g = H[6]; h = H[7];
+      for (j = 0; j < 64; j++) {
+        var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        t1 = (h + S1 + ch + K[j] + w[j]) | 0;
+        var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        var mj = (a & b) ^ (a & cc) ^ (b & cc);
+        t2 = (S0 + mj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = cc; cc = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + cc) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
+
+  function isUnlocked() {
+    try { return sessionStorage.getItem(LS_OPEN) === '1'; } catch (e) { return false; }
+  }
+
+  function showLock() {
+    document.body.classList.add('lock-open');
+    if ($('lock')) $('lock').hidden = false;
+    if ($('gate')) $('gate').hidden = true;
+    if ($('appShell')) $('appShell').hidden = true;
+    document.title = T('lock.docTitle');
+    var inp = $('pinInput');
+    if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 90);
+  }
+
+  function hideLock() {
+    document.body.classList.remove('lock-open');
+    if ($('lock')) $('lock').hidden = true;
+  }
+
+  function pinFail(msgKey) {
+    var e = $('pinErr');
+    if (e) e.textContent = T(msgKey);
+    var f = $('pinForm');
+    if (f) { f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
+    var inp = $('pinInput');
+    if (inp) { inp.value = ''; try { inp.focus(); } catch (er) {} }
+  }
+
+  function submitPin(ev) {
+    if (ev) ev.preventDefault();
+    var inp = $('pinInput');
+    var v = inp ? String(inp.value || '').replace(/\D/g, '') : '';
+    if (v.length !== 4) { pinFail('lock.errLen'); return; }
+    if (sha256Hex(v) !== PIN_HASH) { pinFail('lock.err'); return; }
+    try { sessionStorage.setItem(LS_OPEN, '1'); } catch (e) {}
+    var e2 = $('pinErr');
+    if (e2) e2.textContent = '';
+    if (inp) inp.value = '';
+    hideLock();
+    openFromUrlOrGate();
+  }
+
+  function openFromUrlOrGate() {
     var urlGroup = '';
     try { urlGroup = new URLSearchParams(location.search).get('group') || ''; } catch (e) {}
     if (urlGroup === 'choir' || urlGroup === 'orchestra') enterDept(urlGroup);
@@ -1540,7 +1975,19 @@
 
     setTab(state.tab || 'members');
     currentPractice();
-    renderMembers(); renderAttendance(); renderSnacks(); renderSongs();
+    renderMembers(); renderAttendance(); renderSnacks(); renderSongs(); renderInfo();
+  }
+
+  /* ── 시작 ─────────────────────────────────────────────── */
+  function init() {
+    applyI18n();
+    bind();
+    fillGroupSelect();
+    updateParentList();
+    if (didMigrate) save();
+
+    if (isUnlocked()) openFromUrlOrGate();
+    else showLock();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
