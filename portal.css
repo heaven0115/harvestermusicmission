@@ -667,7 +667,7 @@ strong{font-weight:700;}
 }
 .tool-visits b{color:var(--ink-2);font-weight:800;}
 .visit-total{
-  display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+  display:inline-block;
   margin-top:14px;padding:7px 13px;border-radius:999px;
   background:var(--gold-soft,#FBF5E3);border:1px solid #F0E2BC;
   font-size:12.4px;font-weight:600;color:#7A5B12;
