@@ -820,13 +820,12 @@
   }
 
   function resetDay() {
-    if (!confirm('일일 번호를 초기화할까요?\n완료·취소된 주문이 지워지고 다음 번호가 01로 돌아갑니다. (준비 중·호출된 주문은 남습니다)')) return;
-    state.orders = state.orders.filter(function (o) { return o.st === 'waiting' || o.st === 'called'; });
+    if (!confirm('오늘 주문을 모두 지우고 다음 번호를 01로 다시 시작할까요?\n준비 중·호출된 주문도 함께 사라집니다.')) return;
+    state.orders = [];
     state.nextNo = 1;
-    state.orders.forEach(function (o) { if (o.no >= state.nextNo) state.nextNo = o.no + 1; });
     state.dayKey = todayKey();
     save(); renderAll(); sendOrders();
-    toast('번호를 ' + pad(state.nextNo) + '번부터 다시 시작합니다', 'ok');
+    toast('번호를 01번부터 다시 시작합니다', 'ok');
   }
 
   function clearOrders() {
