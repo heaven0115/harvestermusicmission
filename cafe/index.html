@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>교회 카페 주문 · 픽업 — 세리토스 장로교회</title>
+<meta name="description" content="교회 카페 주문 받기와 픽업 모니터. 메뉴 사진만 올려 등록하고, 품절은 한 번에 끄고, 주문 번호는 폰에서 태블릿·TV 화면으로 바로 뜹니다.">
+<meta name="theme-color" content="#12233b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="교회 카페">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312233b'/%3E%3Cpath d='M9 11h11v7a5.5 5.5 0 0 1-11 0z' fill='%23F2C94C'/%3E%3Cpath d='M20 12.5h1.6a2.6 2.6 0 0 1 0 5.2H20' fill='none' stroke='%23F2C94C' stroke-width='2'/%3E%3Cpath d='M8 23.5h14' stroke='%23F2C94C' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css?v=20261213a">
+</head>
+<body>
+
+<!-- ── 상단 ─────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="top-in">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Cerritos Presbyterian Church · Cafe</p>
+    <div class="top-title">
+      <h1 id="cafeName">은혜 카페</h1>
+      <span class="sub" id="cafeSub">세리토스 장로교회</span>
+    </div>
+    <div class="top-tags">
+      <span class="tag" id="syncTag" title="기기 간 실시간 연결 상태"><span class="dot" aria-hidden="true"></span><span id="syncText">연결 확인 중</span></span>
+      <span class="tag gold">주문 <b id="statOrders">0</b>건</span>
+      <span class="tag">다음 번호 <b id="statNext">01</b></span>
+      <span class="tag" id="visitBadge" title="이 앱의 오늘 · 누적 방문자 수 (한국 시간 기준)" hidden>👥 오늘 <b id="visitToday">–</b> · 누적 <b id="visitTotal">–</b></span>
+    </div>
+  </div>
+</header>
+
+<!-- ── 탭 ───────────────────────────────────────────────── -->
+<nav class="tabs" role="tablist" aria-label="화면">
+  <button class="tab active" type="button" role="tab" data-view="order" aria-selected="true">
+    <span class="ico" aria-hidden="true">☕</span>주문 받기<span class="n" id="tabOrderN" hidden>0</span>
+  </button>
+  <button class="tab" type="button" role="tab" data-view="display" aria-selected="false">
+    <span class="ico" aria-hidden="true">📺</span>픽업 모니터
+  </button>
+  <button class="tab" type="button" role="tab" data-view="menu" aria-selected="false">
+    <span class="ico" aria-hidden="true">⚙️</span>메뉴 관리
+  </button>
+</nav>
+
+<main>
+  <!-- ═══ 주문 받기 ═══ -->
+  <section class="wrap" id="view-order" role="tabpanel">
+    <div class="card">
+      <div class="card-head">
+        <h2>☕ 메뉴 <span class="hint" id="menuCount"></span></h2>
+        <p class="hint">메뉴를 누르면 장바구니에 담깁니다.</p>
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="menu-grid" id="menuGrid"></div>
+      <p class="empty" id="menuEmpty" hidden>아직 등록된 메뉴가 없습니다. <b>⚙️ 메뉴 관리</b>에서 사진 한 장으로 바로 등록할 수 있습니다.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>📋 실시간 주문 현황</h2>
+        <div class="btn-row">
+          <button class="btn sm" type="button" id="btnShowDone">완료 <span id="doneN">0</span>건 보기</button>
+          <button class="btn sm danger" type="button" id="btnResetDay">일일 번호 초기화</button>
+        </div>
+      </div>
+      <div class="board">
+        <div>
+          <div class="col-head wait"><h3>⏳ 준비 중</h3><span class="cnt" id="waitN">0</span></div>
+          <div class="olist" id="waitList"></div>
+        </div>
+        <div>
+          <div class="col-head call"><h3>🔔 픽업 호출됨</h3><span class="cnt" id="callN">0</span></div>
+          <div class="olist" id="callList"></div>
+        </div>
+      </div>
+      <div id="doneBox" hidden>
+        <div class="divider"></div>
+        <p class="sec-title">픽업 완료 · 되돌리기</p>
+        <div class="donelist" id="doneList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 픽업 모니터 (표시는 body.display 로 전환) ═══ -->
+  <section id="view-display" aria-label="픽업 모니터">
+    <div class="disp">
+      <div class="disp-head">
+        <div class="disp-brand">
+          <span class="cup" aria-hidden="true">☕</span>
+          <div>
+            <div class="nm" id="dispName">은혜 카페</div>
+            <div class="sb" id="dispSub">세리토스 장로교회 · ORDER &amp; PICKUP</div>
+          </div>
+        </div>
+        <div class="disp-tools">
+          <span class="disp-clock" id="dispClock">--:--</span>
+          <button class="dt-btn" type="button" id="btnSound" title="알림음 켜기/끄기" aria-pressed="true">🔔 <span>소리 켜짐</span></button>
+          <button class="dt-btn" type="button" id="btnFull" title="전체 화면">⛶ <span>전체화면</span></button>
+          <button class="dt-btn quiet" type="button" id="btnStaff" title="주문 화면으로">☕ <span>주문</span></button>
+        </div>
+      </div>
+      <div class="disp-main">
+        <div class="disp-panel">
+          <div class="disp-label"><span aria-hidden="true">🔔</span> 지금 픽업하세요 <span class="n" id="dispCallN">0</span></div>
+          <div class="call-area" id="callArea"></div>
+        </div>
+        <div class="disp-panel queue">
+          <div class="disp-label"><span aria-hidden="true">⏳</span> 준비 중입니다 <span class="n" id="dispWaitN">0</span></div>
+          <div class="queue-list" id="queueList"></div>
+        </div>
+      </div>
+      <div class="disp-foot">
+        <span>번호가 불리면 카운터에서 받아 가세요</span>
+        <span class="sync"><span class="dot" id="dispDot"></span><span id="dispSync">연결 확인 중</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 메뉴 관리 ═══ -->
+  <section class="wrap" id="view-menu" role="tabpanel" hidden>
+    <div class="card">
+      <div class="card-head"><h2>🏷️ 카페 이름 · 기본 설정</h2></div>
+      <div class="row2">
+        <label class="field"><span>카페 이름 (TV·폰에 함께 표시)</span>
+          <input class="inp" type="text" inputmode="text" id="inpCafe" placeholder="예: 은혜 카페" maxlength="24"></label>
+        <label class="field"><span>아래 줄 (교회 이름)</span>
+          <input class="inp" type="text" inputmode="text" id="inpSub" placeholder="예: 세리토스 장로교회" maxlength="40"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span>기기 연결 이름 (폰·TV가 같은 값이면 이어집니다)</span>
+          <input class="inp" type="text" inputmode="text" id="inpRoom" placeholder="cpc-cafe" maxlength="30"></label>
+        <div class="field"><span>픽업 호출 알림음</span>
+          <button class="btn" type="button" id="btnSound2" style="justify-content:flex-start">🔔 소리 켜짐</button></div>
+      </div>
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn primary" type="button" id="btnSaveCafe">저장</button>
+        <button class="btn" type="button" id="btnOpenDisp">📺 픽업 모니터 열기</button>
+        <button class="btn" type="button" id="btnNewWin">🪟 새 창으로 열기 (듀얼 모니터)</button>
+      </div>
+      <p class="hint" style="margin-top:9px">TV·태블릿에서 <b>같은 주소 + ?mode=display</b> 로 열면 이 화면과 실시간으로 이어집니다.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>➕ 메뉴 추가</h2><p class="hint">사진 한 장이면 등록 끝 — 자동으로 줄여서 저장합니다.</p></div>
+      <div class="row2">
+        <div>
+          <div class="preview" id="addPreview" role="button" tabindex="0" aria-label="메뉴 사진 선택">
+            <span class="big" aria-hidden="true">📷</span><span>사진 찍기 / 올리기</span>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn sm" type="button" id="btnPickImg">📷 사진 선택</button>
+            <button class="btn sm ghost" type="button" id="btnClearImg">지우기</button>
+          </div>
+          <input type="file" id="fileImg" accept="image/*" hidden>
+        </div>
+        <div>
+          <label class="field"><span>메뉴 이름</span>
+            <input class="inp" type="text" inputmode="text" id="inpName" placeholder="예: 카페라떼" maxlength="24"></label>
+          <div class="row2">
+            <label class="field"><span>카테고리</span>
+              <select class="inp" id="selCat"></select></label>
+            <label class="field"><span>옵션</span>
+              <select class="inp" id="selOpt">
+                <option value="HOT,ICE">HOT · ICE</option>
+                <option value="ICE">ICE 만</option>
+                <option value="HOT">HOT 만</option>
+                <option value="">옵션 없음</option>
+              </select></label>
+          </div>
+          <label class="field"><span>새 카테고리 추가 (선택)</span>
+            <input class="inp" type="text" inputmode="text" id="inpNewCat" placeholder="예: 차 · 스무디" maxlength="10"></label>
+        </div>
+      </div>
+      <button class="btn primary block" type="button" id="btnAddMenu" style="margin-top:6px">메뉴 등록</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>📋 메뉴 목록 <span class="hint" id="adminCount"></span></h2>
+        <p class="hint">스위치를 누르면 바로 품절 처리됩니다.</p>
+      </div>
+      <div id="adminList"></div>
+      <p class="empty" id="adminEmpty" hidden>등록된 메뉴가 없습니다.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>💾 데이터</h2></div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="btnExport">📤 JSON 내보내기</button>
+        <button class="btn" type="button" id="btnImport">📥 JSON 가져오기</button>
+        <button class="btn" type="button" id="btnDefaultMenu">🍪 기본 메뉴로 채우기</button>
+        <button class="btn danger" type="button" id="btnClearOrders">🧺 주문 전체 지우기</button>
+      </div>
+      <input type="file" id="fileJson" accept="application/json,.json" hidden>
+      <p class="hint" style="margin-top:9px">메뉴·주문은 이 기기(브라우저)에 저장되고, 폰과 TV는 실시간 연결로 같은 내용을 봅니다.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ── 장바구니 바 ───────────────────────────────────────── -->
+<div class="cartbar" id="cartbar" hidden>
+  <div class="cartbar-in">
+    <div class="cart-count">
+      <span class="n" id="cartN">0</span>
+      <span class="txt" id="cartTxt">장바구니<small>메뉴를 눌러 담아 주세요</small></span>
+    </div>
+    <span class="grow"></span>
+    <button class="btn" type="button" id="btnCartOpen">장바구니</button>
+    <button class="btn primary" type="button" id="btnOrder">주문 넣기</button>
+  </div>
+</div>
+
+<div id="sheetHost"></div>
+<div class="toast-wrap" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+  /* 이 앱은 폰(주문)과 TV(픽업 모니터)가 실시간으로 이어집니다.
+     · 같은 기기·브라우저: BroadcastChannel 로 즉시
+     · 다른 기기: Supabase Realtime 채널(공개 저장소에는 비밀 키 없음) 로 1초 안에 */
+  window.CAFE_CLOUD = {
+    url: 'https://ucjatlhehtxsynvjvrwb.supabase.co',
+    key: 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD',
+    room: 'cpc-cafe'
+  };
+</script>
+<script src="app.js?v=20261213a" defer></script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>
