@@ -581,10 +581,12 @@
 
     var area = $('#callArea');
     if (!called.length) {
+      area.className = 'call-area';
       area.innerHTML = '<div class="call-none"><span class="big" aria-hidden="true">☕</span>' +
         '<span class="t">주문하신 음료를 정성껏 준비하고 있습니다</span></div>';
     } else {
-      var show = called.slice(-6);
+      var show = called.slice(-4);
+      area.className = 'call-area n' + show.length;
       area.innerHTML = show.map(function (o) {
         var fresh = (o.ca || 0) > lastCalled;
         return '<div class="call-card' + (fresh ? ' blink' : '') + '">' +

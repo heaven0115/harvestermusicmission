@@ -227,7 +227,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;
   box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
 .switch.on::after{transform:translateX(19px)}
-.preview{width:100%;aspect-ratio:4/3;border-radius:14px;border:1.5px dashed var(--line);background:#FAFBFD;
+.preview{width:100%;max-width:320px;aspect-ratio:4/3;border-radius:14px;border:1.5px dashed var(--line);background:#FAFBFD;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;
   color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;position:relative}
 .preview img{width:100%;height:100%;object-fit:cover}
@@ -256,29 +256,32 @@ body.display #view-display{display:block}
   display:inline-flex;align-items:center;justify-content:center;gap:6px;backdrop-filter:blur(8px)}
 .dt-btn:hover{background:rgba(255,255,255,.15)}
 .dt-btn.quiet{opacity:.7}
-.disp-main{flex:1;display:grid;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr);gap:clamp(12px,1.8vw,26px);
+.disp-main{flex:1;display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:clamp(12px,1.8vw,26px);
   padding:clamp(12px,2.2vh,26px) clamp(16px,3vw,40px) clamp(12px,2.2vh,26px);min-height:0}
 @media(max-width:900px){.disp-main{grid-template-columns:1fr;grid-template-rows:minmax(0,1.7fr) minmax(0,1fr)}}
 .disp-panel{min-height:0;display:flex;flex-direction:column}
 .disp-label{display:flex;align-items:center;gap:10px;font-size:clamp(13px,1.35vw,19px);font-weight:800;letter-spacing:.06em;
   color:rgba(226,232,240,.78);margin-bottom:clamp(8px,1.2vh,14px)}
 .disp-label .n{font-size:.85em;font-weight:800;padding:.1em .5em;border-radius:999px;background:rgba(255,255,255,.1);letter-spacing:0;color:#E8EEF7}
-.call-area{flex:1;display:grid;gap:clamp(10px,1.4vw,20px);align-content:center;
-  grid-template-columns:repeat(auto-fit,minmax(clamp(200px,26vw,340px),1fr));min-height:0}
+.call-area{flex:1;display:grid;gap:clamp(10px,1.4vw,20px);align-content:stretch;
+  grid-template-columns:repeat(auto-fit,minmax(clamp(200px,26vw,340px),1fr));
+  grid-auto-rows:minmax(0,1fr);min-height:0}
 .call-none{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.4vh,16px);
   color:rgba(226,232,240,.5);text-align:center;padding:clamp(10px,3vh,30px)}
 .call-none .big{font-size:clamp(44px,7vw,92px);line-height:1;opacity:.85}
 .call-none .t{font-size:clamp(14px,1.7vw,24px);font-weight:700;letter-spacing:-.01em}
-.call-card{border-radius:clamp(18px,2vw,30px);border:2px solid rgba(242,201,76,.55);
+.call-card{height:100%;border-radius:clamp(18px,2vw,30px);border:2px solid rgba(242,201,76,.55);
   background:linear-gradient(170deg,rgba(242,201,76,.22),rgba(242,201,76,.07) 60%,rgba(255,255,255,.04));
   box-shadow:0 30px 70px -40px rgba(242,201,76,.6),inset 0 1px 0 rgba(255,255,255,.14);
   padding:clamp(12px,2vh,28px) clamp(12px,2vw,26px);display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;gap:clamp(4px,1vh,10px);min-height:0;animation:popIn .38s cubic-bezier(.2,.9,.3,1.2)}
-.call-card .no{font-size:clamp(64px,11vw,168px);line-height:.92;font-weight:900;letter-spacing:-.05em;
+.call-card .no{font-size:clamp(64px,min(11vw,20vh),280px);line-height:.92;font-weight:900;letter-spacing:-.05em;
   color:#FFF6D8;font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(242,201,76,.45)}
 .call-card .items{font-size:clamp(12px,1.35vw,19px);color:rgba(255,248,226,.86);font-weight:700;line-height:1.4;
   max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .call-card .who{font-size:clamp(11px,1.1vw,15px);color:rgba(255,248,226,.6);font-weight:700;letter-spacing:.03em}
+.call-area.n1 .call-card .no{font-size:clamp(80px,min(17vw,30vh),400px)}
+.call-area.n2 .call-card .no{font-size:clamp(72px,min(13vw,24vh),320px)}
 .call-card.blink{animation:popIn .38s cubic-bezier(.2,.9,.3,1.2),halo 2.4s ease-in-out 2}
 @keyframes popIn{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 @keyframes halo{0%,100%{box-shadow:0 30px 70px -40px rgba(242,201,76,.6),inset 0 1px 0 rgba(255,255,255,.14)}
