@@ -294,8 +294,9 @@ body.display #view-display{display:block}
 .call-card .items{font-size:clamp(12px,1.35vw,19px);color:rgba(255,248,226,.86);font-weight:700;line-height:1.4;
   max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .call-card .who{font-size:clamp(11px,1.1vw,15px);color:rgba(255,248,226,.6);font-weight:700;letter-spacing:.03em}
-.call-area.n1 .call-card .no{font-size:clamp(80px,min(17vw,30vh),400px)}
-.call-area.n2 .call-card .no{font-size:clamp(72px,min(13vw,24vh),320px)}
+.call-area.n1 .call-card .no{font-size:clamp(80px,min(24vw,46vh),520px)}
+.call-area.n2 .call-card .no{font-size:clamp(72px,min(17vw,38vh),400px)}
+.call-area.n3 .call-card .no,.call-area.n4 .call-card .no{font-size:clamp(64px,min(12vw,24vh),300px)}
 .call-card.blink{animation:popIn .38s cubic-bezier(.2,.9,.3,1.2),halo 2.4s ease-in-out 2}
 @keyframes popIn{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 @keyframes halo{0%,100%{box-shadow:0 30px 70px -40px rgba(242,201,76,.6),inset 0 1px 0 rgba(255,255,255,.14)}
@@ -943,6 +944,9 @@ body.display #view-display{display:block}
   function cloudConnect() {
     if (!window.CAFE_CLOUD) { setSyncUI(); return; }
     var C = window.CAFE_CLOUD;
+    var now = Date.now();
+    if (sync.tryAt && now - sync.tryAt < 4000) return;   /* 잦은 재연결 방지 */
+    sync.tryAt = now;
     try { if (sync.ws) { sync.ws.onclose = null; sync.ws.close(); } } catch (e) {}
     sync.joined = false;
     sync.topic = 'realtime:cafe-' + roomName();
@@ -961,7 +965,7 @@ body.display #view-display{display:block}
       clearInterval(sync.hb);
       sync.hb = setInterval(function () {
         if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++sync.ref) }));
-      }, 25000);
+      }, 20000);
     };
 
     ws.onmessage = function (ev) {
@@ -988,6 +992,16 @@ body.display #view-display{display:block}
     };
     ws.onerror = function () { /* onclose 가 다시 연결합니다 */ };
   }
+
+  /* 연결 감시 — 화면이 보이는 동안 끊긴 채로 남지 않게 */
+  function revive() {
+    if (!window.CAFE_CLOUD || sync.joined) return;
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    try { if (sync.ws) { sync.ws.onclose = null; sync.ws.close(); } } catch (e) {}
+    cloudConnect();
+  }
+  setInterval(revive, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revive(); });
 
   function localChannel() {
     if (!('BroadcastChannel' in window)) { setSyncUI(); return; }

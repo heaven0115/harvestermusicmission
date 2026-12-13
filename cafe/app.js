@@ -399,6 +399,9 @@
   function cloudConnect() {
     if (!window.CAFE_CLOUD) { setSyncUI(); return; }
     var C = window.CAFE_CLOUD;
+    var now = Date.now();
+    if (sync.tryAt && now - sync.tryAt < 4000) return;   /* 잦은 재연결 방지 */
+    sync.tryAt = now;
     try { if (sync.ws) { sync.ws.onclose = null; sync.ws.close(); } } catch (e) {}
     sync.joined = false;
     sync.topic = 'realtime:cafe-' + roomName();
@@ -417,7 +420,7 @@
       clearInterval(sync.hb);
       sync.hb = setInterval(function () {
         if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++sync.ref) }));
-      }, 25000);
+      }, 20000);
     };
 
     ws.onmessage = function (ev) {
@@ -444,6 +447,16 @@
     };
     ws.onerror = function () { /* onclose 가 다시 연결합니다 */ };
   }
+
+  /* 연결 감시 — 화면이 보이는 동안 끊긴 채로 남지 않게 */
+  function revive() {
+    if (!window.CAFE_CLOUD || sync.joined) return;
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    try { if (sync.ws) { sync.ws.onclose = null; sync.ws.close(); } } catch (e) {}
+    cloudConnect();
+  }
+  setInterval(revive, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revive(); });
 
   function localChannel() {
     if (!('BroadcastChannel' in window)) { setSyncUI(); return; }
