@@ -147,6 +147,8 @@
     var parsed = null;
     if (raw) { try { parsed = JSON.parse(raw); } catch (e) {} }
     state = normalize(parsed);
+    /* 저장된 것이 없으면 기본 메뉴로 시작 */
+    if (!parsed) { state.menu = defaultMenu(); state.menuAt = Date.now(); }
     /* 날에 걸친 정리 — 어제 완료된 주문은 비우고 번호도 01부터 */
     var t = todayKey();
     if (state.dayKey !== t) {
