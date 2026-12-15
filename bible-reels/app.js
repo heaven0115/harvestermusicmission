@@ -346,7 +346,7 @@
     ctx.save();
     ctx.font = '600 ' + (24 * u) + 'px "Pretendard","Noto Sans KR",sans-serif';
     ctx.fillStyle = 'rgba(235,226,210,0.66)';
-    ctx.fillText('오늘의 매일성경 · 하베스터뮤직', LEFT, H - 150 * u);
+    ctx.fillText('오늘의 매일성경 · 하베스터뮤직', LEFT, H - 210 * u);
     ctx.restore();
 
     if (dur) {
