@@ -1192,6 +1192,18 @@
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
       t.addEventListener('click', function () { setView(t.getAttribute('data-view')); });
     });
+    /* 주소의 #해시가 바뀌면 그 화면으로 (뒤로/앞으로 포함) */
+    window.addEventListener('hashchange', function () {
+      var h = (location.hash || '').replace('#', '');
+      if (!h) return;
+      if (/^20\d\d-\d\d-\d\d$/.test(h)) {
+        S.quizSel = h;
+        setView('quiz');
+        renderQuiz();
+      } else if (['reels', 'journey', 'quiz', 'studio'].indexOf(h) !== -1 && h !== S.view) {
+        setView(h);
+      }
+    });
     var sync = $('syncBtn');
     if (sync) {
       sync.addEventListener('click', function () {
