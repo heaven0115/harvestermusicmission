@@ -1347,6 +1347,13 @@ body.sheet-open .hm-portal-nav { opacity: 0; pointer-events: none; }
   word-break: keep-all;
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+/* 책 시트가 열려 있을 때는 시트 아래단(장 고르기·버튼)을 가리지 않도록 위로 */
+body.sheet-open .toast {
+  bottom: auto;
+  top: calc(var(--top) + env(safe-area-inset-top, 0px) + 16px);
+  transform: translate(-50%, -12px);
+}
+body.sheet-open .toast.is-on { transform: translate(-50%, 0); }
 
 /* ── 하단 탭바 ───────────────────────────────────────── */
 .tabbar {
