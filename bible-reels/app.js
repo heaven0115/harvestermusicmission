@@ -346,7 +346,7 @@
     ctx.save();
     ctx.font = '600 ' + (24 * u) + 'px "Pretendard","Noto Sans KR",sans-serif';
     ctx.fillStyle = 'rgba(235,226,210,0.66)';
-    ctx.fillText('오늘의 매일성경 · 하베스터뮤직', LEFT, H - 96 * u);
+    ctx.fillText('오늘의 매일성경 · 하베스터뮤직', LEFT, H - 150 * u);
     ctx.restore();
 
     if (dur) {
@@ -385,6 +385,7 @@
         verse: TODAY.meditation,
         tag: '🎬 시네마틱 쇼츠 · ' + Math.round(TODAY.reel.duration) + '초',
         src: TODAY.reel.src,
+        poster: TODAY.reel.poster || '',
         dur: TODAY.reel.duration,
         beats: TODAY.reel.beats || [],
         date: TODAY.date
@@ -432,7 +433,9 @@
   function reelHTML(it, idx) {
     var media = '';
     if (it.kind === 'video') {
-      media = '<video class="reel-video" src="' + esc(it.src) + '" playsinline muted loop preload="metadata"' +
+      media = '<video class="reel-video" src="' + esc(it.src) + '"' +
+        (it.poster ? ' poster="' + esc(it.poster) + '"' : '') +
+        ' playsinline muted loop preload="metadata"' +
         (idx === 0 ? ' autoplay' : '') + '></video>';
     } else if (it.kind === 'canvas') {
       media = '<canvas class="reel-canvas" width="720" height="1280" data-reel="' + esc(it.id) + '"></canvas>';
@@ -445,6 +448,7 @@
         '</button>';
     }
 
+    var flat = (it.kind === 'video' || it.kind === 'canvas');
     var liked = !!S.liked[it.id];
     var acts =
       (it.kind === 'video' ? '<button type="button" class="act" data-act="sound" aria-label="소리 켜기"><span class="act-ico">🔇</span><span class="act-lbl">소리</span></button>' : '') +
@@ -457,17 +461,25 @@
       return '<span style="left:' + (b / (it.dur || 1) * 100).toFixed(2) + '%"></span>';
     }).join('');
 
-    return '' +
-      '<article class="reel" data-idx="' + idx + '" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '" data-date="' + esc(it.date || '') + '">' +
-        '<div class="reel-media">' + media + '</div>' +
-        '<div class="reel-scrim"></div>' +
-        '<div class="reel-info">' +
+    var info = flat
+      ? '<div class="reel-info">' +
+          '<h2 class="reel-title sr-only">' + esc(it.title) + '</h2>' +
+          '<p class="reel-kicker">' + esc(it.kicker) + '</p>' +
+          '<span class="reel-tag">' + esc(it.tag) + '</span>' +
+        '</div>'
+      : '<div class="reel-info">' +
           '<p class="reel-kicker">' + esc(it.kicker) + '</p>' +
           '<h2 class="reel-title">' + esc(it.title) + '</h2>' +
           '<p class="reel-ref">' + esc(it.ref) + '</p>' +
           '<p class="reel-verse">' + esc(it.verse) + '</p>' +
           '<span class="reel-tag">' + esc(it.tag) + '</span>' +
-        '</div>' +
+        '</div>';
+
+    return '' +
+      '<article class="reel' + (flat ? ' is-flat' : '') + '" data-idx="' + idx + '" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '" data-date="' + esc(it.date || '') + '">' +
+        '<div class="reel-media">' + media + '</div>' +
+        '<div class="reel-scrim"></div>' +
+        info +
         '<div class="reel-actions">' + acts + '</div>' +
         (it.kind === 'video' ? '<div class="reel-progress"><i></i></div><div class="reel-ticks">' + ticks + '</div>' : '') +
       '</article>';

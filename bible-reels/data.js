@@ -23,6 +23,7 @@ window.BR_DATA = {
     version: '개역개정',
     reel: {
       src: 'reels/2026-12-15-isa51.mp4',
+      poster: 'reels/2026-12-15-isa51-poster.jpg',
       duration: 25.33,
       /* 자막이 바뀌는 지점(초) — 진행 바 눈금으로 씁니다 */
       beats: [2.55, 5.65, 8.80, 11.90, 14.95, 18.05, 21.15]
