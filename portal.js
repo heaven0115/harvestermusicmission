@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 27개 ───────────────────────────────────── */
+  /* ── 사역 도구 31개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -136,6 +136,7 @@
     { name: '사역의 한 주', href: './weekly/', ico: '🗓️', cat: 'sermon', desc: '주간 보드 · 설교 서재 404편 · 강단 PDF와 묵상카드' },
     { name: '성경공부 · 교재 스튜디오', href: './bible-study/', ico: '📐', cat: 'edu', desc: '본문에서 교재·핸드아웃·나눔지를 만드는 스튜디오' },
     { name: '오늘의 매일성경', href: './daily-word/', ico: '📖', cat: 'sermon', desc: '성도가 여는 오늘의 본문과 묵상 카드' },
+    { name: 'Bible Reels · 성경 릴스', href: './bible-reels/?v=20261215a', ico: '🎬', cat: 'sermon', desc: '말씀이 영상이 되는 세로 릴스 · 창세기→계시록 여정 · 퀴즈 · 본문 넣으면 쇼츠 즉시 생성' },
     { name: '하베스터 말씀 묵상', href: './meditation/', ico: '✍️', cat: 'sermon', desc: '개역한글 66권 필사 · 묵상 메모 · 내 PDF 서재 Q&A' },
     { name: '므두셀라 티칭', href: './teaching/', ico: '🎓', cat: 'sermon', desc: '10분 설교 원고와 18pt 교재 만들기' },
     { name: '성경원어 분석자료 안내', href: './word-guide/', ico: '📚', cat: 'sermon', desc: 'LXX · MACULA · BDAG — 원어 자료 다섯 층과 사전 안내' },
@@ -419,7 +420,7 @@
   }
 
   /* ── 앱별 오늘·누적 방문자 수 (Supabase) ─────────────────
-     29개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
+     31개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
      전체 합계를 한 줄로 보여 줍니다.
      RPC가 아직 없거나 실패하면 조용히 '–' 로 둔 상태로 둡니다. */
   var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';

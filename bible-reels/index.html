@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Bible Reels · 성경 릴스 | 하베스터뮤직</title>
+<meta name="description" content="성경 말씀이 영상으로 살아나는 Bible Reels — 세로 릴스 피드, 창세기에서 계시록까지 여정, 성경 퀴즈, 본문을 넣으면 바로 쇼츠가 만들어지는 스튜디오.">
+<meta name="theme-color" content="#0A0A0E">
+<meta property="og:title" content="Bible Reels · 성경 릴스">
+<meta property="og:description" content="깰지어다 일어설지어다 — 오늘의 매일성경을 세로 릴스로">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230A0A0E'/%3E%3Cpath d='M16 8.5v4.4M13.9 10.7h4.2' stroke='%23F5B041' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M9.6 22.4c1.6 1.5 3.9 2.3 6.4 2.3s4.8-.8 6.4-2.3' stroke='%23D4AF37' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261215a">
+</head>
+<body>
+
+<!-- ── 상단 바 ─────────────────────────────────────────── -->
+<header class="topbar">
+  <a class="brand" href="../" title="사역 통합 포털">
+    <span class="brand-mark" aria-hidden="true">▶</span>
+    <span class="brand-name">BIBLE REELS</span>
+  </a>
+  <span class="topbar-spacer"></span>
+  <button type="button" class="sync-pill" id="syncBtn" title="매일성경 최신 본문을 다시 불러옵니다">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="syncLabel">매일성경 연동</span>
+  </button>
+</header>
+
+<!-- ── 1. 릴스 ─────────────────────────────────────────── -->
+<section class="view is-on" id="view-reels" aria-label="릴스 피드">
+  <div class="feed" id="feed" tabindex="0" aria-label="세로로 넘겨 보는 말씀 릴스"></div>
+</section>
+
+<!-- ── 2. 여정 ─────────────────────────────────────────── -->
+<section class="view" id="view-journey" aria-label="성경 여정">
+  <div class="page">
+    <div class="page-head">
+      <p class="eyebrow">오늘의 여정</p>
+      <h1>창세기에서 계시록까지</h1>
+      <p class="sub">매일성경 본문을 한 걸음씩 따라갑니다. 오늘 본문을 듣고, 체크하며, 퀴즈로 남깁니다.</p>
+    </div>
+
+    <div id="journeyHero"></div>
+
+    <div class="section-h">
+      <h3>66권 여정</h3>
+      <span id="stageHint">선지서 · 이사야</span>
+    </div>
+    <div class="stages" id="stages"></div>
+
+    <div class="section-h">
+      <h3>매일성경 여정</h3>
+      <span id="journeyCount">–</span>
+    </div>
+    <div class="day-list" id="dayList"></div>
+
+    <div class="section-h">
+      <h3>오늘 본문 전문</h3>
+      <span>개역개정</span>
+    </div>
+    <details class="verse-box" id="verseBox">
+      <summary>
+        <span id="verseSummary">이사야 51:17–52:12 펼치기</span>
+        <span class="chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="verse-body" id="verseBody"></div>
+    </details>
+
+    <p class="note">본문 © 대한성서공회 개역개정. 묵상·본문 목록은 <b>오늘의 매일성경</b> 앱에서 자동으로 받아옵니다.</p>
+  </div>
+</section>
+
+<!-- ── 3. 퀴즈 ─────────────────────────────────────────── -->
+<section class="view" id="view-quiz" aria-label="성경 퀴즈">
+  <div class="page">
+    <div class="page-head">
+      <p class="eyebrow">말씀 퀴즈</p>
+      <h1>들은 말씀을 손에 쥐기</h1>
+      <p class="sub">본문마다 2~3문항. 틀린 문제는 아래에 모아 두었다가 다시 풉니다.</p>
+    </div>
+    <div class="chips" id="quizChips" role="tablist" aria-label="본문 선택"></div>
+    <div id="quizBox"></div>
+  </div>
+</section>
+
+<!-- ── 4. 쇼츠 만들기 ──────────────────────────────────── -->
+<section class="view" id="view-studio" aria-label="쇼츠 만들기">
+  <div class="page">
+    <div class="page-head">
+      <p class="eyebrow">쇼츠 만들기</p>
+      <h1>말씀 한 줄로 릴스 한 편</h1>
+      <p class="sub">본문을 넣고 버튼 한 번이면 9:16 세로 영상이 바로 만들어집니다. 만든 영상은 내 릴스에 붙고, 파일로도 받습니다.</p>
+    </div>
+
+    <div class="studio-grid">
+      <form class="card form-card" id="studioForm" autocomplete="off">
+        <div class="field">
+          <label for="fRef">성경 장절 <em>예: 이사야 52:7</em></label>
+          <input type="text" inputmode="text" id="fRef" name="ref" value="이사야 52:7" placeholder="이사야 52:7">
+        </div>
+
+        <div class="field">
+          <label for="fTitle">제목</label>
+          <input type="text" inputmode="text" id="fTitle" name="title" value="어찌 그리 아름다운가" placeholder="예: 잔은 이미 비었습니다">
+        </div>
+
+        <div class="field">
+          <label for="fBody">본문 말씀 <em>여러 줄 가능</em></label>
+          <textarea id="fBody" name="body" rows="5" placeholder="좋은 소식을 전하며 평화를 공포하며&#10;산을 넘는 발이 어찌 그리 아름다운가">좋은 소식을 전하며 평화를 공포하며
+산을 넘는 발이 어찌 그리 아름다운가</textarea>
+        </div>
+
+        <div class="field">
+          <label>비주얼 테마</label>
+          <div class="theme-row" id="themeRow"></div>
+        </div>
+
+        <div class="field">
+          <label for="fStyle">자막 스타일</label>
+          <select id="fStyle" name="style"></select>
+        </div>
+
+        <div class="field">
+          <label for="fSpeed">재생 속도 <em>자막이 넘어가는 빠르기</em></label>
+          <select id="fSpeed" name="speed"></select>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-gold btn-big" id="genBtn">🎬 쇼츠 즉시 생성</button>
+          <button type="button" class="btn btn-ghost btn-big" id="copyBtn">📋 AI 쇼츠 요청 문구 복사</button>
+        </div>
+        <p class="note" id="studioNote">브라우저에서 <b>실제 영상 파일</b>(WebM·MP4)을 만들어 미리보기·다운로드·내 릴스에 넣습니다. AI 시네마틱 영상과 성우 낭독이 필요하면 요청 문구를 복사해 하베스터에게 보내 주세요.</p>
+      </form>
+
+      <div class="preview-card">
+        <div class="preview-frame">
+          <canvas id="studioCanvas" width="1080" height="1920" aria-label="쇼츠 미리보기"></canvas>
+          <video id="studioVideo" playsinline controls hidden aria-label="생성된 쇼츠"></video>
+          <span class="rec-badge" id="recBadge"><i aria-hidden="true"></i> REC</span>
+          <div class="preview-bar"><i id="prevBar"></i></div>
+        </div>
+        <div class="preview-meta">
+          <span id="prevMeta">9:16 · 1080×1920</span>
+          <span id="prevDur">10초</span>
+        </div>
+        <div class="form-actions" style="margin-top:8px">
+          <a class="btn btn-ghost" id="dlBtn" download hidden>⬇︎ 파일 저장</a>
+          <button type="button" class="btn btn-ghost" id="addBtn" disabled>＋ 내 릴스에 추가</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 하단 탭 ─────────────────────────────────────────── -->
+<nav class="tabbar" role="tablist" aria-label="Bible Reels 메뉴">
+  <button type="button" class="tab is-on" role="tab" data-view="reels" aria-selected="true">
+    <span class="ti" aria-hidden="true">🎬</span><span>릴스</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-view="journey" aria-selected="false">
+    <span class="ti" aria-hidden="true">📖</span><span>여정</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-view="quiz" aria-selected="false">
+    <span class="ti" aria-hidden="true">❓</span><span>퀴즈</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-view="studio" aria-selected="false">
+    <span class="ti" aria-hidden="true">✨</span><span>쇼츠 만들기</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p style="padding:80px 20px;color:#fff">릴스를 보려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
+
+<script src="data.js?v=20261215a"></script>
+<script src="app.js?v=20261215a" defer></script>
+<script src="../portal-nav.js?v=20261215a" defer></script>
+</body>
+</html>
