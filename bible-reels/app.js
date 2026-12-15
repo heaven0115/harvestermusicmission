@@ -1,9 +1,9 @@
 /* =========================================================
    Bible Reels · 성경 릴스
-   app.js  ·  v20261215a
+   app.js  ·  v20261215e
    ---------------------------------------------------------
    1) 릴스   : 오늘의 시네마틱 MP4 + 내가 만든 릴스 + 매일성경 쇼츠
-   2) 여정   : 오늘 본문 · 66권 여정 · 매일성경 타임라인 · 완료 체크
+   2) 여정   : 오늘 본문 · 66권 여정(책·장·절 고르기 시트) · 매일성경 타임라인 · 완료 체크
    3) 퀴즈   : 본문별 2~3문항 · 오답 복습
    4) 스튜디오: 본문 입력 → canvas + MediaRecorder 로 9:16 영상 즉시 생성
    ========================================================= */
@@ -45,6 +45,7 @@
     sync: { ok: false, updated: null },
     liked: lsGet('br_likes', {}),
     done: lsGet('br_journey_done', {}),
+    bookRead: lsGet('br_book_read', {}),
     myReels: lsGet('br_my_reels', []),
     quizAns: lsGet('br_quiz_ans', {}),
     quizSel: null,
@@ -635,16 +636,73 @@
   /* =========================================================
      2. 여정
      ========================================================= */
-  var STAGE_MATCH = { '이사야': 'pro', '시편': 'wis', '잠언': 'wis', '창세기': 'gen', '고린도후서': 'chr', '마태복음': 'gsp' };
+  var BOOKS = (window.BR_BOOKS || []).slice();
+  var BOOK_BY = {};
+  BOOKS.forEach(function (b, i) { BOOK_BY[b.a] = { i: i, b: b }; });
+
+  function stageObj(key) {
+    return (D.stages || []).filter(function (s) { return s.key === key; })[0] || null;
+  }
+
+  /* 단계에 속한 책 — 장 범위까지 펼쳐 놓습니다 */
+  function stageParts(st) {
+    var out = [];
+    (st && st.ids ? st.ids : []).forEach(function (id) {
+      var rec = BOOK_BY[id.a];
+      if (!rec) return;
+      out.push({ a: id.a, b: rec.b, from: id.from || 1, to: id.to || rec.b.ch });
+    });
+    return out;
+  }
+
+  function stageKeyOfBook(a) {
+    var list = D.stages || [];
+    for (var i = 0; i < list.length; i++) {
+      var ids = list[i].ids || [];
+      for (var j = 0; j < ids.length; j++) if (ids[j].a === a) return list[i].key;
+    }
+    return null;
+  }
+
+  /* 장절 문자열 → 책 · 첫 장 · 끝 장 */
+  function parsePassage(pass) {
+    var s = String(pass || '').replace(/\s+/g, ' ').trim();
+    var best = null;
+    BOOKS.forEach(function (b) {
+      if (s.indexOf(b.n) === 0 && (!best || b.n.length > best.n.length)) best = b;
+    });
+    if (!best) return null;
+    var rest = s.slice(best.n.length);
+    var chs = [];
+    var re = /(\d+)\s*:\s*(\d+)/g, m;
+    while ((m = re.exec(rest))) chs.push(Number(m[1]));
+    if (!chs.length) {
+      var c = rest.match(/(\d+)/);
+      if (c) chs.push(Number(c[1]));
+    }
+    return { a: best.a, book: best, c1: chs[0] || null, c2: chs[chs.length - 1] || chs[0] || null };
+  }
 
   function stageOfToday() {
     var t = liveToday();
-    if (!t) return 'pro';
-    var pass = t.passage || '';
-    for (var k in STAGE_MATCH) {
-      if (pass.indexOf(k) !== -1) return STAGE_MATCH[k];
+    var p = parsePassage(t && t.passage);
+    if (p) {
+      var k = stageKeyOfBook(p.a);
+      if (k) return k;
     }
     return 'pro';
+  }
+
+  /* ── 읽기·묵상 체크 (이 기기에 저장) ─────────────────── */
+  function readKey(a, c) { return a + ':' + c; }
+  function isRead(a, c) { return !!S.bookRead[readKey(a, c)]; }
+  function readCount(part) {
+    var n = 0;
+    for (var c = part.from; c <= part.to; c++) if (isRead(part.a, c)) n++;
+    return n;
+  }
+  function cleanVerse(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   }
 
   function renderJourney() {
@@ -686,23 +744,36 @@
     var now = stageOfToday();
     var stages = $('stages');
     if (stages) {
+      var tp = parsePassage(t && t.passage);
       stages.innerHTML = (D.stages || []).map(function (st, i) {
-        return '<div class="stage' + (st.key === now ? ' is-now' : '') + '">' +
-          '<p class="st-k">STEP ' + (i + 1) + '</p>' +
-          '<p class="st-n">' + esc(st.name) + '</p>' +
-          '<p class="st-s">' + esc(st.sub) + '</p>' +
-          '<p class="st-b">' + esc(st.books) + '</p>' +
-        '</div>';
+        var hasToday = !!(tp && stageKeyOfBook(tp.a) === st.key);
+        return '<button type="button" class="stage' + (st.key === now ? ' is-now' : '') + (hasToday ? ' has-today' : '') + '"' +
+          ' data-stage="' + esc(st.key) + '" aria-label="' + esc('STEP ' + (i + 1) + ' ' + st.name + ' — 책 목록 열기') + '">' +
+          '<span class="st-k">STEP ' + (i + 1) + '</span>' +
+          '<span class="st-n">' + esc(st.name) + '</span>' +
+          '<span class="st-s">' + esc(st.sub) + '</span>' +
+          '<span class="st-b"><span>' + esc(st.books) + '</span><span class="st-arrow" aria-hidden="true">›</span></span>' +
+        '</button>';
       }).join('');
+      if (!stages.dataset.bound) {
+        stages.dataset.bound = '1';
+        stages.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-stage]');
+          if (b) openSheet(b.getAttribute('data-stage'));
+        });
+      }
       var nowEl = stages.querySelector('.is-now');
-      if (nowEl && nowEl.scrollIntoView) {
+      if (nowEl) {
         setTimeout(function () {
-          try { stages.scrollLeft = Math.max(0, nowEl.offsetLeft - 60); } catch (e) {}
+          try {
+            var c = stages.getBoundingClientRect(), r = nowEl.getBoundingClientRect();
+            if (c.width) stages.scrollLeft += (r.left - c.left) - (c.width - r.width) / 2;
+          } catch (e) {}
         }, 60);
       }
     }
     var hint = $('stageHint');
-    if (hint && t) hint.textContent = (D.stages.filter(function (s) { return s.key === now; })[0] || {}).name + ' · ' + (t.passage || '').split(' ')[0];
+    if (hint && t) hint.textContent = (stageObj(now) || {}).name + ' · ' + (t.passage || '').split(' ')[0];
 
     /* 매일성경 타임라인 */
     var list = $('dayList');
@@ -770,6 +841,362 @@
   function scrollToReelDate(date) {
     var el = document.querySelector('.reel[data-date="' + date + '"]');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* =========================================================
+     2-b. 66권 여정 — 책·장·절 고르기 시트
+     ========================================================= */
+  var sheet = {
+    open: false,
+    stageKey: null,
+    part: null,      /* { a, b, from, to } */
+    chap: null,
+    from: 1,
+    to: 0,
+    cache: {}        /* abbr → 본문 JSON */
+  };
+
+  function openSheet(key) {
+    var st = stageObj(key);
+    if (!st) return;
+    var scrim = $('sheetScrim'), el = $('bookSheet');
+    if (!scrim || !el) return;
+    sheet.open = true;
+    sheet.stageKey = key;
+    sheet.part = null;
+    sheet.chap = null;
+    renderSheet();
+    scrim.hidden = false;
+    el.hidden = false;
+    document.body.classList.add('sheet-open');
+    requestAnimationFrame(function () {
+      scrim.classList.add('is-on');
+      el.classList.add('is-on');
+    });
+  }
+
+  function closeSheet() {
+    var scrim = $('sheetScrim'), el = $('bookSheet');
+    if (!el || el.hidden) { sheet.open = false; return; }
+    sheet.open = false;
+    scrim.classList.remove('is-on');
+    el.classList.remove('is-on');
+    document.body.classList.remove('sheet-open');
+    setTimeout(function () {
+      if (!sheet.open) { scrim.hidden = true; el.hidden = true; }
+    }, 240);
+  }
+
+  function renderSheet() {
+    if (!sheet.open) return;
+    var st = stageObj(sheet.stageKey);
+    if (!st) return;
+    var parts = stageParts(st);
+    var nStep = (D.stages || []).indexOf(st) + 1;
+    var back = $('sheetBack');
+    if (back) back.hidden = !sheet.part;
+    if (sheet.part) renderBookView(st, parts, nStep);
+    else renderStageView(st, parts, nStep);
+  }
+
+  /* ① 단계 → 책 목록 */
+  function renderStageView(st, parts, nStep) {
+    var t = liveToday();
+    var tp = parsePassage(t && t.passage);
+    var todayPart = null;
+    if (tp) parts.forEach(function (p) { if (p.a === tp.a) todayPart = p; });
+
+    $('sheetKicker').textContent = 'STEP ' + nStep + ' · 66권 여정';
+    $('sheetTitle').textContent = st.name;
+    $('sheetSub').textContent = st.sub + ' · ' + st.books;
+
+    var html = '';
+    if (todayPart && t) {
+      html += '<div class="today-card">' +
+        '<p class="tc-k">오늘의 매일성경 · ' + esc(t.label || '') + '</p>' +
+        '<p class="tc-p">' + esc(t.passage || '') + '</p>' +
+        '<div class="tc-acts">' +
+          '<button type="button" class="btn btn-gold btn-sm" data-today="reel">🎬 오늘 릴스 보기</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-today="studio">✨ 이 본문으로 쇼츠</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var chTotal = parts.reduce(function (n, p) { return n + (p.to - p.from + 1); }, 0);
+    html += '<p class="sheet-hint">' + parts.length + '권 · ' + chTotal + '장 — 책을 누르면 장을 고를 수 있습니다</p>';
+    html += '<div class="bk-list">' + parts.map(function (p, i) {
+      var total = p.to - p.from + 1;
+      var nRead = readCount(p);
+      var isToday = !!(tp && tp.a === p.a);
+      var range = (p.from === 1 && p.to === p.b.ch) ? (p.b.ch + '장') : (p.from + '–' + p.to + '장');
+      return '<button type="button" class="bk' + (isToday ? ' is-today' : '') + (nRead ? ' has-read' : '') + '" data-part="' + i + '">' +
+        '<span class="bk-n">' + esc(p.b.n) + (isToday ? '<span class="bk-today">오늘</span>' : '') + '</span>' +
+        '<span class="bk-m">' + range + (nRead ? ' · ' + nRead + '장 읽음' : '') + '</span>' +
+        '<span class="bk-r" aria-hidden="true">›</span>' +
+        (nRead ? '<span class="bk-bar" aria-hidden="true"><i style="width:' + Math.round(nRead / total * 100) + '%"></i></span>' : '') +
+      '</button>';
+    }).join('') + '</div>';
+
+    $('sheetBody').innerHTML = html;
+    var foot = $('sheetFoot');
+    foot.hidden = true;
+    foot.innerHTML = '';
+  }
+
+  /* ② 책 → 장 목록 */
+  function renderBookView(st, parts, nStep) {
+    var p = sheet.part;
+    var total = p.to - p.from + 1;
+    var nRead = readCount(p);
+    var range = (p.from === 1 && p.to === p.b.ch) ? (p.b.ch + '장') : (p.from + '–' + p.to + '장');
+
+    $('sheetKicker').textContent = 'STEP ' + nStep + ' · ' + st.name;
+    $('sheetTitle').textContent = p.b.n;
+    $('sheetSub').textContent = range + (nRead ? ' · ' + nRead + '장 읽음' : ' · 아직 읽음 표시 없음');
+
+    var html = '';
+    var days = daysForBook(p.a);
+    if (days.length) {
+      html += '<p class="sheet-hint">매일성경 릴스 · 이 책으로 올린 본문</p><div class="day-chips">' +
+        days.slice(0, 8).map(function (d) {
+          return '<button type="button" class="dchip" data-day="' + esc(d.date) + '">' +
+            '<span class="dc-d">' + esc(String(d.label || '').replace(/\s*\(.*\)/, '')) + '</span>' +
+            '<span class="dc-p">' + esc(d.passage || '') + '</span></button>';
+        }).join('') + '</div>';
+    }
+
+    var tp = parsePassage((liveToday() || {}).passage);
+    html += '<p class="sheet-hint">장을 눌러 고르세요 — 읽은 장은 금빛으로 남습니다</p><div class="chap-grid">';
+    for (var c = p.from; c <= p.to; c++) {
+      var cls = 'chap';
+      if (isRead(p.a, c)) cls += ' is-read';
+      if (sheet.chap === c) cls += ' is-on';
+      if (tp && tp.a === p.a && c >= tp.c1 && c <= (tp.c2 || tp.c1)) cls += ' is-today';
+      html += '<button type="button" class="' + cls + '" data-chap="' + c + '" aria-label="' + esc(p.b.n + ' ' + c + '장') + '">' + c + '</button>';
+    }
+    html += '</div>';
+
+    $('sheetBody').innerHTML = html;
+    renderPick();
+  }
+
+  /* ③ 고른 장 — 절 범위 · 쇼츠 · 릴스 · 읽음 체크 */
+  function renderPick() {
+    var foot = $('sheetFoot');
+    var p = sheet.part;
+    if (!p) { foot.hidden = true; return; }
+    if (!sheet.chap) {
+      foot.hidden = false;
+      foot.innerHTML = '<p class="pick-empty">장을 누르면 쇼츠 만들기 · 릴스 · 읽음 체크가 나타납니다</p>';
+      return;
+    }
+    var c = sheet.chap;
+    var nv = (p.b.v && p.b.v[c - 1]) || 0;
+    if (!sheet.to || sheet.to > nv) sheet.to = nv;
+    if (sheet.from < 1) sheet.from = 1;
+    if (sheet.from > sheet.to) sheet.from = 1;
+
+    function opts(sel) {
+      var s = '';
+      for (var i = 1; i <= nv; i++) s += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + i + '절</option>';
+      return s;
+    }
+    var done = isRead(p.a, c);
+    var days = daysForChapter(p.a, c);
+    var dayLabel = days.length ? String(days[0].label || '').replace(/\s*\(.*\)/, '') : '';
+
+    foot.hidden = false;
+    foot.innerHTML =
+      '<div class="pick-top">' +
+        '<div class="pick-t"><b>' + esc(p.b.n) + ' ' + c + (p.a === 'sl' ? '편' : '장') + '</b>' +
+          '<span>' + nv + '절 · 개역한글</span></div>' +
+        '<button type="button" class="pick-read' + (done ? ' is-on' : '') + '" data-read="1" aria-pressed="' + done + '">' +
+          (done ? '✓ 읽음' : '○ 읽음 체크') + '</button>' +
+      '</div>' +
+      '<div class="pick-range"><span>절</span>' +
+        '<select id="pickFrom" aria-label="시작 절">' + opts(sheet.from) + '</select>' +
+        '<span>–</span>' +
+        '<select id="pickTo" aria-label="끝 절">' + opts(sheet.to) + '</select>' +
+        '<span class="pick-n" id="pickN">' + (sheet.to - sheet.from + 1) + '절 선택</span>' +
+      '</div>' +
+      '<div class="pick-acts">' +
+        '<button type="button" class="btn btn-gold btn-sm" data-act="studio">✨ 쇼츠 만들기</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="reel"' + (days.length ? '' : ' disabled') + '>' +
+          (days.length ? '🎬 ' + esc(dayLabel) + ' 릴스' : '🎬 이 장의 릴스 없음') + '</button>' +
+      '</div>';
+  }
+
+  function openBookPart(i) {
+    var st = stageObj(sheet.stageKey);
+    var parts = stageParts(st);
+    var p = parts[i];
+    if (!p) return;
+    sheet.part = p;
+    sheet.chap = null;
+    /* 오늘 본문이 이 책(의 장 범위)에 있으면 그 장을 미리 골라 둡니다 */
+    var tp = parsePassage((liveToday() || {}).passage);
+    if (tp && tp.a === p.a && tp.c1 && tp.c1 >= p.from && tp.c1 <= p.to) selectChapValue(tp.c1);
+    renderSheet();
+  }
+
+  function selectChapValue(c) {
+    sheet.chap = c;
+    var nv = (sheet.part && sheet.part.b.v && sheet.part.b.v[c - 1]) || 0;
+    sheet.from = 1;
+    sheet.to = nv;
+  }
+
+  function toggleRead() {
+    var p = sheet.part;
+    if (!p || !sheet.chap) return;
+    var k = readKey(p.a, sheet.chap);
+    var label = p.b.n + ' ' + sheet.chap + (p.a === 'sl' ? '편' : '장');
+    if (S.bookRead[k]) { delete S.bookRead[k]; toast('읽음 표시를 해제했습니다'); }
+    else { S.bookRead[k] = Date.now(); toast(label + '을 읽음으로 표시했습니다'); }
+    lsSet('br_book_read', S.bookRead);
+    renderSheet();
+  }
+
+  /* ── 매일성경 본문과 책·장 연결 ─────────────────────── */
+  function daysForBook(a) {
+    var rec = BOOK_BY[a];
+    if (!rec) return [];
+    var n = rec.b.n;
+    return S.days.filter(function (d) {
+      return String(d.passage || '').replace(/\s+/g, ' ').indexOf(n) === 0;
+    });
+  }
+  function daysForChapter(a, chap) {
+    return daysForBook(a).filter(function (d) {
+      var s = String(d.passage || '').replace(/\s+/g, ' ').slice(BOOK_BY[a].b.n.length);
+      var nums = s.match(/\d+(?=\s*:)/g) || [];
+      if (!nums.length) return false;
+      var c1 = Number(nums[0]), c2 = Number(nums[nums.length - 1]);
+      return chap >= c1 && chap <= c2;
+    });
+  }
+
+  function jumpToDay(date) {
+    if (!date) return;
+    closeSheet();
+    setView('reels');
+    setTimeout(function () {
+      var el = document.querySelector('.reel[data-date="' + date + '"]');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else toast('이 본문은 아직 릴스가 없습니다');
+    }, 170);
+  }
+
+  /* ── 스튜디오로 본문 넘기기 ─────────────────────────── */
+  function applyStudio(ref, lines, msg) {
+    var fRef = $('fRef'), fTitle = $('fTitle'), fBody = $('fBody');
+    if (!fRef || !fBody) return;
+    fRef.value = ref;
+    if (fTitle) fTitle.value = '';
+    fBody.value = lines.join('\n');
+    closeSheet();
+    setView('studio');
+    toast(msg);
+  }
+
+  function bookText(a) {
+    if (sheet.cache[a]) return Promise.resolve(sheet.cache[a]);
+    return fetch('data/books/' + a + '.json').then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) { sheet.cache[a] = j; return j; });
+  }
+
+  function fillStudio(a, chap, from, to) {
+    var rec = BOOK_BY[a];
+    if (!rec) return;
+    var b = rec.b;
+    bookText(a).then(function (txt) {
+      var vs = (txt.c && txt.c[chap - 1]) || [];
+      if (!vs.length) { toast('본문을 찾지 못했습니다'); return; }
+      from = Math.max(1, Math.min(from || 1, vs.length));
+      to = Math.max(from, Math.min(to || vs.length, vs.length));
+      var capped = false;
+      if (to - from + 1 > 6) { to = from + 5; capped = true; }
+      var lines = vs.slice(from - 1, to).map(cleanVerse);
+      var whole = (to - from + 1) === vs.length;
+      var ref = b.n + ' ' + chap + (whole ? (a === 'sl' ? '편' : '장') : ':' + from + '-' + to);
+      applyStudio(ref, lines, ref + ' 본문을 쇼츠 스튜디오에 넣었습니다' + (capped ? ' · 6절까지' : ''));
+    }).catch(function () {
+      toast('본문을 불러오지 못했습니다 · 잠시 뒤 다시 시도해 주세요');
+    });
+  }
+
+  function fillStudioToday() {
+    var t = liveToday() || {};
+    var pass = t.passage || TODAY.passage || '';
+    if (TODAY.date && TODAY.date === t.date && (TODAY.verses || []).length) {
+      var lines = TODAY.verses.slice(0, 6).map(function (v) { return cleanVerse(v[1]); });
+      applyStudio(pass, lines, '오늘 본문을 쇼츠 스튜디오에 넣었습니다 · 개역개정');
+      return;
+    }
+    var pp = parsePassage(pass);
+    if (!pp) { toast('앞에 오늘 본문이 없습니다'); return; }
+    var nv = (pp.book.v && pp.book.v[pp.c1 - 1]) || 0;
+    fillStudio(pp.a, pp.c1, 1, nv);
+  }
+
+  function wireSheet() {
+    var el = $('bookSheet');
+    if (!el || el.dataset.bound) return;
+    el.dataset.bound = '1';
+    var scrim = $('sheetScrim');
+    if (scrim) scrim.addEventListener('click', closeSheet);
+    $('sheetClose').addEventListener('click', closeSheet);
+    $('sheetBack').addEventListener('click', function () {
+      sheet.part = null;
+      sheet.chap = null;
+      renderSheet();
+    });
+
+    $('sheetBody').addEventListener('click', function (e) {
+      var bk = e.target.closest('[data-part]');
+      if (bk) { openBookPart(Number(bk.getAttribute('data-part'))); return; }
+      var ch = e.target.closest('[data-chap]');
+      if (ch) { selectChapValue(Number(ch.getAttribute('data-chap'))); renderSheet(); return; }
+      var td = e.target.closest('[data-today]');
+      if (td) {
+        if (td.getAttribute('data-today') === 'reel') jumpToDay((liveToday() || {}).date);
+        else fillStudioToday();
+        return;
+      }
+      var dc = e.target.closest('[data-day]');
+      if (dc) jumpToDay(dc.getAttribute('data-day'));
+    });
+
+    $('sheetFoot').addEventListener('click', function (e) {
+      if (e.target.closest('[data-read]')) { toggleRead(); return; }
+      var b = e.target.closest('[data-act]');
+      if (!b || b.disabled || !sheet.part || !sheet.chap) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'studio') {
+        fillStudio(sheet.part.a, sheet.chap, sheet.from, sheet.to);
+      } else if (act === 'reel') {
+        var days = daysForChapter(sheet.part.a, sheet.chap);
+        if (days.length) jumpToDay(days[0].date);
+      }
+    });
+
+    $('sheetFoot').addEventListener('change', function (e) {
+      if (e.target.id === 'pickFrom') {
+        sheet.from = Number(e.target.value);
+        if (sheet.from > sheet.to) { sheet.to = sheet.from; var t2 = $('pickTo'); if (t2) t2.value = String(sheet.to); }
+      } else if (e.target.id === 'pickTo') {
+        sheet.to = Number(e.target.value);
+        if (sheet.to < sheet.from) { sheet.from = sheet.to; var f2 = $('pickFrom'); if (f2) f2.value = String(sheet.from); }
+      } else { return; }
+      var n = $('pickN');
+      if (n) n.textContent = (sheet.to - sheet.from + 1) + '절 선택';
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sheet.open) closeSheet();
+    });
   }
 
   /* =========================================================
@@ -1238,6 +1665,7 @@
     paintSync();
     buildFeed();
     wireVideoProgress();
+    wireSheet();
     renderJourney();
     renderQuiz();
     initTabs();

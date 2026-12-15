@@ -84,16 +84,27 @@ window.BR_DATA = {
   },
 
   /* ── 성경 66권 여정 단계 ──────────────────────────────── */
+  /* ids: 이 단계에 속한 책 — books.js 의 66권 약어(a)와 같습니다.
+     from/to 는 그 책 안에서 나누는 장 범위(창세기 1–11 / 12–50). */
   stages: [
-    { key: 'gen', name: '창세기', sub: '창조와 시작', books: '창 1–11' },
-    { key: 'pat', name: '족장', sub: '아브라함의 언약', books: '창 12–50' },
-    { key: 'exo', name: '출애굽', sub: '구원과 율법', books: '출–신' },
-    { key: 'king', name: '왕국', sub: '다윗과 성전', books: '수–왕상' },
-    { key: 'wis', name: '시가서', sub: '노래와 지혜', books: '욥–아가' },
-    { key: 'pro', name: '선지서', sub: '심판과 회복', books: '사–말' },
-    { key: 'gsp', name: '복음', sub: '예수 그리스도', books: '마–요' },
-    { key: 'chr', name: '교회', sub: '십자가와 성령', books: '행–유' },
-    { key: 'rev', name: '계시록', sub: '새 하늘과 새 땅', books: '계' }
+    { key: 'gen', name: '창세기', sub: '창조와 시작', books: '창 1–11', ids: [{ a: 'gn', to: 11 }] },
+    { key: 'pat', name: '족장', sub: '아브라함의 언약', books: '창 12–50', ids: [{ a: 'gn', from: 12 }] },
+    { key: 'exo', name: '출애굽', sub: '구원과 율법', books: '출–신', ids: [{ a: 'ex' }, { a: 'lv' }, { a: 'nm' }, { a: 'dt' }] },
+    { key: 'king', name: '왕국', sub: '다윗과 성전', books: '수–에',
+      ids: [{ a: 'js' }, { a: 'jz' }, { a: 'rt' }, { a: '1sm' }, { a: '2sm' }, { a: '1rs' }, { a: '2rs' },
+            { a: '1cr' }, { a: '2cr' }, { a: 'ed' }, { a: 'ne' }, { a: 'et' }] },
+    { key: 'wis', name: '시가서', sub: '노래와 지혜', books: '욥–아가',
+      ids: [{ a: 'job' }, { a: 'sl' }, { a: 'pv' }, { a: 'ec' }, { a: 'ct' }] },
+    { key: 'pro', name: '선지서', sub: '심판과 회복', books: '사–말',
+      ids: [{ a: 'is' }, { a: 'jr' }, { a: 'lm' }, { a: 'ez' }, { a: 'dn' }, { a: 'os' }, { a: 'jl' }, { a: 'am' },
+            { a: 'ob' }, { a: 'jn' }, { a: 'mq' }, { a: 'na' }, { a: 'hc' }, { a: 'sf' }, { a: 'ag' }, { a: 'zc' }, { a: 'ml' }] },
+    { key: 'gsp', name: '복음', sub: '예수 그리스도', books: '마–요',
+      ids: [{ a: 'mt' }, { a: 'mc' }, { a: 'lc' }, { a: 'jo' }] },
+    { key: 'chr', name: '교회', sub: '십자가와 성령', books: '행–유',
+      ids: [{ a: 'at' }, { a: 'rm' }, { a: '1co' }, { a: '2co' }, { a: 'gl' }, { a: 'ef' }, { a: 'fp' }, { a: 'cl' },
+            { a: '1ts' }, { a: '2ts' }, { a: '1tm' }, { a: '2tm' }, { a: 'tt' }, { a: 'fm' }, { a: 'hb' }, { a: 'tg' },
+            { a: '1pe' }, { a: '2pe' }, { a: '1jo' }, { a: '2jo' }, { a: '3jo' }, { a: 'jd' }] },
+    { key: 'rev', name: '계시록', sub: '새 하늘과 새 땅', books: '계', ids: [{ a: 'ap' }] }
   ],
 
   /* ── 본문별 퀴즈 ──────────────────────────────────────── */

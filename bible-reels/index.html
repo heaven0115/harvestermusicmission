@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261215d">
+<link rel="stylesheet" href="styles.css?v=20261215e">
 </head>
 <body>
 
@@ -159,6 +159,23 @@
   </div>
 </section>
 
+<!-- ── 66권 여정 · 책/장 선택 시트 ─────────────────────── -->
+<div class="sheet-scrim" id="sheetScrim" hidden></div>
+<section class="sheet" id="bookSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <header class="sheet-head">
+    <button type="button" class="sheet-back" id="sheetBack" aria-label="단계로 돌아가기" hidden>‹</button>
+    <div class="sheet-titles">
+      <p class="sheet-k" id="sheetKicker">STEP 5 · 66권 여정</p>
+      <h2 id="sheetTitle">시가서</h2>
+      <p class="sheet-sub" id="sheetSub">노래와 지혜 · 욥–아가</p>
+    </div>
+    <button type="button" class="sheet-x" id="sheetClose" aria-label="닫기">✕</button>
+  </header>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-foot" id="sheetFoot" hidden></div>
+</section>
+
 <!-- ── 하단 탭 ─────────────────────────────────────────── -->
 <nav class="tabbar" role="tablist" aria-label="Bible Reels 메뉴">
   <button type="button" class="tab is-on" role="tab" data-view="reels" aria-selected="true">
@@ -179,8 +196,9 @@
 
 <noscript><p style="padding:80px 20px;color:#fff">릴스를 보려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
 
-<script src="data.js?v=20261215d"></script>
-<script src="app.js?v=20261215d" defer></script>
+<script src="data.js?v=20261215e"></script>
+<script src="books.js?v=20261215e"></script>
+<script src="app.js?v=20261215e" defer></script>
 <script src="../portal-nav.js?v=20261215d" defer></script>
 </body>
 </html>
