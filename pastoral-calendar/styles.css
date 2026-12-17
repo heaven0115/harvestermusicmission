@@ -438,6 +438,12 @@ ul{padding:0;list-style:none}
   .quickrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .quickrow::-webkit-scrollbar{display:none}
   .church-en{font-size:10.5px;letter-spacing:.14em}
+  .row{align-items:center;padding:10px 16px}
+  .row .what{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .row .what .meta{margin-top:0}
+  .row .when{display:flex;align-items:baseline;gap:7px;width:74px}
+  .row .when b{display:inline}
+  .row .when span{display:inline;white-space:nowrap}
   .month-title b{font-size:30px}
   .church{font-size:20px}
   .pastor{font-size:13.5px}
