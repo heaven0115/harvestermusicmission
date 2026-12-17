@@ -790,28 +790,39 @@
     wrap.appendChild(head);
 
     if (ord.length) {
+      var groups = [], gidx = {};
+      ord.forEach(function (it) {
+        var key = String(it.name).trim();
+        if (gidx[key] == null) { gidx[key] = groups.length; groups.push({ name: it.name, items: [it] }); }
+        else groups[gidx[key]].items.push(it);
+      });
       var items = document.createElement('div');
       items.className = 'items';
-      items.innerHTML = ord.map(function (it) {
+      items.innerHTML = groups.map(function (g) {
         var meta = [];
-        if (it.group === 'church') meta.push('교회력' + (it.custom ? ' · 직접 추가' : it.edited ? ' · 수정함' : ''));
-        if (it.group === 'world') meta.push(it.country + (it.public === false ? ' · 근무일' : ''));
-        if (it.group === 'kr') meta.push('한국 공휴일');
-        if (it.group === 'term') meta.push('24절기');
-        if (it.group === 'fest') meta.push('전통 명절');
-        if (it.group === 'mem' || it.group === 'more') meta.push('기념일');
-        if (it.group === 'ca') meta.push('캐나다 기념일');
-        if (it.group === 'nb') meta.push('NB주 휴일');
-        var acts = it.group === 'church'
-          ? '<span class="acts"><button type="button" data-act="edit-church" data-id="' + it.id + '" data-date="' + it.date + '">수정</button>' +
-            '<button type="button" class="del" data-act="del-church" data-id="' + it.id + '" data-date="' + it.date + '">삭제</button></span>'
+        var churchItem = null;
+        var pub = false;
+        g.items.forEach(function (it) {
+          if (it.group === 'church') { churchItem = it; meta.push('교회력' + (it.custom ? ' · 직접 추가' : it.edited ? ' · 수정함' : '')); }
+          if (it.group === 'world') { meta.push(it.country + (it.public === false ? ' · 근무일' : '')); if (it.public !== false) pub = true; }
+          if (it.group === 'kr') { meta.push('한국 공휴일'); pub = true; }
+          if (it.group === 'term') meta.push('24절기');
+          if (it.group === 'fest') meta.push('전통 명절');
+          if (it.group === 'mem' || it.group === 'more') meta.push('기념일');
+          if (it.group === 'ca') meta.push('캐나다 기념일');
+          if (it.group === 'nb') meta.push('NB주 휴일');
+          if (it.alt) meta.push(it.alt);
+        });
+        meta = meta.filter(function (x, i, a) { return a.indexOf(x) === i; });
+        var acts = churchItem
+          ? '<span class="acts"><button type="button" data-act="edit-church" data-id="' + churchItem.id + '" data-date="' + churchItem.date + '">수정</button>' +
+            '<button type="button" class="del" data-act="del-church" data-id="' + churchItem.id + '" data-date="' + churchItem.date + '">삭제</button></span>'
           : '';
-        return '<div class="item ' + (it.group === 'church' ? 'church' : '') + '">' +
-          '<span class="body"><p class="t" style="color:' + (it.group === 'church' ? 'var(--gold-deep)' : isPublic(it) ? 'var(--red)' : 'var(--ink)') + '">' +
-            esc(it.name) + '</p>' +
+        return '<div class="item ' + (churchItem ? 'church' : '') + '">' +
+          '<span class="body"><p class="t" style="color:' + (churchItem ? 'var(--gold-deep)' : pub ? 'var(--red)' : 'var(--ink)') + '">' +
+            esc(g.name) + '</p>' +
             '<span class="meta" style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:2px">' +
               meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') +
-              (it.alt ? '<span>' + esc(it.alt) + '</span>' : '') +
             '</span></span>' + acts + '</div>';
       }).join('');
       wrap.appendChild(items);
@@ -1815,14 +1826,27 @@
   }
 
   /* ── 테마 강조색 ──────────────────────────────────────────────────────── */
+  function isDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function lighten(hex, amt) {
+    var n = parseInt(String(hex).replace('#', ''), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = Math.round(r + (255 - r) * amt);
+    g = Math.round(g + (255 - g) * amt);
+    b = Math.round(b + (255 - b) * amt);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
   function applyAccent() {
     var pal = PALETTE[settings.themeMap[view.m - 1] || 0];
     var root = document.documentElement.style;
-    root.setProperty('--accent', pal[0]);
-    root.setProperty('--accent-2', pal[1]);
+    var dark = isDark();
+    root.setProperty('--accent', dark ? lighten(pal[0], 0.28) : pal[0]);
+    root.setProperty('--accent-2', dark ? lighten(pal[1], 0.34) : pal[1]);
     root.setProperty('--accent-pale', pal[2]);
-    var month = document.querySelector('#monthTitleKo');
-    if (month) month.style.color = '';
   }
 
   /* ── 이벤트 위임 ──────────────────────────────────────────────────────── */
@@ -1881,6 +1905,7 @@
         var isDark = cur === 'dark' || (!cur && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
         renderHeader();
+        applyAccent();
         return;
       }
     }

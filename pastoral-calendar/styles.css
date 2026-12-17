@@ -159,7 +159,7 @@ ul{padding:0;list-style:none}
 }
 .month-title .en{
   font-family:var(--font-mono);font-size:10.5px;letter-spacing:.2em;
-  text-transform:uppercase;color:var(--gold-deep);
+  text-transform:uppercase;color:var(--accent-2);
 }
 .month-title .season{
   display:block;width:100%;font-size:12px;color:var(--muted);margin-top:1px;
@@ -186,6 +186,7 @@ ul{padding:0;list-style:none}
   background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden;
 }
+.cal{border-top:4px solid var(--accent)}
 .card-head{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:13px 15px 10px;border-bottom:1px solid var(--line-2);
@@ -194,7 +195,7 @@ ul{padding:0;list-style:none}
   font-family:var(--font-title);font-size:16px;font-weight:600;color:var(--ink);
   display:flex;align-items:center;gap:8px;
 }
-.card-head h2 .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.card-head h2 .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-2)}
 .card-head small{font-size:11.5px;color:var(--muted)}
 .card-head .act{
   font-size:12.5px;font-weight:700;color:var(--gold-deep);
