@@ -12,6 +12,11 @@
   var AUTHOR_KEY = 'cpc_fellowship_author';
   var LISTEN_NAME_KEY = 'cpc_fellowship_listen_name';
 
+  // 📷 월례회 QR 출석 — QR로 들어온 성도가 이름을 적으면 이 방의 회원 명부에 자동 등록합니다.
+  // 명부는 공지 한 줄(태그)에 이름을 덧붙이는 방식이라, 여러 사람이 동시에 찍어도 서로 덮어쓰지 않습니다.
+  var MEMBER_NOTICE_TAG = '[CPC_MEMBERS_V1]';
+  var QR_NAME_KEY = 'cpc_fellowship_qr_name_' + ROOM;
+
   // 매일성경 청취 체크 — 이 방에 대응하는 Supabase room 값
   var BIBLE_ROOM = (ROOM === 'cpc9') ? 'fellowship-9' : 'fellowship-4';
   var WORD_PATH = '../daily-word/';
@@ -101,6 +106,7 @@
     author: '',
     fetchedAt: 0,
     orgFilter: 'all',
+    rosterBible: null,
     bible: { since: 'month', board: null, names: null, word: null, loading: false }
   };
 
@@ -312,6 +318,7 @@
       loadBibleBoard(false);
       loadBibleNames();
     }
+    if (state.tab === 'attend') loadRosterBible();
   }
 
   function markTabs() {
@@ -327,7 +334,7 @@
   /* 공지 */
   function renderNotices() {
     var list = ((state.data && state.data.notices) || []).filter(function (n) {
-      return n.title !== ORG_NOTICE_TAG;
+      return !isSystemNotice(n);
     });
     if (!list.length) return emptyBox('아직 공지가 없습니다', '오른쪽 아래 + 버튼으로 첫 공지를 남겨 보세요.');
     return list.map(function (n) {
@@ -576,23 +583,486 @@
   }
 
   /* 출석 */
+  function rosterCardHtml() {
+    var roster = rosterFromData();
+    return '<section class="card roster-card">' +
+      '<div class="roster-head"><h2>👥 회원 명부 <b>' + roster.length + '명</b></h2>' +
+      '<button type="button" class="link-btn" data-act="roster-reload">새로고침</button></div>' +
+      '<p class="hint">QR로 출석한 새 이름은 이 명부에 자동으로 등록됩니다.</p>' +
+      (roster.length
+        ? '<div class="chips roster-chips">' + roster.map(function (n) {
+          return '<span class="chip is-roster">' + esc(n) + '</span>';
+        }).join('') + '</div>'
+        : '<p class="muted" style="font-size:13.5px;margin:0">아직 등록된 이름이 없습니다. 월례회 QR로 첫 이름이 등록됩니다.</p>') +
+      '</section>';
+  }
+
   function renderAttendance() {
     var list = (state.data && state.data.sessions) || [];
-    if (!list.length) return emptyBox('출석 명단이 없습니다', '+ 버튼으로 오늘 모임을 만들고 이름을 눌러 출석하세요.');
-    return list.map(function (s) {
-      var names = s.names || [];
-      return '<article class="card session" data-session="' + esc(s.id) + '">' +
-        '<div class="session-head"><div><strong>' + esc(s.meeting_name) + '</strong><div class="date">' + fmtDateOnly(s.meeting_date) + '</div></div>' +
-        '<span class="count" data-count>' + names.length + '명</span></div>' +
-        '<div class="chips" data-chips>' + (names.length ? names.map(function (n) {
-          return '<button class="chip" data-act="rm-att" data-sid="' + esc(s.id) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
-        }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>') + '</div>' +
-        '<form class="att-form" data-att="' + esc(s.id) + '">' +
-        '<input name="name" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
-        '<button type="submit">출석</button></form>' +
-        '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' +
-        '</article>';
-    }).join('');
+    var head = rosterCardHtml();
+
+    if (!list.length) {
+      return head + emptyBox('월례회 출석 명단이 없습니다', '+ 버튼으로 「' + (new Date().getMonth() + 1) + '월 전도회 월례회」 명단을 만들고 📷 QR코드를 띄워 보세요.');
+    }
+
+    return head +
+      '<p class="hint qr-hint">📷 카드의 QR코드를 현장에 띄우면, 성도들이 폰 카메라로 찍어 이름만 적으면 출석됩니다.</p>' +
+      list.map(function (s) {
+        var names = s.names || [];
+        return '<article class="card session" data-session="' + esc(s.id) + '">' +
+          '<div class="session-head"><div><strong>' + esc(s.meeting_name) + '</strong><div class="date">' + fmtDateOnly(s.meeting_date) + '</div></div>' +
+          '<span class="count" data-count>' + names.length + '명</span>' +
+          '<button type="button" class="qr-btn" data-act="qr" data-id="' + esc(s.id) + '" title="현장 QR코드 보기">📷 QR코드</button></div>' +
+          '<div class="chips" data-chips>' + (names.length ? names.map(function (n) {
+            return '<button class="chip" data-act="rm-att" data-sid="' + esc(s.id) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
+          }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>') + '</div>' +
+          '<form class="att-form" data-att="' + esc(s.id) + '">' +
+          '<input name="name" type="text" inputmode="text" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
+          '<button type="submit">출석</button></form>' +
+          '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' +
+          '</article>';
+      }).join('');
+  }
+
+  /* ---------- 📷 월례회 QR 출석 ---------- */
+  function isSystemNotice(n) {
+    return !!n && (n.title === ORG_NOTICE_TAG || n.title === MEMBER_NOTICE_TAG);
+  }
+
+  function nameKey(v) { return normName(v).replace(/\s+/g, ''); }
+
+  function attendSession(sid) {
+    return ((state.data && state.data.sessions) || []).filter(function (s) {
+      return String(s.id) === String(sid);
+    })[0] || null;
+  }
+
+  // 회원 명부 = QR로 등록된 이름 + (9전도회) 반별 명단 + 매일성경에 이름을 올린 분
+  function rosterFromData() {
+    var out = [], seen = {};
+    function add(n) {
+      var v = normName(n);
+      if (!v) return;
+      var k = nameKey(v);
+      if (seen[k]) return;
+      seen[k] = 1; out.push(v);
+    }
+    ((state.data && state.data.notices) || []).forEach(function (n) {
+      if (n.title !== MEMBER_NOTICE_TAG || !n.body) return;
+      try {
+        var o = JSON.parse(n.body);
+        (o && o.add ? o.add : []).forEach(add);
+      } catch (e) {}
+    });
+    if (ROOM === 'cpc9') {
+      var org = getOrgData();
+      (org.groups || []).forEach(function (g) { (g.members || []).forEach(add); });
+    }
+    ((state.data && state.data.sessions) || []).forEach(function (s) { (s.names || []).forEach(add); });
+    (state.rosterBible || []).forEach(add);
+    return out.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+  }
+
+  function loadRosterBible() {
+    if (state.rosterBible !== null) return;
+    state.rosterBible = [];
+    rpc('get_fellowship_bible_board', { p_room: BIBLE_ROOM, p_since_date: null }).then(function (rows) {
+      state.rosterBible = (rows || []).map(function (r) { return r.member_name; });
+      if (state.tab !== 'attend' || !state.data) return;
+      // 이름을 적던 중일 수 있으니 명부 카드만 다시 그립니다.
+      var card = el.view.querySelector('.roster-card');
+      if (card) card.outerHTML = rosterCardHtml();
+    }, function () {});
+  }
+
+  // 새 이름을 이 방의 회원 명부에 한 줄 덧붙입니다(이미 있는 이름은 부르는 쪽에서 걸러 냅니다).
+  function registerMember(name, code) {
+    return rpc('add_notice', {
+      p_room: ROOM,
+      p_code: code || state.code,
+      p_title: MEMBER_NOTICE_TAG,
+      p_body: JSON.stringify({ add: [name], src: 'qr', at: new Date().toISOString() }),
+      p_author: ROOM_NAME,
+      p_pinned: false
+    });
+  }
+
+  /* QR 링크에 담는 출석 표지 — 현장 QR을 찍은 성도가 입장 코드를 다시 적지 않아도 되도록,
+     이 방의 코드를 회의 id와 묶어 알아보기 어렵게 담습니다(코드가 화면에 그대로 보이지 않게). */
+  function b64url(s) {
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64url(s) {
+    var v = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (v.length % 4) v += '=';
+    return atob(v);
+  }
+  function qrSig(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  }
+  function qrToken(code, sid) {
+    var raw = ROOM + '|' + code + '|' + sid;
+    return b64url(raw + '|' + qrSig(raw));
+  }
+  function qrDecodeToken(t) {
+    var raw = unb64url(t);
+    var p = raw.split('|');
+    if (p.length !== 4) return null;
+    if (qrSig(p[0] + '|' + p[1] + '|' + p[2]) !== p[3]) return null;
+    return { room: p[0], code: p[1], sid: p[2] };
+  }
+  function qrUrl(sid) {
+    return location.origin + location.pathname + '?qr=1&m=' + encodeURIComponent(sid) +
+      '&t=' + qrToken(state.code || '', sid);
+  }
+  function qrFileBase(sid) {
+    var s = attendSession(sid);
+    var t = (ROOM_NAME + '_' + ((s && s.meeting_name) || '월례회') + '_' + ((s && s.meeting_date) || '') + '_QR')
+      .replace(/[\\/:*?"<>|\s]+/g, '');
+    return t || ('QR_' + ROOM);
+  }
+
+  function makeQrCanvas(text, size) {
+    if (typeof window.qrcode !== 'function') return null;
+    try {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      var n = qr.getModuleCount(), margin = 4, total = n + margin * 2;
+      var scale = Math.max(2, Math.floor(size / total)), px = total * scale;
+      var cv = document.createElement('canvas');
+      cv.width = px; cv.height = px;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, px, px);
+      ctx.fillStyle = '#1c3a6e';
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+        }
+      }
+      return cv;
+    } catch (e) { return null; }
+  }
+
+  var QR_FONT = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Nanum Gothic",sans-serif';
+
+  function qrWrapText(g, text, maxW) {
+    var words = String(text || '').split(' '), lines = [], cur = '';
+    words.forEach(function (w) {
+      var next = cur ? (cur + ' ' + w) : w;
+      if (g.measureText(next).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = next;
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  // 저장·인쇄용 QR 안내판 한 장(흰 종이에 제목·날짜·QR·안내문).
+  function qrPosterCanvas(sid) {
+    var s = attendSession(sid);
+    if (!s) return null;
+    var qr = makeQrCanvas(qrUrl(sid), 620);
+    if (!qr) return null;
+    var W = 760;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = 100;
+    var g = cv.getContext('2d');
+    g.font = '800 42px ' + QR_FONT;
+    var lines = qrWrapText(g, s.meeting_name, W - 100).slice(0, 2);
+    var dateY = 128 + lines.length * 50 + 4;
+    var qSize = 500, qx = (W - qSize) / 2, qy = dateY + 30;
+    var H = qy + qSize + 196;
+    cv.height = H;
+    g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#dbe2f1'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+    g.textAlign = 'center';
+    g.fillStyle = '#1c3a6e';
+    g.font = '700 25px ' + QR_FONT;
+    g.fillText('세리토스장로교회 · ' + ROOM_NAME, W / 2, 66);
+    g.fillStyle = '#16203a';
+    g.font = '800 42px ' + QR_FONT;
+    var y = 128;
+    lines.forEach(function (ln) { g.fillText(ln, W / 2, y); y += 50; });
+    g.fillStyle = '#6b7488';
+    g.font = '600 26px ' + QR_FONT;
+    g.fillText(fmtDateOnly(s.meeting_date), W / 2, dateY);
+    g.drawImage(qr, qx, qy, qSize, qSize);
+    g.fillStyle = '#16203a';
+    g.font = '800 31px ' + QR_FONT;
+    g.fillText('폰 카메라로 QR을 찍어 주세요', W / 2, qy + qSize + 62);
+    g.fillStyle = '#6b7488';
+    g.font = '500 23px ' + QR_FONT;
+    g.fillText('이름을 한 번만 적으면 다음부터는 찍기만 해도 출석됩니다', W / 2, qy + qSize + 102);
+    return cv;
+  }
+
+  function openQrSheet(sid) {
+    var s = attendSession(sid);
+    if (!s) { toast('출석 명단을 찾지 못했습니다.', true); return; }
+    openSheet('📷 월례회 출석 QR',
+      '<div class="qr-poster">' +
+      '<p class="qr-kicker">' + esc(ROOM_NAME) + '</p>' +
+      '<p class="qr-name">' + esc(s.meeting_name) + '</p>' +
+      '<p class="qr-date">' + fmtDateOnly(s.meeting_date) + '</p>' +
+      '<div class="qr-box" id="qr-box"></div>' +
+      '<p class="qr-how">폰 카메라로 QR을 찍으면 출석 화면이 열립니다.</p>' +
+      '<p class="qr-sub">처음 한 번만 이름을 적으면, 다음부터는 찍기만 해도 출석됩니다.</p>' +
+      '<div class="qr-actions">' +
+      '<button type="button" class="btn btn-ghost" data-act="qr-save" data-id="' + esc(sid) + '">🖼 이미지 저장</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="qr-print" data-id="' + esc(sid) + '">🖨 인쇄</button>' +
+      '</div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="qr-copy" data-id="' + esc(sid) + '" style="margin-top:8px">🔗 출석 링크 복사</button>' +
+      '</div>');
+
+    var box = $('#qr-box');
+    if (!box) return;
+    var cv = makeQrCanvas(qrUrl(sid), 560);
+    if (!cv) {
+      box.innerHTML = '<p class="muted" style="font-size:13.5px">QR을 만들지 못했습니다. 새로고침한 뒤 다시 열어 주세요.</p>';
+      return;
+    }
+    cv.className = 'qr-img';
+    box.appendChild(cv);
+  }
+
+  function saveQrImage(sid) {
+    var cv = qrPosterCanvas(sid);
+    if (!cv) { toast('QR 이미지를 만들지 못했습니다.', true); return; }
+    var name = qrFileBase(sid) + '.png';
+    try {
+      cv.toBlob(function (blob) {
+        if (!blob) { window.open(cv.toDataURL('image/png'), '_blank'); return; }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+        toast('QR 이미지를 저장했습니다.');
+      }, 'image/png');
+    } catch (e) {
+      window.open(cv.toDataURL('image/png'), '_blank');
+    }
+  }
+
+  function printQrPoster(sid) {
+    var cv = qrPosterCanvas(sid);
+    if (!cv) { toast('QR 이미지를 만들지 못했습니다.', true); return; }
+    var old = document.getElementById('print-root');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var host = document.createElement('div');
+    host.id = 'print-root';
+    host.innerHTML = '<div class="qr-paper"><img src="' + cv.toDataURL('image/png') + '" alt="월례회 출석 QR"></div>';
+    document.body.appendChild(host);
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      document.removeEventListener('afterprint', cleanup);
+      window.removeEventListener('afterprint', cleanup);
+      setTimeout(function () {
+        if (host.parentNode) host.parentNode.removeChild(host);
+        document.body.classList.remove('is-qr-printing');
+      }, 300);
+    }
+    document.addEventListener('afterprint', cleanup);
+    window.addEventListener('afterprint', cleanup);
+    document.body.classList.add('is-qr-printing');
+    try { window.print(); } catch (e) {
+      cleanup();
+      toast('인쇄 창을 열지 못했습니다. [이미지 저장]으로 사진을 보관해 주세요.', true);
+      return;
+    }
+    setTimeout(cleanup, 60000);
+  }
+
+  /* ---------- QR로 들어온 성도의 출석 화면 ---------- */
+  function qrParams() {
+    var q = String(location.search || '').replace(/^\?/, '');
+    if (!q) return null;
+    var map = {};
+    q.split('&').forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf('=');
+      var k = i < 0 ? kv : kv.slice(0, i);
+      var v = i < 0 ? '' : kv.slice(i + 1).replace(/\+/g, ' ');
+      try { map[decodeURIComponent(k)] = decodeURIComponent(v); } catch (e) { map[k] = v; }
+    });
+    if (!map.qr) return null;
+    return { sid: map.m || '', token: map.t || '' };
+  }
+
+  function qrScreen(html) {
+    var host = document.getElementById('qr-checkin');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'qr-checkin';
+      host.className = 'qrcheck';
+      document.body.appendChild(host);
+    }
+    host.hidden = false;
+    host.innerHTML = '<div class="qrcheck-card">' + html + '</div>';
+    return host;
+  }
+
+  function qrLoading(msg) {
+    return qrScreen('<div class="qrcheck-loading"><div class="spinner"></div><p>' + esc(msg) + '</p></div>');
+  }
+
+  function startQrCheckin(p) {
+    var ctx = { sid: String(p.sid || ''), code: '', meeting: '', date: '', names: [], roster: [], name: '', busy: false };
+    document.body.classList.add('is-qr-checkin');
+    if (el.screenLock) el.screenLock.hidden = true;
+    if (el.screenApp) el.screenApp.hidden = true;
+    if (el.fab) el.fab.hidden = true;
+    document.title = ROOM_NAME + ' 출석 체크';
+
+    var tok = null;
+    if (p.token) { try { tok = qrDecodeToken(p.token); } catch (e) { tok = null; } }
+    if (tok && tok.room === ROOM) {
+      if (!ctx.sid) ctx.sid = tok.sid;
+      if (String(tok.sid) === ctx.sid) ctx.code = tok.code;
+    }
+
+    if (!ctx.sid) {
+      qrScreen('<div class="qrcheck-mark">😥</div><h1 class="qrcheck-title">링크가 올바르지 않습니다</h1>' +
+        '<p class="qrcheck-sub">현장에 붙은 월례회 QR을 다시 찍어 주세요.</p>');
+      return;
+    }
+
+    qrLoading('출석 화면을 준비하고 있습니다…');
+    if (!ctx.code) { askQrCode(ctx); return; }
+    loadQrMeeting(ctx);
+  }
+
+  function askQrCode(ctx, msg) {
+    qrScreen(
+      '<div class="qrcheck-brand">CPC</div>' +
+      '<p class="qrcheck-room">' + esc(ROOM_NAME) + '</p>' +
+      '<h1 class="qrcheck-title">출석 확인</h1>' +
+      '<p class="qrcheck-sub">전도회 입장 코드 숫자 4자리를 적어 주세요.</p>' +
+      '<form id="qr-code-form" class="qrcheck-form" autocomplete="off">' +
+      '<input id="qr-code" name="code" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="숫자 4자리" autocomplete="one-time-code" enterkeyhint="go">' +
+      '<p class="qrcheck-msg" id="qr-msg">' + esc(msg || '') + '</p>' +
+      '<button type="submit" class="btn btn-primary btn-block">확인</button></form>');
+
+    var form = $('#qr-code-form');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = (form.code.value || '').trim();
+      if (!/^\d{3,8}$/.test(v)) { $('#qr-msg').textContent = '숫자 4자리 코드를 적어 주세요.'; form.code.focus(); return; }
+      var btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      ctx.code = v;
+      loadQrMeeting(ctx, function () { btn.disabled = false; btn.textContent = '확인'; });
+    });
+  }
+
+  function loadQrMeeting(ctx, onFail) {
+    qrLoading('출석 화면을 준비하고 있습니다…');
+    rpc('get_room_data', { p_room: ROOM, p_code: ctx.code }).then(function (data) {
+      var s = ((data && data.sessions) || []).filter(function (x) { return String(x.id) === ctx.sid; })[0];
+      if (!s) {
+        qrScreen('<div class="qrcheck-mark">🔍</div><h1 class="qrcheck-title">출석 명단을 찾을 수 없습니다</h1>' +
+          '<p class="qrcheck-sub">지난 월례회이거나 삭제된 명단입니다.<br>전도회 임원에게 문의해 주세요.</p>');
+        return;
+      }
+      state.data = data;
+      ctx.meeting = s.meeting_name || '전도회 월례회';
+      ctx.date = s.meeting_date || '';
+      ctx.names = (s.names || []).slice();
+      ctx.roster = rosterFromData();
+      document.title = ctx.meeting + ' 출석';
+      var saved = storeGet(QR_NAME_KEY) || '';
+      if (saved) { doQrCheckin(ctx, saved); return; }
+      showQrNameForm(ctx);
+    }, function (e) {
+      if (onFail) onFail();
+      if (e && e.code === '28000') { ctx.code = ''; askQrCode(ctx, '입장 코드가 맞지 않습니다.'); return; }
+      qrScreen('<div class="qrcheck-mark">📡</div><h1 class="qrcheck-title">연결하지 못했습니다</h1>' +
+        '<p class="qrcheck-sub">네트워크를 확인한 뒤 다시 시도해 주세요.</p>' +
+        '<button type="button" class="btn btn-primary btn-block" id="qr-retry">다시 시도</button>');
+      var b = $('#qr-retry');
+      if (b) b.addEventListener('click', function () { loadQrMeeting(ctx); });
+    });
+  }
+
+  function showQrNameForm(ctx, msg) {
+    qrScreen(
+      '<div class="qrcheck-brand">CPC</div>' +
+      '<p class="qrcheck-room">' + esc(ROOM_NAME) + '</p>' +
+      '<h1 class="qrcheck-title">' + esc(ctx.meeting) + '</h1>' +
+      '<p class="qrcheck-date">' + fmtDateOnly(ctx.date) + '</p>' +
+      '<form id="qr-name-form" class="qrcheck-form" autocomplete="off">' +
+      '<label class="field-label" for="qr-name">이름</label>' +
+      '<input id="qr-name" name="name" type="text" inputmode="text" autocomplete="name" enterkeyhint="done" maxlength="20" placeholder="예: 홍길동" value="' + esc(ctx.name || '') + '">' +
+      '<p class="qrcheck-msg" id="qr-msg">' + esc(msg || '') + '</p>' +
+      '<button type="submit" class="btn btn-primary btn-block">출석 완료</button>' +
+      '</form>' +
+      '<p class="qrcheck-foot">처음 한 번만 이름을 적으면 이 기기에 기억됩니다.<br>다음부터는 QR만 찍으면 바로 출석됩니다.</p>');
+
+    var form = $('#qr-name-form');
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = normName(form.name.value);
+      if (!v) { $('#qr-msg').textContent = '이름을 먼저 적어 주세요.'; form.name.focus(); return; }
+      doQrCheckin(ctx, v);
+    });
+  }
+
+  function doQrCheckin(ctx, name) {
+    if (ctx.busy) return;
+    ctx.busy = true;
+    ctx.name = name;
+
+    if ((ctx.names || []).map(nameKey).indexOf(nameKey(name)) >= 0) {
+      ctx.busy = false;
+      storeSet(QR_NAME_KEY, name);
+      showQrDone(ctx, name, ctx.names || [], true, false);
+      return;
+    }
+
+    qrLoading(name + '님 출석을 기록하고 있습니다…');
+    rpc('add_attendance', { p_room: ROOM, p_code: ctx.code, p_session_id: ctx.sid, p_name: name }).then(function (r) {
+      var names = (r && r.names) || (ctx.names || []).concat([name]);
+      ctx.names = names;
+      storeSet(QR_NAME_KEY, name);
+      var isNew = (ctx.roster || []).map(nameKey).indexOf(nameKey(name)) < 0;
+      var finish = function (registered) {
+        ctx.busy = false;
+        showQrDone(ctx, name, names, false, registered);
+      };
+      if (!isNew) { finish(false); return; }
+      registerMember(name, ctx.code).then(function () {
+        ctx.roster.push(name);
+        finish(true);
+      }, function () { finish(false); });
+    }, function (e) {
+      ctx.busy = false;
+      if (e && e.code === '28000') { ctx.code = ''; askQrCode(ctx, '입장 코드가 맞지 않습니다.'); return; }
+      showQrNameForm(ctx, (e && e.message) || '출석을 기록하지 못했습니다.');
+    });
+  }
+
+  function showQrDone(ctx, name, names, dup, registered) {
+    var n = (names || []).length;
+    qrScreen(
+      '<div class="qrcheck-mark">✅</div>' +
+      '<h1 class="qrcheck-title">' + esc(name) + '님,<br>' + esc(ctx.meeting) + '<br>출석 완료!</h1>' +
+      '<p class="qrcheck-date">' + fmtDateOnly(ctx.date) + '</p>' +
+      '<p class="qrcheck-msg is-ok">' +
+      (dup ? '이미 출석되어 있습니다.' : (registered ? '회원 명부에 새로 등록했습니다.' : '출석을 기록했습니다.')) +
+      '</p>' +
+      '<p class="qrcheck-count">지금까지 <b>' + n + '</b>명 참석</p>' +
+      '<button type="button" class="btn btn-primary btn-block" id="qr-finish">확인</button>' +
+      '<button type="button" class="btn btn-ghost btn-block" id="qr-other" style="margin-top:8px">다른 이름 / 이름 변경</button>');
+
+    var fin = $('#qr-finish');
+    if (fin) fin.addEventListener('click', function () { location.replace(location.pathname); });
+    var other = $('#qr-other');
+    if (other) other.addEventListener('click', function () { showQrNameForm(ctx); });
   }
 
   /* 사진 */
@@ -1565,11 +2035,12 @@
   }
 
   function openSessionForm() {
+    var defName = (new Date().getMonth() + 1) + '월 전도회 월례회';
     openSheet('출석 명단 만들기',
       '<form id="session-form">' +
-      '<div class="field"><input name="name" placeholder="모임 이름 (예: 전도회 월례회)" maxlength="60" required></div>' +
+      '<div class="field"><input name="name" type="text" inputmode="text" placeholder="모임 이름 (예: ' + esc(defName) + ')" maxlength="60" value="' + esc(defName) + '" required></div>' +
       '<div class="field"><input name="date" type="date" value="' + todayISO() + '" required></div>' +
-      '<p class="hint" style="font-size:13px;color:#6b7488;margin:0 0 12px">만든 뒤 이름을 눌러 한 분씩 출석 체크하세요.</p>' +
+      '<p class="hint" style="font-size:13px;color:#6b7488;margin:0 0 12px">만든 뒤 이름을 눌러 한 분씩 출석 체크하거나, 카드의 📷 QR코드를 현장에 띄워 주세요.</p>' +
       '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
       '<button type="submit" class="btn btn-primary">만들기</button></div></form>');
 
@@ -1743,6 +2214,14 @@
       if (act === 'del-prayer') {
         if (!confirm('이 기도제목을 삭제할까요? 되돌릴 수 없습니다.')) return;
         deleteWithPass('delete_prayer', { p_room: ROOM, p_code: state.code, p_id: id }, '기도제목을 삭제했습니다.');
+        return;
+      }
+      if (act === 'qr') { openQrSheet(id); return; }
+      if (act === 'roster-reload') {
+        state.rosterBible = null;
+        loadRosterBible();
+        render();
+        toast('회원 명부를 새로 불러옵니다.');
         return;
       }
       if (act === 'del-session') {
@@ -2048,6 +2527,10 @@
     var t = $('#topbar-title');
     if (t) t.textContent = ROOM_NAME;
 
+    // 📷 현장 QR로 들어온 경우 — 입장 코드 잠금 화면을 건너뛰고 출석 화면만 보여 줍니다.
+    var qp = qrParams();
+    if (qp) { startQrCheckin(qp); return; }
+
     // 탭 구성
     el.tabs.innerHTML = TABS.map(function (tab) {
       return '<button type="button" class="tab' + (tab.id === state.tab ? ' is-active' : '') + '" data-tab="' + tab.id + '">' +
@@ -2106,6 +2589,16 @@
 
     el.sheet.addEventListener('click', function (ev) {
       if (ev.target.closest('[data-close]')) closeSheet();
+    });
+    // 시트 안의 QR 도구 버튼(시트 내용은 매번 새로 그려지므로 위임으로 받는다)
+    el.sheetCard.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-act]');
+      if (!b) return;
+      var a = b.getAttribute('data-act');
+      var sid = b.getAttribute('data-id');
+      if (a === 'qr-save') { saveQrImage(sid); return; }
+      if (a === 'qr-print') { printQrPoster(sid); return; }
+      if (a === 'qr-copy') { copyText(qrUrl(sid), '출석 링크를 복사했습니다. 단톡방에 붙여 넣어 공유해 보세요.'); return; }
     });
     el.lightbox.addEventListener('click', function (ev) {
       if (ev.target === el.lightbox || ev.target.closest('[data-close]')) { closeLightbox(); return; }
