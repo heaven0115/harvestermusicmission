@@ -462,7 +462,8 @@ ul{padding:0;list-style:none}
 }
 @media (max-width:400px){
   .church-en{font-size:7.5px;letter-spacing:.02em}
-  .pastor{max-width:104px;overflow:hidden}
+  .pastor{max-width:112px;overflow:hidden}
+  .pastor small{font-size:8.5px;letter-spacing:.01em}
   .dnum{font-size:16px;min-width:20px;height:20px}
   .lun{font-size:7.5px;letter-spacing:-.05em}
   .cell{padding:5px 3px 4px}

@@ -561,19 +561,13 @@
       evlist.slice(0, 1).forEach(function (o) { addLabel('event', (o.time ? o.time + ' ' : '') + o.title); });
       var allCount = church.length + holi.length + term.length + other.length + evlist.length;
       var moreCount = Math.max(0, allCount - labels.length);
-      var marks = [];
-      if (church.length) marks.push('<i class="mark church"></i>');
-      if (holi.length) marks.push('<i class="mark holi"></i>');
-      if (!holi.length && term.length) marks.push('<i class="mark term"></i>');
-      if (evlist.length) marks.push('<i class="mark event"></i>');
       var aria = cellDate + ' ' + WEEK_KO[dow] + '요일' + (lun ? ' 음력 ' + lun.long : '') +
         (list.length ? ' · ' + list.map(function (o) { return o.name; }).join(', ') : '') +
         (evlist.length ? ' · 일정 ' + evlist.map(function (o) { return o.title; }).join(', ') : '');
       html.push(
         '<button type="button" class="' + cls.join(' ') + '" data-date="' + cellDate + '" role="gridcell" aria-label="' + esc(aria) + '">' +
           '<span class="top"><span class="dnum">' + dayNum + '</span>' +
-          '<span class="lun' + (lun && lun.d === 1 ? ' first' : '') + '">' + (lun ? lun.short : '') + '</span>' +
-          (marks.length ? '<span class="marks" style="margin-left:auto">' + marks.join('') + '</span>' : '') + '</span>' +
+          '<span class="lun' + (lun && lun.d === 1 ? ' first' : '') + '">' + (lun ? lun.short : '') + '</span></span>' +
           (labels.length ? '<span class="ls-wrap" style="display:flex;flex-direction:column;gap:1px;min-width:0">' +
             labels.map(function (l) {
               return '<span class="clabel ' + l.c + '"><span class="lg">' + esc(l.t) + '</span><span class="sm">' + esc(l.s) + '</span></span>';
