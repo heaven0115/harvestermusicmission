@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>chunk fetch helper</title>
+<style>body{font-family:sans-serif;padding:24px} button{display:block;margin:8px 0;padding:10px 16px;font-size:16px} pre{word-break:break-all;white-space:pre-wrap}</style>
+</head>
+<body>
+<h2>chunk fetch helper</h2>
+<div id="info">waiting for params</div>
+<div id="btns"></div>
+<pre id="log"></pre>
+<script>
+(function(){
+  const log = (s)=>{ document.getElementById('log').textContent += s + "\n"; };
+  try {
+    const h = new URLSearchParams(location.hash.slice(1));
+    const u = h.get('u'); const clen = parseInt(h.get('c'),10); const name = h.get('n')||'chunk'; const cs = parseInt(h.get('s')||'4000000',10);
+    if(!u || !clen){ document.getElementById('info').textContent = 'missing params'; return; }
+    document.getElementById('info').textContent = name + ' / ' + clen + ' bytes / chunk ' + cs;
+    const n = Math.ceil(clen/cs);
+    for(let i=0;i<n;i++){
+      const start=i*cs, end=Math.min(clen-1, (i+1)*cs-1);
+      const b=document.createElement('button');
+      b.textContent = name+' p'+i+' ['+start+'-'+end+']';
+      b.onclick = async ()=>{
+        log('fetch p'+i+' '+start+'-'+end+' ...');
+        try{
+          const r = await fetch(u, {headers:{Range:'bytes='+start+'-'+end}});
+          const blob = await r.blob();
+          log('p'+i+' status '+r.status+' size '+blob.size);
+          if(r.ok && blob.size>0){
+            const a=document.createElement('a');
+            a.href=URL.createObjectURL(blob);
+            a.download=name+'_p'+i+'.mp4';
+            document.body.appendChild(a); a.click(); a.remove();
+          }
+        }catch(e){ log('ERR '+e); }
+      };
+      document.getElementById('btns').appendChild(b);
+    }
+  } catch(e){ document.getElementById('info').textContent = 'ERR '+e; }
+})();
+</script>
+</body>
+</html>
