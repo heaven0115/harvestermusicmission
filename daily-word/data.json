@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T06:07:50+09:00",
+  "updated": "2026-12-19T06:09:54+09:00",
   "timezone": "Asia/Seoul",
   "pageUrl": "https://heaven0115.github.io/harvestermusicmission/daily-word/",
   "channel": {
@@ -12,6 +12,16 @@
     "playlistUrl": "https://www.youtube.com/playlist?list=PLXTOlkpdZXk4"
   },
   "days": [
+    {
+      "date": "2026-12-19",
+      "label": "12월 19일 (토)",
+      "passage": "이사야 56:1–8",
+      "meditation": "스스로에게 붙인 절망의 이름을 내려놓습니다. 하나님은 문턱을 허무시고 끊어지지 않는 영원한 이름을 주시며, 오늘 우리를 기도하는 집으로 부르십니다.",
+      "videoId": "eyQgT-Qf1uI",
+      "videoTitle": "문턱을 허무시고 영원한 이름을 주십니다 | 이사야 56장 1-8절",
+      "shortsId": "91kefoovZOs",
+      "shortsTitle": "내 집은 만민이 기도하는 집이라, 하나님은 문턱을 허무셨습니다 | 이사야 56:1-8 #Shorts"
+    },
     {
       "date": "2026-12-18",
       "label": "12월 18일 (금)",
@@ -218,9 +228,7 @@
       "passage": "이사야 41:1–20",
       "meditation": "두려워하지 말라 내가 너와 함께 함이라 — 혼자 선 자리에서 듣는 음성입니다.",
       "videoId": "oOHe74r8FtI",
-      "videoTitle": "11월28일 매일성경 이사야41장1-20절",
-      "shortsId": "DJM1fV6RmTo",
-      "shortsTitle": "지금 두려움 앞에 혼자 서 계십니까? · 이사야 41장 1-20절 새벽묵상"
+      "videoTitle": "11월28일 매일성경 이사야41장1-20절"
     },
     {
       "date": "2026-11-27",
@@ -228,9 +236,7 @@
       "passage": "이사야 40:12–31",
       "meditation": "피곤해도 괜찮습니다. 새 힘 주시는 주님이 오늘도 저를 기다리십니다.",
       "videoId": "m3JGfd9_3XM",
-      "videoTitle": "11월27일 매일성경 이사야40장12-31절",
-      "shortsId": "miKrYqdq1i8",
-      "shortsTitle": "하나님이 나를 잊으셨다고 느껴지십니까? · 이사야 40장 12-31절 새벽묵상"
+      "videoTitle": "11월27일 매일성경 이사야40장12-31절"
     },
     {
       "date": "2026-11-26",
