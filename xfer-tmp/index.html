@@ -6,40 +6,35 @@
 <style>body{font-family:sans-serif;padding:24px} button{display:block;margin:8px 0;padding:10px 16px;font-size:16px} pre{word-break:break-all;white-space:pre-wrap}</style>
 </head>
 <body>
-<h2>chunk fetch helper</h2>
-<div id="info">waiting for params</div>
+<h2>full fetch then slice helper</h2>
+<div id="info">waiting</div>
 <div id="btns"></div>
 <pre id="log"></pre>
 <script>
 (function(){
-  const log = (s)=>{ document.getElementById('log').textContent += s + "\n"; };
-  try {
-    const h = new URLSearchParams(location.hash.slice(1));
-    const u = h.get('u'); const clen = parseInt(h.get('c'),10); const name = h.get('n')||'chunk'; const cs = parseInt(h.get('s')||'4000000',10);
-    if(!u || !clen){ document.getElementById('info').textContent = 'missing params'; return; }
-    document.getElementById('info').textContent = name + ' / ' + clen + ' bytes / chunk ' + cs;
-    const n = Math.ceil(clen/cs);
-    for(let i=0;i<n;i++){
-      const start=i*cs, end=Math.min(clen-1, (i+1)*cs-1);
-      const b=document.createElement('button');
-      b.textContent = name+' p'+i+' ['+start+'-'+end+']';
-      b.onclick = async ()=>{
-        log('fetch p'+i+' '+start+'-'+end+' ...');
-        try{
-          const r = await fetch(u, {headers:{Range:'bytes='+start+'-'+end}});
-          const blob = await r.blob();
-          log('p'+i+' status '+r.status+' size '+blob.size);
-          if(r.ok && blob.size>0){
-            const a=document.createElement('a');
-            a.href=URL.createObjectURL(blob);
-            a.download=name+'_p'+i+'.mp4';
-            document.body.appendChild(a); a.click(); a.remove();
-          }
-        }catch(e){ log('ERR '+e); }
-      };
-      document.getElementById('btns').appendChild(b);
-    }
-  } catch(e){ document.getElementById('info').textContent = 'ERR '+e; }
+  const log=(s)=>{document.getElementById('log').textContent += s+"\n";};
+  const h=new URLSearchParams(location.hash.slice(1));
+  const u=h.get('u'), clen=parseInt(h.get('c'),10), name=h.get('n')||'chunk', cs=parseInt(h.get('s')||'4000000',10);
+  document.getElementById('info').textContent=name+' / '+clen+' / chunk '+cs;
+  let blob=null;
+  const go=document.createElement('button'); go.textContent='FETCH ALL';
+  go.onclick=async()=>{
+    log('fetching...');
+    try{
+      const r=await fetch(u);
+      log('status '+r.status);
+      const cType=r.headers.get('content-type'); log('ctype '+cType);
+      blob=await r.blob(); log('blob '+blob.size);
+      window._blob=blob;
+      for(let i=0;i<Math.ceil(blob.size/cs);i++){
+        const st=i*cs, en=Math.min(blob.size,(i+1)*cs);
+        const b=document.createElement('button'); b.textContent=name+' p'+i+' ['+st+'-'+en+']';
+        b.onclick=()=>{ const p=blob.slice(st,en); const a=document.createElement('a'); a.href=URL.createObjectURL(p); a.download=name+'_p'+i+'.mp4'; document.body.appendChild(a); a.click(); a.remove(); log('clicked p'+i+' '+p.size); };
+        document.getElementById('btns').appendChild(b);
+      }
+    }catch(e){ log('ERR '+e); }
+  };
+  document.getElementById('btns').appendChild(go);
 })();
 </script>
 </body>
