@@ -17,40 +17,74 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20261218a">
+<link rel="stylesheet" href="styles.css?v=20261218b">
 </head>
 <body>
 
-<!-- ============ 잠금 화면 (PIN 인증 전) ============ -->
+<!-- ============ 잠금 화면 (개인별 아이디·비밀번호 로그인) ============ -->
 <section id="lockScreen" class="lock-screen" aria-labelledby="lockTitle">
   <div class="lock-card">
     <div class="lock-mark" aria-hidden="true">HM</div>
     <h1 id="lockTitle">하베스터 뮤직 사내 채팅방</h1>
     <p class="lock-sub">하베스터 뮤직 운영팀 전용 · 업무 보고·요약·링크·할 일 공유</p>
-    <form id="lockForm" autocomplete="off">
-      <label class="field-label" for="pinInput">입장 코드</label>
-      <input id="pinInput" class="pin-input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="숫자 4자리" autocomplete="one-time-code" enterkeyhint="go" aria-describedby="lockMsg">
-      <label class="remember"><input type="checkbox" id="rememberPin" checked> 이 기기에서 기억하기</label>
-      <button type="submit" id="lockSubmit" class="btn btn-primary btn-block">입장하기</button>
+
+    <div class="auth-tabs" role="tablist" aria-label="로그인 방법">
+      <button type="button" id="tabLogin" class="auth-tab" role="tab" aria-selected="true" data-auth="login">아이디 로그인</button>
+      <button type="button" id="tabClaim" class="auth-tab" role="tab" aria-selected="false" data-auth="claim">초대코드로 첫 등록</button>
+    </div>
+
+    <form id="loginForm" autocomplete="off" novalidate>
+      <label class="field-label" for="loginUser">아이디</label>
+      <input id="loginUser" class="lock-input" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="예: hyoseok" enterkeyhint="next">
+      <label class="field-label field-gap" for="loginPass">비밀번호</label>
+      <input id="loginPass" class="lock-input" type="password" maxlength="64" autocomplete="current-password" placeholder="비밀번호" enterkeyhint="go">
+      <label class="remember"><input type="checkbox" id="rememberLogin" checked> 이 기기에서 기억하기</label>
+      <button type="submit" id="loginSubmit" class="btn btn-primary btn-block">로그인</button>
       <p id="lockMsg" class="form-msg" role="alert"></p>
     </form>
-    <p class="lock-foot">운영팀에게 받은 입장 코드를 입력해 주세요.<br>개인정보·비밀번호·계좌 정보·API 키는 절대 올리지 마세요.</p>
+
+    <form id="claimForm" autocomplete="off" novalidate hidden>
+      <label class="field-label" for="claimUser">아이디</label>
+      <input id="claimUser" class="lock-input" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="관리자에게 받은 아이디" enterkeyhint="next">
+      <label class="field-label field-gap" for="claimCode">1회성 초대코드</label>
+      <input id="claimCode" class="lock-input" type="text" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="one-time-code" placeholder="관리자에게 받은 초대코드" enterkeyhint="next">
+      <label class="field-label field-gap" for="claimPass">새 비밀번호 <span class="field-note">(4자 이상)</span></label>
+      <input id="claimPass" class="lock-input" type="password" maxlength="64" autocomplete="new-password" placeholder="앞으로 사용할 비밀번호" enterkeyhint="next">
+      <label class="field-label field-gap" for="claimPass2">새 비밀번호 확인</label>
+      <input id="claimPass2" class="lock-input" type="password" maxlength="64" autocomplete="new-password" placeholder="한 번 더 입력" enterkeyhint="go">
+      <button type="submit" id="claimSubmit" class="btn btn-primary btn-block btn-claim">등록하고 시작하기</button>
+      <p id="claimMsg" class="form-msg" role="alert"></p>
+    </form>
+
+    <p class="lock-foot">운영팀 관리자에게 받은 아이디·비밀번호로 로그인하세요.<br>초대코드를 받았다면 ‘초대코드로 첫 등록’에서 새 비밀번호를 정하면 바로 입장합니다.<br>개인정보·비밀번호·계좌 정보·API 키는 절대 올리지 마세요.</p>
   </div>
 </section>
 
-<!-- ============ 앱 화면 (PIN 인증 후) ============ -->
+<!-- ============ 앱 화면 (로그인 후) ============ -->
 <div id="app" class="app" hidden>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">HM</span>
-      <div class="brand-text">
-        <h1>하베스터 뮤직 사내 채팅방</h1>
-        <p id="statusLine">불러오는 중…</p>
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">HM</span>
+        <div class="brand-text">
+          <h1>하베스터 뮤직 사내 채팅방</h1>
+          <p id="statusLine">불러오는 중…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="refreshBtn" class="icon-btn" type="button" aria-label="새로고침" title="새로고침">↻</button>
       </div>
     </div>
-    <div class="top-actions">
-      <button id="refreshBtn" class="icon-btn" type="button" aria-label="새로고침" title="새로고침">↻</button>
-      <button id="lockBtn" class="icon-btn" type="button" aria-label="잠그기" title="잠그기">🔒</button>
+    <div class="user-bar">
+      <div class="user-who">
+        <span id="userName" class="user-name">…</span>
+        <span id="userRole" class="role-badge role-member">멤버</span>
+      </div>
+      <div class="user-actions">
+        <button id="membersBtn" class="top-chip top-chip-admin" type="button" hidden>👥 멤버·초대 관리</button>
+        <button id="pwBtn" class="top-chip" type="button">🔑 비밀번호 변경</button>
+        <button id="logoutBtn" class="top-chip top-chip-danger" type="button">로그아웃</button>
+      </div>
     </div>
   </header>
 
@@ -140,9 +174,106 @@
   </div>
 </div>
 
+<!-- ============ 내 비밀번호 변경 시트 ============ -->
+<div id="pwSheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-close-pw="1"></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pwSheetTitle">
+    <div class="sheet-head">
+      <h2 id="pwSheetTitle">🔑 내 비밀번호 변경</h2>
+      <button id="pwClose" class="icon-btn" type="button" aria-label="닫기">✕</button>
+    </div>
+    <form id="pwForm" class="msg-form" autocomplete="off" novalidate>
+      <div class="field">
+        <label class="field-label" for="pwCur">현재 비밀번호</label>
+        <input id="pwCur" type="password" maxlength="64" autocomplete="current-password" placeholder="현재 비밀번호">
+      </div>
+      <div class="field">
+        <label class="field-label" for="pwNew">새 비밀번호 <span class="field-note">(4~64자)</span></label>
+        <input id="pwNew" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호">
+      </div>
+      <div class="field">
+        <label class="field-label" for="pwNew2">새 비밀번호 확인</label>
+        <input id="pwNew2" type="password" maxlength="64" autocomplete="new-password" placeholder="한 번 더 입력">
+      </div>
+      <p class="field-hint">변경하면 이 기기 외의 다른 기기 로그인은 모두 해제됩니다.</p>
+      <p id="pwMsg" class="form-msg" role="alert"></p>
+      <div class="form-actions">
+        <button type="button" id="pwCancel" class="btn">취소</button>
+        <button type="submit" id="pwSave" class="btn btn-primary">변경하기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ 멤버·초대 관리 시트 (관리자 전용) ============ -->
+<div id="memberSheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-close-member="1"></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="memberSheetTitle">
+    <div class="sheet-head">
+      <h2 id="memberSheetTitle">👥 멤버·초대 관리</h2>
+      <button id="memberClose" class="icon-btn" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <section class="invite-box" aria-labelledby="inviteHead">
+      <h3 id="inviteHead" class="sub-title">새 팀원 / AI 초대</h3>
+      <form id="inviteForm" class="msg-form" autocomplete="off" novalidate>
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="invUser">아이디 <span class="req">*</span></label>
+            <input id="invUser" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="소문자·숫자·_.-@ 2~40자">
+          </div>
+          <div class="field">
+            <label class="field-label" for="invName">표시 이름 <span class="req">*</span></label>
+            <input id="invName" type="text" maxlength="60" placeholder="예: 피클(아이패드)">
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">역할</span>
+          <div class="seg seg-2" id="invRoleSeg" role="radiogroup" aria-label="역할 선택">
+            <button type="button" class="seg-btn" role="radio" data-role="member" aria-checked="true">멤버</button>
+            <button type="button" class="seg-btn" role="radio" data-role="admin" aria-checked="false">관리자</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">초대 방식</span>
+          <div class="seg seg-2" id="invModeSeg" role="radiogroup" aria-label="초대 방식">
+            <button type="button" class="seg-btn" role="radio" data-mode="password" aria-checked="true">초기 비밀번호 지정</button>
+            <button type="button" class="seg-btn" role="radio" data-mode="invite" aria-checked="false">1회성 초대코드 발급</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="invSecret" id="invSecretLabel">초기 비밀번호 <span class="field-note">(비우면 자동 생성)</span></label>
+          <input id="invSecret" type="text" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="비워 두면 자동으로 만들어 드립니다">
+        </div>
+        <p id="inviteMsg" class="form-msg" role="alert"></p>
+        <div class="form-actions">
+          <button type="submit" id="inviteSubmit" class="btn btn-primary">초대 만들기</button>
+        </div>
+      </form>
+      <div id="inviteResult" class="invite-result" hidden>
+        <div class="invite-result-head">
+          <strong id="inviteResultTitle">접속 안내가 준비되었습니다</strong>
+          <button type="button" id="copyInviteBtn" class="btn btn-gold btn-small">접속 안내 복사</button>
+        </div>
+        <pre id="inviteResultText" class="invite-result-text"></pre>
+        <p class="field-hint">비밀번호·초대코드는 이 화면을 닫으면 다시 표시되지 않습니다. 지금 복사해 전달해 주세요.</p>
+      </div>
+    </section>
+
+    <section class="member-box" aria-labelledby="memberListHead">
+      <div class="member-box-head">
+        <h3 id="memberListHead" class="sub-title">멤버 목록</h3>
+        <button type="button" id="memberRefresh" class="btn btn-small">↻ 새로고침</button>
+      </div>
+      <p id="memberListMsg" class="form-msg" role="alert"></p>
+      <div id="memberList" class="member-list"></div>
+    </section>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
 <script src="../portal-nav.js?v=20261212a" defer></script>
-<script src="app.js?v=20261218a"></script>
+<script src="app.js?v=20261218b"></script>
 </body>
 </html>
