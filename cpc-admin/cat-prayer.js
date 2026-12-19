@@ -58,8 +58,9 @@
   function cropMarks() {
     const len = 4.2, gap = 2.0, th = 0.45;   /* pt */
     let out = '';
-    const put = (x, y, w, h) =>
-      `<span class="pc-mark" contenteditable="false" style="left:${x.toFixed(2)}pt;top:${y.toFixed(2)}pt;width:${w.toFixed(2)}pt;height:${h.toFixed(2)}pt"></span>`;
+    const put = (x, y, w, h) => {
+      out += `<span class="pc-mark" contenteditable="false" style="left:${x.toFixed(2)}pt;top:${y.toFixed(2)}pt;width:${w.toFixed(2)}pt;height:${h.toFixed(2)}pt"></span>`;
+    };
     CARDS.forEach(c => {
       const L = c.l * MM2PT, T = c.t * MM2PT;
       const R = (c.l + CW) * MM2PT, B = (c.t + CH) * MM2PT;
