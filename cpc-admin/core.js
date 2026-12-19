@@ -180,6 +180,9 @@ window.CPC = (function () {
     stage.innerHTML = ov || list.map(p => `<div class="doc-page ${p.cls}" data-pw="${p.w || ''}" data-ph="${p.h || ''}">${p.html}</div>`).join('') ||
       '<div class="empty" style="background:#fff">미리보기가 없습니다.</div>';
     makeEditable(stage);
+    /* DOCX 를 만들지 않는 양식(기도제목 카드)에서는 DOCX 저장 단추를 숨긴다 */
+    const dxb = $('#btnDocx');
+    if (dxb) dxb.style.display = (typeof cat().docx === 'function') ? '' : 'none';
     const t = $('#previewTitle');
     if (t) t.textContent = (cat().previewTitle ? cat().previewTitle(subData()) : '미리보기') + ' · ' + $$('.doc-page', stage).length + '쪽';
     updateEdChip();

@@ -10,10 +10,11 @@
     'assets.js', 'core.js', 'ui.js', 'docx.js',
     'cat-bulletin.js', 'cat-funeral.js', 'cat-family.js', 'cat-visit.js', 'cat-vcard.js',
     'cat-group.js', 'cat-absent.js', 'cat-baptism.js', 'cat-admin.js', 'cat-duty.js',
+    'cat-prayer.js',
     'app.js'
   ];
-  var V = '?v=20261210ae';
-  var BUILT = '2026-12-10';
+  var V = '?v=20261218a';
+  var BUILT = '2026-12-18';
 
   var $ = function (id) { return document.getElementById(id); };
   var lockEl = $('lockScreen'), form = $('lockForm'), pwEl = $('pw'), msgEl = $('lockMsg'),
