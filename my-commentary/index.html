@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ko" data-fs="md" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하베스터 나만의 주석 · My Commentary</title>
+<meta name="theme-color" content="#0F1B33">
+<meta name="description" content="책을 읽다 밑줄 친 쪽 사진을 올리면 글자를 읽어 성경 구절과 주제를 정리해 두고, 설교 쓸 때 본문별·주제별로 꺼내 보는 세리토스 장로교회 유효석 목사의 나만의 주석 웹앱.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="나만의 주석">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F1B33'/%3E%3Cpath d='M9 8.5h14v13.5H9z' fill='none' stroke='%23F3E7C3' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M11.5 12.5h9M11.5 16h6' stroke='%23F3E7C3' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M8 25.5h16' stroke='%23D4AF37' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261219a">
+</head>
+<body id="top">
+
+<div class="app">
+  <header class="masthead">
+    <div class="mast-top">
+      <div class="mast-left">
+        <span class="seal" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8.5 7.5h15v16h-15z"/>
+            <path d="M11.5 12h9M11.5 15.6h6"/>
+            <path d="M7 26.5h18" stroke-width="2.4"/>
+          </svg>
+        </span>
+        <div class="mast-titles">
+          <h1 class="app-title">하베스터 나만의 주석</h1>
+          <p class="app-sub">My Commentary · 세리토스 장로교회 유효석 목사</p>
+        </div>
+      </div>
+      <div class="mast-right">
+        <button class="icon-btn" type="button" id="themeBtn" data-act="theme" aria-label="밝은 화면과 어두운 화면 바꾸기" title="밝은/어두운 화면">☾</button>
+      </div>
+    </div>
+    <div class="mast-tools">
+      <span class="fs-label">글씨 크기</span>
+      <div class="fs-ctl" role="group" aria-label="글씨 크기 조절">
+        <button type="button" data-act="fs" data-fs="md" class="on" aria-pressed="true">보통</button>
+        <button type="button" data-act="fs" data-fs="lg" aria-pressed="false">크게</button>
+        <button type="button" data-act="fs" data-fs="xl" aria-pressed="false">아주 크게</button>
+      </div>
+      <span class="mast-count" id="noteCount" aria-live="polite"></span>
+    </div>
+  </header>
+
+  <div class="topbar" id="topbar">
+    <div class="searchwrap">
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input type="text" inputmode="text" id="q" placeholder="밑줄·책 제목·저자·성경 구절·주제·메모 검색" aria-label="주석 검색" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="q-clear" id="qClear" aria-label="검색어 지우기" hidden>✕</button>
+      </label>
+    </div>
+    <nav class="modebar" role="tablist" aria-label="꺼내 보기 방식">
+      <button type="button" role="tab" data-act="mode" data-mode="all" class="on" aria-selected="true">전체 보기</button>
+      <button type="button" role="tab" data-act="mode" data-mode="bible" aria-selected="false">📖 성경 본문별</button>
+      <button type="button" role="tab" data-act="mode" data-mode="topic" aria-selected="false">🏷 주제별</button>
+      <button type="button" role="tab" data-act="mode" data-mode="book" aria-selected="false">📚 책별</button>
+    </nav>
+    <section class="subfilter" id="subfilter" aria-label="세부 필터" hidden></section>
+    <div class="resultbar">
+      <p id="resultCount" aria-live="polite"></p>
+      <button type="button" class="link-btn" id="btnClearFilter" data-act="clear-filter" hidden>필터 지우기</button>
+    </div>
+  </div>
+
+  <main id="main">
+    <div class="cards" id="list" aria-live="polite"></div>
+    <div class="empty" id="empty" hidden>
+      <p class="empty-ico" aria-hidden="true">🖍️</p>
+      <p class="empty-t" id="emptyText">조건에 맞는 주석이 없습니다.</p>
+      <div class="btn-row center">
+        <button type="button" class="btn" data-act="clear-filter">필터 지우기</button>
+        <button type="button" class="btn primary" data-act="tab" data-tab="add">＋ 밑줄 추가</button>
+      </div>
+    </div>
+    <p class="foot-note">
+      이 기기(브라우저)에 먼저 저장되고, 「🔄 백업·동기화」에서 JSON·동기화 코드·클라우드 주석함으로 폰↔PC를 오갈 수 있습니다.
+    </p>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="주요 메뉴">
+  <button type="button" data-act="tab" data-tab="list" class="on"><span class="i" aria-hidden="true">📚</span>주석함</button>
+  <button type="button" data-act="tab" data-tab="add"><span class="i" aria-hidden="true">＋</span>밑줄 추가</button>
+  <button type="button" data-act="tab" data-tab="sync"><span class="i" aria-hidden="true">🔄</span>백업·동기화</button>
+</nav>
+
+<div class="backdrop" id="backdrop" hidden></div>
+
+<!-- ── 상세 보기 ─────────────────────────────────────────── -->
+<section class="modal" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
+  <div class="modal-head">
+    <h2 id="detailTitle">주석 보기</h2>
+    <button class="x" type="button" data-act="close-modal" aria-label="닫기">닫기</button>
+  </div>
+  <div class="modal-body" id="detailBody"></div>
+  <div class="modal-foot" id="detailFoot"></div>
+</section>
+
+<!-- ── 밑줄 추가/편집 ─────────────────────────────────────── -->
+<section class="modal" id="editor" role="dialog" aria-modal="true" aria-labelledby="editorTitle" hidden>
+  <div class="modal-head">
+    <h2 id="editorTitle">＋ 밑줄 추가</h2>
+    <button class="x" type="button" data-act="close-editor" aria-label="닫기">닫기</button>
+  </div>
+  <div class="modal-body">
+    <div class="photo-block">
+      <div class="photo-preview" id="photoPreview" hidden>
+        <img id="photoImg" alt="밑줄 친 책 사진 미리보기">
+        <button type="button" class="photo-rm" data-act="remove-photo">🗑 사진 빼기</button>
+      </div>
+      <div class="photo-empty" id="photoEmpty">
+        <div class="btn-row">
+          <button class="btn gold" type="button" data-act="pick-camera">📷 책 사진 찍기</button>
+          <button class="btn" type="button" data-act="pick-gallery">🖼️ 사진첩에서 고르기</button>
+        </div>
+        <p class="hint">밑줄 친 쪽을 찍으면 사진 속 글자를 읽어 <b>성경 구절</b>과 <b>주제 태그</b>를 입력칸에 채워 줍니다. (인터넷 필요 · 처음 한 번은 글자 사전을 받느라 조금 걸려요 · 언제든 직접 입력해도 됩니다)</p>
+      </div>
+      <div class="ocr-status" id="ocrStatus" hidden>
+        <div class="ocr-line"><span id="ocrLabel">준비 중…</span><b id="ocrPct">0%</b></div>
+        <div class="ocr-bar" role="progressbar" aria-label="글자 읽기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ocrBar"><i id="ocrFill"></i></div>
+        <button class="link-btn" type="button" data-act="ocr-cancel">그만두기 (직접 입력으로)</button>
+      </div>
+      <div class="ocr-result" id="ocrResult" hidden>
+        <label for="ocrText" class="ocr-label">📖 사진에서 읽은 글자 <small>밑줄 친 문장만 남기고 다듬어 주세요</small></label>
+        <textarea id="ocrText" rows="5" spellcheck="false"></textarea>
+        <div class="btn-row">
+          <button class="btn sm primary" type="button" data-act="ocr-to-quote">↓ 밑줄 문장 칸에 넣기</button>
+          <button class="link-btn" type="button" data-act="ocr-close">읽은 글자 접기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field-row two">
+      <label class="field"><span>책 제목</span>
+        <input type="text" inputmode="text" id="fTitle" placeholder="예: 이사야 강해" autocomplete="off">
+      </label>
+      <label class="field"><span>저자 <small>선택</small></span>
+        <input type="text" inputmode="text" id="fAuthor" placeholder="예: 저자 이름" autocomplete="off">
+      </label>
+    </div>
+
+    <label class="field"><span>쪽수</span>
+      <div class="p-wrap"><em>p.</em><input type="text" inputmode="text" id="fPage" placeholder="41" autocomplete="off"></div>
+    </label>
+
+    <label class="field"><span>밑줄 문장 <small>인용문</small></span>
+      <textarea id="fQuote" rows="3" placeholder="밑줄 친 문장을 그대로 적어 주세요"></textarea>
+    </label>
+
+    <label class="field"><span>내 묵상 · 설교 적용 메모</span>
+      <textarea id="fMemo" rows="3" placeholder="설교에서 어떻게 쓸지, 떠오른 생각을 적어 두세요"></textarea>
+    </label>
+
+    <div class="field">
+      <span>성경 본문 <small>여러 개 추가 가능</small></span>
+      <div class="chips ref-chips" id="refChips" aria-live="polite"></div>
+      <div class="inline-add">
+        <input type="text" inputmode="text" id="fRefInput" list="bookList" placeholder="예: 사 40:31  (쉼표로 여러 개)" autocomplete="off" aria-label="성경 본문 추가">
+        <button class="btn sm" type="button" data-act="add-ref">＋ 추가</button>
+      </div>
+      <p class="hint">구약·신약 66권 이름과 약어를 알아서 찾습니다. 예) 창 1:1 · 시 23:1 · 롬 8:28 · 고전 13:4 · 계 21:4</p>
+      <datalist id="bookList"></datalist>
+    </div>
+
+    <div class="field">
+      <span>주제 태그 <small>눌러서 고르기 · 직접 입력도 가능</small></span>
+      <div class="chips topic-pick" id="topicPicker" aria-live="polite"></div>
+      <div class="inline-add">
+        <input type="text" inputmode="text" id="fTagInput" placeholder="직접 입력 — 예: 부활절" autocomplete="off" aria-label="주제 태그 직접 입력">
+        <button class="btn sm" type="button" data-act="add-tag">＋ 추가</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn danger ghost" type="button" id="btnDeleteEditing" data-act="delete-editing" hidden>🗑 삭제</button>
+    <span class="grow"></span>
+    <button class="btn" type="button" data-act="close-editor">취소</button>
+    <button class="btn primary" type="button" id="btnSaveNote" data-act="save-note">💾 저장</button>
+  </div>
+</section>
+
+<!-- ── 백업·동기화 ───────────────────────────────────────── -->
+<section class="modal" id="syncModal" role="dialog" aria-modal="true" aria-labelledby="syncTitle" hidden>
+  <div class="modal-head">
+    <h2 id="syncTitle">🔄 백업 · 기기 간 동기화</h2>
+    <button class="x" type="button" data-act="close-modal" aria-label="닫기">닫기</button>
+  </div>
+  <div class="modal-body">
+    <section class="sync-sec">
+      <h3>1. JSON 파일 백업</h3>
+      <p class="hint">주석과 사진을 파일 하나로 내려받아 보관하거나 다른 기기에서 불러옵니다.</p>
+      <div class="btn-row">
+        <button class="btn" type="button" data-act="export-json">⬇ JSON 내보내기</button>
+        <button class="btn" type="button" data-act="import-json">⬆ JSON 불러오기</button>
+      </div>
+    </section>
+
+    <section class="sync-sec">
+      <h3>2. 📱↔💻 동기화 코드 <small>인터넷 없이 폰↔PC 이동</small></h3>
+      <p class="hint">이 기기의 주석을 압축한 <b>코드 한 줄</b>을 만들어 카톡·메모로 다른 기기(PC)에 옮긴 뒤, 그 기기에서 아래 <b>「코드 불러오기」</b>에 붙여넣으면 그대로 들어옵니다.</p>
+      <label class="check"><input type="checkbox" id="syncWithPhotos" checked> <span>사진도 함께 넣기 <small>(사진이 있으면 코드가 길어집니다)</small></span></label>
+      <div class="btn-row">
+        <button class="btn" type="button" data-act="make-code">📋 동기화 코드 만들기</button>
+      </div>
+      <div id="codeOut" hidden>
+        <textarea id="codeText" rows="3" readonly aria-label="동기화 코드"></textarea>
+        <p class="hint" id="codeMeta"></p>
+        <div class="btn-row">
+          <button class="btn primary sm" type="button" data-act="copy-code">📋 코드 복사</button>
+          <button class="btn sm" type="button" data-act="qr-code" id="btnQr">🔳 QR 보기</button>
+          <button class="btn sm" type="button" data-act="copy-link" id="btnLink">🔗 링크 복사</button>
+        </div>
+        <div class="qr-wrap" id="qrWrap" hidden></div>
+      </div>
+      <label class="field" style="margin-top:10px"><span>코드 불러오기 — 받은 코드를 붙여넣으세요</span>
+        <textarea id="codeIn" rows="2" placeholder="HMC1… 로 시작하는 코드" spellcheck="false"></textarea>
+      </label>
+      <div class="btn-row">
+        <button class="btn" type="button" data-act="load-code">⬇ 이 코드 불러오기</button>
+      </div>
+    </section>
+
+    <section class="sync-sec">
+      <h3>3. ☁️ 클라우드 주석함 <small>개인 주석함 코드</small></h3>
+      <div id="cloudChecking" class="hint">☁️ 클라우드 연결을 확인하는 중…</div>
+      <div id="cloudOff" class="notice" hidden>☁️ 클라우드 주석함은 아직 교회 서버에 개설되지 않아 지금은 사용할 수 없습니다. 위의 <b>동기화 코드</b>로 폰과 PC를 오가며 주석을 그대로 옮길 수 있고, JSON 파일로도 백업할 수 있습니다.</div>
+      <div id="cloudOn" hidden>
+        <p class="hint">나만의 <b>주석함 코드</b>(영문·숫자 6자 이상)를 정해 두면, 폰에서 저장하고 PC에서 같은 코드로 불러올 수 있습니다. 다른 사람에게는 알려 주지 마세요.</p>
+        <div class="inline-add">
+          <input type="text" inputmode="text" id="cloudKey" placeholder="예: yscomment2026" autocomplete="off" spellcheck="false" aria-label="개인 주석함 코드">
+          <button class="btn sm" type="button" data-act="cloud-save">☁️ 저장</button>
+          <button class="btn sm" type="button" data-act="cloud-load">⬇ 불러오기</button>
+        </div>
+        <p class="hint" id="cloudMeta"></p>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- ── 가져오기 방식 선택 ────────────────────────────────── -->
+<section class="modal small" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle" hidden>
+  <div class="modal-head">
+    <h2 id="importTitle">불러오기 방식</h2>
+    <button class="x" type="button" data-act="close-modal" aria-label="닫기">닫기</button>
+  </div>
+  <div class="modal-body">
+    <p id="importDesc"></p>
+    <div class="import-choices">
+      <button class="btn primary" type="button" data-act="import-merge" id="btnImportMerge">➕ 합치기</button>
+      <button class="btn" type="button" data-act="import-replace" id="btnImportReplace">♻️ 새로 바꾸기</button>
+    </div>
+    <p class="hint" id="importHint"></p>
+  </div>
+</section>
+
+<!-- ── 사진 크게 보기 ────────────────────────────────────── -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="원본 책 사진" hidden>
+  <button class="lb-close" type="button" data-act="close-lightbox" aria-label="사진 닫기">✕ 닫기</button>
+  <img id="lbImg" alt="원본 책 사진">
+  <p class="lb-cap" id="lbCap"></p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileGallery" accept="image/*" hidden>
+<input type="file" id="fileJson" accept=".json,application/json" hidden>
+
+<script src="../portal-nav.js?v=20261212a" defer></script>
+<script src="app.js?v=20261219a" defer></script>
+</body>
+</html>
