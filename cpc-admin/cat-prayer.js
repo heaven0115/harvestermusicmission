@@ -79,15 +79,15 @@
     return `<div class="pc-card" style="left:${opt.l}mm;top:${opt.t}mm">${wm}` +
       `<div class="pc-title">${esc(t)}</div>` +
       `<div class="pc-name"><i class="pc-sq"></i><span class="pc-nm">이름(Name)</span><i class="pc-nl"></i></div>` +
-      `<span class="pc-num" style="top:84.3pt">1</span>` +
-      `<i class="pc-ln" style="top:91.2pt"></i>` +
-      `<i class="pc-ln" style="top:114pt"></i>` +
-      `<span class="pc-num" style="top:134.8pt">2</span>` +
-      `<i class="pc-ln" style="top:141.1pt"></i>` +
-      `<i class="pc-ln" style="top:163.9pt"></i>` +
-      `<span class="pc-num" style="top:181.6pt">3</span>` +
-      `<i class="pc-ln" style="top:188.4pt"></i>` +
-      `<i class="pc-ln" style="top:211.2pt"></i>` +
+      `<span class="pc-num" style="top:79.8pt">1</span>` +
+      `<i class="pc-ln" style="top:90.0pt"></i>` +
+      `<i class="pc-ln" style="top:112.8pt"></i>` +
+      `<span class="pc-num" style="top:130.3pt">2</span>` +
+      `<i class="pc-ln" style="top:139.9pt"></i>` +
+      `<i class="pc-ln" style="top:162.7pt"></i>` +
+      `<span class="pc-num" style="top:177.1pt">3</span>` +
+      `<i class="pc-ln" style="top:187.2pt"></i>` +
+      `<i class="pc-ln" style="top:210.0pt"></i>` +
       `</div>`;
   }
 

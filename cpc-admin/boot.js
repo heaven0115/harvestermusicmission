@@ -13,7 +13,7 @@
     'cat-prayer.js',
     'app.js'
   ];
-  var V = '?v=20261218b';
+  var V = '?v=20261218c';
   var BUILT = '2026-12-18';
 
   var $ = function (id) { return document.getElementById(id); };
