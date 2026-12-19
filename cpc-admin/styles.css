@@ -898,7 +898,7 @@ table.vc-log td.vc-note div{display:-webkit-box;-webkit-box-orient:vertical;-web
   border:1.5pt solid #231f20;border-radius:10pt;overflow:hidden;
   color:#231f20;font-family:var(--font-doc);line-height:1;
 }
-.pc-wm{position:absolute;left:127.5pt;top:63.3pt;width:119.4pt;height:124.4pt;pointer-events:none}
+.pc-wm{position:absolute;left:127.5pt;top:63.3pt;width:119.4pt;height:124.4pt;display:block;pointer-events:none}
 .pc-title{
   position:absolute;left:0;right:0;top:12.3pt;text-align:center;
   font-family:var(--font-title);font-size:23pt;font-weight:800;line-height:1.2;

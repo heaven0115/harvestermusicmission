@@ -29,7 +29,7 @@
     'C 149.6 64.6 127.5 87.5 127.5 115.4 C 127.5 131.0 134.4 145.6 146.4 155.6 L 152.9 147.7 ' +
     'C 143.3 139.7 137.8 127.9 137.8 115.4 Z';
   const WM_SVG =
-    '<svg class="pc-wm" xmlns="http://www.w3.org/2000/svg" viewBox="127.5 63.3 119.4 124.4" aria-hidden="true" focusable="false" contenteditable="false">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="127.5 63.3 119.4 124.4" width="119.4pt" height="124.4pt">' +
       '<path fill="#efeff0" fill-rule="evenodd" d="' + WM_CROSS + '"/>' +
       '<path fill="#efeff0" d="' + WM_ARC + '"/>' +
       '<g fill="#efeff0" font-family="Arial, Helvetica, sans-serif">' +
@@ -39,6 +39,10 @@
         '<text x="198.6" y="175.1" font-size="9.8" textLength="26.2" lengthAdjust="spacingAndGlyphs">Church</text>' +
       '</g>' +
     '</svg>';
+  /* 워터마크는 <img src="data:image/svg+xml,…"> 로 둔다 — html2canvas(인앱 PDF 저장)가
+     인라인 <svg> 를 그리지 못하지만 SVG/data URL 그림은 그대로 그리기 때문이다. */
+  const WM_IMG = '<img class="pc-wm" alt="" contenteditable="false" draggable="false" ' +
+    'src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(WM_SVG) + '">';
 
   function pdata() {
     let p = get('prayer');
@@ -75,7 +79,7 @@
 
   /* ── 카드 한 장 ─────────────────────────────── */
   function cardHtml(t, opt) {
-    const wm = opt.watermark === false ? '' : WM_SVG;
+    const wm = opt.watermark === false ? '' : WM_IMG;
     return `<div class="pc-card" style="left:${opt.l}mm;top:${opt.t}mm">${wm}` +
       `<div class="pc-title">${esc(t)}</div>` +
       `<div class="pc-name"><i class="pc-sq"></i><span class="pc-nm">이름(Name)</span><i class="pc-nl"></i></div>` +
