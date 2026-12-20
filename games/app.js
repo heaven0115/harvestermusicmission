@@ -9,9 +9,16 @@
     sound: "churchGames.sound.v1",
     custom: "churchGames.custom.v1",
     preset: "churchGames.preset.v1",
-    presetByGame: "churchGames.timerByGame.v1"
+    presetByGame: "churchGames.timerByGame.v1",
+    bingo: "churchGames.bingo.v1"
   };
   var TEAMS = ["A", "B", "C", "D"];
+
+  /* 📱 실시간 폰 퀴즈: ?mode=play 이면 성도님 폰 참여 화면, 기본은 사회자 화면 */
+  var QS = (function () { try { return new URLSearchParams(window.location.search || ""); } catch (e) { return null; } })();
+  var PLAY = !!(QS && QS.get("mode") === "play");
+  var CLOUD = window.GAMES_CLOUD || null;
+  var SHARE_BASE = "https://heaven0115.github.io/harvestermusicmission/games/?mode=play";
 
   /* ---------------------------------------------------------------- helpers */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -269,8 +276,10 @@
 
   /* ---------------------------------------------------------------- home */
   function cardHTML(g, i) {
-    return '<a class="game-card tone-' + g.tone + '" href="#/g/' + g.id + '" aria-label="' + esc(g.title) + ', ' + g.items.length + '문제">' +
-      '<div class="gc-eyebrow"><span>GAME ' + pad(i + 1) + '</span><span class="gc-count">' + g.items.length + '문제</span></div>' +
+    var isBingo = g.id === "bingo";
+    var countLabel = isBingo ? ((g.words || []).length + "낱말") : (g.items.length + "문제");
+    return '<a class="game-card tone-' + g.tone + '" href="#/g/' + g.id + '" aria-label="' + esc(g.title) + ', ' + countLabel + '">' +
+      '<div class="gc-eyebrow"><span>GAME ' + pad(i + 1) + '</span><span class="gc-count">' + countLabel + '</span></div>' +
       '<div class="gc-body">' +
         '<span class="gc-emoji" aria-hidden="true">' + g.emoji + '</span>' +
         '<h3>' + esc(g.title) + '</h3>' +
@@ -290,12 +299,12 @@
     $("#dock").hidden = true;
     $("#app-title").textContent = "교회 레크레이션 게임";
     $("#app-sub").textContent = GAMES.length + "가지 게임 · " + totalItems() + "문제";
-    document.title = "교회 레크레이션 게임 · 9종";
+    document.title = "교회 레크레이션 게임 · 10종";
     $("#view").className = "view";
     $("#view").innerHTML =
       '<section class="hero">' +
         '<span class="hero-kicker">교회 수련회 · 야유회 · 절기 행사</span>' +
-        '<h1>말씀과 웃음이 함께하는<br><em>레크레이션 게임 9종</em></h1>' +
+        '<h1>말씀과 웃음이 함께하는<br><em>레크레이션 게임 ' + GAMES.length + '종</em></h1>' +
         '<p class="hero-sub">' + GAMES.length + '가지 게임 · ' + totalItems() + '문제 · 타이머 · 팀 점수판 · 정답 공개까지 한 화면에</p>' +
         '<div class="hero-tips">' +
           '<span><b>⛶ 전체화면</b> 프로젝터에 크게</span>' +
@@ -311,12 +320,14 @@
           '<li>프로젝터에서는 오른쪽 위 <b>⛶</b>로 전체화면을 켜면 글씨가 더 커집니다. (<b>F</b> 키)</li>' +
           '<li>타이머 시간은 위쪽 <b>15초·30초·60초·2분</b> 단추나 <b>−10초/+10초</b>, <b>초 칸에 직접 입력</b>해서 정합니다(5초~10분). 시간은 게임마다 기억됩니다. <b>▶ 시작</b> 또는 스페이스바로 시작/멈춤.</li>' +
           '<li><b>🏆 점수판</b>에서 팀별 점수를 더하고 빼면 이 기기에 자동 저장됩니다.</li>' +
+          '<li><b>📱 실시간 폰 퀴즈</b>를 켜면 성도님이 각자 폰으로 정답을 보내고, 맞힌 순서대로 <b>🏆 실시간 정답자 순위</b>가 이 화면에 뜹니다. (<b>🔗 참여 링크 복사</b>로 링크를 나눠 주세요)</li>' +
           '<li><b>✎ 문제 편집</b>에서 우리 교회에 맞는 문제를 더하거나 고칠 수 있습니다. (이 브라우저에 저장)</li>' +
         '</ul>' +
       '</section>';
     closePanel();
     renderPanel();
     window.scrollTo({ top: 0 });
+    quizHomeShown();
   }
 
   /* ---------------------------------------------------------------- game open */
@@ -324,6 +335,8 @@
     var game = null;
     for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) game = GAMES[i];
     if (!game) { location.hash = "#/"; return; }
+    if (game.id === "bingo") { openBingo(game); return; }
+    quizQuestionChanged();
     state.game = game;
     state.items = itemsFor(game);
     state.idx = 0;
@@ -613,6 +626,7 @@
   function renderGame() {
     var game = state.game;
     if (!game) return;
+    if (game.id === "bingo") { renderBingoHost(); quizAfterRender(); return; }
     var view = VIEWS[game.id];
     if (!state.items.length) {
       $("#view").innerHTML = '<p class="lead">문제가 없습니다. <b>✎ 문제 편집</b>에서 문제를 추가해 주세요.</p>';
@@ -635,6 +649,7 @@
       '</div>';
     if (view.after) view.after(item);
     renderDock();
+    quizAfterRender();
   }
 
   function renderDock() {
@@ -664,38 +679,41 @@
   }
 
   function next() {
-    if (!state.game) return;
+    if (!state.game || state.game.id === "bingo") return;
     state.revealed = false;
     state.extra = {};
     state.idx = state.idx + 1;
     if (state.idx >= state.items.length) { state.idx = 0; toast("마지막 문제였습니다. 처음으로 돌아갑니다."); }
+    quizQuestionChanged();
     syncItemTimer();
     Sound.click();
     renderGame();
   }
   function prev() {
-    if (!state.game) return;
+    if (!state.game || state.game.id === "bingo") return;
     state.revealed = false;
     state.extra = {};
     state.idx = state.idx - 1;
     if (state.idx < 0) { state.idx = state.items.length - 1; toast("마지막 문제로 이동했습니다."); }
+    quizQuestionChanged();
     syncItemTimer();
     Sound.click();
     renderGame();
   }
   function shuffleItems() {
-    if (!state.game) return;
+    if (!state.game || state.game.id === "bingo") return;
     shuffleArr(state.items);
     state.idx = 0;
     state.revealed = false;
     state.extra = {};
+    quizQuestionChanged();
     syncItemTimer();
     Sound.pop();
     toast("문제 순서를 섞었습니다.");
     renderGame();
   }
   function toggleReveal() {
-    if (!state.game) return;
+    if (!state.game || state.game.id === "bingo") return;
     state.revealed = !state.revealed;
     Sound.pop();
     renderGame();
@@ -756,7 +774,7 @@
   /* ---------------------------------------------------------------- actions */
   function onAction(act, el) {
     var game = state.game;
-    if (!game && act !== "panel" && act !== "panel-close" && act !== "score-plus" && act !== "score-minus" && act !== "score-reset") return;
+    if (!game && act !== "panel" && act !== "panel-close" && act !== "score-plus" && act !== "score-minus" && act !== "score-reset" && act !== "quiz-clear") return;
     var item = state.items[state.idx];
     switch (act) {
       case "prev": prev(); return;
@@ -842,6 +860,11 @@
         renderGame();
         return;
       case "blank-check": checkBlank(item); return;
+      case "quiz-clear": quizClearRanks(); return;
+      case "bingo-draw": bingoDraw(); return;
+      case "bingo-restart": bingoRestart(); return;
+      case "bingo-size": bingoSetSize(Number(el.dataset.size)); return;
+      case "bingo-target": bingoSetTarget(Number(el.dataset.lines)); return;
       default: return;
     }
   }
@@ -1096,6 +1119,1212 @@
     if (on) toast("전체화면 느낌으로 크게 보기 (Esc로 해제)");
   }
 
+  /* ==========================================================================
+     📱 실시간 폰 퀴즈 · 🎯 성경 빙고
+     ---------- ---------------------------------------------------------------
+     · 사회자 화면(기본 /games/) ↔ 성도님 폰(?mode=play)
+     · 전송: BroadcastChannel('hm_games_quiz') + Supabase Realtime Broadcast
+       (realtime:hm-games-quiz) — 같은 메시지를 두 길로 보내고 id로 중복을 거릅니다.
+     · 자동 채점: 정답은 보내지 않고 정규화 비교용 해시만 폰에 내려줍니다.
+     · 순위는 사회자 화면이 authoritative — 먼저 도착한 정답부터 1등, 2등…
+     ========================================================================== */
+
+  /* ---------------------------------------------------------------- quiz utils */
+  function normAnswer(s) {
+    var t = String(s == null ? "" : s);
+    try { if (t.normalize) t = t.normalize("NFKC"); } catch (e) {}
+    t = t.toLowerCase();
+    /* 공백·문장부호·특수문자 무시: 한글(완성/자모)·영문·숫자만 남깁니다 */
+    return t.replace(/[^0-9a-z\uac00-\ud7a3\u3131-\u318e]/g, "");
+  }
+  function hashRaw(str) {
+    var s = String(str == null ? "" : str);
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+      h2 = Math.imul(h2 ^ c, 0x85ebca6b); h2 ^= h2 >>> 13;
+    }
+    return ("00000000" + (h1 >>> 0).toString(16)).slice(-8) + ("00000000" + (h2 >>> 0).toString(16)).slice(-8);
+  }
+  function answerHash(s) { return hashRaw(normAnswer(s)); }
+  function uniqArr(a) { var o = {}, r = []; a.forEach(function (x) { if (!o[x]) { o[x] = 1; r.push(x); } }); return r; }
+  function uid8() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function cleanName(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, 12); }
+  function rankMedal(n) { return n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : "🏅"; }
+  function fmtMs(ms) {
+    ms = Math.max(0, Number(ms) || 0);
+    var s = ms / 1000;
+    if (s < 60) return s.toFixed(1) + "초";
+    var m = Math.floor(s / 60);
+    var r = s - m * 60;
+    return m + "분 " + (r < 10 ? "0" : "") + r.toFixed(1) + "초";
+  }
+  function ssRead(key) { try { var raw = sessionStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+  function ssWrite(key, val) { try { sessionStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function countBingoLines(marks, n) {
+    if (!Array.isArray(marks) || marks.length !== n * n) return 0;
+    var lines = 0, r, c, i, ok;
+    for (r = 0; r < n; r++) { ok = true; for (c = 0; c < n; c++) if (!marks[r * n + c]) ok = false; if (ok) lines++; }
+    for (c = 0; c < n; c++) { ok = true; for (r = 0; r < n; r++) if (!marks[r * n + c]) ok = false; if (ok) lines++; }
+    ok = true; for (i = 0; i < n; i++) if (!marks[i * n + i]) ok = false; if (ok) lines++;
+    ok = true; for (i = 0; i < n; i++) if (!marks[i * n + (n - 1 - i)]) ok = false; if (ok) lines++;
+    return lines;
+  }
+  /* 빙고 게임 데이터(낱말 풀) */
+  function bingoGame() {
+    for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === "bingo") return GAMES[i];
+    return null;
+  }
+  function bingoPool() {
+    var g = bingoGame();
+    return (g && Array.isArray(g.words) && g.words.length) ? g.words.slice() : [];
+  }
+  /* 빙고판의 목표 줄 수를 맞혔을 때 칠해진 칸의 줄 수 */
+  var BINGO_LS = LS.bingo;
+
+  /* ---------------------------------------------------------------- realtime transport */
+  var SELF_ID = (function () {
+    if (PLAY) {
+      try {
+        var k = "churchGames.playerId.v1";
+        var id = sessionStorage.getItem(k);
+        if (!id) { id = "p-" + uid8(); sessionStorage.setItem(k, id); }
+        return id;
+      } catch (e) { return "p-" + uid8(); }
+    }
+    return "h-" + uid8();
+  })();
+
+  var RT = {
+    inited: false, bc: null, ws: null, joined: false, topic: "", channel: "",
+    ref: 0, seq: 0, hb: 0, retry: 0, tryAt: 0, seen: {}, seenQ: []
+  };
+
+  function roomName() {
+    var r = "";
+    try { r = String((QS && QS.get("room")) || "").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 30); } catch (e) {}
+    return r;
+  }
+  function markSeen(id) {
+    if (!id || RT.seen[id]) return false;
+    RT.seen[id] = 1; RT.seenQ.push(id);
+    if (RT.seenQ.length > 500) { delete RT.seen[RT.seenQ.shift()]; }
+    return true;
+  }
+  function rtSend(type, payload) {
+    var msg = { id: SELF_ID + "-" + (++RT.seq) + "-" + Date.now().toString(36), from: SELF_ID, type: type, payload: payload || {}, at: Date.now() };
+    markSeen(msg.id);
+    if (RT.bc) { try { RT.bc.postMessage({ __hmq: 1, msg: msg }); } catch (e) {} }
+    if (RT.ws && RT.joined && RT.ws.readyState === 1) {
+      try {
+        RT.ws.send(JSON.stringify({ topic: RT.topic, event: "broadcast", payload: { type: type, payload: msg }, ref: String(++RT.ref) }));
+      } catch (e) {}
+    }
+  }
+
+  function cloudConnect() {
+    var C = CLOUD || {};
+    if (!C.url || !C.key) { updateConnUI(); return; }
+    if (!RT.topic) return;
+    var now = Date.now();
+    if (RT.tryAt && now - RT.tryAt < 4000) return;   /* 잦은 재연결 방지 */
+    RT.tryAt = now;
+    try { if (RT.ws) { RT.ws.onclose = null; RT.ws.close(); } } catch (e) {}
+    RT.joined = false;
+    var url = String(C.url).replace(/^https/, "wss") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(C.key) + "&vsn=1.0.0";
+    var ws;
+    try { ws = new WebSocket(url); } catch (e) { updateConnUI(); return; }
+    RT.ws = ws;
+
+    ws.onopen = function () {
+      RT.retry = 0;
+      ws.send(JSON.stringify({
+        topic: RT.topic, event: "phx_join",
+        payload: { config: { broadcast: { ack: false, self: false }, presence: { key: "" }, private: false } },
+        ref: String(++RT.ref)
+      }));
+      clearInterval(RT.hb);
+      RT.hb = setInterval(function () {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(++RT.ref) }));
+      }, 20000);
+    };
+
+    ws.onmessage = function (ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.event === "phx_reply" && m.payload && m.payload.status === "ok" && !RT.joined) {
+        RT.joined = true;
+        updateConnUI();
+        onRtJoined();
+        return;
+      }
+      if (m.event === "broadcast" && m.payload && m.payload.type) {
+        var inner = m.payload.payload;
+        if (inner && inner.id) handleRtMsg(inner, "ws");
+      }
+    };
+
+    ws.onclose = function () {
+      RT.joined = false;
+      clearInterval(RT.hb);
+      updateConnUI();
+      RT.retry = Math.min(RT.retry + 1, 6);
+      setTimeout(cloudConnect, Math.min(1500 * RT.retry, 12000));
+    };
+    ws.onerror = function () { /* onclose 가 다시 연결합니다 */ };
+  }
+
+  function rtRevive() {
+    if (document.visibilityState && document.visibilityState !== "visible") return;
+    if (!PLAY && !HostQ.on) return;
+    if (!RT.inited) return;
+    if (!RT.joined) cloudConnect();
+    else if (PLAY) playerRequestSync();
+  }
+
+  function rtInitOnce() {
+    if (RT.inited) return;
+    RT.inited = true;
+    var C = CLOUD || {};
+    var room = roomName();
+    RT.topic = (C.topic || "realtime:hm-games-quiz") + (room ? "-" + room : "");
+    RT.channel = (C.channel || "hm_games_quiz") + (room ? "-" + room : "");
+    try {
+      if ("BroadcastChannel" in window) {
+        RT.bc = new BroadcastChannel(RT.channel);
+        RT.bc.onmessage = function (ev) {
+          var d = ev.data;
+          if (d && d.__hmq && d.msg) handleRtMsg(d.msg, "bc");
+        };
+      }
+    } catch (e) { RT.bc = null; }
+    updateConnUI();
+    if (C.url && C.key) cloudConnect();
+    setInterval(rtRevive, 30000);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) return;
+      if (PLAY) { if (!RT.joined) cloudConnect(); else playerRequestSync(); }
+      else rtRevive();
+    });
+  }
+
+  function onRtJoined() {
+    if (PLAY) { playerRequestSync(); return; }
+    if (HostQ.on) hostSendCurrent();
+  }
+
+  function connState() { return RT.joined ? "on" : (RT.inited ? "connecting" : "off"); }
+  function connLabel() {
+    if (RT.joined) return "🟢 연결됨";
+    if (RT.inited) return "🟡 연결 중…";
+    return "⚪ 오프라인";
+  }
+  function updateConnUI() {
+    var st = $("#quiz-status");
+    if (st) { st.textContent = connLabel(); st.dataset.state = connState(); }
+    var pl = $("#pl-conn");
+    if (pl) { pl.textContent = connLabel(); pl.dataset.state = connState(); }
+  }
+
+  /* ---------------------------------------------------------------- messages */
+  function handleRtMsg(msg, via) {
+    if (!msg || !msg.type) return;
+    if (msg.id) { if (!markSeen(msg.id)) return; }
+    if (msg.from === SELF_ID) return;
+    if (PLAY) {
+      if (msg.type === "quiz-state") playerHandleState(msg.payload);
+      else if (msg.type === "quiz-rank") playerHandleRank(msg.payload);
+      return;
+    }
+    if (!HostQ.on) return;
+    if (msg.type === "sync-request") { hostSendCurrent(); }
+    else if (msg.type === "quiz-answer") { hostHandleAnswer(msg.payload); }
+    else if (msg.type === "bingo-claim") { hostHandleBingoClaim(msg.payload); }
+  }
+
+  /* ================================================================== HOST */
+  var HostQ = { on: false, ranks: [], roundId: "", startedAt: 0, key: "", forceNew: false, wasActive: false };
+  var Bingo = {
+    gridSize: 4, targetLines: 2, roundId: "", startedAt: 0,
+    calledWords: [], ranks: [], forcePublish: false
+  };
+
+  function currentGameIsBingo() { return !!(state.game && state.game.id === "bingo"); }
+
+  function loadBingoPrefs() {
+    var p = read(BINGO_LS, null);
+    if (p && typeof p === "object") {
+      if (p.gridSize === 4 || p.gridSize === 5) Bingo.gridSize = p.gridSize;
+      if (p.targetLines === 1 || p.targetLines === 2 || p.targetLines === 3) Bingo.targetLines = p.targetLines;
+    }
+    if (Bingo.gridSize * Bingo.gridSize > bingoPool().length) Bingo.gridSize = 4;
+  }
+  function saveBingoPrefs() { write(BINGO_LS, { gridSize: Bingo.gridSize, targetLines: Bingo.targetLines }); }
+  function startBingoRound() {
+    Bingo.roundId = SELF_ID + "-" + uid8();
+    Bingo.startedAt = Date.now();
+    Bingo.calledWords = [];
+    Bingo.ranks = [];
+    Bingo.forcePublish = true;
+  }
+
+  function openBingo(game) {
+    state.game = game;
+    state.items = [];
+    state.idx = 0;
+    state.revealed = false;
+    state.extra = {};
+    Timer.running = false; Timer.stopLoop();
+    document.body.classList.add("has-panel");
+    $("#btn-back").hidden = false;
+    $("#btn-edit").hidden = true;
+    $("#timerbar").hidden = true;
+    $("#dock").hidden = true;
+    $("#app-title").textContent = game.title;
+    $("#app-sub").textContent = "성도님 폰 빙고판 · " + bingoPool().length + "낱말";
+    document.title = game.title + " · 교회 레크레이션";
+    $("#view").className = "view view-game tone-" + game.tone;
+    loadBingoPrefs();
+    startBingoRound();
+    renderGame();
+    renderPanel();
+    window.scrollTo({ top: 0 });
+  }
+
+  function renderBingoHost() {
+    var game = state.game;
+    if (!game || game.id !== "bingo") return;
+    var pool = bingoPool();
+    var called = Bingo.calledWords;
+    var latest = called.length ? called[called.length - 1] : "";
+    $("#view").innerHTML =
+      '<div class="stage-wrap bingo-host">' +
+        '<section class="stage tone-' + game.tone + '">' +
+          '<header class="stage-head">' +
+            '<span class="stage-emoji" aria-hidden="true">' + game.emoji + '</span>' +
+            '<div class="stage-titles"><h2>' + esc(game.title) + '</h2><p>' + Bingo.gridSize + '×' + Bingo.gridSize + ' 빙고판 · 목표 ' + Bingo.targetLines + '줄</p></div>' +
+            '<span class="stage-count">뽑은 낱말 ' + called.length + ' / ' + pool.length + '</span>' +
+          '</header>' +
+          '<div class="stage-body bingo-body">' +
+            '<div class="bingo-controls">' +
+              '<div class="bingo-optgroup"><span class="bingo-optlabel">빙고판 크기</span><div class="bingo-pills" role="group" aria-label="빙고판 크기">' +
+                [4, 5].map(function (n) {
+                  var on = Bingo.gridSize === n;
+                  return '<button type="button" class="chip bingo-opt' + (on ? ' is-on' : '') + '" data-act="bingo-size" data-size="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + '×' + n + '</button>';
+                }).join('') +
+              '</div></div>' +
+              '<div class="bingo-optgroup"><span class="bingo-optlabel">목표 빙고 줄 수</span><div class="bingo-pills" role="group" aria-label="목표 빙고 줄 수">' +
+                [1, 2, 3].map(function (n) {
+                  var on = Bingo.targetLines === n;
+                  return '<button type="button" class="chip bingo-opt' + (on ? ' is-on' : '') + '" data-act="bingo-target" data-lines="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + '줄</button>';
+                }).join('') +
+              '</div></div>' +
+            '</div>' +
+            '<div class="bingo-draw-row">' +
+              '<button class="btn btn-primary btn-lg bingo-draw" type="button" data-act="bingo-draw">🎲 다음 단어 뽑기</button>' +
+              '<button class="btn btn-lg" type="button" data-act="bingo-restart">🔄 새 빙고판 시작</button>' +
+            '</div>' +
+            '<div class="bingo-latest' + (latest ? '' : ' is-empty') + '" aria-live="polite">' +
+              (latest
+                ? '<span class="bingo-latest-tag">📣 방금 뽑은 낱말</span><b class="bingo-latest-word">' + esc(latest) + '</b>'
+                : '<span class="bingo-latest-tag">아직 뽑은 낱말이 없습니다 — 🎲 다음 단어 뽑기를 눌러 주세요</span>') +
+            '</div>' +
+            '<div class="bingo-called">' +
+              (called.length
+                ? called.map(function (w, i) {
+                    var isNew = i === called.length - 1;
+                    return '<span class="bingo-word' + (isNew ? ' is-new' : '') + '"><i>' + (i + 1) + '</i>' + esc(w) + '</span>';
+                  }).join('')
+                : '<span class="bingo-called-empty">뽑은 낱말이 여기에 차곡차곡 쌓입니다.</span>') +
+            '</div>' +
+            '<p class="lead bingo-note">성도님은 폰에 나온 자기 빙고판에서 뽑힌 낱말을 터치해 체크합니다. 목표 ' + Bingo.targetLines + '줄을 먼저 채우면 아래 <b>🏆 실시간 정답자 순위</b>에 도착한 순서대로 올라옵니다.</p>' +
+          '</div>' +
+        '</section>' +
+        '<p class="stage-howto">' + esc(game.howto) + '</p>' +
+      '</div>';
+    if (HostQ.on) { ensureRankPanel(); renderRankPanel(); }
+  }
+
+  function bingoDraw() {
+    if (!Bingo.roundId) startBingoRound();
+    var pool = bingoPool();
+    var called = Bingo.calledWords;
+    var remaining = pool.filter(function (w) { return called.indexOf(w) === -1; });
+    if (!remaining.length) { toast("낱말을 모두 뽑았습니다. 🔄 새 빙고판 시작을 눌러 주세요."); return; }
+    var w = remaining[Math.floor(Math.random() * remaining.length)];
+    Bingo.calledWords.push(w);
+    Sound.pop();
+    renderBingoHost();
+    if (HostQ.on) hostSendCurrent();
+    toast("📣 " + w);
+  }
+  function bingoRestart() {
+    startBingoRound();
+    renderGame();
+    toast("새 빙고판을 시작했습니다. 성도님 폰에 새 빙고판이 만들어집니다.");
+    Sound.pop();
+  }
+  function bingoSetSize(n) {
+    if (n !== 4 && n !== 5) return;
+    if (n === Bingo.gridSize) return;
+    Bingo.gridSize = n;
+    saveBingoPrefs();
+    startBingoRound();
+    renderGame();
+    toast(n + "×" + n + " 빙고판으로 새로 시작합니다.");
+    Sound.pop();
+  }
+  function bingoSetTarget(n) {
+    if (n !== 1 && n !== 2 && n !== 3) return;
+    if (n === Bingo.targetLines) return;
+    Bingo.targetLines = n;
+    saveBingoPrefs();
+    startBingoRound();
+    renderGame();
+    toast("목표 " + n + "줄 빙고로 새로 시작합니다.");
+    Sound.pop();
+  }
+
+  /* ---- 현재 문제를 폰에 내려줄 모양으로 (정답은 해시로만) ---- */
+  function buildItemForPlayer(gameId, item) {
+    if (!item) return null;
+    if (gameId === "chain") return { kind: item.kind, prompt: item.prompt, hashes: [answerHash(item.answer)] };
+    if (gameId === "shadow") return { cat: item.cat, len: item.len, hashes: uniqArr((item.answers || []).map(answerHash)) };
+    if (gameId === "speed") return { rows: (item.rows || []).map(function (r) { return { c: r.c, w: r.w }; }), hashes: [answerHash(item.answer)] };
+    if (gameId === "orders") return { tiles: (item.tiles || []).slice(), len: String(item.answer || "").replace(/\s/g, "").length, hashes: [answerHash(item.answer)] };
+    if (gameId === "blank") return { ref: item.ref, verse: item.verse, bank: (item.bank || []).slice(), blanks: (item.answers || []).length, hashes: (item.answers || []).map(answerHash) };
+    return null;
+  }
+
+  function buildHostState() {
+    if (!state.game) return { active: false };
+    if (currentGameIsBingo()) {
+      var bg = state.game;
+      return {
+        active: true, mode: "bingo", roundId: Bingo.roundId, startedAt: Bingo.startedAt,
+        gameId: "bingo", gameTitle: bg.title, gameEmoji: bg.emoji, gameTone: bg.tone,
+        bingo: { gridSize: Bingo.gridSize, targetLines: Bingo.targetLines, words: bingoPool(), calledWords: Bingo.calledWords.slice() }
+      };
+    }
+    if (!state.items.length) return { active: false };
+    var game = state.game, item = state.items[state.idx];
+    var pi = buildItemForPlayer(game.id, item);
+    return {
+      active: true, mode: "quiz", roundId: HostQ.roundId, startedAt: HostQ.startedAt,
+      gameId: game.id, gameTitle: game.title, gameEmoji: game.emoji, gameTone: game.tone,
+      questionIdx: state.idx, questionTotal: state.items.length,
+      playable: !!pi, item: pi
+    };
+  }
+
+  function ensureRound() {
+    if (!state.game || !state.items.length) return false;
+    var game = state.game, item = state.items[state.idx];
+    var key = game.id + ":" + state.idx + ":" + hashRaw(JSON.stringify(item));
+    if (HostQ.forceNew || key !== HostQ.key) {
+      HostQ.forceNew = false;
+      HostQ.key = key;
+      HostQ.roundId = SELF_ID + "-" + uid8();
+      HostQ.startedAt = Date.now();
+      HostQ.ranks = [];
+      return true;
+    }
+    return false;
+  }
+
+  function currentRankPayload() {
+    if (currentGameIsBingo()) return { mode: "bingo", roundId: Bingo.roundId, ranks: Bingo.ranks };
+    return { mode: "quiz", roundId: HostQ.roundId, ranks: HostQ.ranks };
+  }
+
+  function hostSendCurrent() {
+    if (!HostQ.on) return;
+    var st = buildHostState();
+    rtSend("quiz-state", st);
+    if (st && st.active) rtSend("quiz-rank", currentRankPayload());
+    renderRankPanel();
+  }
+
+  function hostAfterRender(force) {
+    if (!HostQ.on) return;
+    if (currentGameIsBingo()) {
+      ensureRankPanel();
+      renderRankPanel();
+      if (force || Bingo.forcePublish) { Bingo.forcePublish = false; hostSendCurrent(); }
+      return;
+    }
+    if (!state.game || !state.items.length) {
+      HostQ.key = ""; HostQ.roundId = ""; HostQ.ranks = []; HostQ.forceNew = true;
+      ensureRankPanel();
+      renderRankPanel();
+      if (force || HostQ.wasActive) rtSend("quiz-state", { active: false });
+      HostQ.wasActive = false;
+      return;
+    }
+    var changed = ensureRound();
+    ensureRankPanel();
+    renderRankPanel();
+    if (changed || force) { HostQ.wasActive = true; hostSendCurrent(); }
+  }
+
+  /* renderGame() 끝에서 불립니다 (문제 바뀜 → 폰에 바로 반영) */
+  function quizAfterRender() {
+    if (typeof HostQ === "undefined" || !HostQ) return;
+    if (currentGameIsBingo()) {
+      if (!HostQ.on) return;
+      ensureRankPanel();
+      renderRankPanel();
+      if (Bingo.forcePublish) { Bingo.forcePublish = false; hostSendCurrent(); }
+      return;
+    }
+    if (!HostQ.on) return;
+    hostAfterRender(false);
+  }
+  function quizQuestionChanged() { if (typeof HostQ !== "undefined" && HostQ) HostQ.forceNew = true; }
+  function quizHomeShown() {
+    if (typeof HostQ === "undefined" || !HostQ || !HostQ.on) return;
+    var was = HostQ.wasActive;
+    HostQ.wasActive = false;
+    HostQ.key = ""; HostQ.roundId = ""; HostQ.ranks = []; HostQ.forceNew = true;
+    ensureRankPanel();
+    renderRankPanel();
+    if (was) rtSend("quiz-state", { active: false });
+  }
+
+  function ensureRankPanel() {
+    var view = $("#view");
+    if (!view) return null;
+    var el = $("#rank-panel");
+    if (!el) {
+      el = document.createElement("section");
+      el.id = "rank-panel";
+      el.setAttribute("aria-label", "실시간 정답자 순위");
+      var wrap = view.querySelector(".stage-wrap");
+      if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(el, wrap.nextSibling);
+      else view.insertBefore(el, view.firstChild);
+    }
+    el.className = "rank-panel tone-" + (state.game ? state.game.tone : "mint");
+    updateRankLayout();
+    return el;
+  }
+  function removeRankPanel() { var el = $("#rank-panel"); if (el && el.parentNode) el.parentNode.removeChild(el); updateRankLayout(); }
+  function updateRankLayout() {
+    var v = $("#view");
+    if (v) v.classList.toggle("has-rank", !!$("#rank-panel"));
+  }
+
+  function renderRankPanel() {
+    var el = $("#rank-panel");
+    if (!el) return;
+    var isBingo = currentGameIsBingo();
+    var st = buildHostState();
+    var head, sub, ranks, emptyText, countTag;
+    if (isBingo) {
+      head = "🎯 성경 빙고 · " + Bingo.gridSize + "×" + Bingo.gridSize + " · 목표 " + Bingo.targetLines + "줄";
+      sub = "폰에서 목표 " + Bingo.targetLines + "줄을 먼저 채운 성도님부터 여기에 올라옵니다. (뽑은 낱말 " + Bingo.calledWords.length + "개)";
+      ranks = Bingo.ranks;
+      countTag = "BINGO ";
+      emptyText = "아직 빙고를 완성한 성도님이 없습니다. 폰에서 목표 " + Bingo.targetLines + "줄을 채우면 도착한 순서대로 여기에 나타납니다.";
+    } else if (st && st.active) {
+      head = st.gameEmoji + " " + st.gameTitle + " · " + (st.questionIdx + 1) + " / " + st.questionTotal;
+      sub = st.playable ? "성도님 폰으로 정답을 보내면 빠른 순서대로 여기에 올라옵니다." : "이 게임은 현장에서 직접 하는 게임이에요. 폰에는 안내만 보입니다.";
+      ranks = HostQ.ranks;
+      countTag = "정답 ";
+      emptyText = "아직 정답자가 없습니다. 성도님이 폰으로 정답을 보내면 1등부터 여기에 나타납니다.";
+    } else {
+      head = "게임을 고르세요";
+      sub = "성도님 폰은 사회자가 게임을 고르면 바로 문제를 받습니다.";
+      ranks = [];
+      countTag = "";
+      emptyText = "아직 순위가 없습니다.";
+    }
+    el.className = "rank-panel tone-" + (state.game ? state.game.tone : "mint");
+    var rows = ranks.map(function (r, i) {
+      var rk = r.rank || (i + 1);
+      var cls = "rank-row" + (rk === 1 ? " is-1" : rk === 2 ? " is-2" : rk === 3 ? " is-3" : "");
+      var extra = isBingo ? '<span class="rank-lines">' + (Number(r.lines) || 0) + '줄</span>' : '';
+      return '<li class="' + cls + '">' +
+        '<span class="rank-medal" aria-hidden="true">' + rankMedal(rk) + '</span>' +
+        '<span class="rank-pos">' + rk + '등</span>' +
+        '<span class="rank-name">' + esc(r.name) + '</span>' + extra +
+        '<span class="rank-time">' + esc(fmtMs(r.ms)) + '</span>' +
+      '</li>';
+    }).join("");
+    el.innerHTML =
+      '<div class="rank-head">' +
+        '<h3>🏆 실시간 정답자 순위</h3>' +
+        (countTag ? '<span class="rank-count">' + countTag + '<b>' + ranks.length + '</b>명</span>' : '') +
+        '<button class="btn rank-clear" type="button" data-act="quiz-clear">🔄 순위 비우기</button>' +
+      '</div>' +
+      '<p class="rank-title">' + esc(head) + '</p>' +
+      '<p class="rank-sub">' + esc(sub) + '</p>' +
+      (rows ? '<ol class="rank-list">' + rows + '</ol>' : '<p class="rank-empty">' + esc(emptyText) + '</p>');
+  }
+
+  function hostHandleAnswer(p) {
+    if (!p || currentGameIsBingo() || !state.game) return;
+    if (p.roundId !== HostQ.roundId) return;
+    var id = String(p.id || "").trim().slice(0, 40);
+    if (!id) return;
+    for (var i = 0; i < HostQ.ranks.length; i++) {
+      if (HostQ.ranks[i].id === id) { rtSend("quiz-rank", currentRankPayload()); return; }
+    }
+    var game = state.game, item = state.items[state.idx];
+    var pi = buildItemForPlayer(game.id, item);
+    if (!pi) return;
+    var ok = false;
+    if (game.id === "blank") {
+      ok = Array.isArray(p.parts) && p.parts.length === pi.hashes.length &&
+        p.parts.every(function (h, k) { return typeof h === "string" && h === pi.hashes[k]; });
+    } else {
+      ok = typeof p.h === "string" && pi.hashes.indexOf(p.h) !== -1;
+    }
+    if (!ok) return;
+    var rec = { id: id, name: cleanName(p.name) || "성도", ms: Math.max(0, Date.now() - HostQ.startedAt), rank: HostQ.ranks.length + 1 };
+    HostQ.ranks.push(rec);
+    renderRankPanel();
+    if (rec.rank === 1) Sound.pop(); else Sound.click();
+    toast(rankMedal(rec.rank) + " " + rec.name + "님 정답! " + fmtMs(rec.ms));
+    rtSend("quiz-rank", currentRankPayload());
+  }
+
+  function hostHandleBingoClaim(p) {
+    if (!p || !currentGameIsBingo() || !state.game) return;
+    if (p.roundId !== Bingo.roundId) return;
+    var id = String(p.id || "").trim().slice(0, 40);
+    if (!id) return;
+    for (var i = 0; i < Bingo.ranks.length; i++) {
+      if (Bingo.ranks[i].id === id) { rtSend("quiz-rank", currentRankPayload()); return; }
+    }
+    var n = Bingo.gridSize;
+    var marks = Array.isArray(p.marks) ? p.marks : [];
+    if (marks.length !== n * n) return;
+    var lines = countBingoLines(marks, n);
+    if (lines < Bingo.targetLines) return;
+    var rec = { id: id, name: cleanName(p.name) || "성도", ms: Math.max(0, Date.now() - Bingo.startedAt), lines: lines, rank: Bingo.ranks.length + 1 };
+    Bingo.ranks.push(rec);
+    renderRankPanel();
+    if (rec.rank === 1) Sound.pop(); else Sound.click();
+    toast(rankMedal(rec.rank) + " " + rec.name + "님 BINGO! " + fmtMs(rec.ms));
+    rtSend("quiz-rank", currentRankPayload());
+  }
+
+  function quizClearRanks() {
+    if (currentGameIsBingo()) {
+      Bingo.ranks = [];
+      if (HostQ.on) hostSendCurrent(); else renderRankPanel();
+      toast("BINGO 순위를 비웠습니다.");
+    } else {
+      if (HostQ.on) {
+        HostQ.ranks = [];
+        HostQ.roundId = SELF_ID + "-" + uid8();
+        HostQ.startedAt = Date.now();
+        hostSendCurrent();
+      }
+      toast("순위를 비웠습니다. 같은 문제로 다시 받습니다.");
+    }
+    Sound.click();
+  }
+
+  function hostSetQuiz(on) {
+    HostQ.on = !!on;
+    var btn = $("#btn-quiz"), live = $("#quiz-live"), stateEl = $("#quiz-toggle-state");
+    if (btn) { btn.classList.toggle("is-on", HostQ.on); btn.setAttribute("aria-pressed", HostQ.on ? "true" : "false"); }
+    if (stateEl) stateEl.textContent = HostQ.on ? "켜짐" : "꺼짐";
+    if (live) live.hidden = !HostQ.on;
+    HostQ.ranks = []; HostQ.roundId = ""; HostQ.key = ""; HostQ.forceNew = true;
+    HostQ.wasActive = false;
+    if (HostQ.on) {
+      rtInitOnce();
+      updateConnUI();
+      Bingo.forcePublish = currentGameIsBingo();
+      hostAfterRender(true);
+      toast("📱 실시간 폰 퀴즈를 켰습니다. 성도님은 🔗 참여 링크로 들어오세요.");
+      Sound.pop();
+    } else {
+      if (RT.inited) rtSend("quiz-state", { active: false });
+      Bingo.ranks = []; Bingo.forcePublish = false;
+      removeRankPanel();
+      updateConnUI();
+      toast("실시간 폰 퀴즈를 껐습니다.");
+    }
+  }
+
+  function shareLink() {
+    var room = roomName();
+    return SHARE_BASE + (room ? "&room=" + encodeURIComponent(room) : "");
+  }
+  function copyShareLink() {
+    var link = shareLink();
+    function fallback() {
+      var ok = false;
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = link; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.left = "-9999px";
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, link.length);
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (e) { ok = false; }
+      toast(ok ? "🔗 참여 링크를 복사했습니다." : "참여 링크: " + link);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { toast("🔗 참여 링크를 복사했습니다."); }, fallback);
+    } else fallback();
+  }
+
+  function quizHostInit() {
+    loadBingoPrefs();
+    var btn = $("#btn-quiz");
+    if (btn) btn.addEventListener("click", function () { hostSetQuiz(!HostQ.on); });
+    var cp = $("#btn-quiz-link");
+    if (cp) cp.addEventListener("click", copyShareLink);
+    updateConnUI();
+  }
+
+  /* ================================================================== PLAYER */
+  var PLS = { name: "churchGames.playerName.v1", board: "churchGames.bingoBoard.v1" };
+  var P = {
+    id: SELF_ID, name: "", state: null, roundId: "", solved: false, pending: false, rank: 0, ms: 0,
+    fb: null, draft: "", orderText: "", blankPicks: [], blankTyped: "", bingo: null, retryTimer: null
+  };
+
+  function saveName() { try { localStorage.setItem(PLS.name, P.name || ""); } catch (e) {} }
+  function playerRequestSync() { rtSend("sync-request", { name: P.name || "" }); }
+  function resetDrafts() { P.draft = ""; P.orderText = ""; P.blankPicks = []; P.blankTyped = ""; }
+
+  function initPlayer() {
+    document.body.classList.add("mode-play");
+    try { P.name = (localStorage.getItem(PLS.name) || "").slice(0, 12); } catch (e) {}
+    var host = document.createElement("div");
+    host.id = "player";
+    host.className = "player";
+    document.body.appendChild(host);
+    document.title = "폰으로 퀴즈 참여 · 교회 레크레이션";
+    initPlayerEvents();
+    renderPlayer();
+    rtInitOnce();
+    playerRequestSync();
+  }
+
+  function renderPlayer() {
+    var root = $("#player");
+    if (!root) return;
+    var st = P.state;
+    var tone = (st && st.gameTone) ? st.gameTone : "mint";
+    root.innerHTML =
+      '<div class="pl-wrap tone-' + esc(tone) + '">' +
+        '<header class="pl-head">' +
+          '<div class="pl-brand"><span aria-hidden="true">🎮</span> 교회 레크레이션 <small>폰 참여</small></div>' +
+          '<span class="pl-conn" id="pl-conn" data-state="' + connState() + '">' + connLabel() + '</span>' +
+        '</header>' +
+        '<div class="pl-namebar">' +
+          '<label for="pl-name">🙋 내 이름</label>' +
+          '<input id="pl-name" type="text" maxlength="12" autocomplete="off" placeholder="이름을 적어 주세요" value="' + esc(P.name) + '">' +
+        '</div>' +
+        '<main class="pl-card">' + playerCardHTML() + '</main>' +
+        '<p class="pl-foot">정답은 먼저 보낸 순서대로! 사회자 화면 🏆 순위판에 바로 올라갑니다.</p>' +
+      '</div>';
+  }
+
+  function playerCardHTML() {
+    var st = P.state;
+    if (!st || !st.active) return playerWaitingHTML();
+    if (st.mode === "bingo" || st.gameId === "bingo") return playerBingoHTML(st);
+    if (!st.playable || !st.item) return playerLiveOnlyHTML(st);
+    if (P.solved) return playerSolvedHTML(st);
+    return playerQuestionHTML(st);
+  }
+
+  function playerWaitingHTML() {
+    return '<div class="pl-wait">' +
+      '<div class="pl-wait-emoji" aria-hidden="true">☕</div>' +
+      '<p class="pl-wait-text">사회자가 문제를 띄우면 바로 여기에 나타납니다 ☕</p>' +
+      '<p class="pl-wait-sub">잠시만 기다려 주세요…</p>' +
+    '</div>';
+  }
+
+  function playerLiveOnlyHTML(st) {
+    return '<div class="pl-qhead">' +
+        '<span class="pl-qemoji" aria-hidden="true">' + esc(st.gameEmoji || "🎮") + '</span>' +
+        '<div><h2>' + esc(st.gameTitle || "게임") + '</h2><p>현장 게임</p></div>' +
+      '</div>' +
+      '<div class="pl-liveonly">' +
+        '<div class="pl-liveonly-emoji" aria-hidden="true">🎤</div>' +
+        '<h3>현장에서 직접 말하고 움직이는 게임이에요!</h3>' +
+        '<p>이 게임은 사회자 화면을 보며 현장에서 함께 즐겨 주세요. 폰으로는 답을 받지 않아요.</p>' +
+      '</div>';
+  }
+
+  function feedbackHTML() {
+    var fb = P.fb;
+    return '<div class="pl-feedback' + (fb ? " " + fb.kind : "") + '" id="pl-feedback" aria-live="polite"' + (fb ? "" : " hidden") + '>' + (fb ? esc(fb.text) : "") + '</div>';
+  }
+
+  function playerQuestionHTML(st) {
+    var gid = st.gameId, item = st.item;
+    var head = '<div class="pl-qhead">' +
+        '<span class="pl-qemoji" aria-hidden="true">' + esc(st.gameEmoji || "🎮") + '</span>' +
+        '<div><h2>' + esc(st.gameTitle || "") + '</h2><p>' + ((Number(st.questionIdx) || 0) + 1) + ' / ' + (st.questionTotal || 0) + '</p></div>' +
+      '</div>';
+    var body = "";
+    if (gid === "chain") {
+      body =
+        '<div class="pl-prompt-wrap">' +
+          '<span class="pl-badge">' + esc(item.kind === "성경" ? "성경 구절" : item.kind) + '</span>' +
+          '<div class="pl-prompt">' + esc(item.prompt) + '</div>' +
+          '<p class="pl-arrow">↓ 이어서 말해 보세요</p>' +
+        '</div>' +
+        '<div class="pl-inputrow">' +
+          '<input id="pl-answer" class="pl-input" type="text" placeholder="뒷말을 입력하세요" autocomplete="off" enterkeyhint="send" value="' + esc(P.draft) + '">' +
+          '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+        '</div>';
+    } else if (gid === "shadow") {
+      body =
+        '<div class="pl-shadow">' +
+          '<span class="pl-badge">' + esc(item.cat) + '</span>' +
+          '<div class="pl-big-num">' + esc(item.len) + '<small>글자</small></div>' +
+          '<p class="pl-lead">' + esc(item.cat) + ' — ' + esc(item.len) + '글자 낱말을 입력해 보세요.</p>' +
+        '</div>' +
+        '<div class="pl-inputrow">' +
+          '<input id="pl-answer" class="pl-input" type="text" placeholder="' + esc(item.len + "글자 낱말") + '" autocomplete="off" enterkeyhint="send" value="' + esc(P.draft) + '">' +
+          '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+        '</div>';
+    } else if (gid === "speed") {
+      var rows = (item.rows || []).map(function (r) {
+        var idx = r.w.indexOf(r.c);
+        var word;
+        if (idx < 0) word = esc(r.w);
+        else word = esc(r.w.slice(0, idx)) + '<span class="pl-br">(</span><span class="hl">' + esc(r.c) + '</span><span class="pl-br">)</span>' + esc(r.w.slice(idx + 1));
+        return '<div class="pl-speed-row"><span class="pl-speed-word">' + word + '</span><span class="pl-speed-mark">?</span></div>';
+      }).join("");
+      body =
+        '<div class="pl-speed">' + rows + '</div>' +
+        '<p class="pl-lead">괄호 안 글자를 위에서 아래로 이으면 한 문장이 돼요.</p>' +
+        '<div class="pl-inputrow">' +
+          '<input id="pl-answer" class="pl-input" type="text" placeholder="완성된 문장을 입력하세요" autocomplete="off" enterkeyhint="send" value="' + esc(P.draft) + '">' +
+          '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+        '</div>';
+    } else if (gid === "orders") {
+      var used = usedTileMap(P.orderText, item.tiles || []);
+      var tiles = (item.tiles || []).map(function (ch, i) {
+        var u = !!used[i];
+        return '<button class="pl-tile' + (u ? " is-used" : "") + '" type="button" data-pl-tile="' + i + '"' + (u ? ' disabled aria-disabled="true"' : '') + '>' + esc(ch) + '</button>';
+      }).join("");
+      body =
+        '<div class="pl-orders">' +
+          '<span class="pl-badge">' + esc(item.len) + '글자 조합 · 숨은 지령</span>' +
+          '<p class="pl-lead">글자판을 눌러 숨은 지령을 완성하세요. 직접 입력도 됩니다.</p>' +
+          '<input id="pl-orders-input" class="pl-input pl-orders-input" type="text" placeholder="글자를 조합해 보세요" autocomplete="off" enterkeyhint="send" value="' + esc(P.orderText) + '">' +
+          '<div class="pl-tiles">' + tiles + '</div>' +
+          '<div class="pl-tools">' +
+            '<button class="pl-mini" type="button" id="pl-orders-back">⌫ 한 글자</button>' +
+            '<button class="pl-mini" type="button" id="pl-orders-clear">↺ 다시</button>' +
+            '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+          '</div>' +
+        '</div>';
+    } else if (gid === "blank") {
+      var parts = String(item.verse || "").split("{}");
+      var verse = "";
+      parts.forEach(function (p, i) {
+        verse += esc(p);
+        if (i < item.blanks) {
+          var bi = P.blankPicks[i];
+          var w = (bi === null || bi === undefined) ? "" : item.bank[bi];
+          verse += '<button type="button" class="pl-slot' + (w ? " filled" : " empty") + '" data-pl-slot="' + i + '" aria-label="빈칸 ' + (i + 1) + '">' + (w ? esc(w) : "빈칸 " + (i + 1)) + '</button>';
+        }
+      });
+      var bank = (item.bank || []).map(function (w, i) {
+        var usedChip = P.blankPicks.indexOf(i) !== -1;
+        return '<button type="button" class="pl-chip' + (usedChip ? " used" : "") + '" data-pl-chip="' + i + '"' + (usedChip ? ' disabled aria-disabled="true"' : '') + '>' + esc(w) + '</button>';
+      }).join("");
+      body =
+        '<div class="pl-blank">' +
+          '<div class="pl-blank-head"><span class="pl-badge">' + esc(item.ref) + '</span><span class="pl-tag">개역개정</span></div>' +
+          '<p class="pl-verse">' + verse + '</p>' +
+          '<div class="pl-bank">' + bank + '</div>' +
+          '<input id="pl-blank-typed" class="pl-input" type="text" placeholder="또는 직접 입력 (빈칸 ' + item.blanks + '개, 쉼표로 구분)" autocomplete="off" enterkeyhint="send" value="' + esc(P.blankTyped) + '">' +
+          '<div class="pl-tools">' +
+            '<button class="pl-mini" type="button" id="pl-blank-reset">↺ 다시</button>' +
+            '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+          '</div>' +
+          '<p class="pl-tip">빈칸을 누르면 지워집니다.</p>' +
+        '</div>';
+    }
+    return head + body + feedbackHTML();
+  }
+
+  function playerSolvedHTML(st) {
+    var rankTxt = P.rank ? (rankMedal(P.rank) + " " + P.rank + "등") : "⏳ 순위 확인 중…";
+    var timeTxt = (P.rank && P.ms) ? fmtMs(P.ms) : "";
+    return '<div class="pl-qhead">' +
+        '<span class="pl-qemoji" aria-hidden="true">' + esc(st.gameEmoji || "🎮") + '</span>' +
+        '<div><h2>' + esc(st.gameTitle || "") + '</h2><p>' + ((Number(st.questionIdx) || 0) + 1) + ' / ' + (st.questionTotal || 0) + '</p></div>' +
+      '</div>' +
+      '<div class="pl-solved">' +
+        '<div class="pl-solved-emoji" aria-hidden="true">🎉</div>' +
+        '<h2 class="pl-solved-title">정답입니다!</h2>' +
+        '<div class="pl-rank-big' + (P.rank ? ' has-rank' : '') + '" id="pl-rank-big">' + rankTxt + '</div>' +
+        (timeTxt ? '<p class="pl-solved-time">' + esc(timeTxt) + ' 만에 정답!</p>' : '<p class="pl-solved-time">사회자 화면에서 순위를 매기는 중이에요…</p>') +
+        '<p class="pl-solved-note">다음 문제는 사회자가 띄워 드립니다. 이 화면 그대로 기다려 주세요.</p>' +
+      '</div>';
+  }
+
+  function playerBingoHTML(st) {
+    var b = P.bingo;
+    if (!b) return playerWaitingHTML();
+    var n = b.gridSize;
+    var called = (st.bingo && st.bingo.calledWords) || [];
+    var calledSet = {};
+    called.forEach(function (w) { calledSet[w] = 1; });
+    var latest = called.length ? called[called.length - 1] : "";
+    var lines = countBingoLines(b.marks, n);
+    b.lines = lines;
+    var target = b.targetLines;
+    var cells = b.board.map(function (w, i) {
+      var cls = "pl-cell";
+      if (b.marks[i]) cls += " marked";
+      if (calledSet[w]) cls += " called";
+      if (String(w).length >= 5) cls += " is-long";
+      return '<button type="button" class="' + cls + '" data-pl-cell="' + i + '" aria-pressed="' + (b.marks[i] ? "true" : "false") + '">' + esc(w) + '</button>';
+    }).join("");
+    var banner = "";
+    if (b.claimed) {
+      var rankTxt = b.rank ? (rankMedal(b.rank) + " " + b.rank + "등") : "⏳ 순위 확인 중…";
+      banner = '<div class="pl-bingo-banner">' +
+          '<div class="pl-bingo-emoji" aria-hidden="true">🎉</div>' +
+          '<h2>BINGO!</h2>' +
+          '<div class="pl-rank-big' + (b.rank ? ' has-rank' : '') + '">' + rankTxt + '</div>' +
+          '<p class="pl-solved-time">' + (b.rank && b.ms ? esc(fmtMs(b.ms)) + ' 만에 완성!' : '사회자 화면에서 순위를 매기는 중이에요…') + '</p>' +
+        '</div>';
+    }
+    return '<div class="pl-qhead">' +
+        '<span class="pl-qemoji" aria-hidden="true">🎯</span>' +
+        '<div><h2>성경 빙고</h2><p>' + n + '×' + n + ' 빙고판 · 목표 ' + target + '줄</p></div>' +
+      '</div>' +
+      '<div class="pl-called">' +
+        (latest ? '<div class="pl-called-latest">📣 방금 부른 낱말 <b>' + esc(latest) + '</b></div>' : '<div class="pl-called-latest is-empty">사회자가 낱말을 뽑으면 여기에 보여요</div>') +
+        (called.length ? '<div class="pl-called-chips">' + called.slice().reverse().map(function (w) { return '<span class="pl-called-chip">' + esc(w) + '</span>'; }).join("") + '</div>' : '') +
+      '</div>' +
+      banner +
+      '<div class="pl-bingo-status">내 빙고: <b>' + lines + '줄</b> <span>/ 목표 ' + target + '줄</span></div>' +
+      '<div class="pl-bingo-grid cols-' + n + '" role="group" aria-label="내 빙고판 ' + n + '×' + n + '">' + cells + '</div>' +
+      '<p class="pl-tip">뽑힌 낱말은 금색 테두리로 표시돼요. 사회자가 부른 낱말을 터치해 체크하고, 목표 ' + target + '줄을 채우면 자동으로 BINGO!</p>';
+  }
+
+  /* ---- player: 받기 ---- */
+  function loadOrMakeBoard(roundId, n, words) {
+    var saved = ssRead(PLS.board);
+    if (saved && saved.roundId === roundId && saved.gridSize === n &&
+        Array.isArray(saved.board) && saved.board.length === n * n) {
+      var marks = [];
+      for (var i = 0; i < n * n; i++) marks.push(!!(saved.marks && saved.marks[i]));
+      return {
+        roundId: roundId, gridSize: n, board: saved.board.slice(), marks: marks,
+        claimed: !!saved.claimed, rank: Number(saved.rank) || 0, ms: Number(saved.ms) || 0,
+        targetLines: 2, calledWords: [], lines: countBingoLines(marks, n)
+      };
+    }
+    var board = shuffleArr(words.slice()).slice(0, n * n);
+    var marks2 = [];
+    for (var k = 0; k < n * n; k++) marks2.push(false);
+    return { roundId: roundId, gridSize: n, board: board, marks: marks2, claimed: false, rank: 0, ms: 0, targetLines: 2, calledWords: [], lines: 0 };
+  }
+  function saveBoard() {
+    if (!P.bingo) return;
+    ssWrite(PLS.board, { roundId: P.bingo.roundId, gridSize: P.bingo.gridSize, board: P.bingo.board, marks: P.bingo.marks, claimed: P.bingo.claimed, rank: P.bingo.rank, ms: P.bingo.ms });
+  }
+
+  function playerHandleState(st) {
+    if (!st || typeof st !== "object") return;
+    if (!st.active) {
+      if (!P.state) return;
+      P.state = null; P.roundId = ""; P.solved = false; P.pending = false; P.rank = 0; P.ms = 0; P.fb = null;
+      P.bingo = null; resetDrafts(); clearTimeout(P.retryTimer);
+      renderPlayer();
+      return;
+    }
+    if (st.mode === "bingo" || st.gameId === "bingo") {
+      var b = st.bingo || {};
+      var n = (b.gridSize === 5) ? 5 : 4;
+      var words = Array.isArray(b.words) ? b.words : [];
+      if (words.length < n * n) return;
+      if (!P.bingo || P.bingo.roundId !== st.roundId || P.bingo.gridSize !== n) {
+        P.bingo = loadOrMakeBoard(st.roundId, n, words);
+      }
+      P.bingo.targetLines = (b.targetLines === 1 || b.targetLines === 3) ? b.targetLines : 2;
+      P.bingo.calledWords = Array.isArray(b.calledWords) ? b.calledWords.slice() : [];
+      P.state = st; P.roundId = st.roundId; P.solved = false; P.pending = false; P.fb = null;
+      saveBoard();
+      renderPlayer();
+      maybeBingoClaim();
+      return;
+    }
+    if (st.roundId === P.roundId && P.state && P.state.mode !== "bingo") return;   /* 같은 문제는 그대로 */
+    P.state = st; P.roundId = st.roundId; P.solved = false; P.pending = false; P.rank = 0; P.ms = 0; P.fb = null;
+    P.bingo = null;
+    resetDrafts(); clearTimeout(P.retryTimer);
+    renderPlayer();
+  }
+
+  function playerHandleRank(p) {
+    if (!p || !p.roundId) return;
+    var ranks = Array.isArray(p.ranks) ? p.ranks : [];
+    if (P.bingo && p.roundId === P.bingo.roundId) {
+      var mineB = null;
+      ranks.forEach(function (r) { if (r && r.id === P.id) mineB = r; });
+      if (mineB && (P.bingo.rank !== mineB.rank || P.bingo.ms !== mineB.ms)) {
+        P.bingo.rank = mineB.rank; P.bingo.ms = mineB.ms; P.bingo.claimed = true;
+        saveBoard(); renderPlayer();
+      }
+      return;
+    }
+    if (P.state && P.state.mode !== "bingo" && p.roundId === P.roundId) {
+      var mine = null;
+      ranks.forEach(function (r) { if (r && r.id === P.id) mine = r; });
+      if (mine && (P.rank !== mine.rank || P.ms !== mine.ms)) {
+        P.rank = mine.rank; P.ms = mine.ms; P.pending = false;
+        renderPlayer();
+      }
+    }
+  }
+
+  /* ---- player: 보내기 ---- */
+  function usedTileMap(text, tiles) {
+    var used = {};
+    var chars = String(text || "").split("");
+    var avail = tiles.slice();
+    for (var k = 0; k < chars.length; k++) {
+      var hit = avail.indexOf(chars[k]);
+      if (hit === -1) return {};   /* 직접 입력한 글자가 글자판에 없으면 표시하지 않음 */
+      used[hit] = true;
+      avail[hit] = null;
+    }
+    return used;
+  }
+  function parseBlankTyped(txt, n) {
+    txt = String(txt || "").trim();
+    if (!txt) return null;
+    var parts;
+    if (/[,，\n]/.test(txt)) parts = txt.split(/[,，\n]+/);
+    else if (n > 1) parts = txt.split(/\s+/);
+    else parts = [txt];
+    parts = parts.map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    return parts.length === n ? parts : null;
+  }
+  function checkBlankPlayer(item) {
+    var parts = [];
+    var typed = String(P.blankTyped || "").trim();
+    if (typed) {
+      var parsed = parseBlankTyped(typed, item.blanks);
+      if (!parsed) return { ok: false, error: "빈칸 " + item.blanks + "개를 순서대로 적어 주세요 (쉼표로 구분)" };
+      parts = parsed;
+    } else {
+      for (var i = 0; i < item.blanks; i++) {
+        var bi = P.blankPicks[i];
+        if (bi === null || bi === undefined) return { ok: false, error: "빈칸 " + (i + 1) + "번을 채워 주세요" };
+        parts.push(item.bank[bi]);
+      }
+    }
+    var hashes = parts.map(function (w) { return hashRaw(normAnswer(w)); });
+    var ok = hashes.length === item.hashes.length && hashes.every(function (h, k) { return h === item.hashes[k]; });
+    return { ok: ok, parts: hashes };
+  }
+
+  function updateFeedback(shake) {
+    var el = $("#pl-feedback");
+    if (!el) return;
+    var fb = P.fb;
+    el.hidden = !fb;
+    el.className = "pl-feedback" + (fb ? " " + fb.kind : "");
+    el.textContent = fb ? fb.text : "";
+    if (shake) {
+      el.classList.remove("shake");
+      void el.offsetWidth;
+      el.classList.add("shake");
+    }
+  }
+  function clearWrongFeedback() {
+    if (P.fb && P.fb.kind !== "ok") { P.fb = null; updateFeedback(); }
+  }
+
+  function playerSubmit() {
+    var st = P.state;
+    if (!st || !st.active || !st.playable || !st.item || P.solved) return;
+    if (st.mode === "bingo" || st.gameId === "bingo") return;
+    var nameEl = $("#pl-name");
+    var nm = cleanName(nameEl ? nameEl.value : P.name);
+    if (!nm) {
+      P.fb = { kind: "warn", text: "먼저 이름을 적어 주세요 🙂" };
+      updateFeedback();
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    P.name = nm; saveName();
+    var gid = st.gameId, item = st.item;
+    var res;
+    if (gid === "blank") {
+      res = checkBlankPlayer(item);
+      if (res.error) { P.fb = { kind: "warn", text: res.error }; updateFeedback(); return; }
+    } else {
+      var raw = (gid === "orders")
+        ? (($("#pl-orders-input") && $("#pl-orders-input").value) || P.orderText || "")
+        : (($("#pl-answer") && $("#pl-answer").value) || "");
+      var norm = normAnswer(raw);
+      if (!norm) { P.fb = { kind: "warn", text: "답을 적어 주세요 ✏️" }; updateFeedback(); return; }
+      var h = hashRaw(norm);
+      res = { ok: item.hashes.indexOf(h) !== -1, h: h };
+    }
+    if (!res.ok) {
+      P.fb = { kind: "no", text: "😅 아쉬워요! 다시 도전해 보세요" };
+      updateFeedback(true);
+      Sound.fail();
+      return;
+    }
+    P.solved = true; P.pending = true; P.rank = 0; P.ms = 0; P.fb = null;
+    var payload = { roundId: st.roundId, id: P.id, name: P.name };
+    if (gid === "blank") payload.parts = res.parts; else payload.h = res.h;
+    Sound.success();
+    rtSend("quiz-answer", payload);
+    renderPlayer();
+    clearTimeout(P.retryTimer);
+    P.retryTimer = setTimeout(function () { if (P.solved && P.pending && !P.rank) rtSend("quiz-answer", payload); }, 2500);
+  }
+
+  /* ---- player: 빙고 ---- */
+  function sendBingoClaim() {
+    var b = P.bingo; if (!b) return;
+    rtSend("bingo-claim", {
+      roundId: b.roundId, id: P.id, name: P.name || "성도", gridSize: b.gridSize, lines: b.lines,
+      marks: b.marks.map(function (m) { return !!m; })
+    });
+  }
+  function maybeBingoClaim() {
+    var b = P.bingo;
+    if (!b || b.claimed) return;
+    b.lines = countBingoLines(b.marks, b.gridSize);
+    if (b.lines >= b.targetLines) claimBingo();
+  }
+  function claimBingo() {
+    var b = P.bingo;
+    if (!b || b.claimed) return;
+    var nameEl = $("#pl-name");
+    P.name = cleanName((nameEl && nameEl.value) || P.name) || "성도";
+    saveName();
+    b.claimed = true; b.rank = 0; b.ms = 0;
+    saveBoard();
+    Sound.success();
+    sendBingoClaim();
+    renderPlayer();
+    clearTimeout(P.retryTimer);
+    P.retryTimer = setTimeout(function () { if (P.bingo && P.bingo.claimed && !P.bingo.rank) sendBingoClaim(); }, 2500);
+  }
+  function playerCellTap(i) {
+    var st = P.state;
+    if (!st || st.gameId !== "bingo") return;
+    var b = P.bingo;
+    if (!b || i < 0 || i >= b.marks.length) return;
+    b.marks[i] = !b.marks[i];
+    b.lines = countBingoLines(b.marks, b.gridSize);
+    Sound.click();
+    saveBoard();
+    if (!b.claimed && b.lines >= b.targetLines) { claimBingo(); return; }
+    renderPlayer();
+  }
+
+  /* ---- player: 글자판·빈칸 보조 ---- */
+  function syncOrdersUI() {
+    var st = P.state;
+    if (!st || st.gameId !== "orders" || !st.item) return;
+    var input = $("#pl-orders-input");
+    if (input && input.value !== P.orderText) input.value = P.orderText;
+    var used = usedTileMap(P.orderText, st.item.tiles || []);
+    $$("[data-pl-tile]").forEach(function (b) {
+      var i = Number(b.dataset.plTile);
+      var u = !!used[i];
+      b.classList.toggle("is-used", u);
+      b.disabled = u;
+      if (u) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
+    });
+  }
+  function playerTileTap(i) {
+    var st = P.state;
+    if (!st || !st.item) return;
+    var tiles = st.item.tiles || [];
+    if (typeof tiles[i] !== "string") return;
+    if (P.orderText.length >= 24) return;
+    P.orderText += tiles[i];
+    Sound.pop();
+    syncOrdersUI();
+    clearWrongFeedback();
+  }
+  function orderBack() {
+    if (!P.orderText) return;
+    P.orderText = P.orderText.slice(0, -1);
+    syncOrdersUI();
+  }
+  function playerChipTap(i) {
+    var st = P.state;
+    if (!st || !st.item || st.gameId !== "blank") return;
+    var bank = st.item.bank || [];
+    if (i < 0 || i >= bank.length) return;
+    if (P.blankPicks.indexOf(i) !== -1) return;
+    var slot = -1;
+    for (var k = 0; k < st.item.blanks; k++) {
+      if (P.blankPicks[k] === undefined || P.blankPicks[k] === null) { slot = k; break; }
+    }
+    if (slot === -1) { P.fb = { kind: "warn", text: "빈칸이 모두 찼습니다. 빈칸을 눌러 지우세요." }; updateFeedback(); return; }
+    P.blankPicks[slot] = i;
+    P.blankTyped = "";
+    Sound.pop();
+    P.fb = null;
+    renderPlayer();
+  }
+  function playerSlotTap(i) {
+    if (P.blankPicks[i] === undefined || P.blankPicks[i] === null) return;
+    P.blankPicks[i] = null;
+    Sound.click();
+    renderPlayer();
+  }
+
+  /* ---- player: 이벤트 (위임) ---- */
+  function initPlayerEvents() {
+    var root = $("#player");
+    if (!root) return;
+    root.addEventListener("click", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var cell = t.closest("[data-pl-cell]");
+      if (cell) { playerCellTap(Number(cell.dataset.plCell)); return; }
+      var tile = t.closest("[data-pl-tile]");
+      if (tile && P.state && P.state.gameId === "orders") { playerTileTap(Number(tile.dataset.plTile)); return; }
+      var chip = t.closest("[data-pl-chip]");
+      if (chip && P.state && P.state.gameId === "blank") { playerChipTap(Number(chip.dataset.plChip)); return; }
+      var slot = t.closest("[data-pl-slot]");
+      if (slot && P.state && P.state.gameId === "blank") { playerSlotTap(Number(slot.dataset.plSlot)); return; }
+      if (t.closest("#pl-submit")) { playerSubmit(); return; }
+      if (t.closest("#pl-orders-back")) { orderBack(); return; }
+      if (t.closest("#pl-orders-clear")) { P.orderText = ""; syncOrdersUI(); return; }
+      if (t.closest("#pl-blank-reset")) { P.blankPicks = []; P.blankTyped = ""; P.fb = null; renderPlayer(); return; }
+    });
+    root.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || !t.id) return;
+      if (t.id === "pl-name") { P.name = String(t.value || "").slice(0, 12).trim(); saveName(); return; }
+      if (t.id === "pl-answer") { P.draft = t.value; clearWrongFeedback(); return; }
+      if (t.id === "pl-orders-input") { P.orderText = t.value; syncOrdersUI(); clearWrongFeedback(); return; }
+      if (t.id === "pl-blank-typed") { P.blankTyped = t.value; clearWrongFeedback(); return; }
+    });
+    root.addEventListener("keydown", function (e) {
+      var t = e.target;
+      if (e.key !== "Enter" || !t) return;
+      if (t.id === "pl-answer" || t.id === "pl-orders-input" || t.id === "pl-blank-typed") {
+        e.preventDefault();
+        playerSubmit();
+      }
+    });
+  }
+
   /* ---------------------------------------------------------------- events */
   document.addEventListener("click", function (e) {
     var el = e.target.closest ? e.target.closest("[data-act]") : null;
@@ -1161,7 +2390,7 @@
     var t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === " ") { e.preventDefault(); if (state.game) Timer.toggle(); }
+    if (e.key === " ") { e.preventDefault(); if (state.game && state.game.id !== "bingo") Timer.toggle(); }
     else if (e.key === "ArrowRight") { if (state.game) { e.preventDefault(); next(); } }
     else if (e.key === "ArrowLeft") { if (state.game) { e.preventDefault(); prev(); } }
     else if (e.key === "r" || e.key === "R") { if (state.game) toggleReveal(); }
@@ -1245,6 +2474,11 @@
   }
 
   function init() {
+    if (PLAY) {
+      try { Timer.stopLoop(); } catch (e) {}
+      initPlayer();
+      return;
+    }
     document.body.classList.add("has-panel");
     if (!GAMES.length) {
       $("#view").innerHTML = '<p class="lead">게임 데이터를 불러오지 못했습니다. data.js를 확인해 주세요.</p>';
@@ -1255,6 +2489,7 @@
     Timer.paint();
     Timer.syncUI();
     renderPanel();
+    quizHostInit();
     window.addEventListener("hashchange", route);
     route();
   }
