@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko" data-fs="md" data-font="sans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하베스터 모임 주문 노트 · Order Note</title>
+<meta name="theme-color" content="#3B2416">
+<meta name="description" content="여럿이 커피숍·식당 주문을 편하게 받아적고, 가게마다 메뉴판 사진을 찍어 올리면 메뉴가 자동으로 업데이트되는 세리토스 장로교회 유효석 목사의 모임 주문 노트 웹앱.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="주문 노트">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233B2416'/%3E%3Cpath d='M9 12h11v6.5a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4z' fill='none' stroke='%23F4D9A6' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M20 13.5h2.2a2.3 2.3 0 0 1 0 4.6H20' fill='none' stroke='%23F4D9A6' stroke-width='1.8'/%3E%3Cpath d='M11.5 8.5c.9 1-.9 1.6 0 2.6M15 8.5c.9 1-.9 1.6 0 2.6' stroke='%23D9A441' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;800&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261219a">
+</head>
+<body id="top">
+
+<div class="app">
+  <header class="masthead">
+    <div class="mast-top">
+      <div class="mast-left">
+        <span class="seal" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7.5 11.5h13v7.5a4.5 4.5 0 0 1-4.5 4.5h-4a4.5 4.5 0 0 1-4.5-4.5z"/>
+            <path d="M20.5 13.2h2.6a2.7 2.7 0 0 1 0 5.4h-2.6"/>
+            <path d="M10.5 7.6c1.1 1.1-1.1 1.8 0 3M14.5 7.6c1.1 1.1-1.1 1.8 0 3" stroke-width="1.5"/>
+          </svg>
+        </span>
+        <div class="mast-titles">
+          <h1 class="app-title">하베스터 모임 주문 노트</h1>
+          <p class="app-sub">Order Note · 여럿이 주문 받아적기 · 메뉴판 사진 스캔</p>
+        </div>
+      </div>
+    </div>
+    <div class="mast-tools">
+      <span class="fs-label">글씨 크기</span>
+      <div class="fs-ctl" role="group" aria-label="글씨 크기 조절">
+        <button type="button" data-act="fs" data-fs="md" class="on" aria-pressed="true">보통</button>
+        <button type="button" data-act="fs" data-fs="lg" aria-pressed="false">크게</button>
+        <button type="button" data-act="fs" data-fs="xl" aria-pressed="false">아주 크게</button>
+      </div>
+      <span class="fs-label">글꼴</span>
+      <div class="fs-ctl" role="group" aria-label="글꼴 전환">
+        <button type="button" data-act="font" data-font="sans" class="on" aria-pressed="true">고딕</button>
+        <button type="button" data-act="font" data-font="serif" aria-pressed="false">명조</button>
+        <button type="button" data-act="font" data-font="round" aria-pressed="false">고운돋움</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ── 📝 주문 노트 ─────────────────────────────────── -->
+    <section class="screen" id="scr-order" data-screen="order" aria-label="주문 노트">
+      <div class="store-row">
+        <div class="store-chips" id="storeChipsOrder" role="tablist" aria-label="가게 선택"></div>
+      </div>
+
+      <section class="panel" aria-labelledby="whoTitle">
+        <div class="panel-head">
+          <h2 id="whoTitle">1️⃣ 누가 주문하나요?</h2>
+          <span class="hint" id="whoHint"></span>
+        </div>
+        <div class="chips people-chips" id="peopleChips"></div>
+        <div class="recent-row" id="recentRow" hidden>
+          <span class="recent-label">최근 사람</span>
+          <div class="chips" id="recentChips"></div>
+        </div>
+        <div class="add-person">
+          <input type="text" id="personInput" placeholder="이름 (예: 민수, 김 집사)" aria-label="사람 이름" autocomplete="off" enterkeyhint="done">
+          <button type="button" class="btn sm primary" data-act="add-person">＋ 이름 추가</button>
+          <button type="button" class="btn sm" data-act="add-anon" title="익명으로 1번, 2번…">＋ 익명 (1번…)</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="optTitle">
+        <div class="panel-head">
+          <h2 id="optTitle">2️⃣ 옵션 — 눌러 두고 메뉴를 탭</h2>
+          <button type="button" class="link-btn" data-act="clear-opts" id="clearOptsBtn" hidden>↺ 옵션 비우기</button>
+        </div>
+        <div class="opt-groups">
+          <div class="opt-group" role="group" aria-label="온도">
+            <span class="opt-label">온도</span>
+            <button type="button" class="chip opt-chip" data-act="opt-temp" data-val="아이스">🧊 아이스</button>
+            <button type="button" class="chip opt-chip" data-act="opt-temp" data-val="핫">🔥 핫</button>
+          </div>
+          <div class="opt-group" role="group" aria-label="사이즈">
+            <span class="opt-label">사이즈</span>
+            <button type="button" class="chip opt-chip" data-act="opt-size" data-val="S">S</button>
+            <button type="button" class="chip opt-chip" data-act="opt-size" data-val="M">M</button>
+            <button type="button" class="chip opt-chip" data-act="opt-size" data-val="L">L</button>
+          </div>
+          <div class="opt-group wrap" role="group" aria-label="커스텀 옵션">
+            <span class="opt-label">커스텀</span>
+            <span id="customTagChips"></span>
+          </div>
+          <div class="opt-group memo-row">
+            <span class="opt-label">메모</span>
+            <input type="text" id="optMemo" placeholder="직접 메모 (예: 각얼음, 시럽 빼고, 이름 적기)" aria-label="직접 메모" autocomplete="off">
+          </div>
+        </div>
+        <p class="opt-active" id="optActive"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="menuTitle">
+        <div class="panel-head">
+          <h2 id="menuTitle">3️⃣ 메뉴를 탭하세요 <span class="store-name-inline" id="orderStoreName"></span></h2>
+        </div>
+        <div class="chips cat-chips" id="catChips"></div>
+        <div class="menu-grid" id="menuGrid"></div>
+      </section>
+    </section>
+
+    <!-- ── 📋 주문서 ─────────────────────────────────────── -->
+    <section class="screen" id="scr-sheet" data-screen="sheet" aria-label="주문서" hidden>
+      <div class="sheet-head panel">
+        <p class="sheet-store" id="sheetStore"></p>
+        <p class="sheet-meta" id="sheetMeta"></p>
+        <div class="sheet-total">
+          <span>총 <b id="sheetQty">0</b>잔(개)</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <span class="sheet-money" id="sheetTotal">$0.00</span>
+        </div>
+        <div class="mode-toggle" role="tablist" aria-label="주문서 보기 방식">
+          <button type="button" role="tab" data-act="sheet-mode" data-mode="group" class="on" aria-selected="true">🧾 메뉴별 합계</button>
+          <button type="button" role="tab" data-act="sheet-mode" data-mode="person" aria-selected="false">👥 사람별 보기</button>
+        </div>
+      </div>
+      <div id="sheetBody"></div>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary big" data-act="copy-sheet" id="copySheetBtn">📋 카톡/문자 복사</button>
+        <button type="button" class="btn danger-ghost big" data-act="reset-order" id="resetOrderBtn">🧹 새 주문 시작 (초기화)</button>
+      </div>
+    </section>
+
+    <!-- ── 📷 메뉴판 스캔 ───────────────────────────────── -->
+    <section class="screen" id="scr-scan" data-screen="scan" aria-label="메뉴판 스캔" hidden>
+      <section class="panel">
+        <div class="panel-head"><h2>1️⃣ 어느 가게 메뉴판인가요?</h2></div>
+        <div class="store-chips" id="storeChipsScan" role="tablist" aria-label="가게 선택"></div>
+        <div class="store-actions">
+          <button type="button" class="btn sm" data-act="new-store">＋ 새 가게 추가</button>
+          <button type="button" class="btn sm" data-act="rename-store">✏️ 이름 바꾸기</button>
+          <button type="button" class="btn sm" data-act="cycle-currency" id="scanCurrencyBtn">통화: $ USD</button>
+          <button type="button" class="btn sm danger-ghost" data-act="del-store">🗑 가게 삭제</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>2️⃣ 메뉴판 사진 올리기</h2></div>
+        <div class="scan-buttons">
+          <button type="button" class="btn primary big" data-act="pick-camera">📷 메뉴판 찍기</button>
+          <button type="button" class="btn big" data-act="pick-photos">🖼️ 사진 선택 (여러 장)</button>
+        </div>
+        <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="filePhotos" accept="image/*" multiple hidden>
+        <div class="scan-thumbs" id="scanThumbs"></div>
+        <button type="button" class="btn primary big wide" data-act="start-ocr" id="startOcrBtn" hidden>🔍 메뉴판 글자 읽기</button>
+        <div class="ocr-progress" id="ocrProgress" hidden>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ocrBar"><i id="ocrFill"></i></div>
+          <p id="ocrLabel">준비 중…</p>
+        </div>
+      </section>
+
+      <section class="panel" id="ocrResultPanel" hidden>
+        <div class="panel-head">
+          <h2>3️⃣ 읽어 낸 메뉴 <span class="count-badge" id="ocrCount"></span></h2>
+        </div>
+        <p class="hint">사진에서 찾은 메뉴예요. 반영할 것만 체크하고 이름·가격·분류를 고쳐 주세요.</p>
+        <div class="ocr-tools">
+          <button type="button" class="btn sm" data-act="ocr-check-all">☑ 모두 체크</button>
+          <button type="button" class="btn sm" data-act="ocr-uncheck-all">☐ 모두 해제</button>
+          <button type="button" class="btn sm" data-act="ocr-add-row">＋ 행 추가</button>
+          <button type="button" class="btn sm danger-ghost" data-act="ocr-clear">🗑 결과 비우기</button>
+        </div>
+        <div class="ocr-list" id="ocrList"></div>
+        <label class="check-line"><input type="checkbox" id="ocrOverwrite" checked> 같은 이름의 기존 메뉴는 가격·분류를 새로 고침</label>
+        <button type="button" class="btn primary big wide" data-act="apply-ocr" id="applyOcrBtn">✅ 선택한 메뉴로 이 가게 업데이트</button>
+        <div class="apply-result" id="applyResult" hidden></div>
+        <details class="raw-text"><summary>읽은 글자 그대로 보기</summary><pre id="ocrRaw"></pre></details>
+      </section>
+    </section>
+
+    <!-- ── 🛠 메뉴 관리 ──────────────────────────────────── -->
+    <section class="screen" id="scr-manage" data-screen="manage" aria-label="메뉴 관리" hidden>
+      <div class="store-row">
+        <div class="store-chips" id="storeChipsManage" role="tablist" aria-label="가게 선택"></div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head"><h2>가게 설정</h2></div>
+        <div class="form-row">
+          <label class="field grow">가게 이름
+            <input id="storeNameInput" type="text" autocomplete="off">
+          </label>
+          <button type="button" class="btn sm primary" data-act="save-store-name">저장</button>
+        </div>
+        <div class="form-row wrap">
+          <span class="opt-label">통화</span>
+          <button type="button" class="btn sm" data-act="set-cur" data-cur="USD" id="curUsdBtn">$ 달러</button>
+          <button type="button" class="btn sm" data-act="set-cur" data-cur="KRW" id="curKrwBtn">₩ 원</button>
+          <button type="button" class="btn sm" data-act="new-store">＋ 새 가게 추가</button>
+          <button type="button" class="btn sm danger-ghost" data-act="del-store">🗑 가게 삭제</button>
+        </div>
+        <p class="hint" id="presetHint"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>➕ 메뉴 추가</h2></div>
+        <div class="add-menu">
+          <input id="newItemName" type="text" placeholder="메뉴 이름" aria-label="새 메뉴 이름" autocomplete="off">
+          <input id="newItemCat" type="text" list="catList" placeholder="분류 (예: 커피)" aria-label="새 메뉴 분류" autocomplete="off">
+          <input id="newItemPrice" type="text" inputmode="decimal" placeholder="가격" aria-label="새 메뉴 가격" autocomplete="off">
+          <button type="button" class="btn primary" data-act="add-item">＋ 추가</button>
+        </div>
+        <datalist id="catList"></datalist>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>📋 메뉴 목록 <span class="count-badge" id="manageCount"></span></h2></div>
+        <div id="manageList"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>💾 백업 · 복원</h2></div>
+        <div class="backup-row">
+          <button type="button" class="btn big" data-act="export-json">⬇ JSON 백업 내려받기</button>
+          <button type="button" class="btn big" data-act="import-json">⬆ JSON 복원</button>
+        </div>
+        <div class="import-box" id="importBox" hidden>
+          <p id="importInfo"></p>
+          <div class="btn-row">
+            <button type="button" class="btn primary" data-act="import-merge">➕ 합치기</button>
+            <button type="button" class="btn" data-act="import-replace">♻️ 새로 바꾸기</button>
+            <button type="button" class="btn" data-act="import-cancel">취소</button>
+          </div>
+        </div>
+        <input type="file" id="fileJson" accept=".json,application/json" hidden>
+        <p class="hint">모든 가게·메뉴·주문이 이 브라우저에 자동 저장돼요. 폰↔PC로 옮길 때 JSON 백업을 써 주세요.</p>
+      </section>
+    </section>
+  </main>
+</div>
+
+<button type="button" class="order-fab" id="orderFab" data-act="tab" data-tab="sheet" hidden>
+  <span class="fab-ico" aria-hidden="true">📋</span>
+  <span>주문서 보기 · <b id="fabCount">0</b>잔 · <b id="fabTotal">$0.00</b></span>
+</button>
+
+<nav class="tabbar" aria-label="주요 메뉴">
+  <button type="button" data-act="tab" data-tab="order" class="on" aria-current="page"><span class="i" aria-hidden="true">📝</span><span class="t">주문 노트</span></button>
+  <button type="button" data-act="tab" data-tab="sheet"><span class="i" aria-hidden="true">📋</span><span class="t">주문서</span><span class="tab-badge" id="tabBadgeSheet" hidden>0</span></button>
+  <button type="button" data-act="tab" data-tab="scan"><span class="i" aria-hidden="true">📷</span><span class="t">메뉴판 스캔</span></button>
+  <button type="button" data-act="tab" data-tab="manage"><span class="i" aria-hidden="true">🛠</span><span class="t">메뉴 관리</span></button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../portal-nav.js?v=20261212a" defer></script>
+<script src="app.js?v=20261219a" defer></script>
+</body>
+</html>
