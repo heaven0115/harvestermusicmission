@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;800&family=Gowun+Dodum&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261219c">
+<link rel="stylesheet" href="styles.css?v=20261219d">
 </head>
 <body id="top">
 
@@ -85,7 +85,7 @@
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="optTitle">
+      <section class="panel" id="optPanel" aria-labelledby="optTitle">
         <div class="panel-head">
           <h2 id="optTitle">2️⃣ 옵션 — 눌러 두고 메뉴를 탭</h2>
           <button type="button" class="link-btn" data-act="clear-opts" id="clearOptsBtn" hidden>↺ 옵션 비우기</button>
@@ -116,7 +116,7 @@
 
       <section class="panel" aria-labelledby="menuTitle">
         <div class="panel-head">
-          <h2 id="menuTitle">3️⃣ 메뉴를 탭하세요 <span class="store-name-inline" id="orderStoreName"></span></h2>
+          <h2 id="menuTitle"><span id="menuStepNum">3️⃣</span> 메뉴를 탭하세요 <span class="store-name-inline" id="orderStoreName"></span></h2>
           <div class="menu-head-actions">
             <button type="button" class="btn sm primary" id="quickAddBtn" data-act="quick-add-toggle" aria-expanded="false" aria-controls="quickAddBox">＋ 메뉴 추가</button>
             <button type="button" class="btn sm out-mode-btn" id="outModeBtn" data-act="toggle-out-mode" aria-pressed="false">🚫 품절(Sold Out) 설정</button>
@@ -291,6 +291,6 @@
   };
 </script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
-<script src="app.js?v=20261219c" defer></script>
+<script src="app.js?v=20261219d" defer></script>
 </body>
 </html>

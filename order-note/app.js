@@ -1,5 +1,5 @@
 /* ==========================================================================
-   하베스터 모임 주문 노트 · Order Note  (order-note/app.js  ·  v20261219c)
+   하베스터 모임 주문 노트 · Order Note  (order-note/app.js  ·  v20261219d)
    ---------------------------------------------------------------
    · 📝 주문 노트 : 사람 추가/선택 → 옵션(온도·사이즈·커스텀·메모) → 메뉴 탭
    · 📋 주문서    : 메뉴별 합계(카운터 제시용) / 사람별 보기(전달 체크) / 카톡·문자 복사
@@ -1297,6 +1297,16 @@
     var store = curStore();
     if (!store) return;
     var free = isFreeStore(store);
+    /* ☕ Gaius Coffee(무료 대접) — 2️⃣ 옵션 패널을 숨기고 1️⃣ 사람 → 2️⃣ 메뉴 로 바로 이어지게 한다 */
+    if (free) {
+      state.opts = { temp: '', size: '', tags: [], memo: '' };
+      var memoClear = $('optMemo');
+      if (memoClear) memoClear.value = '';
+    }
+    var optPanel = $('optPanel');
+    if (optPanel) optPanel.hidden = free;
+    var menuStepNum = $('menuStepNum');
+    if (menuStepNum) menuStepNum.textContent = free ? '2️⃣' : '3️⃣';
     var outMode = !!state.outMode;
     $('storeChipsOrder').innerHTML = storeChipsHtml(true);
     renderPeople();
