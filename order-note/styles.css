@@ -236,6 +236,18 @@ main{padding:14px 12px 0}
 .menu-btn.out .mb-name{text-decoration:line-through}
 .mb-out{font-size:.68rem;font-weight:800;color:var(--red);border:1px solid #E3BDB7;border-radius:6px;padding:1px 5px;margin-left:6px;vertical-align:middle}
 .menu-empty{padding:18px 8px;text-align:center;color:var(--muted);font-size:.9rem}
+.mb-price.free{color:var(--green);font-weight:800}
+/* ── 주문 노트에서 바로 품절(Sold Out) 설정 ── */
+.out-mode-btn{flex:0 0 auto;margin-left:auto}
+.out-mode-btn.on{background:var(--red);border-color:var(--red);color:#FFF8EC}
+.out-mode-btn.on:hover{filter:brightness(1.06)}
+.out-mode-hint{font-size:.84rem;font-weight:700;color:var(--red);background:var(--red-soft);border:1px solid #E3BDB7;border-radius:10px;padding:8px 12px;margin-bottom:10px;line-height:1.4}
+.menu-grid.picking-out .menu-btn{cursor:pointer;border-color:#E3BDB7}
+.menu-grid.picking-out .menu-btn:hover{border-color:var(--red);background:var(--red-soft)}
+.menu-grid.picking-out .menu-btn:active{background:#F3D2CD}
+.menu-grid.picking-out .menu-btn.out{opacity:.85;border-style:dashed;border-color:#E3BDB7;cursor:pointer}
+.menu-grid.picking-out .menu-btn.out:hover{background:var(--green-soft);border-color:var(--green)}
+.menu-grid.picking-out .menu-btn.out .mb-name{text-decoration:line-through}
 
 /* ── 주문서 ───────────────────────────────────────────── */
 .sheet-head{display:flex;flex-direction:column;gap:4px}
@@ -288,6 +300,20 @@ main{padding:14px 12px 0}
 .o-line-total{font-weight:800;color:var(--caramel-2);font-variant-numeric:tabular-nums}
 .o-del{min-height:38px;padding:4px 10px;font-size:.8rem;font-weight:700;color:var(--red);border-radius:9px;border:1px solid #E9C9C3}
 .o-del:hover{background:var(--red-soft)}
+
+/* ── 주문서 · ⏱ 주문 순서대로 ── */
+.seq-list{display:flex;flex-direction:column;gap:8px}
+.seq-item{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:11px 14px;box-shadow:var(--shadow)}
+.seq-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.seq-no{display:inline-flex;align-items:center;justify-content:center;min-width:2.7rem;padding:2px 8px;border-radius:999px;background:var(--coffee);color:var(--gold-soft);font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seq-who{font-weight:800;font-size:1.02rem;color:var(--coffee);letter-spacing:-.01em}
+.seq-time{font-size:.84rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+.seq-item .o-check{padding-top:0}
+.seq-item .o-check input{width:1.35rem;height:1.35rem}
+.seq-item .o-label{font-size:1.05rem;margin-top:1px}
+.seq-item .o-ctrl{margin:7px 0 0 0}
+.seq-item .o-note{margin-top:1px}
+.sheet-money.free-money{font-size:1.15rem}
 
 .sheet-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .empty-box{
@@ -442,10 +468,49 @@ main{padding:14px 12px 0}
   transform:translate(-50%, 14px);opacity:0;pointer-events:none;
   background:rgba(42,30,20,.94);color:#FFF8EC;font-size:.9rem;font-weight:700;letter-spacing:-.01em;
   padding:11px 18px;border-radius:999px;max-width:min(92vw, 560px);text-align:center;
+  word-break:keep-all;overflow-wrap:anywhere;
   box-shadow:0 16px 34px -14px rgba(42,30,20,.75);
   transition:opacity .18s ease, transform .18s ease;
 }
 .toast.show{opacity:1;transform:translate(-50%, 0)}
+
+/* ── ☕ Gaius Coffee 실시간 연결 · 성도님 주문 링크 · 빠른 메뉴 추가 ── */
+.rt-status{
+  margin-left:auto;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  font-size:.74rem;font-weight:700;color:#D8C3A3;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;padding:4px 11px;line-height:1.2;
+}
+.rt-status.live{color:#CDEBD8;border-color:rgba(120,200,150,.45);background:rgba(31,107,74,.35)}
+.member-banner{
+  background:linear-gradient(150deg,var(--gold-pale) 0%,#FBEFD6 100%);
+  border:1.5px solid var(--gold);border-radius:14px;
+  padding:12px 14px;font-size:.95rem;font-weight:800;color:var(--coffee);
+  line-height:1.45;text-align:center;letter-spacing:-.01em;
+  box-shadow:var(--shadow);
+}
+.gaius-share{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 0}
+.gaius-share .hint{flex:1 1 180px;min-width:0}
+.copy-link-btn{background:var(--gold-pale);border-color:var(--gold-soft)}
+.menu-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.menu-head-actions .out-mode-btn{margin-left:0}
+.quick-add{
+  display:flex;gap:7px;flex-wrap:wrap;align-items:center;
+  background:var(--gold-pale);border:1.5px solid var(--gold-soft);border-radius:12px;
+  padding:9px 10px;margin:-2px 0 10px;
+}
+.quick-add input{
+  flex:1 1 200px;min-width:0;min-height:42px;padding:8px 12px;
+  border:1.5px solid var(--line);border-radius:11px;background:#FFFEFB;font-size:.95rem;
+}
+.quick-add input:focus{outline:none;border-color:var(--caramel);box-shadow:0 0 0 3px rgba(185,106,44,.15)}
+.quick-add .btn{flex:0 0 auto}
+.seq-done{font-size:.72rem;font-weight:800;color:var(--green);background:var(--green-soft);border:1px solid #B8D9C4;border-radius:999px;padding:2px 8px}
+body.member-view .pchip-mini{display:none}
+@media (max-width:520px){
+  .menu-head-actions{width:100%}
+  .menu-head-actions .btn{flex:1 1 auto}
+}
 
 /* ── 모바일 조정 ──────────────────────────────────────── */
 @media (max-width:520px){
@@ -455,7 +520,7 @@ main{padding:14px 12px 0}
   .app-title{font-size:1.16rem}
   .menu-grid{grid-template-columns:1fr}
   .panel{padding:12px 12px 14px}
-  .mode-toggle button{font-size:.84rem;padding:6px 4px}
+  .mode-toggle button{font-size:.78rem;padding:6px 3px;white-space:normal;line-height:1.2}
   .g-label{flex-basis:100%}
   .g-price{margin-left:0}
 }

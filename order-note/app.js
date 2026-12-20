@@ -1,11 +1,14 @@
 /* ==========================================================================
-   하베스터 모임 주문 노트 · Order Note  (order-note/app.js  ·  v20261219a)
+   하베스터 모임 주문 노트 · Order Note  (order-note/app.js  ·  v20261219c)
    ---------------------------------------------------------------
    · 📝 주문 노트 : 사람 추가/선택 → 옵션(온도·사이즈·커스텀·메모) → 메뉴 탭
    · 📋 주문서    : 메뉴별 합계(카운터 제시용) / 사람별 보기(전달 체크) / 카톡·문자 복사
    · 📷 메뉴판 스캔: 가게별 메뉴판 사진 → Tesseract.js(kor+eng) OCR
                     (세로 칸 자동 분리 · 점선 리더 제거 · 한 줄 다중 메뉴 추출) → 편집 → 반영
    · 🛠 메뉴 관리 : 가게 추가/이름/통화/삭제 · 메뉴 추가·수정·품절·삭제 · JSON 백업/복원
+   · ☕ Gaius Coffee 실시간: 성도님 폰(주문) ↔ 목사님 기기(실시간 확인)
+                    BroadcastChannel + Supabase Realtime Broadcast (realtime:hm-order-gaius)
+   · ?store=gaius-coffee&view=member = 성도님 주문 전용 모드
    · 저장은 이 브라우저 localStorage   · 글씨 크기 3단 · 글꼴 3종
    ========================================================================== */
 (function () {
@@ -14,6 +17,19 @@
   var LS_KEY = 'hm_order_note_v1';
   var FS_KEY = 'hm_order_note_fs';
   var FONT_KEY = 'hm_order_note_font';
+
+  /* ── ☕ Gaius Coffee 실시간 동기화 설정 ───────────────────
+     index.html의 window.HM_ORDER_CLOUD (공개 Supabase URL·publishable key).
+     cafe 앱(CAFE_CLOUD)과 같은 방식: BroadcastChannel(같은 브라우저) +
+     Supabase Realtime Broadcast WebSocket(다른 기기). 저장소에는 비밀 키 없음. */
+  var CLOUD = window.HM_ORDER_CLOUD || null;
+  var RT_TOPIC = (CLOUD && CLOUD.topic) || 'realtime:hm-order-gaius';
+  var RT_CHANNEL = (CLOUD && CLOUD.channel) || 'hm_order_note_gaius';
+  var MEMBER_LINK = 'https://heaven0115.github.io/harvestermusicmission/order-note/?store=gaius-coffee&view=member';
+
+  var QS = (function () { try { return new URLSearchParams(window.location.search || ''); } catch (e) { return null; } })();
+  var VIEW_MEMBER = !!(QS && QS.get('view') === 'member');   /* 성도님 주문 전용 모드 (?view=member) */
+  var QS_STORE = QS ? String(QS.get('store') || '') : '';
 
   var TESS = {
     js: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js',
@@ -26,6 +42,17 @@
 
   /* ── 기본 프리셋 가게 ─────────────────────────────────── */
   var PRESET_DEFS = {
+    /* 연말 교회 커피 대접용 — 가격 없이(0) 「☕ 무료 대접」으로 표시 */
+    'gaius-coffee': {
+      name: '☕ Gaius Coffee', currency: 'KRW',
+      groups: [
+        ['커피', [
+          ['핫 아메리카노', 0], ['아이스 아메리카노', 0],
+          ['핫 헤이즐럿 라떼', 0], ['아이스 헤이즐럿 라떼', 0],
+          ['드립커피', 0]
+        ]]
+      ]
+    },
     'cafe-bleu': {
       name: '☕ CAFE Bleu BAKERY', currency: 'USD',
       groups: [
@@ -87,7 +114,7 @@
       ]
     }
   };
-  var PRESET_ORDER = ['cafe-bleu', 'basic-cafe', 'basic-restaurant'];
+  var PRESET_ORDER = ['gaius-coffee', 'cafe-bleu', 'basic-cafe', 'basic-restaurant'];
 
   /* ── 상태 ─────────────────────────────────────────────── */
   var state = {
@@ -96,8 +123,12 @@
     opts: { temp: '', size: '', tags: [], memo: '' },
     catFilter: '전체',
     sheetMode: 'group',
+    outMode: false,          /* 📝 주문 노트에서 바로 품절(Sold Out) 지정하는 모드 */
+    dismissedPresets: [],    /* 사용자가 지운 프리셋 가게 — 자동 병합으로 되살아나지 않게 */
     scan: { photos: [], results: [], raw: [], busy: false, applyMsg: '' },
     editId: null,
+    quickAddOpen: false,     /* 📝 주문 노트의 ＋ 메뉴 추가 인라인 입력창 */
+    gaiusResetAt: 0,         /* ☕ Gaius Coffee 주문 초기화 시각 — 다른 기기의 옛 주문을 걸러내는 기준 */
     importPending: null
   };
 
@@ -117,6 +148,14 @@
     var n = Number(v || 0);
     if (cur === 'KRW') return '₩' + Math.round(n).toLocaleString('ko-KR');
     return '$' + (Math.round(n * 100) / 100).toFixed(2);
+  }
+  /* Gaius Coffee = 교회 커피 대접용 무료 프리셋 — 금액 대신 「☕ 무료 대접」으로 표시.
+     다른 유료 가게의 $/₩ 표시는 건드리지 않는다. */
+  var FREE_PRESET = 'gaius-coffee';
+  var FREE_LABEL = '☕ 무료 대접';
+  function isFreeStore(store) { return !!(store && store.preset === FREE_PRESET); }
+  function itemPriceText(it, store) {
+    return isFreeStore(store) ? FREE_LABEL : fmtMoney(it && it.price, store && store.currency);
   }
   function priceInputStr(price, cur) {
     if (cur === 'KRW') return String(Math.round(Number(price || 0)));
@@ -178,6 +217,7 @@
       name: String((st && st.name) || '이름 없는 가게').trim().slice(0, 60) || '이름 없는 가게',
       currency: st && st.currency === 'KRW' ? 'KRW' : 'USD',
       preset: st && st.preset && PRESET_DEFS[st.preset] ? st.preset : '',
+      menuAt: Number(st && st.menuAt) || 0,   /* Gaius Coffee 메뉴 마지막 변경 시각 (실시간 동기화용) */
       items: Array.isArray(st && st.items) ? st.items.map(sanitizeItem) : []
     };
   }
@@ -196,7 +236,8 @@
       memo: o && o.memo ? String(o.memo) : '',
       qty: Math.max(1, Math.round(Number(o && o.qty) || 1)),
       done: !!(o && o.done),
-      at: Number(o && o.at) || Date.now()
+      at: Number(o && o.at) || Date.now(),
+      u: Number(o && o.u) || Number(o && o.at) || Date.now()   /* 마지막 변경 시각 (실시간 병합용) */
     };
   }
   function loadState() {
@@ -206,22 +247,36 @@
       state.stores = seedPresets();
       state.curStoreId = state.stores[0].id;
       state.people = []; state.orders = []; state.recentPeople = [];
+      state.dismissedPresets = [];
+      state.gaiusResetAt = 0;
       save();
       return;
     }
     state.stores = d.stores.map(sanitizeStore).filter(function (s) { return s && s.id; });
     if (!state.stores.length) state.stores = seedPresets();
+    state.dismissedPresets = Array.isArray(d.dismissedPresets) ? d.dismissedPresets.map(String) : [];
+    /* 기존 사용자 병합: ☕ Gaius Coffee 프리셋이 없으면 다른 가게·주문을 그대로 둔 채 추가한다.
+       (사용자가 일부러 지운 경우 dismissedPresets 에 기록되어 다시 생기지 않는다) */
+    var mergedGaius = false;
+    if (!state.stores.some(function (s) { return s.preset === FREE_PRESET || s.id === FREE_PRESET; }) &&
+        state.dismissedPresets.indexOf(FREE_PRESET) < 0) {
+      state.stores.push(makePresetStore(FREE_PRESET));
+      mergedGaius = true;
+    }
     state.curStoreId = state.stores.some(function (s) { return s.id === d.curStoreId; }) ? d.curStoreId : state.stores[0].id;
     state.people = Array.isArray(d.people) ? d.people.map(function (p) { return { id: String(p.id), name: String(p.name || '').slice(0, 16) }; }).filter(function (p) { return p.name; }) : [];
     state.orders = Array.isArray(d.orders) ? d.orders.map(sanitizeOrder).filter(function (o) { return o.menuName && o.storeId; }) : [];
     state.recentPeople = Array.isArray(d.recentPeople) ? d.recentPeople.map(String).slice(0, 12) : [];
+    state.gaiusResetAt = Number(d.gaiusResetAt) || 0;
+    if (mergedGaius) save();
   }
   function save() {
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         v: 1, app: 'order-note', savedAt: new Date().toISOString(),
         stores: state.stores, curStoreId: state.curStoreId,
-        people: state.people, orders: state.orders, recentPeople: state.recentPeople
+        people: state.people, orders: state.orders, recentPeople: state.recentPeople,
+        dismissedPresets: state.dismissedPresets, gaiusResetAt: state.gaiusResetAt
       }));
     } catch (e) {
       toast('저장 공간이 부족해 저장하지 못했어요 — JSON 백업으로 옮겨 주세요');
@@ -240,6 +295,628 @@
       if (out.indexOf(c) < 0) out.push(c);
     });
     return out;
+  }
+  function isGaiusStore(s) { return !!s && (s.id === FREE_PRESET || s.preset === FREE_PRESET); }
+  function gaiusStore() {
+    for (var i = 0; i < state.stores.length; i++) if (isGaiusStore(state.stores[i])) return state.stores[i];
+    return null;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     ☕ Gaius Coffee 실시간 동기화
+     · 주문: order-add / order-update / order-del / order-reset
+     · 메뉴·품절: menu-sync
+     · 입장 시: sync-request → sync-state
+     · 전송: BroadcastChannel('hm_order_note_gaius') 즉시 +
+             Supabase Realtime Broadcast('realtime:hm-order-gaius') 1초 안에
+     ══════════════════════════════════════════════════════════ */
+  var DEVICE = uid('dev');
+  var rt = { ws: null, joined: false, bc: null, ref: 0, retry: 0, hb: 0, tryAt: 0, lastAt: 0 };
+
+  function rtSendWs(type, payload) {
+    if (!rt.ws || !rt.joined || rt.ws.readyState !== 1) return;
+    try {
+      rt.ws.send(JSON.stringify({
+        topic: RT_TOPIC, event: 'broadcast',
+        payload: { type: type, payload: payload || {} },
+        ref: String(++rt.ref)
+      }));
+    } catch (e) {}
+  }
+  /* 내 기기에서 바뀐 내용을 다른 기기(성도님 폰 ↔ 목사님 기기)로 */
+  function publish(type, payload) {
+    var p = {};
+    if (payload) for (var k in payload) if (Object.prototype.hasOwnProperty.call(payload, k)) p[k] = payload[k];
+    p.from = DEVICE;
+    p.at = Date.now();
+    if (rt.bc) { try { rt.bc.postMessage({ __orderNote: true, type: type, payload: p }); } catch (e) {} }
+    rtSendWs(type, p);
+  }
+  function setRtUI() {
+    var el = $('rtStatus');
+    if (!el) return;
+    if (rt.joined) { el.textContent = '🟢 실시간 연결됨'; el.className = 'rt-status live'; }
+    else { el.textContent = '🟡 연결 중…'; el.className = 'rt-status'; }
+  }
+  function rtConnect() {
+    if (!CLOUD || !CLOUD.url || !CLOUD.key) { setRtUI(); return; }
+    var now = Date.now();
+    if (rt.tryAt && now - rt.tryAt < 4000) return;   /* 잦은 재연결 방지 */
+    rt.tryAt = now;
+    try { if (rt.ws) { rt.ws.onclose = null; rt.ws.close(); } } catch (e) {}
+    rt.joined = false;
+    var url = String(CLOUD.url).replace(/^https/, 'wss').replace(/\/+$/, '') +
+      '/realtime/v1/websocket?apikey=' + encodeURIComponent(CLOUD.key) + '&vsn=1.0.0';
+    var ws;
+    try { ws = new WebSocket(url); } catch (e) { setRtUI(); return; }
+    rt.ws = ws;
+
+    ws.onopen = function () {
+      rt.retry = 0;
+      ws.send(JSON.stringify({
+        topic: RT_TOPIC, event: 'phx_join',
+        payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, private: false } },
+        ref: String(++rt.ref)
+      }));
+      clearInterval(rt.hb);
+      rt.hb = setInterval(function () {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++rt.ref) }));
+      }, 20000);
+    };
+    ws.onmessage = function (ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && !rt.joined) {
+        rt.joined = true;
+        setRtUI();
+        rtRequestSync();   /* 입장 → 열려 있는 기기에 현재 메뉴·주문 상태를 요청 */
+        return;
+      }
+      if (m.event === 'broadcast' && m.payload && m.payload.type) {
+        rt.lastAt = Date.now();
+        handleRemote(m.payload.type, m.payload.payload || {});
+      }
+    };
+    ws.onclose = function () {
+      rt.joined = false;
+      clearInterval(rt.hb);
+      setRtUI();
+      rt.retry = Math.min(rt.retry + 1, 6);
+      setTimeout(rtConnect, Math.min(1500 * rt.retry, 12000));
+    };
+    ws.onerror = function () { /* onclose 가 다시 연결합니다 */ };
+  }
+  function rtRevive() {
+    if (!CLOUD || rt.joined) return;
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    try { if (rt.ws) { rt.ws.onclose = null; rt.ws.close(); } } catch (e) {}
+    rtConnect();
+  }
+  setInterval(rtRevive, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    rtRevive();
+    if (rt.joined) rtRequestSync();   /* 화면으로 돌아오면 놓친 주문·메뉴를 다시 맞춤 */
+    if (gaiusStore()) gaiusDbLoad();  /* DB의 최신 메뉴·주문도 다시 읽기 (3초 안에 한 번만) */
+  });
+
+  function rtLocalChannel() {
+    if (!('BroadcastChannel' in window)) return;
+    try {
+      rt.bc = new BroadcastChannel(RT_CHANNEL);
+      rt.bc.onmessage = function (ev) {
+        var d = ev.data;
+        if (d && d.__orderNote && d.type) handleRemote(d.type, d.payload || {});
+      };
+    } catch (e) { rt.bc = null; }
+  }
+
+  function rtRequestSync() { publish('sync-request', {}); }
+
+  /* 이미 열려 있는 기기가 현재 Gaius Coffee 메뉴·품절·주문을 응답 */
+  function rtSendSyncState(to) {
+    if (!to || to === DEVICE) return;
+    var gs = gaiusStore();
+    if (!gs) return;
+    var orders = state.orders.filter(function (o) { return o.storeId === gs.id; });
+    var mat = Number(gs.menuAt) || 0;
+    var sendMenu = !VIEW_MEMBER || mat > 0;   /* 성도 기기는 받은 메뉴가 있을 때만 메뉴를 넘긴다 */
+    if (!orders.length && !sendMenu) return;   /* 넘겨 줄 것이 없으면 조용히 */
+    publish('sync-state', {
+      to: to,
+      storeId: gs.id,
+      name: gs.name,
+      currency: gs.currency,
+      menuAt: mat || (sendMenu ? 1 : 0),
+      items: sendMenu ? gs.items : null,
+      orders: orders,
+      people: state.people,
+      resetAt: Number(state.gaiusResetAt) || 0
+    });
+  }
+  /* 주문 초기화(resetAt)보다 확실히 오래된 주문 = 다른 기기에 남아 있는 옛 주문 */
+  function rtOrderIsStale(o) {
+    return (Number(o && o.u) || 0) < ((Number(state.gaiusResetAt) || 0) - 60000);
+  }
+
+  function mergeOrdersRemote(list) {
+    var gs = gaiusStore();
+    if (!gs || !Array.isArray(list)) return 0;
+    var byId = {};
+    state.orders.forEach(function (o) { byId[o.id] = o; });
+    var added = 0;
+    list.forEach(function (raw) {
+      if (!raw || !raw.id) return;
+      var o = sanitizeOrder(raw);
+      if (o.storeId !== gs.id || !o.menuName) return;
+      if (rtOrderIsStale(o)) return;
+      var cur = byId[o.id];
+      if (!cur) {
+        state.orders.push(o); byId[o.id] = o; added++;
+      } else if ((o.u || 0) > (cur.u || 0)) {
+        var ix = state.orders.indexOf(cur);
+        if (ix >= 0) state.orders[ix] = o;
+        byId[o.id] = o;
+      }
+    });
+    return added;
+  }
+  function mergePeopleRemote(list) {
+    if (!Array.isArray(list)) return 0;
+    var added = 0;
+    list.forEach(function (raw) {
+      if (!raw || !raw.id || !raw.name) return;
+      var id = String(raw.id);
+      var name = String(raw.name).replace(/\s+/g, ' ').trim().slice(0, 16);
+      if (!name || state.people.some(function (p) { return p.id === id; })) return;
+      state.people.push({ id: id, name: name });
+      added++;
+    });
+    return added;
+  }
+
+  /* 다른 기기에서 온 실시간 메시지 반영 */
+  function handleRemote(type, p) {
+    if (!p || typeof p !== 'object') return;
+    if (p.from && p.from === DEVICE) return;
+    var gs = gaiusStore();
+    switch (type) {
+      case 'sync-request':
+        /* 여러 기기가 동시에 답하지 않게: 목사님 기기(일반 모드)는 빨리, 성도 기기는 조금 늦게 */
+        setTimeout(function () { rtSendSyncState(p.from); }, VIEW_MEMBER ? 350 : 60);
+        break;
+
+      case 'sync-state': {
+        if (p.to && String(p.to) !== DEVICE) return;
+        if (!gs) return;
+        var changed = false, menuChanged = false;
+        /* 주문 초기화 시각이 더 최신이면 내 옛 주문·사람을 정리 (지난 주문이 되살아나지 않게) */
+        var rat = Number(p.resetAt) || 0;
+        if (rat > (Number(state.gaiusResetAt) || 0)) {
+          state.gaiusResetAt = rat;
+          state.orders = state.orders.filter(function (x) { return x.storeId !== gs.id || !rtOrderIsStale(x); });
+          state.people = state.people.filter(function (x) { return state.activePersonId === x.id || state.orders.some(function (o) { return o.personId === x.id; }); });
+          if (state.activePersonId && !state.people.some(function (x) { return x.id === state.activePersonId; })) state.activePersonId = null;
+          changed = true;
+        }
+        var mat = Number(p.menuAt) || 0;
+        if (Array.isArray(p.items) && mat > 0 && mat >= (Number(gs.menuAt) || 0)) {
+          var items = p.items.map(sanitizeItem);
+          if (JSON.stringify(items) !== JSON.stringify(gs.items) || mat !== (Number(gs.menuAt) || 0)) {
+            gs.items = items;
+            gs.menuAt = mat;
+            if (p.name) gs.name = String(p.name).slice(0, 60);
+            if (p.currency === 'KRW' || p.currency === 'USD') gs.currency = p.currency;
+            changed = true; menuChanged = true;
+          }
+        }
+        var ao = mergeOrdersRemote(p.orders || []);
+        var ap = mergePeopleRemote(p.people || []);
+        if (changed || ao || ap) {
+          save(); render();
+          if (menuChanged && VIEW_MEMBER) toast('📋 메뉴가 업데이트됐어요');
+        }
+        break;
+      }
+
+      case 'order-add': {
+        if (!gs) return;
+        var o = sanitizeOrder(p.order || {});
+        if (o.storeId !== gs.id || !o.menuName) return;
+        if (rtOrderIsStale(o)) return;
+        var newPerson = p.person ? mergePeopleRemote([p.person]) : 0;
+        var ex = state.orders.filter(function (x) { return x.id === o.id; })[0];
+        if (!ex) {
+          state.orders.push(o);
+          save(); render();
+          toast('☕ 새 주문: ' + o.personName + ' · ' + lineLabel(o));
+        } else if ((o.u || 0) > (ex.u || 0)) {
+          state.orders[state.orders.indexOf(ex)] = o;
+          save(); render();
+        } else if (newPerson) { save(); render(); }
+        break;
+      }
+
+      case 'order-update': {
+        if (!gs) return;
+        var ou = sanitizeOrder(p.order || {});
+        if (!ou.id || !ou.menuName) return;
+        if (rtOrderIsStale(ou)) return;
+        var exu = state.orders.filter(function (x) { return x.id === ou.id; })[0];
+        if (!exu) {
+          if (ou.storeId === gs.id) { state.orders.push(ou); save(); render(); }
+        } else if ((ou.u || 0) >= (exu.u || 0)) {
+          state.orders[state.orders.indexOf(exu)] = ou;
+          save(); render();
+        }
+        break;
+      }
+
+      case 'order-del': {
+        var ids = [];
+        if (p.id) ids.push(String(p.id));
+        if (Array.isArray(p.ids)) ids = ids.concat(p.ids.map(String));
+        var touched = false;
+        if (ids.length) {
+          var before = state.orders.length;
+          state.orders = state.orders.filter(function (o) { return ids.indexOf(o.id) < 0; });
+          touched = state.orders.length !== before;
+        }
+        if (p.personId) {
+          var pid = String(p.personId);
+          if (state.people.some(function (x) { return x.id === pid && !state.orders.some(function (o) { return o.personId === pid; }); })) {
+            state.people = state.people.filter(function (x) { return x.id !== pid; });
+            touched = true;
+          }
+          if (state.activePersonId === pid) state.activePersonId = null;
+        }
+        if (touched) { save(); render(); }
+        break;
+      }
+
+      case 'order-reset': {
+        if (!gs) return;
+        var sid = p.storeId ? String(p.storeId) : gs.id;
+        state.gaiusResetAt = Math.max(Number(state.gaiusResetAt) || 0, Number(p.resetAt) || Date.now());
+        state.orders = state.orders.filter(function (o) { return o.storeId !== sid; });
+        state.people = state.people.filter(function (x) { return state.orders.some(function (o) { return o.personId === x.id; }); });
+        if (state.activePersonId && !state.people.some(function (x) { return x.id === state.activePersonId; })) state.activePersonId = null;
+        save(); render();
+        break;
+      }
+
+      case 'menu-sync': {
+        if (!gs) return;
+        if (p.storeId && String(p.storeId) !== gs.id) return;
+        var ms = Number(p.menuAt) || 0;
+        if (Array.isArray(p.items) && ms >= (Number(gs.menuAt) || 0)) {
+          gs.items = p.items.map(sanitizeItem);
+          gs.menuAt = ms;
+          if (p.name) gs.name = String(p.name).slice(0, 60);
+          if (p.currency === 'KRW' || p.currency === 'USD') gs.currency = p.currency;
+          save(); render();
+          if (VIEW_MEMBER) toast('📋 메뉴가 업데이트됐어요');
+        }
+        break;
+      }
+    }
+  }
+
+  /* 이 기기에서 바뀐 Gaius Coffee 메뉴·품절 상태를 다른 기기로 */
+  function publishMenu(store) {
+    if (!isGaiusStore(store)) return;
+    store.menuAt = Date.now();
+    save();
+    publish('menu-sync', { storeId: store.id, menuAt: store.menuAt, items: store.items, name: store.name, currency: store.currency });
+  }
+  /* 이 기기에서 바뀐 Gaius Coffee 주문을 다른 기기로 (order-update) */
+  function syncOrderChange(o) {
+    if (!o) return;
+    var gs = gaiusStore();
+    if (!gs || o.storeId !== gs.id) return;
+    publish('order-update', { order: o });
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     ☕ Gaius Coffee 영구 저장 (Supabase REST/RPC · cpc-fellowship)
+     · gaius_menu / gaius_orders : anon GET(읽기) · gaius_orders anon POST(새 주문)
+     · 관리자 변경(메뉴·품절·전달·수량·삭제·초기화): rpc/gaius_admin (PIN 필요)
+       PIN은 코드에 적지 않는다 — 처음 한 번 관리자에게 물어 verify_pin 후
+       이 기기 localStorage('hm_order_note_gaius_pin')에 저장해 재사용.
+       성도 모드(view=member)에서는 PIN을 묻지도, RPC를 부르지도 않는다.
+     ══════════════════════════════════════════════════════════ */
+  var GAIUS_REST = (CLOUD && CLOUD.url) ? String(CLOUD.url).replace(/\/+$/, '') + '/rest/v1' : '';
+  var PIN_LS_KEY = 'hm_order_note_gaius_pin';
+  var gaiusDb = {
+    chain: Promise.resolve(), pin: '', pinAsked: false,
+    menuCount: 0, menuIds: {}, menuLoaded: false, pendingOrders: [], lastLoad: 0
+  };
+
+  function sbHeaders(extra) {
+    var h = { 'apikey': CLOUD ? CLOUD.key : '', 'Authorization': 'Bearer ' + (CLOUD ? CLOUD.key : '') };
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) h[k] = extra[k];
+    return h;
+  }
+  function sbGet(path) {
+    if (!GAIUS_REST) return Promise.reject(new Error('no cloud'));
+    return fetch(GAIUS_REST + path, { headers: sbHeaders() }).then(function (res) {
+      if (!res.ok) throw new Error('get ' + res.status);
+      return res.text().then(function (t) {
+        try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+      });
+    });
+  }
+  function gaiusRpc(pin, action, payload) {
+    if (!GAIUS_REST) return Promise.reject(new Error('no cloud'));
+    return fetch(GAIUS_REST + '/rpc/gaius_admin', {
+      method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_pin: String(pin == null ? '' : pin), p_action: action, p_payload: payload || {} })
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var data = null;
+        try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+          var err = new Error((data && data.message) || ('rpc ' + res.status));
+          err.code = data && data.code; err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function gaiusPinStored() { try { return localStorage.getItem(PIN_LS_KEY) || ''; } catch (e) { return ''; } }
+  function gaiusPinSave(p) { try { localStorage.setItem(PIN_LS_KEY, p); } catch (e) {} }
+  function gaiusPinClear() { try { localStorage.removeItem(PIN_LS_KEY); } catch (e) {} gaiusDb.pin = ''; }
+
+  /* 관리자 PIN — 저장된 것이 있으면 그대로, 없으면 한 번 물어 verify_pin 으로 확인 */
+  function ensureGaiusPin() {
+    if (VIEW_MEMBER) return Promise.resolve('');
+    if (gaiusDb.pin) return Promise.resolve(gaiusDb.pin);
+    var saved = gaiusPinStored();
+    if (saved) { gaiusDb.pin = saved; return Promise.resolve(saved); }
+    if (gaiusDb.pinAsked) return Promise.resolve('');
+    gaiusDb.pinAsked = true;
+    var raw = null;
+    try {
+      raw = window.prompt('☕ Gaius Coffee 관리자 PIN을 입력하세요.\n(한 번만 입력하면 이 기기에 저장되어 다음부터는 묻지 않아요)');
+    } catch (e) { raw = null; }
+    var pin = String(raw == null ? '' : raw).trim();
+    if (!pin) return Promise.resolve('');
+    return gaiusRpc(pin, 'verify_pin', {}).then(function (r) {
+      if (r && r.ok === false) { var e2 = new Error('invalid_pin'); throw e2; }
+      gaiusDb.pin = pin;
+      gaiusPinSave(pin);
+      gaiusDb.pinAsked = false;
+      toast('🔐 관리자 PIN 확인 — 이제 메뉴·주문 변경이 DB에 저장돼요');
+      return pin;
+    }).catch(function (err) {
+      gaiusDb.pinAsked = false;
+      var msg = String((err && err.message) || '');
+      if (msg.indexOf('invalid_pin') >= 0) toast('🔒 관리자 PIN이 맞지 않아요 — DB에는 저장되지 않았어요');
+      else toast('⚠️ PIN 확인 실패 — 인터넷 연결을 확인해 주세요');
+      return '';
+    });
+  }
+  function gaiusDbOnError(err) {
+    var msg = String((err && err.message) || err || '');
+    if (msg.indexOf('invalid_pin') >= 0) {
+      gaiusPinClear();
+      toast('🔒 관리자 PIN이 맞지 않아요 — DB에 저장하지 못했어요');
+    } else {
+      toast('⚠️ DB 저장 실패 — 인터넷 연결을 확인해 주세요');
+    }
+  }
+  function gaiusQueue(task) {
+    gaiusDb.chain = gaiusDb.chain.then(function () { return task(); }).catch(function (err) { gaiusDbOnError(err); });
+    return gaiusDb.chain;
+  }
+
+  function dbMenuRows(store) {
+    return (store.items || []).map(function (it, i) {
+      return { id: it.id, name: it.name, cat: it.cat || '커피', out: !!it.out, sort_order: i };
+    });
+  }
+  function gaiusMenuRow(store, it) {
+    var idx = store.items.indexOf(it);
+    return { id: it.id, name: it.name, cat: it.cat || '커피', out: !!it.out, sort_order: idx < 0 ? store.items.length : idx };
+  }
+  function dbOrderRow(o) {
+    return {
+      id: String(o.id), person_name: String(o.personName || '').slice(0, 16), menu_id: String(o.menuId || ''),
+      menu_name: String(o.menuName || ''), temp: o.temp || '', size: o.size || '',
+      tags: Array.isArray(o.tags) ? o.tags : [], memo: o.memo || '',
+      qty: Math.max(1, Math.min(99, Number(o.qty) || 1)), done: !!o.done, created_at_ms: Number(o.at) || Date.now()
+    };
+  }
+
+  /* ── 초기 로드: DB의 gaius_menu · gaius_orders 를 읽어 반영 ── */
+  function gaiusApplyDbMenu(rows) {
+    var gs = gaiusStore();
+    if (!gs || !Array.isArray(rows)) return;
+    gaiusDb.menuLoaded = true;
+    gaiusDb.menuCount = rows.length;
+    gaiusDb.menuIds = {};
+    if (!rows.length) return;   /* DB 메뉴 0행 → 앱 기본 5종 유지 */
+    var items = rows.map(function (r, i) {
+      return { r: r, i: (r && r.sort_order != null && isFinite(Number(r.sort_order))) ? Number(r.sort_order) : i };
+    }).sort(function (a, b) { return a.i - b.i; }).map(function (x) {
+      var r = x.r || {};
+      return {
+        id: String(r.id), name: String(r.name == null ? '' : r.name).trim() || '메뉴', price: 0,
+        cat: String(r.cat == null ? '' : r.cat).trim() || '커피', out: !!r.out
+      };
+    });
+    items.forEach(function (it) { gaiusDb.menuIds[it.id] = 1; });
+    var changed = JSON.stringify(items) !== JSON.stringify(gs.items);
+    gs.items = items;
+    if (!VIEW_MEMBER) gs.menuAt = Date.now();   /* DB 메뉴가 기준 — 다른 기기 sync-state 가 되돌리지 않게 */
+    save();
+    if (changed) render();
+  }
+  function dbOrderToLocal(r) {
+    r = r || {};
+    var name = String(r.person_name == null ? '' : r.person_name).replace(/\s+/g, ' ').trim().slice(0, 16) || '익명';
+    var tags = r.tags;
+    if (typeof tags === 'string') { try { tags = JSON.parse(tags); } catch (e) { tags = []; } }
+    if (!Array.isArray(tags)) tags = [];
+    var pid = ensureDbPerson(name);
+    var at = Number(r.created_at_ms) || Date.now();
+    return sanitizeOrder({
+      id: String(r.id), storeId: FREE_PRESET, personId: pid, personName: name,
+      menuId: String(r.menu_id == null ? '' : r.menu_id), menuName: String(r.menu_name == null ? '' : r.menu_name) || '메뉴',
+      unitPrice: 0, temp: r.temp || '', size: r.size || '', tags: tags.map(String), memo: r.memo || '',
+      qty: Math.max(1, Math.min(99, Number(r.qty) || 1)), done: !!r.done, at: at, u: at
+    });
+  }
+  function ensureDbPerson(name) {
+    var ex = state.people.filter(function (p) { return p.name === name; })[0];
+    if (ex) return ex.id;
+    var id = 'db:' + name;
+    if (!state.people.some(function (p) { return p.id === id; })) state.people.push({ id: id, name: name });
+    return id;
+  }
+  function gaiusApplyDbOrders(rows) {
+    var gs = gaiusStore();
+    if (!gs || !Array.isArray(rows)) return;
+    var dbIds = {}, dbOrders = [];
+    rows.forEach(function (r) {
+      if (!r || !r.id) return;
+      dbIds[String(r.id)] = 1;
+      dbOrders.push(dbOrderToLocal(r));
+    });
+    var pend = {};
+    gaiusDb.pendingOrders.forEach(function (p) { pend[p.id] = 1; });
+    var recent = Date.now() - 20000;   /* 방금 만든 주문(방송·DB 기록 경합)은 남긴다 */
+    var keep = state.orders.filter(function (o) {
+      if (o.storeId !== gs.id) return false;
+      if (dbIds[o.id]) return false;
+      if (pend[o.id]) return true;
+      return (Number(o.u) || Number(o.at) || 0) >= recent;
+    });
+    state.orders = state.orders.filter(function (o) { return o.storeId !== gs.id; }).concat(dbOrders, keep);
+    state.people = state.people.filter(function (p) {
+      return p.id === state.activePersonId || state.orders.some(function (o) { return o.personId === p.id; });
+    });
+    if (state.activePersonId && !state.people.some(function (p) { return p.id === state.activePersonId; })) state.activePersonId = null;
+    save(); render();
+  }
+  function gaiusDbLoad(force) {
+    if (!GAIUS_REST || !gaiusStore()) return Promise.resolve();
+    var now = Date.now();
+    if (!force && now - gaiusDb.lastLoad < 3000) return Promise.resolve();
+    gaiusDb.lastLoad = now;
+    var pMenu = sbGet('/gaius_menu?order=sort_order.asc').then(gaiusApplyDbMenu).catch(function () {});
+    var pOrd = sbGet('/gaius_orders?order=created_at_ms.asc').then(gaiusApplyDbOrders).catch(function () {});
+    return Promise.all([pMenu, pOrd]);
+  }
+
+  /* ── 새 주문 → gaius_orders 에 POST (anon 허용, PIN 불필요) ── */
+  function gaiusDbPostOrder(o) {
+    if (!GAIUS_REST || !o) return;
+    var row = dbOrderRow(o);
+    fetch(GAIUS_REST + '/gaius_orders', {
+      method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+      body: JSON.stringify(row)
+    }).then(function (res) {
+      if (!res.ok && res.status !== 409) throw new Error('post ' + res.status);
+    }).catch(function () {
+      if (!gaiusDb.pendingOrders.some(function (p) { return p.id === row.id; })) gaiusDb.pendingOrders.push(row);
+    });
+  }
+  function gaiusDbFlushPending() {
+    if (!GAIUS_REST || !gaiusDb.pendingOrders.length) return;
+    var row = gaiusDb.pendingOrders[0];
+    fetch(GAIUS_REST + '/gaius_orders', {
+      method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }),
+      body: JSON.stringify(row)
+    }).then(function (res) {
+      if (!res.ok && res.status !== 409) throw new Error('post ' + res.status);
+      gaiusDb.pendingOrders = gaiusDb.pendingOrders.filter(function (x) { return x.id !== row.id; });
+      var o = state.orders.filter(function (x) { return x.id === row.id; })[0];
+      var gs = gaiusStore();
+      if (o && gs && o.storeId === gs.id) publish('order-add', { order: o, person: { id: o.personId, name: o.personName } });
+    }).catch(function () { /* 다음 주기(20초)에 다시 */ });
+  }
+  setInterval(gaiusDbFlushPending, 20000);
+  window.addEventListener('online', function () { gaiusDbFlushPending(); });
+
+  function gaiusEnsureMenuLoaded() {
+    if (gaiusDb.menuLoaded) return Promise.resolve();
+    return sbGet('/gaius_menu?order=sort_order.asc').then(function (rows) { gaiusApplyDbMenu(rows); }).catch(function () {});
+  }
+  /* ── 관리자 RPC (메뉴·품절·전달·수량·삭제·초기화) ── */
+  function gaiusAdminMenu(action, payload, store) {
+    if (VIEW_MEMBER || !GAIUS_REST) return;
+    gaiusQueue(function () {
+      return gaiusEnsureMenuLoaded().then(ensureGaiusPin).then(function (pin) {
+        if (!pin) { toast('⚠️ 관리자 PIN 미입력 — 이 기기에만 반영되고 DB에는 저장되지 않았어요'); return null; }
+        var pre = Promise.resolve();
+        if (action !== 'seed_menus' && gaiusDb.menuCount === 0 && store) {
+          var seed = dbMenuRows(store);
+          pre = gaiusRpc(pin, 'seed_menus', { items: seed }).then(function () {
+            gaiusDb.menuCount = seed.length;
+            seed.forEach(function (r) { gaiusDb.menuIds[r.id] = 1; });
+          });
+        }
+        return pre.then(function () { return gaiusRpc(pin, action, payload); }).then(function () {
+          if (action === 'upsert_menu' && payload && payload.id) {
+            gaiusDb.menuIds[payload.id] = 1;
+            gaiusDb.menuCount = Math.max(gaiusDb.menuCount || 0, store ? store.items.length : 1, 1);
+          } else if (action === 'delete_menu' && payload && payload.id) {
+            delete gaiusDb.menuIds[payload.id];
+            gaiusDb.menuCount = Math.max(0, (gaiusDb.menuCount || 0) - 1);
+          }
+        });
+      });
+    });
+  }
+  function gaiusAdminOrder(action, payload) {
+    if (VIEW_MEMBER || !GAIUS_REST) return;
+    gaiusQueue(function () {
+      return ensureGaiusPin().then(function (pin) {
+        if (!pin) { toast('⚠️ 관리자 PIN 미입력 — 이 기기에만 반영되고 DB에는 저장되지 않았어요'); return null; }
+        return gaiusRpc(pin, action, payload);
+      });
+    });
+  }
+  function gaiusDbOrderAdmin(o, action, payload) {
+    if (!o) return;
+    var gs = gaiusStore();
+    if (!gs || o.storeId !== gs.id) return;
+    gaiusAdminOrder(action, payload);
+  }
+  /* OCR·기본값 되돌리기·백업 복원처럼 메뉴가 통째로 바뀔 때 — DB 메뉴를 현재 목록과 맞춘다 */
+  function gaiusAdminFullMenu(store) {
+    if (VIEW_MEMBER || !GAIUS_REST || !isGaiusStore(store)) return;
+    gaiusQueue(function () {
+      return gaiusEnsureMenuLoaded().then(ensureGaiusPin).then(function (pin) {
+        if (!pin) { toast('⚠️ 관리자 PIN 미입력 — 이 기기에만 반영되고 DB에는 저장되지 않았어요'); return null; }
+        var ids = Object.keys(gaiusDb.menuIds || {});
+        var cur = {};
+        store.items.forEach(function (it) { cur[it.id] = 1; });
+        var dels = ids.filter(function (id) { return !cur[id]; });
+        var chain = Promise.resolve();
+        if (gaiusDb.menuCount === 0) {
+          var seed = dbMenuRows(store);
+          return gaiusRpc(pin, 'seed_menus', { items: seed }).then(function () {
+            gaiusDb.menuCount = seed.length; gaiusDb.menuIds = {};
+            seed.forEach(function (r) { gaiusDb.menuIds[r.id] = 1; });
+          });
+        }
+        dels.forEach(function (id) {
+          chain = chain.then(function () {
+            return gaiusRpc(pin, 'delete_menu', { id: id }).then(function () { delete gaiusDb.menuIds[id]; gaiusDb.menuCount = Math.max(0, gaiusDb.menuCount - 1); });
+          });
+        });
+        store.items.forEach(function (it) {
+          chain = chain.then(function () {
+            return gaiusRpc(pin, 'upsert_menu', gaiusMenuRow(store, it)).then(function () { gaiusDb.menuIds[it.id] = 1; });
+          });
+        });
+        return chain.then(function () { gaiusDb.menuCount = Math.max(gaiusDb.menuCount, store.items.length); });
+      });
+    });
   }
 
   /* ── 글씨 크기 · 글꼴 ─────────────────────────────────── */
@@ -319,7 +996,13 @@
     p.name = name;
     state.orders.forEach(function (o) { if (o.personId === p.id) o.personName = name; });
     state.recentPeople = state.recentPeople.map(function (x) { return x === old ? name : x; });
+    var gsR = gaiusStore();
+    var changed = [];
+    if (gsR) state.orders.forEach(function (o) {
+      if (o.personId === p.id && o.storeId === gsR.id) { o.u = Date.now(); changed.push(o); }
+    });
     save(); render();
+    changed.forEach(syncOrderChange);
   }
   function delPerson(id) {
     var p = state.people.filter(function (x) { return x.id === id; })[0];
@@ -331,6 +1014,12 @@
     state.people = state.people.filter(function (x) { return x.id !== id; });
     if (state.activePersonId === id) state.activePersonId = state.people.length ? state.people[0].id : null;
     save(); render();
+    var gsD = gaiusStore();
+    var gids = gsD ? mine.filter(function (o) { return o.storeId === gsD.id; }).map(function (o) { return o.id; }) : [];
+    if (gids.length) {
+      publish('order-del', { ids: gids, personId: id });
+      gids.forEach(function (oid) { gaiusAdminOrder('delete_order', { id: oid }); });
+    }
   }
 
   /* ── 주문 추가 ────────────────────────────────────────── */
@@ -348,35 +1037,73 @@
     if (state.opts.memo.trim()) bits.push('메모: ' + state.opts.memo.trim());
     return bits.length ? ('지금 고른 옵션: ' + bits.join(' · ') + ' — 다음에 탭하는 메뉴에 붙어요') : '옵션 없음 — 그냥 메뉴를 탭하면 기본으로 담겨요';
   }
+  /* 이름 칸에 적어 둔 이름 — 「＋ 이름 추가」를 누르지 않고 메뉴를 바로 탭해도 그 이름으로 주문된다 */
+  function consumeTypedPerson() {
+    var inp = $('personInput');
+    if (!inp) return null;
+    var raw = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return null;
+    inp.value = '';
+    var name = raw.slice(0, 16);
+    var ex = state.people.filter(function (p) { return p.name === name; })[0];
+    if (ex) { state.activePersonId = ex.id; return ex; }
+    var p = { id: uid('p'), name: name };
+    state.people.push(p);
+    state.activePersonId = p.id;
+    addRecent(name);
+    return p;
+  }
   function addOrder(itemId) {
     var store = curStore();
     if (!store) return;
     var item = null;
     for (var i = 0; i < store.items.length; i++) if (store.items[i].id === itemId) item = store.items[i];
     if (!item || item.out) return;
-    if (!state.people.length) addPerson(nextAnonName(), { quiet: true });
-    var person = activePerson();
-    if (!person) { person = state.people[0]; state.activePersonId = person.id; }
+    var typed = consumeTypedPerson();
+    var person = typed || activePerson();
+    if (!person) {
+      if (!state.people.length) {
+        var anon = { id: uid('p'), name: nextAnonName() };
+        state.people.push(anon);
+        state.activePersonId = anon.id;
+        person = anon;
+      } else {
+        person = state.people[0];
+        state.activePersonId = person.id;
+      }
+    }
     if (!person) return;
     var tags = state.opts.tags.slice().sort();
     var memo = state.opts.memo.trim();
-    var ex = state.orders.filter(function (o) {
+    var gaius = isGaiusStore(store);
+    /* ☕ Gaius Coffee 는 주문마다 한 줄(DB gaius_orders 행) — 수량 합치지 않고 새 주문으로 저장해야
+       DB에 그대로 남고(성도 폰 anon POST), 목사님 기기가 꺼져 있어도 보존된다. */
+    var ex = gaius ? null : state.orders.filter(function (o) {
       return o.storeId === store.id && o.personId === person.id && o.menuId === item.id &&
         (o.temp || '') === state.opts.temp && (o.size || '') === state.opts.size &&
         (o.tags || []).slice().sort().join(',') === tags.join(',') && (o.memo || '') === memo && !o.done;
     })[0];
-    if (ex) ex.qty += 1;
+    var created = false;
+    if (ex) { ex.qty += 1; ex.u = Date.now(); }
     else {
-      state.orders.push({
+      created = true;
+      ex = {
         id: uid('o'), storeId: store.id, personId: person.id, personName: person.name,
         menuId: item.id, menuName: item.name, unitPrice: item.price,
         temp: state.opts.temp, size: state.opts.size, tags: tags, memo: memo,
-        qty: 1, done: false, at: Date.now()
-      });
+        qty: 1, done: false, at: Date.now(), u: Date.now()
+      };
+      state.orders.push(ex);
     }
     addRecent(person.name);
     save(); render();
     toast('✔ ' + lineLabel({ menuName: item.name, temp: state.opts.temp, size: state.opts.size, tags: tags }) + ' → ' + person.name);
+    /* ☕ Gaius Coffee — 다른 기기(목사님 기기 ↔ 성도님 폰)로 실시간 전송 + DB(gaius_orders)에 영구 저장 */
+    if (gaius) {
+      if (created) publish('order-add', { order: ex, person: { id: person.id, name: person.name } });
+      else publish('order-update', { order: ex });
+      if (created) gaiusDbPostOrder(ex);
+    }
   }
 
   /* ── 주문서 그룹 ──────────────────────────────────────── */
@@ -423,10 +1150,18 @@
     return { qty: qty, total: total, done: done };
   }
 
+  function sheetTime(o) {
+    var d = new Date(o.at || Date.now());
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function ordersBySeq(orders) {
+    return orders.slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+  }
   function sheetText() {
     var store = curStore();
     var orders = curOrders();
     if (!orders.length) return '';
+    var free = isFreeStore(store);
     var t = ordersTotals(orders);
     var lines = [];
     lines.push(store.name + ' 주문서');
@@ -434,21 +1169,32 @@
     lines.push(d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' +
       String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
     lines.push('');
+    if (state.sheetMode === 'seq') {
+      lines.push('[주문 순서대로]');
+      ordersBySeq(orders).forEach(function (o, i) {
+        var note = o.memo ? ' / 메모: ' + o.memo : '';
+        lines.push((i + 1) + '. ' + sheetTime(o) + ' ' + o.personName + ' — ' + lineLabel(o) + ' × ' + o.qty +
+          (free ? '' : ' — ' + fmtMoney(o.unitPrice * o.qty, store.currency)) + note);
+      });
+      lines.push('');
+      lines.push('총 ' + t.qty + '잔(개)' + (free ? ' · ' + FREE_LABEL : ' · ' + fmtMoney(t.total, store.currency)));
+      return lines.join('\n');
+    }
     lines.push('[사람별]');
     personGroups(orders).forEach(function (pg) {
       lines.push('▸ ' + pg.name);
       pg.items.forEach(function (o) {
         var note = o.memo ? ' / 메모: ' + o.memo : '';
-        lines.push('   ' + lineLabel(o) + ' × ' + o.qty + ' — ' + fmtMoney(o.unitPrice * o.qty, store.currency) + note);
+        lines.push('   ' + lineLabel(o) + ' × ' + o.qty + (free ? '' : ' — ' + fmtMoney(o.unitPrice * o.qty, store.currency)) + note);
       });
     });
     lines.push('');
     lines.push('[메뉴별 합계]');
     groupOrders(orders).forEach(function (g, i) {
-      lines.push((i + 1) + '. ' + g.label + ' × ' + g.qty + ' — ' + fmtMoney(g.total, store.currency) + (g.memo ? ' (메모: ' + g.memo + ')' : ''));
+      lines.push((i + 1) + '. ' + g.label + ' × ' + g.qty + (free ? '' : ' — ' + fmtMoney(g.total, store.currency)) + (g.memo ? ' (메모: ' + g.memo + ')' : ''));
     });
     lines.push('');
-    lines.push('총 ' + t.qty + '잔(개) · ' + fmtMoney(t.total, store.currency));
+    lines.push('총 ' + t.qty + '잔(개)' + (free ? ' · ' + FREE_LABEL : ' · ' + fmtMoney(t.total, store.currency)));
     return lines.join('\n');
   }
 
@@ -485,8 +1231,13 @@
     state.people = state.people.filter(function (p) { return state.orders.some(function (o) { return o.personId === p.id; }); });
     state.activePersonId = null;
     state.opts = { temp: '', size: '', tags: [], memo: '' };
+    if (isGaiusStore(store)) state.gaiusResetAt = Date.now();
     save(); render();
     toast('🧹 새 주문을 시작합니다');
+    if (isGaiusStore(store)) {
+      publish('order-reset', { storeId: store.id, resetAt: state.gaiusResetAt });
+      gaiusAdminOrder('clear_orders', {});
+    }
   }
 
   /* ── 주문 노트 화면 그리기 ────────────────────────────── */
@@ -545,10 +1296,36 @@
   function renderOrder() {
     var store = curStore();
     if (!store) return;
+    var free = isFreeStore(store);
+    var outMode = !!state.outMode;
     $('storeChipsOrder').innerHTML = storeChipsHtml(true);
     renderPeople();
     renderOpts();
     $('orderStoreName').textContent = store.name;
+
+    /* ☕ Gaius Coffee — 성도님 주문 링크 · 빠른 메뉴 추가 · 성도 모드 안내 */
+    var gs = isGaiusStore(store);
+    var shareRow = $('gaiusShareRow');
+    if (shareRow) shareRow.hidden = VIEW_MEMBER || !gs;
+    var qab = $('quickAddBtn');
+    if (qab) {
+      qab.hidden = VIEW_MEMBER;
+      qab.setAttribute('aria-expanded', String(!!state.quickAddOpen));
+    }
+    var qbox = $('quickAddBox');
+    if (qbox) qbox.hidden = VIEW_MEMBER || !state.quickAddOpen;
+    var mban = $('memberBanner');
+    if (mban) mban.hidden = !VIEW_MEMBER;
+
+    var omb = $('outModeBtn');
+    if (omb) {
+      omb.hidden = VIEW_MEMBER;
+      omb.classList.toggle('on', outMode);
+      omb.setAttribute('aria-pressed', String(outMode));
+      omb.textContent = outMode ? '✅ 품절 설정 끝내기' : '🚫 품절(Sold Out) 설정';
+    }
+    var omh = $('outModeHint');
+    if (omh) omh.hidden = !outMode || VIEW_MEMBER;
 
     var cats = catsOfStore(store);
     if (state.catFilter !== '전체' && cats.indexOf(state.catFilter) < 0) state.catFilter = '전체';
@@ -567,20 +1344,25 @@
       if (!items.length) return;
       grid += '<h3 class="cat-head">' + esc(c) + ' <span class="n">' + items.length + '</span></h3>';
       items.forEach(function (it) {
-        grid += '<button type="button" class="menu-btn' + (it.out ? ' out' : '') + '" data-act="add-order" data-id="' + it.id + '"' +
-          (it.out ? ' disabled aria-disabled="true"' : '') + '>' +
-          '<span class="mb-name">' + esc(it.name) + (it.out ? '<span class="mb-out">품절</span>' : '') + '</span>' +
-          '<span class="mb-price">' + esc(fmtMoney(it.price, store.currency)) + '</span>' +
+        /* 품절 설정 모드에서는 품절된 메뉴도 탭할 수 있게 disabled 를 붙이지 않는다 (탭 → 품절 해제) */
+        var act = outMode ? 'toggle-out-item' : 'add-order';
+        var cls = 'menu-btn' + (it.out ? ' out' : '') + (outMode ? ' pick-out' : '');
+        grid += '<button type="button" class="' + cls + '" data-act="' + act + '" data-id="' + it.id + '"' +
+          (!outMode && it.out ? ' disabled aria-disabled="true"' : '') + '>' +
+          '<span class="mb-name">' + esc(it.name) + (it.out ? '<span class="mb-out">Sold Out</span>' : '') + '</span>' +
+          '<span class="mb-price' + (free ? ' free' : '') + '">' + esc(itemPriceText(it, store)) + '</span>' +
           '</button>';
       });
     });
-    $('menuGrid').innerHTML = grid || '<p class="menu-empty">이 가게에는 메뉴가 없어요. 📷 메뉴판 스캔이나 🛠 메뉴 관리에서 추가해 주세요.</p>';
+    var mg = $('menuGrid');
+    mg.className = 'menu-grid' + (outMode ? ' picking-out' : '');
+    mg.innerHTML = grid || '<p class="menu-empty">이 가게에는 메뉴가 없어요. 📷 메뉴판 스캔이나 🛠 메뉴 관리에서 추가해 주세요.</p>';
 
     var orders = curOrders();
     var t = ordersTotals(orders);
     $('orderFab').hidden = !(orders.length && state.tab === 'order');
     $('fabCount').textContent = String(t.qty);
-    $('fabTotal').textContent = fmtMoney(t.total, store.currency);
+    $('fabTotal').textContent = free ? FREE_LABEL : fmtMoney(t.total, store.currency);
     var badge = $('tabBadgeSheet');
     badge.hidden = !t.qty;
     badge.textContent = String(t.qty);
@@ -590,12 +1372,14 @@
   function renderSheet() {
     var store = curStore();
     if (!store) return;
+    var free = isFreeStore(store);
     var orders = curOrders();
     var t = ordersTotals(orders);
     $('sheetStore').textContent = store.name;
     $('sheetMeta').textContent = orders.length ? ('주문 ' + orders.length + '줄 · ' + new Date(orders[0].at || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '';
     $('sheetQty').textContent = String(t.qty);
-    $('sheetTotal').textContent = fmtMoney(t.total, store.currency);
+    $('sheetTotal').textContent = free ? FREE_LABEL : fmtMoney(t.total, store.currency);
+    $('sheetTotal').classList.toggle('free-money', free);
     document.querySelectorAll('.mode-toggle button').forEach(function (b) {
       var on = b.getAttribute('data-mode') === state.sheetMode;
       b.classList.toggle('on', on);
@@ -603,6 +1387,8 @@
     });
     $('copySheetBtn').disabled = !orders.length;
     $('resetOrderBtn').disabled = !orders.length;
+    $('resetOrderBtn').hidden = VIEW_MEMBER;   /* 성도 모드에서는 전체 초기화 금지 */
+    var ro = VIEW_MEMBER;                      /* 성도 주문 전용 모드 — 주문서는 읽기 전용 */
 
     var body = $('sheetBody');
     if (!orders.length) {
@@ -621,11 +1407,49 @@
           '<div class="g-main">' +
             '<span class="g-label">' + esc(g.label) + '</span>' +
             '<span class="g-qty">× ' + g.qty + '</span>' +
-            '<span class="g-price">' + esc(fmtMoney(g.total, store.currency)) + '</span>' +
+            (free ? '' : '<span class="g-price">' + esc(fmtMoney(g.total, store.currency)) + '</span>') +
           '</div>' +
-          '<div class="g-sub">단가 ' + esc(fmtMoney(g.unitPrice, store.currency)) + ' · ' + esc(who) +
+          '<div class="g-sub">' + (free ? '' : '단가 ' + esc(fmtMoney(g.unitPrice, store.currency)) + ' · ') + esc(who) +
             (g.memo ? ' · 메모: ' + esc(g.memo) : '') +
             (g.doneQty ? ' · <span class="g-done">전달 ' + g.doneQty + '/' + g.qty + '</span>' : '') +
+          '</div>' +
+        '</li>';
+      });
+      html += '</ol>';
+    } else if (state.sheetMode === 'seq') {
+      html += '<p class="sheet-progress">주문한 순서대로 — 먼저 주문한 것부터 1번, 2번… · 전달 완료 <b>' + t.done + '</b> / ' + t.qty + '</p>';
+      html += '<ol class="seq-list">';
+      ordersBySeq(orders).forEach(function (o, i) {
+        if (ro) {
+          html += '<li class="seq-item o-item' + (o.done ? ' done' : '') + '">' +
+            '<div class="seq-top">' +
+              '<span class="seq-no">' + (i + 1) + '번</span>' +
+              (o.done ? '<span class="seq-done">✓ 전달</span>' : '') +
+              '<span class="seq-who">' + esc(o.personName) + '</span>' +
+              '<span class="seq-time">' + sheetTime(o) + '</span>' +
+            '</div>' +
+            '<p class="o-label">' + esc(lineLabel(o)) + (o.qty > 1 ? ' × ' + o.qty : '') + '</p>' +
+            (o.memo ? '<p class="o-note">메모: ' + esc(o.memo) + '</p>' : '') +
+          '</li>';
+          return;
+        }
+        html += '<li class="seq-item o-item' + (o.done ? ' done' : '') + '">' +
+          '<div class="seq-top">' +
+            '<span class="seq-no">' + (i + 1) + '번</span>' +
+            '<label class="o-check"><input type="checkbox" data-chg="toggle-done" data-id="' + o.id + '"' + (o.done ? ' checked' : '') + ' aria-label="' + esc(lineLabel(o)) + ' 전달 완료"></label>' +
+            '<span class="seq-who">' + esc(o.personName) + '</span>' +
+            '<span class="seq-time">' + sheetTime(o) + '</span>' +
+          '</div>' +
+          '<p class="o-label">' + esc(lineLabel(o)) + '</p>' +
+          (o.memo ? '<p class="o-note">메모: ' + esc(o.memo) + '</p>' : '') +
+          '<div class="o-ctrl seq-ctrl">' +
+            '<div class="stepper">' +
+              '<button type="button" data-act="qty-minus" data-id="' + o.id + '" aria-label="수량 줄이기">−</button>' +
+              '<b>' + o.qty + '</b>' +
+              '<button type="button" data-act="qty-plus" data-id="' + o.id + '" aria-label="수량 늘리기">＋</button>' +
+            '</div>' +
+            (free ? '' : '<span class="o-line-total">' + esc(fmtMoney(o.qty * o.unitPrice, store.currency)) + '</span>') +
+            '<button type="button" class="o-del" data-act="del-order" data-id="' + o.id + '">🗑 빼기</button>' +
           '</div>' +
         '</li>';
       });
@@ -636,17 +1460,29 @@
         var allDone = pg.items.every(function (o) { return o.done; });
         html += '<div class="person-card">' +
           '<div class="pc-head">' +
-            '<h3>' + esc(pg.name) + ' <span class="pc-count">' + pg.qty + '잔 · ' + esc(fmtMoney(pg.total, store.currency)) + (pg.doneQty ? ' · 전달 ' + pg.doneQty + '/' + pg.qty : '') + '</span></h3>' +
-            '<button type="button" class="btn sm" data-act="person-done-all" data-id="' + pg.id + '">' + (allDone ? '↺ 모두 해제' : '☑ 모두 전달') + '</button>' +
+            '<h3>' + esc(pg.name) + ' <span class="pc-count">' + pg.qty + '잔' + (free ? '' : ' · ' + esc(fmtMoney(pg.total, store.currency))) + (pg.doneQty ? ' · 전달 ' + pg.doneQty + '/' + pg.qty : '') + '</span></h3>' +
+            (ro ? '' : '<button type="button" class="btn sm" data-act="person-done-all" data-id="' + pg.id + '">' + (allDone ? '↺ 모두 해제' : '☑ 모두 전달') + '</button>') +
           '</div>' +
           '<ul class="pc-items">';
         pg.items.forEach(function (o) {
+          if (ro) {
+            html += '<li class="o-item' + (o.done ? ' done' : '') + '">' +
+              '<div class="o-top">' +
+                (o.done ? '<span class="seq-done">✓ 전달</span>' : '') +
+                '<div class="o-body">' +
+                  '<p class="o-label">' + esc(lineLabel(o)) + (o.qty > 1 ? ' × ' + o.qty : '') + '</p>' +
+                  (o.memo ? '<p class="o-note">메모: ' + esc(o.memo) + '</p>' : '') +
+                '</div>' +
+              '</div>' +
+            '</li>';
+            return;
+          }
           html += '<li class="o-item' + (o.done ? ' done' : '') + '">' +
             '<div class="o-top">' +
               '<label class="o-check"><input type="checkbox" data-chg="toggle-done" data-id="' + o.id + '"' + (o.done ? ' checked' : '') + ' aria-label="' + esc(lineLabel(o)) + ' 전달 완료"></label>' +
               '<div class="o-body">' +
                 '<p class="o-label">' + esc(lineLabel(o)) + '</p>' +
-                '<p class="o-note">단가 ' + esc(fmtMoney(o.unitPrice, store.currency)) + (o.memo ? ' · 메모: ' + esc(o.memo) : '') + '</p>' +
+                '<p class="o-note">' + (free ? '' : '단가 ' + esc(fmtMoney(o.unitPrice, store.currency)) + (o.memo ? ' · ' : '')) + (o.memo ? '메모: ' + esc(o.memo) : '') + '</p>' +
               '</div>' +
             '</div>' +
             '<div class="o-ctrl">' +
@@ -655,7 +1491,7 @@
                 '<b>' + o.qty + '</b>' +
                 '<button type="button" data-act="qty-plus" data-id="' + o.id + '" aria-label="수량 늘리기">＋</button>' +
               '</div>' +
-              '<span class="o-line-total">' + esc(fmtMoney(o.qty * o.unitPrice, store.currency)) + '</span>' +
+              (free ? '' : '<span class="o-line-total">' + esc(fmtMoney(o.qty * o.unitPrice, store.currency)) + '</span>') +
               '<button type="button" class="o-del" data-act="del-order" data-id="' + o.id + '">🗑 빼기</button>' +
             '</div>' +
           '</li>';
@@ -770,7 +1606,7 @@
           '</div>';
         } else {
           out += '<div class="mitem' + (it.out ? ' out' : '') + '" data-id="' + it.id + '">' +
-            '<div class="mitem-main"><span class="mitem-name">' + esc(it.name) + '</span><span class="mitem-price">' + esc(fmtMoney(it.price, store.currency)) + '</span></div>' +
+            '<div class="mitem-main"><span class="mitem-name">' + esc(it.name) + '</span><span class="mitem-price' + (isFreeStore(store) ? ' free' : '') + '">' + esc(itemPriceText(it, store)) + '</span></div>' +
             '<div class="mitem-ctl">' +
               '<button type="button" class="btn sm' + (it.out ? ' on' : '') + '" data-act="toggle-out" data-id="' + it.id + '">' + (it.out ? '품절 해제' : '품절') + '</button>' +
               '<button type="button" class="btn sm" data-act="edit-item" data-id="' + it.id + '">✏️ 편집</button>' +
@@ -793,6 +1629,7 @@
     renderManage();
   }
   function setTab(tab, initial) {
+    if (VIEW_MEMBER && tab !== 'order' && tab !== 'sheet') tab = 'order';   /* 성도 모드: 주문 노트·주문서만 */
     state.tab = tab;
     document.querySelectorAll('.screen').forEach(function (s) {
       s.hidden = s.getAttribute('data-screen') !== tab;
@@ -1300,6 +2137,8 @@
     });
     save();
     render();
+    publishMenu(store);
+    gaiusAdminFullMenu(store);
     state.scan.applyMsg = '✅ 「' + esc(store.name) + '」 메뉴 업데이트 완료 — 새 메뉴 <b>' + added + '</b>개 추가 · 가격·분류 갱신 <b>' + updated + '</b>개' +
       (kept ? ' · 그대로 ' + kept + '개' : '') + (skipped ? ' · 가격 없음 ' + skipped + '개 건너뜀' : '') +
       '<br><button type="button" class="btn sm primary go" data-act="tab" data-tab="order">📝 주문 노트에서 새 메뉴로 주문하기 →</button>';
@@ -1337,8 +2176,10 @@
     state.stores = state.stores.filter(function (s) { return s.id !== st.id; });
     state.orders = state.orders.filter(function (o) { return o.storeId !== st.id; });
     state.people = state.people.filter(function (p) { return state.orders.some(function (o) { return o.personId === p.id; }); });
+    if (st.preset && state.dismissedPresets.indexOf(st.preset) < 0) state.dismissedPresets.push(st.preset);
     state.curStoreId = state.stores[0].id;
     state.catFilter = '전체';
+    state.outMode = false;
     save(); render();
     toast('🗑 「' + st.name + '」 가게를 지웠어요');
   }
@@ -1355,14 +2196,19 @@
     st.items = makePresetItems(st.preset);
     st.currency = PRESET_DEFS[st.preset].currency;
     save(); render();
+    publishMenu(st);
+    gaiusAdminFullMenu(st);
     toast('↺ 기본 프리셋 메뉴로 되돌렸어요');
   }
   function restoreMissingPresets() {
     var added = 0;
     PRESET_ORDER.forEach(function (k) {
       if (!state.stores.some(function (s) { return s.preset === k; })) { state.stores.push(makePresetStore(k)); added++; }
+      state.dismissedPresets = state.dismissedPresets.filter(function (x) { return x !== k; });
     });
     save(); render();
+    publishMenu(gaiusStore());
+    gaiusAdminFullMenu(gaiusStore());
     if (added) toast('기본 프리셋 가게 ' + added + '곳을 되살렸어요');
   }
 
@@ -1377,10 +2223,13 @@
     if (!isFinite(price)) { toast('가격을 숫자로 적어 주세요 (예: 5.50 또는 12000)'); $('newItemPrice').focus(); return; }
     if (!cat) cat = catsOfStore(store)[0] || '기타';
     var ex = findItemByName(store, name);
+    var target = ex;
     if (ex) { ex.price = price; ex.cat = cat; toast('이미 있는 메뉴 — 가격·분류를 바꿨어요'); }
-    else { store.items.push({ id: uid('i'), name: name, price: price, cat: cat, out: false }); toast('＋ ' + name + ' 추가'); }
+    else { target = { id: uid('i'), name: name, price: price, cat: cat, out: false }; store.items.push(target); toast('＋ ' + name + ' 추가'); }
     $('newItemName').value = ''; $('newItemPrice').value = '';
     save(); render();
+    publishMenu(store);
+    gaiusAdminMenu('upsert_menu', gaiusMenuRow(store, target), store);
     $('newItemName').focus();
   }
   function saveItemEdit(id) {
@@ -1397,6 +2246,8 @@
     it.price = price;
     state.editId = null;
     save(); render();
+    publishMenu(store);
+    gaiusAdminMenu('upsert_menu', gaiusMenuRow(store, it), store);
     toast('저장했어요');
   }
   function delItem(id) {
@@ -1406,6 +2257,8 @@
     if (!window.confirm('「' + it.name + '」 메뉴를 지울까요?')) return;
     store.items = store.items.filter(function (x) { return x.id !== id; });
     save(); render();
+    publishMenu(store);
+    gaiusAdminMenu('delete_menu', { id: id }, store);
     toast('🗑 「' + it.name + '」 메뉴를 지웠어요');
   }
 
@@ -1474,10 +2327,82 @@
     state.importPending = null;
     $('importBox').hidden = true;
     save(); render();
+    publishMenu(gaiusStore());
+    gaiusAdminFullMenu(gaiusStore());
+  }
+
+  /* ── 📝 주문 노트의 ＋ 메뉴 추가 (빠른 메뉴 추가) ─────── */
+  function toggleQuickAdd(open) {
+    if (VIEW_MEMBER) return;
+    state.quickAddOpen = (open == null) ? !state.quickAddOpen : !!open;
+    var box = $('quickAddBox'), btn = $('quickAddBtn');
+    if (box) box.hidden = !state.quickAddOpen;
+    if (btn) btn.setAttribute('aria-expanded', String(state.quickAddOpen));
+    if (state.quickAddOpen) {
+      var inp = $('quickItemName');
+      if (inp) { try { inp.focus(); } catch (e) {} if (inp.scrollIntoView) inp.scrollIntoView({ block: 'nearest' }); }
+    }
+  }
+  function quickAddCommit() {
+    if (VIEW_MEMBER) return;
+    var store = curStore();
+    if (!store) return;
+    var inp = $('quickItemName');
+    var name = cleanItemName(inp ? inp.value : '');
+    if (!name) { toast('메뉴 이름을 먼저 적어 주세요'); if (inp) inp.focus(); return; }
+    if (name.length > 60) name = name.slice(0, 60);
+    /* 기본 분류: 「커피」 (없으면 첫 분류), 가격 0 — 이름만 적고 바로 추가 */
+    var cats = catsOfStore(store);
+    var cat = cats.indexOf('커피') >= 0 ? '커피' : (cats[0] || '커피');
+    var ex = findItemByName(store, name);
+    if (ex) { toast('이미 있는 메뉴예요: 「' + ex.name + '」'); if (inp) inp.focus(); return; }
+    var it = { id: uid('i'), name: name, price: 0, cat: cat, out: false };
+    store.items.push(it);
+    state.quickAddOpen = false;
+    if (inp) inp.value = '';
+    save(); render();
+    publishMenu(store);
+    gaiusAdminMenu('upsert_menu', gaiusMenuRow(store, it), store);
+    toast('＋ 「' + name + '」 메뉴를 추가했어요');
+  }
+
+  /* ── ?view=member : 성도님 주문 전용 모드 ─────────────── */
+  function applyViewMode() {
+    if (!VIEW_MEMBER) return;
+    document.body.classList.add('member-view');
+    var mb = $('memberBanner'); if (mb) mb.hidden = false;
+    document.querySelectorAll('#scr-order .store-row, #scr-manage .store-row').forEach(function (el) { el.hidden = true; });
+    document.querySelectorAll('.tabbar button[data-tab="scan"], .tabbar button[data-tab="manage"]').forEach(function (el) { el.hidden = true; });
+    var qa = $('quickAddBtn'); if (qa) qa.hidden = true;
+    var qb = $('quickAddBox'); if (qb) qb.hidden = true;
+    var om = $('outModeBtn'); if (om) om.hidden = true;
+    var rb = $('resetOrderBtn'); if (rb) rb.hidden = true;
+    var sr = $('gaiusShareRow'); if (sr) sr.hidden = true;
+    state.outMode = false;
+    state.quickAddOpen = false;
+  }
+
+  /* ── 🔗 성도님 주문 링크 복사 ─────────────────────────── */
+  function copyMemberLink() {
+    function done(ok) {
+      if (ok) toast('🔗 성도님 주문 링크를 복사했어요 — 카톡·문자로 보내 주세요');
+      else toast('복사가 막혔어요 — 링크: ' + MEMBER_LINK);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(MEMBER_LINK).then(function () { done(true); }, function () { done(legacyCopy(MEMBER_LINK)); });
+    } else done(legacyCopy(MEMBER_LINK));
   }
 
   /* ── 이벤트 ───────────────────────────────────────────── */
+  /* 성도님 주문 전용 모드(?view=member)에서 막는 관리자·주문 수정 동작 */
+  var MEMBER_BLOCKED = ['new-store', 'rename-store', 'del-store', 'set-cur', 'save-store-name', 'restore-preset', 'restore-missing-presets',
+    'toggle-out-mode', 'toggle-out-item', 'toggle-out', 'edit-item', 'save-item', 'cancel-edit', 'del-item', 'add-item', 'apply-ocr',
+    'ocr-check-all', 'ocr-uncheck-all', 'ocr-add-row', 'ocr-del-row', 'ocr-clear', 'pick-camera', 'pick-photos', 'scan-rm-photo', 'start-ocr',
+    'export-json', 'import-json', 'import-merge', 'import-replace', 'import-cancel', 'quick-add-toggle', 'quick-add-commit', 'quick-add-cancel',
+    'reset-order', 'copy-member-link', 'del-person', 'rename-person', 'del-order', 'qty-minus', 'qty-plus', 'person-done-all'];
+
   function onAct(act, el) {
+    if (VIEW_MEMBER && MEMBER_BLOCKED.indexOf(act) >= 0) return;
     var id = el.getAttribute('data-id');
     switch (act) {
       case 'tab': setTab(el.getAttribute('data-tab')); break;
@@ -1486,8 +2411,13 @@
 
       case 'pick-store':
         if (state.stores.some(function (s) { return s.id === id; })) {
-          state.curStoreId = id; state.catFilter = '전체'; state.editId = null;
+          state.curStoreId = id; state.catFilter = '전체'; state.editId = null; state.outMode = false;
+          /* Gaius Coffee 는 주문 순서대로 보기가 기본 — 다른 가게로 오면 메뉴별 합계로 */
+          var ns = curStore();
+          if (ns && ns.preset === FREE_PRESET) state.sheetMode = 'seq';
+          else if (state.sheetMode === 'seq') state.sheetMode = 'group';
           save(); render();
+          if (isGaiusStore(ns)) gaiusDbLoad(true);   /* ☕ Gaius Coffee — DB의 최신 메뉴·주문을 다시 읽기 */
         }
         break;
       case 'new-store': newStore(); break;
@@ -1540,28 +2470,63 @@
       case 'cat-filter': state.catFilter = el.getAttribute('data-val') || '전체'; renderOrder(); break;
       case 'add-order': addOrder(id); break;
 
+      case 'toggle-out-mode': {
+        state.outMode = !state.outMode;
+        renderOrder();
+        toast(state.outMode ? '🚫 품절 설정 모드 — 메뉴를 탭하세요' : '📝 일반 주문 모드로 돌아왔어요');
+        break;
+      }
+      case 'toggle-out-item': {
+        var os = curStore();
+        var oit = os.items.filter(function (x) { return x.id === id; })[0];
+        if (oit) {
+          oit.out = !oit.out;
+          save(); render();
+          publishMenu(os);
+          gaiusAdminMenu('toggle_menu_out', { id: oit.id, out: oit.out }, os);
+          toast(oit.out ? '🚫 「' + oit.name + '」 Sold Out' : '✅ 「' + oit.name + '」 품절 해제');
+        }
+        break;
+      }
+
+      case 'quick-add-toggle': toggleQuickAdd(); break;
+      case 'quick-add-commit': quickAddCommit(); break;
+      case 'quick-add-cancel': {
+        var qi = $('quickItemName'); if (qi) qi.value = '';
+        toggleQuickAdd(false);
+        break;
+      }
+      case 'copy-member-link': copyMemberLink(); break;
+
       case 'sheet-mode': state.sheetMode = el.getAttribute('data-mode') || 'group'; renderSheet(); break;
       case 'copy-sheet': copySheet(); break;
       case 'reset-order': resetOrder(); break;
       case 'qty-minus': {
         var om = state.orders.filter(function (o) { return o.id === id; })[0];
-        if (om && om.qty > 1) { om.qty -= 1; save(); render(); }
+        if (om && om.qty > 1) { om.qty -= 1; om.u = Date.now(); save(); render(); syncOrderChange(om); gaiusDbOrderAdmin(om, 'update_order_qty', { id: om.id, qty: om.qty }); }
         break;
       }
       case 'qty-plus': {
         var op = state.orders.filter(function (o) { return o.id === id; })[0];
-        if (op) { op.qty += 1; save(); render(); }
+        if (op) { op.qty += 1; op.u = Date.now(); save(); render(); syncOrderChange(op); gaiusDbOrderAdmin(op, 'update_order_qty', { id: op.id, qty: op.qty }); }
         break;
       }
-      case 'del-order':
+      case 'del-order': {
+        var od = state.orders.filter(function (o) { return o.id === id; })[0];
         state.orders = state.orders.filter(function (o) { return o.id !== id; });
         save(); render();
+        if (od) {
+          publish('order-del', { id: id, storeId: od.storeId });
+          gaiusDbOrderAdmin(od, 'delete_order', { id: id });
+        }
         break;
+      }
       case 'person-done-all': {
         var mine = curOrders().filter(function (o) { return o.personId === id; });
         var allDone = mine.length && mine.every(function (o) { return o.done; });
-        mine.forEach(function (o) { o.done = !allDone; });
+        mine.forEach(function (o) { o.done = !allDone; o.u = Date.now(); });
         save(); render();
+        mine.forEach(function (o) { syncOrderChange(o); gaiusDbOrderAdmin(o, 'toggle_order_done', { id: o.id, done: o.done }); });
         break;
       }
 
@@ -1592,7 +2557,11 @@
       case 'toggle-out': {
         var st = curStore();
         var it = st.items.filter(function (x) { return x.id === id; })[0];
-        if (it) { it.out = !it.out; save(); render(); }
+        if (it) {
+          it.out = !it.out; save(); render(); publishMenu(st);
+          gaiusAdminMenu('toggle_menu_out', { id: it.id, out: it.out }, st);
+          toast(it.out ? '🚫 「' + it.name + '」 Sold Out (품절)' : '✅ 「' + it.name + '」 품절 해제');
+        }
         break;
       }
       case 'edit-item': state.editId = id; renderManage(); {
@@ -1623,8 +2592,9 @@
       if (!el || !el.getAttribute) return;
       var ch = el.getAttribute('data-chg');
       if (ch === 'toggle-done') {
+        if (VIEW_MEMBER) { render(); return; }
         var o = state.orders.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0];
-        if (o) { o.done = !!el.checked; save(); render(); }
+        if (o) { o.done = !!el.checked; o.u = Date.now(); save(); render(); syncOrderChange(o); gaiusDbOrderAdmin(o, 'toggle_order_done', { id: o.id, done: o.done }); }
       } else if (ch === 'ocr-check') {
         var r = state.scan.results.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0];
         if (r) { r.checked = !!el.checked; renderScan(); }
@@ -1648,6 +2618,7 @@
       var el = e.target;
       if (!el || !el.id) return;
       if (el.id === 'personInput') { e.preventDefault(); var p = addPerson(el.value); if (p) el.value = ''; }
+      else if (el.id === 'quickItemName') { e.preventDefault(); quickAddCommit(); }
       else if (el.id === 'optMemo') { e.preventDefault(); el.blur(); }
       else if (el.id === 'newItemName' || el.id === 'newItemCat' || el.id === 'newItemPrice') { e.preventDefault(); addItemFromForm(); }
       else if (el.id === 'editName' || el.id === 'editCat' || el.id === 'editPrice') { e.preventDefault(); if (state.editId) saveItemEdit(state.editId); }
@@ -1683,11 +2654,30 @@
     }).join('');
 
     loadState();
+    /* ?store=gaius-coffee — 그 가게를 바로 선택 */
+    if (QS_STORE) {
+      var picked = state.stores.filter(function (s) { return s.id === QS_STORE || s.preset === QS_STORE; })[0];
+      if (picked) {
+        state.curStoreId = picked.id;
+        state.catFilter = '전체';
+        save();
+      }
+    }
     bindEvents();
+    applyViewMode();
+    var cs0 = curStore();
+    if (cs0 && cs0.preset === FREE_PRESET) state.sheetMode = 'seq';
+    if (VIEW_MEMBER) document.title = cs0 ? cs0.name + ' 주문' : 'Gaius Coffee 주문';
     setTab('order', true);
+    /* ☕ Gaius Coffee 실시간 연결 시작 (BroadcastChannel + Supabase Realtime) */
+    rtLocalChannel();
+    rtConnect();
+    setRtUI();
+    /* ☕ Gaius Coffee 영구 저장(DB) — 최신 메뉴·품절·주문을 불러온다 (?store=gaius-coffee&view=member 포함) */
+    if (gaiusStore()) gaiusDbLoad(true);
 
     /* 테스트·디버그용 (화면 동작에는 쓰이지 않음) */
-    window.__ON = { state: state, parseMenuText: parseMenuText, normalizeLeader: normalizeLeader, priceOfToken: priceOfToken, normName: normName, curStore: curStore, buildOcrCanvas: buildOcrCanvas, detectColumns: detectColumns, cutRegion: cutRegion, loadImage: loadImage, adaptiveBinarize: adaptiveBinarize, finalizeOcrResults: finalizeOcrResults };
+    window.__ON = { state: state, parseMenuText: parseMenuText, normalizeLeader: normalizeLeader, priceOfToken: priceOfToken, normName: normName, curStore: curStore, buildOcrCanvas: buildOcrCanvas, detectColumns: detectColumns, cutRegion: cutRegion, loadImage: loadImage, adaptiveBinarize: adaptiveBinarize, finalizeOcrResults: finalizeOcrResults, isMember: VIEW_MEMBER, device: DEVICE, rt: rt, gaiusStore: gaiusStore, publish: publish, gaiusDb: gaiusDb };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;800&family=Gowun+Dodum&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261219a">
+<link rel="stylesheet" href="styles.css?v=20261219c">
 </head>
 <body id="top">
 
@@ -51,6 +51,7 @@
         <button type="button" data-act="font" data-font="serif" aria-pressed="false">명조</button>
         <button type="button" data-act="font" data-font="round" aria-pressed="false">고운돋움</button>
       </div>
+      <span class="rt-status" id="rtStatus" role="status" aria-live="polite">🟡 연결 중…</span>
     </div>
   </header>
 
@@ -58,8 +59,13 @@
 
     <!-- ── 📝 주문 노트 ─────────────────────────────────── -->
     <section class="screen" id="scr-order" data-screen="order" aria-label="주문 노트">
+      <div class="member-banner" id="memberBanner" hidden>☕ 이름을 적고 원하시는 커피를 눌러 주세요 · 실시간으로 접수됩니다</div>
       <div class="store-row">
         <div class="store-chips" id="storeChipsOrder" role="tablist" aria-label="가게 선택"></div>
+      </div>
+      <div class="gaius-share" id="gaiusShareRow" hidden>
+        <button type="button" class="btn sm copy-link-btn" data-act="copy-member-link" id="copyMemberLinkBtn">🔗 성도님 주문 링크 복사</button>
+        <span class="hint">성도님 폰에서 이 링크를 열면 각자 주문하고, 이 화면에 실시간으로 들어와요</span>
       </div>
 
       <section class="panel" aria-labelledby="whoTitle">
@@ -111,7 +117,17 @@
       <section class="panel" aria-labelledby="menuTitle">
         <div class="panel-head">
           <h2 id="menuTitle">3️⃣ 메뉴를 탭하세요 <span class="store-name-inline" id="orderStoreName"></span></h2>
+          <div class="menu-head-actions">
+            <button type="button" class="btn sm primary" id="quickAddBtn" data-act="quick-add-toggle" aria-expanded="false" aria-controls="quickAddBox">＋ 메뉴 추가</button>
+            <button type="button" class="btn sm out-mode-btn" id="outModeBtn" data-act="toggle-out-mode" aria-pressed="false">🚫 품절(Sold Out) 설정</button>
+          </div>
         </div>
+        <div class="quick-add" id="quickAddBox" hidden>
+          <input type="text" id="quickItemName" placeholder="새 메뉴 이름 (예: 바닐라 라떼)" aria-label="새 메뉴 이름" autocomplete="off" enterkeyhint="done">
+          <button type="button" class="btn sm primary" data-act="quick-add-commit">추가</button>
+          <button type="button" class="btn sm" data-act="quick-add-cancel">취소</button>
+        </div>
+        <p class="out-mode-hint" id="outModeHint" hidden>🚫 품절 설정 중 — 메뉴를 탭하면 <b>Sold Out</b>으로 바뀌고, 다시 탭하면 품절이 풀려요.</p>
         <div class="chips cat-chips" id="catChips"></div>
         <div class="menu-grid" id="menuGrid"></div>
       </section>
@@ -130,6 +146,7 @@
         <div class="mode-toggle" role="tablist" aria-label="주문서 보기 방식">
           <button type="button" role="tab" data-act="sheet-mode" data-mode="group" class="on" aria-selected="true">🧾 메뉴별 합계</button>
           <button type="button" role="tab" data-act="sheet-mode" data-mode="person" aria-selected="false">👥 사람별 보기</button>
+          <button type="button" role="tab" data-act="sheet-mode" data-mode="seq" aria-selected="false">⏱ 주문 순서대로</button>
         </div>
       </div>
       <div id="sheetBody"></div>
@@ -262,7 +279,18 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script>
+  /* ☕ Gaius Coffee 실시간 주문 — 성도님 폰 ↔ 목사님 기기가 실시간으로 이어집니다.
+     · 같은 기기·브라우저: BroadcastChannel 로 즉시
+     · 다른 기기: Supabase Realtime 공개 채널(공개 저장소에는 비밀 키 없음) 로 1초 안에 */
+  window.HM_ORDER_CLOUD = {
+    url: 'https://ucjatlhehtxsynvjvrwb.supabase.co',
+    key: 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD',
+    topic: 'realtime:hm-order-gaius',
+    channel: 'hm_order_note_gaius'
+  };
+</script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
-<script src="app.js?v=20261219a" defer></script>
+<script src="app.js?v=20261219c" defer></script>
 </body>
 </html>
