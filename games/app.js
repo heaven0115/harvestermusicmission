@@ -686,7 +686,7 @@
           ? '<div class="answer-box"><h4>정답 짝</h4>' +
             item.pairs.map(function (p) { return '<p class="match-pair"><b>' + esc(p[0]) + '</b><span>↔</span>' + esc(p[1]) + '</p>'; }).join("") +
             '<p class="ref">' + esc(item.note || "") + '</p></div>'
-          : '<p class="lead">성도님 폰에서 <b>' + esc(ll) + '</b>를 누르고 짝이 맞는 <b>' + esc(rl) + '</b>를 누르면 한 쌍이 잠깁니다. 4쌍을 모두 맞히면 자동으로 순위 등록!</p>';
+          : '<p class="lead">성도님 폰에서 왼쪽 타일을 누르고 짝이 맞는 오른쪽 타일을 누르면 한 쌍이 잠깁니다. 4쌍을 모두 맞히면 자동으로 순위 등록!</p>';
         return '<span class="badge badge-lg">🃏 4쌍 짝맞추기 · ' + esc(item.title || "") + '</span>' +
           '<div class="match-board">' +
             '<div class="match-col"><h5>' + esc(ll) + '</h5>' + lefts + '</div>' +
@@ -2218,7 +2218,7 @@
       var doneCnt = Object.keys(mt.matched).length;
       body =
         '<div class="pl-match-progress">맞힌 짝 <b>' + doneCnt + ' / ' + (item.left || []).length + '</b>' +
-          (mt.sel !== null && mt.sel !== undefined ? ' · <span>이제 ' + esc(item.rightLabel || "오른쪽") + '를 탭하세요</span>' : '') + '</div>' +
+          (mt.sel !== null && mt.sel !== undefined ? ' · <span>이제 오른쪽 타일을 탭하세요</span>' : '') + '</div>' +
         '<div class="pl-match-grid">' +
           '<div class="pl-match-col"><h4>' + esc(item.leftLabel || "왼쪽") + '</h4>' + leftTiles + '</div>' +
           '<div class="pl-match-col"><h4>' + esc(item.rightLabel || "오른쪽") + '</h4>' + rightTiles + '</div>' +
