@@ -24,7 +24,7 @@
 이 저장소는 **공개**이므로, 교인 개인정보가 담긴 초기값은 평문 파일로 두지 않습니다.
 
 - `data.enc.json` 하나에 `{seed, tpl}` 을 JSON으로 묶어 PBKDF2-HMAC-SHA256(310,000회) → AES-256-GCM(iv 12B, tag 16B)으로 암호화해 넣었습니다. `tpl` 은 `templates.js` 원문, `seed` 는 `_seed_data.js` 의 `window.CPC_SEED_DATA` 입니다.
-- 비밀번호는 저장소에 없습니다. 하베스터 교적부(`/directory/`)·CPC 전도회(`/jeondo/`)와 같은 비밀번호를 씁니다.
+- 비밀번호는 저장소에 없습니다. 세리토스장로교회 교적부(`/directory/`)·CPC 전도회(`/jeondo/`)와 같은 비밀번호를 씁니다.
 - 화면을 열면 잠금 화면이 먼저 뜨고, 비밀번호가 맞아야 `templates.js` 가 실행되어 `window.CPC_SEED` 가 만들어지고 나머지 앱 스크립트가 로드됩니다. 틀리면 아무 내용도 메모리에 올라오지 않습니다.
 - 색인 차단: `index.html` 에 `noindex, nofollow` 메타 태그를 두었습니다.
 - 다시 만들 때: 원본의 `_seed_data.js`·`templates.js` 를 준비한 뒤

@@ -192,7 +192,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
       </section>
 
       <div class="footnote">
-        명단은 하베스터 교적부의 암호화 파일을 그대로 불러와 <b>이 브라우저 안에서만</b> 풉니다(교인 정보 평문 저장 없음).<br>
+        명단은 세리토스장로교회 교적부의 암호화 파일을 그대로 불러와 <b>이 브라우저 안에서만</b> 풉니다(교인 정보 평문 저장 없음).<br>
         <b>2027년(올해)</b>과 <b>2026년(지난해)</b>의 연령 기준 · 담당교역자 · 회장단을 각각 보관하며, 위 <b>◀ 2027년 ▶</b>으로 1년씩 옮겨 봅니다.<br>
         여기서 고친 내용(전도회 정보 · 교인 정보 · 추가/숨김 · 4종 양식)은 이 기기 브라우저에만 저장되며, 다른 기기로 옮기려면 상단 <b>[백업]</b>으로 JSON을 저장한 뒤 <b>[복원]</b>하세요.
       </div>
@@ -217,7 +217,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print-area"></div>
 <div id="jd-print-area"></div>
-<script src="jd-docs.js?v=20261206d" defer></script>
+<script src="jd-docs.js?v=20261220a" defer></script>
 <noscript><div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1F5B3F;color:#fff;font-size:17px;font-weight:700;padding:24px;text-align:center;z-index:10000">이 페이지는 자바스크립트가 필요합니다.</div></noscript>
 
 <div class="lock" id="lockScreen">
@@ -242,7 +242,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
       <button type="submit" class="lock-btn" id="lockSubmit">열기</button>
     </form>
     <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
-    <p class="lock-foot">하베스터 교적부와 같은 비밀번호입니다.<br>교인 명단은 암호화되어 있고, 여는 순간에만 이 브라우저에서 풀립니다.</p>
+    <p class="lock-foot">세리토스장로교회 교적부와 같은 비밀번호입니다.<br>교인 명단은 암호화되어 있고, 여는 순간에만 이 브라우저에서 풀립니다.</p>
   </div>
 </div>
 <script>
@@ -337,7 +337,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     document.documentElement.classList.remove('locked');
     lockEl.classList.add('gone');
     var s = document.createElement('script');
-    s.src = 'app.js?v=20261206f';
+    s.src = 'app.js?v=20261220a';
     s.onload = function () {
       setTimeout(function () { lockEl.style.display = 'none'; }, 340);
     };

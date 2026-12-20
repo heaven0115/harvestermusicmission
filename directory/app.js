@@ -2,7 +2,7 @@
   'use strict';
 
   /* ============================================================
-     하베스터 교적부 — 세리토스장로교회
+     세리토스장로교회 교적부
      단일 오프라인 HTML 앱 (외부 CDN·라이브러리 없음)
      ============================================================ */
 
@@ -1560,7 +1560,7 @@
       if (jd && x._jd !== 'nb') desc.push('전도회: ' + jd.name);
       if (x.c) desc.push('공동체: ' + x.c + (x.d ? ' · ' + x.d : '') + (x.g ? ' · ' + x.g : ''));
       if (x.l === '음') desc.push('음력 생일입니다 — 날짜를 그대로 넣었으니 해마다 양력 날짜를 확인해 주세요.');
-      desc.push('하베스터 교적부에서 만든 생일 일정입니다.');
+      desc.push('세리토스장로교회 교적부에서 만든 생일 일정입니다.');
       L.push('BEGIN:VEVENT');
       L.push('UID:birth-' + x.i + '-' + x.b.replace(/-/g, '') + '@harvester-cpc');
       L.push('DTSTAMP:' + stamp);
@@ -1827,7 +1827,7 @@
       if (!mv || typeof mv !== 'object') continue;
       if ((mv.reasons && mv.reasons.length) || (mv.prayer || '').trim() || (mv.note || '').trim()) { vmeta[mk] = mv; vmN++; }
     }
-    return { app: '하베스터 교적부', version: 6, exportedAt: new Date().toISOString(),
+    return { app: '세리토스장로교회 교적부', version: 6, exportedAt: new Date().toISOString(),
       counts: { favorites: favN, memos: memN, photos: phN, visits: vsN, visitMeta: vmN, added: ADDED.length, deleted: Object.keys(DELKEY).length,
         vcards: window.HarvesterVcard ? window.HarvesterVcard.count() : 0 },
       favorites: FAV, memos: MEMO, photos: photos, visits: visits, visitMeta: vmeta,
@@ -2041,7 +2041,7 @@
     visitPageRule(false);
     var rows = activeRows();
     var hasMemo = rows.some(function (x) { return (MEMO[x.i] || '').trim(); });
-    var input = '<div class="p-title">하베스터 교적부 · 세리토스장로교회</div>' +
+    var input = '<div class="p-title">세리토스장로교회 교적부</div>' +
       '<div class="p-meta">' + (filterSummary() || '전체 명단') + ' · ' + nf(rows.length) + '명 · 출력 ' + ymd(new Date()) + ' · 교인명부 2026-11-28 기준</div>';
     var withJd = (S.view === 'jd');
     var head = '<thead><tr><th style="width:5%">#</th><th style="width:9%">이름</th><th style="width:9%">직분</th>' +

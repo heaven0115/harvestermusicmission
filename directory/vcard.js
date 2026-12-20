@@ -1,4 +1,4 @@
-/* vcard.js — 📄 심방 교적부 (하베스터 교적부 「심방관리」 안에서 작성·출력·보관)
+/* vcard.js — 📄 심방 교적부 (세리토스장로교회 교적부 「심방관리」 안에서 작성·출력·보관)
    ─────────────────────────────────────────────────────────────────────
    · Letter 가로(279.4 × 215.9mm) 한 장 = 같은 양식 2부(왼쪽·오른쪽, 가운데 점선).
      1쪽 앞면 「교 적 부」 / 2쪽 뒷면 「심 방 기 록」 24줄 — 앞·뒤 양면(2쪽) 또는 앞면만(1쪽).
@@ -1163,11 +1163,11 @@ window.HarvesterVcard = (function () {
       var now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
       var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-        '<dc:title>' + xesc(opt.title || '심방 교적부') + '</dc:title><dc:creator>하베스터 교적부</dc:creator>' +
-        '<cp:lastModifiedBy>하베스터 교적부</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created>' +
+        '<dc:title>' + xesc(opt.title || '심방 교적부') + '</dc:title><dc:creator>세리토스장로교회 교적부</dc:creator>' +
+        '<cp:lastModifiedBy>세리토스장로교회 교적부</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created>' +
         '<dcterms:modified xsi:type="dcterms:W3CDTF">' + now + '</dcterms:modified></cp:coreProperties>';
       var app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>하베스터 교적부</Application><Company>Cerritos Presbyterian Church</Company></Properties>';
+        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>세리토스장로교회 교적부</Application><Company>Cerritos Presbyterian Church</Company></Properties>';
       var bytes = buildZip([
         { name: '[Content_Types].xml', data: contentTypes },
         { name: '_rels/.rels', data: rootRels },

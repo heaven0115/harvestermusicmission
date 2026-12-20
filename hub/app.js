@@ -45,7 +45,7 @@
   var CORE = ['마태복음', '마가복음', '누가복음', '요한복음', '사도행전', '로마서', '고린도전서', '갈라디아서', '에베소서', '빌립보서', '시편', '잠언'];
   var SRC_DEF = [
     { id: 'roster', url: '../absence-data.enc.json', name: '결석자 체크 자료' },
-    { id: 'directory', url: '../directory/data.enc.json', name: '하베스터 교적부' },
+    { id: 'directory', url: '../directory/data.enc.json', name: '세리토스장로교회 교적부' },
     { id: 'admin', url: '../cpc-admin/data.enc.json', name: 'CPC 행정 도우미' }
   ];
 
