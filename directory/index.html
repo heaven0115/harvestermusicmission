@@ -13,7 +13,7 @@
 <meta name="format-detection" content="telephone=no,address=no,email=no">
 <meta name="description" content="세리토스장로교회 교적부">
 <title>세리토스장로교회 교적부</title>
-<link rel="stylesheet" href="app.css?v=20261210f">
+<link rel="stylesheet" href="app.css?v=20261220b">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzFGNUIzRiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0VBRjRFQyIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2IDI2VjEyIi8+PHBhdGggZD0iTTE2IDEyYzAtMi42IDEuNi00LjUgNC01LjMtLjIgMi43LTEuOCA0LjUtNCA1LjN6Ii8+PHBhdGggZD0iTTE2IDEyYzAtMi42LTEuNi00LjUtNC01LjMuMiAyLjcgMS44IDQuNSA0IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYgMS42LTQuNSA0LTUuMy0uMiAyLjctMS44IDQuNS00IDUuM3oiLz48cGF0aCBkPSJNMTYgMTdjMC0yLjYtMS42LTQuNS00LTUuMy4yIDIuNyAxLjggNC41IDQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNiAxLjYtNC41IDQtNS4zLS4yIDIuNy0xLjggNC41LTQgNS4zeiIvPjxwYXRoIGQ9Ik0xNiAyMmMwLTIuNi0xLjYtNC41LTQtNS4zLjIgMi43IDEuOCA0LjUgNCA1LjN6Ii8+PC9nPjwvc3ZnPg==">
 <style>
 /* ===== 잠금 화면 ===== */
@@ -153,6 +153,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
               명단 추가
             </button>
+            <button class="qbtn psub" id="photoSubsBtn" data-act="photoSubs">📥 제출된 사진 반영</button>
             <button class="qbtn ghost" id="restoreDel" data-act="restoreDel" hidden>삭제 복구</button>
             <button class="qbtn" id="onlyFav" aria-pressed="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.9l6-.8z"/></svg>
@@ -323,8 +324,11 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     pw.focus();
   });
 
-  function start(rows) {
+  function start(rows, pass) {
     unlocked = true;
+    /* 교적부를 여는 데 쓴 비밀번호를 메모리에만 둡니다(저장하지 않음).
+       제출된 사진 반영에서 관리자 번호가 같으면 다시 묻지 않고 씁니다. */
+    try { window.__DIRECTORY_PASS__ = pass || ''; } catch (e) {}
     window.__ROWS__ = rows;
     window.__META__ = { built: BUILT, total: rows.length };
     var totals = document.querySelectorAll('[data-total]');
@@ -333,7 +337,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     document.documentElement.classList.remove('locked');
     lockEl.classList.add('gone');
     var s = document.createElement('script');
-    s.src = 'app.js?v=20261220a';
+    s.src = 'app.js?v=20261220b';
     s.onload = function () {
       setTimeout(function () { lockEl.style.display = 'none'; }, 340);
       var q = $('q');
@@ -389,7 +393,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
       if (!Array.isArray(rows) || !rows.length) throw new Error('format');
       await Promise.all([loadPhotos(pass, rows), loadOfficers(pass)]);
       submitBtn.textContent = '열었습니다';
-      start(rows);
+      start(rows, pass);
     } catch (e) {
       var m = String((e && e.message) || e);
       if (m === 'badpw') fail('비밀번호가 맞지 않습니다');
@@ -422,7 +426,7 @@ body.locked .app,body.locked .modal,body.locked .dlg,body.locked #toast{visibili
     e.preventDefault();
     if (!unlocked) return;
     unlocked = false;
-    try { window.__ROWS__ = null; window.__META__ = null; window.__PHOTOS__ = null; window.__OFFICERS__ = null; } catch (err) {}
+    try { window.__ROWS__ = null; window.__META__ = null; window.__PHOTOS__ = null; window.__OFFICERS__ = null; window.__DIRECTORY_PASS__ = null; } catch (err) {}
     blob = null;
     pw.value = '';
     location.replace(location.pathname + location.search);

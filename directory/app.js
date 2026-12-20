@@ -1279,6 +1279,302 @@
       '<button data-dlg="pmskip">건너뛰기</button><button class="ghost" data-dlg="close">닫기</button></div>');
   }
 
+  /* ---------- 📥 제출된 사진 반영 (성도 사진 제출 · Supabase RPC) ----------
+     성도는 /directory/photo-submit/ 에서 로그인 없이 이름·전화번호 뒷 4자리·사진을 올립니다.
+     대기 목록은 관리자 번호(community_settings.admin_pin)로만 RPC 를 통해 읽습니다.
+     관리자 번호는 이 기기의 저장소에 남기지 않고 메모리에만 둡니다. */
+  var SUB_SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SUB_SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var SUB_RPC = SUB_SB_URL + '/rest/v1/rpc/directory_photo_admin';
+  var SUB_PIN = '';       // 관리자 번호 (메모리에만)
+  var SUBS = null;        // { list, search, manual, focusSearch }
+
+  async function subAdmin(action, payload) {
+    var res = await fetch(SUB_RPC, {
+      method: 'POST',
+      headers: { 'apikey': SUB_SB_KEY, 'Authorization': 'Bearer ' + SUB_SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_pin: SUB_PIN, p_action: action, p_payload: payload || {} })
+    });
+    var text = '';
+    try { text = await res.text(); } catch (e) {}
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e2) {}
+    if (!res.ok) {
+      var m = (data && (data.message || data.error)) || ('HTTP ' + res.status);
+      var err = new Error(String(m));
+      err.status = res.status;
+      throw err;
+    }
+    return data || {};
+  }
+  function subEsc(s) { return esc(s); }
+  function subNormName(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+  function subBaseName(s) { return subNormName(s).replace(/[0-9]+[a-z]?$/, ''); }
+  function subTimeText(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var diff = (new Date() - d) / 1000;
+    if (diff < 60) return '방금';
+    if (diff < 3600) return Math.floor(diff / 60) + '분 전';
+    if (diff < 86400) return Math.floor(diff / 3600) + '시간 전';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  /* 성함(띄어쓰기 무시, 명부의 뒤 번호 접미사 무시) + 전화번호 뒷 4자리로 교인을 찾습니다. */
+  function subMatch(sub) {
+    var qn = subNormName(sub.member_name), qb = subBaseName(qn);
+    var byName = LIVE.filter(function (x) {
+      var xn = subNormName(x.n), xb = subBaseName(x.n);
+      return xn === qn || (qb && (xn === qb || xb === qb));
+    });
+    if (!byName.length) return { state: 'none', candidates: [] };
+    var l4 = digits(sub.phone_last4 || '');
+    if (l4.length === 4) {
+      var byPhone = byName.filter(function (x) {
+        return (x._phones || []).some(function (p) { return p.slice(-4) === l4; });
+      });
+      if (byPhone.length === 1) return { state: 'auto', row: byPhone[0], candidates: byPhone };
+      if (byPhone.length > 1) return { state: 'multi', candidates: byPhone, note: 'same' };
+      if (byName.length === 1) return { state: 'mismatch', row: byName[0], candidates: byName };
+      return { state: 'multi', candidates: byName, note: 'mismatch' };
+    }
+    if (byName.length === 1) return { state: 'auto', row: byName[0], candidates: byName };
+    return { state: 'multi', candidates: byName, note: 'same' };
+  }
+  function subCandLine(x) {
+    var rel = [x.c, x.d, x.g].filter(Boolean).join(' · ') || '공동체 미지정';
+    var jd = (x._jd && x._jd !== 'nb' && JD_MAP[x._jd]) ? JD_MAP[x._jd].name : '';
+    var tel = x.p1 || x.p2 || '';
+    var birth = birthPlain(x) + (x._age !== '' ? ' · 만 ' + x._age + '세' : '');
+    return '<div class="sub-cand-main">' + subEsc(x.n) + (x.rs ? ' <span class="role-b">' + subEsc(x.rs) + '</span>' : '') + '</div>' +
+      '<div class="sub-cand-sub">' + subEsc(birth) + '</div>' +
+      '<div class="sub-cand-sub">' + subEsc(rel) + (jd ? ' · ' + subEsc(jd) : '') + (tel ? ' · ' + subEsc(tel) : '') + '</div>';
+  }
+  function subSearchResultsHTML(q, subId) {
+    var t = nospace(q), d = digits(q);
+    if (!t) return '<div class="sub-note">이름이나 전화번호를 입력해 주세요.</div>';
+    var out = [];
+    for (var i = 0; i < LIVE.length && out.length < 20; i++) {
+      var x = LIVE[i];
+      if (x._hay.indexOf(t) > -1 || x._cho.indexOf(t) > -1 || (d.length >= 2 && x._num.indexOf(d) > -1)) out.push(x);
+    }
+    if (!out.length) return '<div class="sub-note">찾는 교인이 없습니다. 이름의 일부나 전화번호로 다시 찾아 보세요.</div>';
+    return out.map(function (x) {
+      return '<button class="sub-cand" data-dlg="subChoose" data-sub="' + subEsc(subId) + '" data-row="' + x.i + '">' + subCandLine(x) + '</button>';
+    }).join('');
+  }
+  function showSubPinDlg(err) {
+    SUBS = null;
+    openDlg('<h3>📥 제출된 사진 반영</h3>' +
+      '<p>성도님이 보내 주신 사진을 불러오려면 <b>관리자 번호</b>를 입력해 주세요.<br><span style="font-size:12.5px">교적부를 열 때 쓴 비밀번호와 다를 수 있습니다.</span></p>' +
+      '<input id="subPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="관리자 번호" aria-label="관리자 번호" style="width:100%;height:52px;border:1.5px solid var(--line);border-radius:11px;padding:0 14px;font-size:19px;font-weight:800;text-align:center;letter-spacing:.16em;outline:none;background:#FAFCFA">' +
+      '<p id="subPinMsg" role="alert" style="min-height:20px;margin:8px 0 0;text-align:center;font-size:13.5px;font-weight:700;color:var(--rose)">' + subEsc(err || '') + '</p>' +
+      '<div class="dlg-actions"><button class="primary" data-dlg="subPinOk">확인</button><button class="ghost" data-dlg="close">닫기</button></div>');
+    var inp = $('subPinInput');
+    if (inp) {
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); var b = dlgCard.querySelector('[data-dlg="subPinOk"]'); if (b) b.click(); }
+      });
+    }
+  }
+  function renderSubsDlg() {
+    if (!SUBS) return;
+    var list = SUBS.list || [];
+    var h = '<div class="sub-head"><h3>📥 제출된 사진 반영</h3>' +
+      '<p>성도님이 보내 주신 사진 <b>' + nf(list.length) + '장</b>이 기다리고 있습니다.<br>성함과 전화번호 뒷 4자리로 교적부 교인을 찾아 매칭했습니다.</p></div>';
+    if (!list.length) {
+      h += '<div class="sub-empty">대기 중인 제출 사진이 없습니다.<br><span>새 사진이 올라오면 [새로고침]을 눌러 주세요.</span></div>' +
+        '<div class="dlg-actions"><button class="primary" data-dlg="subReload">새로고침</button><button data-dlg="subLink">제출 링크 복사</button><button class="ghost" data-dlg="close">닫기</button></div>';
+      openDlg(h, true);
+      return;
+    }
+    var autoN = 0;
+    list.forEach(function (sub) {
+      if (SUBS.manual && typeof SUBS.manual[sub.id] === 'number') return;
+      if (subMatch(sub).state === 'auto') autoN++;
+    });
+    h += '<div class="sub-topbar"><span>' + (autoN ? '자동으로 찾은 사진 <b>' + nf(autoN) + '장</b>' : '자동으로 찾은 사진이 없습니다 — 직접 선택해 주세요.') + '</span>' +
+      '<button class="plink" data-dlg="subReload">새로고침</button>' +
+      (autoN ? '<button class="plink" data-dlg="subBulk">자동 매칭 ' + nf(autoN) + '장 일괄 반영</button>' : '') + '</div>';
+    h += '<div class="sub-list">';
+    list.forEach(function (sub) {
+      var m = subMatch(sub);
+      var manualIdx = SUBS.manual ? SUBS.manual[sub.id] : null;
+      var chosen = null, badge = '';
+      if (typeof manualIdx === 'number' && ROWS[manualIdx] && !DEL[manualIdx]) {
+        chosen = ROWS[manualIdx]; badge = '<span class="sub-badge manual">직접 선택</span>';
+      } else if (m.state === 'auto') {
+        chosen = m.row; badge = '<span class="sub-badge ok">자동 매칭</span>';
+      } else if (m.state === 'multi') {
+        badge = '<span class="sub-badge warn">' + (m.note === 'same' ? '동명이인 ' + nf(m.candidates.length) + '명' : (m.note === 'mismatch' ? '같은 이름 ' + nf(m.candidates.length) + '명 · 번호 불일치' : '같은 이름·번호 ' + nf(m.candidates.length) + '명')) + '</span>';
+      } else if (m.state === 'mismatch') {
+        badge = '<span class="sub-badge warn">번호 불일치</span>';
+      } else {
+        badge = '<span class="sub-badge none">명단에서 못 찾음</span>';
+      }
+      var safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(sub.photo_data_url || '') ? sub.photo_data_url : '';
+      h += '<div class="sub-item" data-sub-id="' + subEsc(sub.id) + '">' +
+        '<div class="sub-photo">' + (safePhoto ? '<img src="' + safePhoto + '" alt="' + subEsc(sub.member_name) + ' 제출 사진">' : '<span>사진</span>') + '</div>' +
+        '<div class="sub-info">' +
+          '<div class="sub-name">' + subEsc(sub.member_name) + ' <span class="sub-phone">· ' + (sub.phone_last4 ? '끝 ' + subEsc(sub.phone_last4) : '번호 없음') + '</span></div>' +
+          '<div class="sub-meta">' + subEsc(subTimeText(sub.created_at)) + ' 제출 · ' + badge + '</div>';
+      if (chosen) {
+        h += '<div class="sub-match">' + subCandLine(chosen) + (PHOTO[chosen.i] ? '<div class="sub-note warn">이미 사진이 있습니다 — 반영하면 새 사진으로 바뀝니다.</div>' : '') + '</div>' +
+          '<div class="sub-btns">' +
+            '<button class="plink sub-apply" data-dlg="subApply" data-sub="' + subEsc(sub.id) + '" data-row="' + chosen.i + '">' + icon('check') + '반영하기</button>' +
+            '<button class="plink ghost" data-dlg="subPick" data-sub="' + subEsc(sub.id) + '">다른 교인</button>' +
+            '<button class="plink del" data-dlg="subDismiss" data-sub="' + subEsc(sub.id) + '">제외</button>' +
+          '</div>';
+      } else if (m.state === 'multi') {
+        h += '<div class="sub-pick-list">';
+        m.candidates.slice(0, 8).forEach(function (x) {
+          h += '<button class="sub-cand" data-dlg="subChoose" data-sub="' + subEsc(sub.id) + '" data-row="' + x.i + '">' + subCandLine(x) + '</button>';
+        });
+        if (m.candidates.length > 8) h += '<div class="sub-note">' + nf(m.candidates.length - 8) + '명 더 있습니다. [다른 교인]에서 검색해 주세요.</div>';
+        h += '</div><div class="sub-btns">' +
+          '<button class="plink ghost" data-dlg="subPick" data-sub="' + subEsc(sub.id) + '">' + icon('search') + '다른 교인 검색</button>' +
+          '<button class="plink del" data-dlg="subDismiss" data-sub="' + subEsc(sub.id) + '">제외</button></div>';
+      } else if (m.state === 'mismatch') {
+        var cand = m.candidates[0];
+        h += '<div class="sub-match"><div class="sub-note warn">전화번호 뒷 4자리가 교적부 번호와 다릅니다. 같은 분인지 확인해 주세요.</div>' + subCandLine(cand) + '</div>' +
+          '<div class="sub-btns">' +
+            '<button class="plink sub-apply" data-dlg="subApply" data-sub="' + subEsc(sub.id) + '" data-row="' + cand.i + '">' + icon('check') + '이 교인에게 반영</button>' +
+            '<button class="plink ghost" data-dlg="subPick" data-sub="' + subEsc(sub.id) + '">다른 교인 검색</button>' +
+            '<button class="plink del" data-dlg="subDismiss" data-sub="' + subEsc(sub.id) + '">제외</button>' +
+          '</div>';
+      } else {
+        h += '<div class="sub-btns">' +
+          '<button class="plink" data-dlg="subPick" data-sub="' + subEsc(sub.id) + '">' + icon('search') + '교인 검색해서 반영</button>' +
+          '<button class="plink del" data-dlg="subDismiss" data-sub="' + subEsc(sub.id) + '">제외</button></div>';
+      }
+      if (SUBS.search && SUBS.search[sub.id] && SUBS.search[sub.id].open) {
+        var qv = SUBS.search[sub.id].q || '';
+        h += '<div class="sub-search">' +
+          '<input type="search" id="subSearchInput" data-sub="' + subEsc(sub.id) + '" placeholder="이름 · 초성 · 전화번호로 교인 찾기" value="' + subEsc(qv) + '" autocomplete="off" autocorrect="off" spellcheck="false">' +
+          '<div class="sub-search-res" id="subSearchRes">' + subSearchResultsHTML(qv, sub.id) + '</div>' +
+          '</div>';
+      }
+      h += '</div></div>';
+    });
+    h += '</div><div class="dlg-actions sub-foot"><button data-dlg="subLink">제출 링크 복사</button><button class="ghost" data-dlg="close">닫기</button></div>';
+    openDlg(h, true);
+    if (SUBS.focusSearch) {
+      SUBS.focusSearch = false;
+      var si = $('subSearchInput');
+      if (si) setTimeout(function () { try { si.focus(); } catch (e) {} }, 50);
+    }
+  }
+  async function tryOpenSubsWithPin(pin, auto) {
+    SUB_PIN = pin || '';
+    openDlg('<h3>📥 제출된 사진 반영</h3><p>제출된 사진을 불러오고 있습니다…</p>', true);
+    try {
+      var r = await subAdmin('list_pending', {});
+      SUBS = { list: r.submissions || [], search: {}, manual: {} };
+      renderSubsDlg();
+    } catch (e) {
+      SUB_PIN = '';
+      if (e && e.status === 403) showSubPinDlg(auto ? '' : '관리자 번호가 맞지 않습니다.');
+      else openDlg('<h3>📥 제출된 사진 반영</h3><p>불러오지 못했습니다 — ' + esc((e && e.message) || '인터넷 연결을 확인해 주세요') + '</p><div class="dlg-actions"><button class="primary" data-dlg="subRetry">다시 시도</button><button class="ghost" data-dlg="close">닫기</button></div>', true);
+    }
+  }
+  function openPhotoSubs() {
+    if (SUB_PIN) { tryOpenSubsWithPin(SUB_PIN, false); return; }
+    var dirPass = '';
+    try { dirPass = String(window.__DIRECTORY_PASS__ || ''); } catch (e) {}
+    if (dirPass) { tryOpenSubsWithPin(dirPass, true); return; }
+    showSubPinDlg('');
+  }
+  function refreshSubs() {
+    if (!SUB_PIN) { showSubPinDlg(''); return; }
+    tryOpenSubsWithPin(SUB_PIN, false);
+  }
+  function toggleSubSearch(subId) {
+    if (!SUBS) return;
+    SUBS.search = SUBS.search || {};
+    if (SUBS.search[subId]) delete SUBS.search[subId];
+    else { SUBS.search[subId] = { open: true, q: '' }; SUBS.focusSearch = true; }
+    renderSubsDlg();
+  }
+  function chooseSubRow(subId, rowIdx) {
+    if (!SUBS || !ROWS[rowIdx] || DEL[rowIdx]) return;
+    SUBS.manual = SUBS.manual || {};
+    SUBS.manual[subId] = rowIdx;
+    if (SUBS.search) delete SUBS.search[subId];
+    renderSubsDlg();
+    toast(ROWS[rowIdx].n + ' 님을 선택했습니다 — [반영하기]를 눌러 주세요');
+  }
+  function applySubmission(subId, rowIdx, cb) {
+    if (!SUBS) { if (cb) cb(false); return; }
+    var sub = null;
+    (SUBS.list || []).forEach(function (s) { if (s.id === subId) sub = s; });
+    var x = ROWS[rowIdx];
+    if (!sub || !x || DEL[rowIdx]) { toast('교인을 찾지 못했습니다'); if (cb) cb(false); return; }
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(sub.photo_data_url || '')) { toast('사진 형식이 올바르지 않습니다'); if (cb) cb(false); return; }
+    photoPut(rowIdx, sub.photo_data_url, function (ok) {
+      if (!ok) { toast('이 기기 사진 저장소에 저장하지 못했습니다 — 사진 백업을 확인해 주세요'); if (cb) cb(false); return; }
+      refreshPhotoUI(rowIdx);
+      subAdmin('mark_applied', { id: sub.id, matched_hid: personKeyOf(x) }).then(function (r) {
+        if (r && r.ok) {
+          if (SUBS) {
+            SUBS.list = (SUBS.list || []).filter(function (s) { return s.id !== sub.id; });
+            if (SUBS.manual) delete SUBS.manual[sub.id];
+            if (SUBS.search) delete SUBS.search[sub.id];
+            renderSubsDlg();
+          }
+          toast(x.n + ' 님 사진을 반영했습니다');
+          if (cb) cb(true);
+        } else {
+          toast('사진은 저장했지만 제출 상태를 바꾸지 못했습니다 — 새로고침 후 확인해 주세요');
+          if (cb) cb(false);
+        }
+      }).catch(function () {
+        toast('사진은 저장했지만 서버 상태 갱신에 실패했습니다 — 잠시 뒤 다시 시도해 주세요');
+        if (cb) cb(false);
+      });
+    });
+  }
+  function applyAutoSubs() {
+    if (!SUBS) return;
+    var items = [];
+    (SUBS.list || []).forEach(function (sub) {
+      if (SUBS.manual && typeof SUBS.manual[sub.id] === 'number') return;
+      var m = subMatch(sub);
+      if (m.state === 'auto') items.push({ sub: sub, row: m.row });
+    });
+    if (!items.length) { toast('자동으로 매칭된 사진이 없습니다'); return; }
+    if (!window.confirm('자동으로 찾은 ' + items.length + '장의 사진을 교적부에 반영할까요?\n이미 사진이 있는 교인은 새 사진으로 바뀝니다.')) return;
+    var i = 0;
+    function next() {
+      if (i >= items.length) { toast(items.length + '장의 사진을 반영했습니다'); if (SUBS) renderSubsDlg(); return; }
+      var it = items[i++];
+      applySubmission(it.sub.id, it.row.i, function () { setTimeout(next, 80); });
+    }
+    next();
+  }
+  function dismissSub(subId) {
+    if (!SUBS) return;
+    var sub = null;
+    (SUBS.list || []).forEach(function (s) { if (s.id === subId) sub = s; });
+    if (!sub) return;
+    if (!window.confirm('[' + sub.member_name + '] 님의 제출 사진을 제외할까요?\n교적부에는 반영되지 않습니다.')) return;
+    subAdmin('mark_dismissed', { id: subId }).then(function (r) {
+      if (r && r.ok) {
+        if (SUBS) {
+          SUBS.list = (SUBS.list || []).filter(function (s) { return s.id !== subId; });
+          if (SUBS.manual) delete SUBS.manual[subId];
+          if (SUBS.search) delete SUBS.search[subId];
+          renderSubsDlg();
+        }
+        toast('제출 사진을 제외했습니다');
+      } else { toast('이미 처리된 사진입니다 — 새로고침해 주세요'); refreshSubs(); }
+    }).catch(function () { toast('제외하지 못했습니다 — 다시 시도해 주세요'); });
+  }
+  function copySubmitLink() {
+    var base = location.pathname.replace(/index\.html$/, '');
+    copyText(location.origin + base + 'photo-submit/');
+  }
+
   /* ---------- groups ---------- */
   function buildTree() {
     if (TREE) return TREE;
@@ -1657,6 +1953,7 @@
       '<div class="pm-meter"><span style="width:' + pct + '%"></span></div>' +
       '<div class="pm-meta">전체 ' + nf(TOTAL) + '명 중 ' + pct + '% 등록 · 사진은 이 기기 브라우저에만 저장됩니다</div>' +
       '<div class="pm-btns">' +
+        '<button class="plink" data-act="photoSubs">📥 제출된 사진 반영</button>' +
         '<button class="plink" data-act="photoMatch">' + icon('camera') + '한 분씩 사진 매칭</button>' +
         '<button class="plink ghost" data-photofilter="n">사진 없는 교인 보기</button>' +
         (phc ? '<button class="plink ghost" data-photofilter="y">사진 등록된 교인 보기</button>' : '') +
@@ -2950,6 +3247,7 @@
         if (a === 'pickPhoto') { pickPhoto(S.modal); return; }
         if (a === 'delPhoto') { askDeletePhoto(S.modal); return; }
         if (a === 'photoMatch') { openPhotoMatch(); return; }
+        if (a === 'photoSubs') { openPhotoSubs(); return; }
         if (a === 'backup') { openBackup(); return; }
         if (a === 'restore') { openRestore(); return; }
         if (a === 'print') {
@@ -2998,10 +3296,32 @@
         if (dk === 'visitDelOk') { visitDoDelete(+d.dataset.k); return; }
         if (dk === 'hhSave') { hhSave(d.dataset.k); return; }
         if (dk === 'vtpdf') { if (VT_PDF) pdfSave(VT_PDF.blob, VT_PDF.name); return; }
+        if (dk === 'subPinOk') {
+          var pinEl = document.getElementById('subPinInput');
+          var pin = pinEl ? String(pinEl.value || '').replace(/\s+/g, '') : '';
+          if (!pin) { var pm = document.getElementById('subPinMsg'); if (pm) pm.textContent = '관리자 번호를 입력해 주세요.'; return; }
+          tryOpenSubsWithPin(pin, false);
+          return;
+        }
+        if (dk === 'subRetry') { openPhotoSubs(); return; }
+        if (dk === 'subReload') { refreshSubs(); return; }
+        if (dk === 'subBulk') { applyAutoSubs(); return; }
+        if (dk === 'subApply') { applySubmission(d.dataset.sub, +d.dataset.row); return; }
+        if (dk === 'subPick') { toggleSubSearch(d.dataset.sub); return; }
+        if (dk === 'subChoose') { chooseSubRow(d.dataset.sub, +d.dataset.row); return; }
+        if (dk === 'subDismiss') { dismissSub(d.dataset.sub); return; }
+        if (dk === 'subLink') { copySubmitLink(); return; }
       }
     });
     document.addEventListener('input', function (e) {
       if (e.target.id === 'vsq') { VSQ = e.target.value; renderVsResults(); return; }
+      if (e.target.id === 'subSearchInput') {
+        var sid = e.target.dataset.sub;
+        if (SUBS && SUBS.search && SUBS.search[sid]) SUBS.search[sid].q = e.target.value;
+        var resEl = document.getElementById('subSearchRes');
+        if (resEl) resEl.innerHTML = subSearchResultsHTML(e.target.value, sid);
+        return;
+      }
     });
     document.addEventListener('change', function (e) {
       if (e.target.id === 'jdYear') { setJdYear(e.target.value); return; }
