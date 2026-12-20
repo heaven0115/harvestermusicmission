@@ -162,7 +162,7 @@
     { name: 'CPC 4전도회 소통방', href: './fellowship-4/', ico: '💬', cat: 'community', desc: '4전도회 소식과 나눔' },
     { name: 'CPC 9전도회 소통방', href: './fellowship-9/', ico: '💬', cat: 'community', desc: '9전도회 소식과 나눔' },
     { name: '늘푸른대학', href: './evergreen/', ico: '🌿', cat: 'edu', desc: '시니어 사역 수업과 자료' },
-    { name: '성경 게임방', href: './games/', ico: '🎲', cat: 'edu', desc: '성경 퀴즈와 게임' },
+    { name: '성경 게임방', href: './games/?v=20261220a', ico: '🎲', cat: 'edu', desc: '교회 레크레이션 19종 · 어른 터치 퀴즈 · 빙고 4종 · 청장년 초성·이모지 · 실시간 폰 참여' },
     { name: '교회 사역 도구 나눔방', href: './share-kit/', ico: '🎁', cat: 'edu', desc: '카드뉴스 · 교재 · 행정 양식 나눔' },
     { name: '하베스터 성경 길잡이', href: './bible-guide/', ico: '📖', cat: 'sermon', desc: '66권 뜻·주제·구조와 장별 요약 536장 · 8주 첫걸음·1년 통독 · 성경 지도' },
     { name: '하베스터 목회 달력', href: './pastoral-calendar/', ico: '📅', cat: 'admin', desc: '교회력·한국/미국/선교지 공휴일·음력·24절기 · 기도 제목과 목회 일정 · Letter/타블로이드 인쇄' },

@@ -923,3 +923,89 @@ body.mode-play .player{ display: block; min-height: 100dvh; }
 /* 순위판이 함께 있을 때는 문제 칸을 조금 낮춰 한 화면에 들어오게 */
 .view.view-game.has-rank .stage-body{ min-height: min(34vh, 360px); padding-top: clamp(16px, 2.4vw, 30px); padding-bottom: clamp(16px, 2.4vw, 30px); }
 .view.view-game.has-rank .bingo-body{ min-height: 0; }
+
+/* ==========================================================================
+   🆕 어른용 터치 퀴즈 · 청장년 퀴즈
+   (⭕❌ O/X · 🔢 사지선다 · 🃏 짝맞추기 · 🔠 초성 · 😂 이모지 · ⚡ 타임라인)
+   ========================================================================== */
+.ox-q{ margin-bottom: 6px; }
+.ox-answer{ display:flex; align-items:center; gap:14px; border-radius:20px; padding:14px 20px; border:2px solid; margin-bottom:6px; width:100%; }
+.ox-answer .ox-big{ font-size: clamp(2.4rem, 5vw, 3.6rem); line-height:1; }
+.ox-answer b{ font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight:800; letter-spacing:-.02em; }
+.ox-answer.is-o{ background:#e7f5ee; border-color:#b9dfca; color:#1f7a5f; }
+.ox-answer.is-x{ background:#fdeceb; border-color:#f2c3b9; color:#b4453a; }
+
+.choice-q{ margin-bottom: 4px; }
+.choice-grid{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; width:100%; }
+.choice-opt{ display:flex; align-items:center; gap:10px; background:#fffdf8; border:2px solid #ecdcc4; border-radius:16px; padding:12px 14px; font-size: clamp(1rem, 1.8vw, 1.3rem); font-weight:800; color:#33291f; word-break:keep-all; }
+.choice-opt b{ flex:none; width: 1.9em; height: 1.9em; display:grid; place-items:center; border-radius:50%; background: var(--tone-soft); color: var(--tone); font-size: .95em; }
+.choice-opt span{ flex:1; min-width:0; }
+.choice-opt em{ font-style:normal; font-size:.72em; font-weight:800; color:#1f7a5f; background:#e7f5ee; border:1px solid #b9dfca; border-radius:99px; padding:2px 9px; white-space:nowrap; }
+.choice-opt.is-answer{ background:#e7f5ee; border-color:#2f8b76; box-shadow: 0 0 0 2px #b9dfca inset; }
+.choice-opt.is-dim{ opacity:.42; }
+.emoji-stage{ font-size: clamp(2.6rem, 7vw, 5rem); line-height:1.2; letter-spacing:.04em; text-align:center; padding: 4px 0; word-break: break-word; width:100%; }
+.emoji-hint{ text-align:center; font-weight:700; }
+
+.match-board{ display:grid; grid-template-columns: 1fr 1fr; gap: 14px; width:100%; }
+.match-col{ display:flex; flex-direction:column; gap:8px; min-width:0; }
+.match-col h5{ font-size:.8rem; font-weight:800; letter-spacing:.06em; color:#8a7a66; }
+.match-chip{ border-radius:14px; padding:10px 12px; font-weight:800; font-size: clamp(.95rem, 1.6vw, 1.15rem); background:#fffdf8; border:2px solid var(--tone-line); color:#33291f; word-break:keep-all; }
+.match-chip.is-left{ border-color: var(--tone); background: var(--tone-soft); }
+.match-pair{ font-size: clamp(1rem, 1.8vw, 1.25rem); font-weight:700; margin: 4px 0; }
+.match-pair b{ color: var(--tone); }
+.match-pair span{ color:#a4805a; margin: 0 8px; }
+
+.cho-line{ display:flex; flex-wrap:wrap; gap: 10px; justify-content:center; margin: 4px 0; }
+.cho-tile{ min-width: clamp(46px, 6vw, 72px); height: clamp(56px, 7vw, 88px); padding: 0 10px; display:inline-grid; place-items:center; background:#fffdf8; border:2px solid var(--tone-line); border-radius:16px; font-size: clamp(1.7rem, 3.6vw, 2.6rem); font-weight:800; color:#2b2119; box-shadow: 0 6px 0 -3px var(--tone-line); }
+.cho-hint{ text-align:center; font-size: clamp(.92rem, 1.4vw, 1.08rem); color:#7a6a58; font-weight:700; word-break:keep-all; }
+
+.tl-host-list{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; width:100%; }
+.tl-host-card{ display:flex; align-items:center; gap:10px; background:#fffdf8; border:2px solid var(--tone-line); border-radius:16px; padding:12px 14px; font-size: clamp(1rem, 1.8vw, 1.25rem); font-weight:800; color:#33291f; word-break:keep-all; }
+.tl-host-num{ flex:none; width:1.9em; height:1.9em; display:grid; place-items:center; border-radius:50%; background:#2f8b76; color:#fff8ee; font-weight:800; }
+.tl-host-dot{ flex:none; width:1.9em; text-align:center; color:#a4805a; font-weight:800; }
+.tl-host-card.is-correct{ background:#e7f5ee; border-color:#b9dfca; }
+.tl-host-ref{ text-align:center; }
+
+/* 폰 화면: 큰 터치 버튼 (어른도 쉽게 누르는 56~92px 터치 영역 · 큰 글씨) */
+.pl-touch-grid{ display:grid; gap:10px; }
+.pl-touch-grid.two{ grid-template-columns: repeat(2, 1fr); }
+.pl-touch-grid.choice-grid{ grid-template-columns: 1fr; }
+.pl-touch-btn{ min-height: 92px; border-radius:18px; border:2px solid var(--tone-line); background:#fffdf8; color:#33291f; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:10px 8px; touch-action: manipulation; }
+.pl-touch-btn:active{ transform: scale(.97); }
+.pl-touch-btn.ox-o{ border-color:#9fd3b8; background:#e7f5ee; color:#1f7a5f; }
+.pl-touch-btn.ox-x{ border-color:#f0bdb3; background:#fdeceb; color:#b4453a; }
+.pl-touch-emoji{ font-size: 2.5rem; line-height:1; }
+.pl-touch-label{ font-size: 1.5rem; letter-spacing:-.02em; }
+.pl-touch-btn.is-wrong{ opacity:.38; text-decoration: line-through; }
+.pl-touch-btn.choice{ flex-direction:row; justify-content:flex-start; gap:12px; min-height:72px; padding:12px 14px; text-align:left; }
+.pl-choice-num{ flex:none; width:1.7em; height:1.7em; display:grid; place-items:center; border-radius:50%; background:var(--tone-soft); color:var(--tone); font-size:1.15rem; }
+.pl-choice-text{ flex:1; font-size:1.18rem; word-break:keep-all; line-height:1.25; }
+.pl-emoji-stage{ text-align:center; font-size: clamp(2.4rem, 12vw, 3.4rem); line-height:1.25; padding: 8px 4px; background:#fffdf8; border:2px dashed var(--tone-line); border-radius:20px; word-break: break-word; }
+.pl-emoji-hint{ text-align:center; font-weight:700; }
+.pl-cho-wrap{ display:flex; flex-direction:column; gap:8px; align-items:center; background:#fffdf8; border:2px dashed var(--tone-line); border-radius:20px; padding:14px; }
+.pl-cho-line{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+.pl-cho-tile{ min-width:46px; height:58px; padding:0 8px; display:inline-grid; place-items:center; background:var(--tone-soft); border:2px solid var(--tone-line); border-radius:14px; font-size:1.9rem; font-weight:800; color:#2b2119; }
+.pl-ref{ font-size:.8rem; font-weight:700; color:#8a7a66; }
+.pl-input-big{ font-size:1.2rem; padding:15px 14px; }
+.pl-match-progress{ font-size:.95rem; font-weight:800; color:#6b5a48; text-align:center; }
+.pl-match-progress b{ color:var(--tone); font-size:1.15rem; }
+.pl-match-progress span{ font-size:.78rem; color:#a4805a; font-weight:700; }
+.pl-match-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+.pl-match-col{ display:flex; flex-direction:column; gap:8px; min-width:0; }
+.pl-match-col h4{ font-size:.78rem; font-weight:800; color:#8a7a66; letter-spacing:.04em; text-align:center; }
+.pl-match-tile{ min-height:60px; border-radius:14px; border:2px solid var(--tone-line); background:#fffdf8; color:#33291f; font-weight:800; font-size:1rem; padding:8px 6px; cursor:pointer; word-break:keep-all; line-height:1.2; touch-action: manipulation; }
+.pl-match-tile:active{ transform: scale(.97); }
+.pl-match-tile.is-sel{ background: var(--tone-soft); border-color: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 25%, transparent); }
+.pl-match-tile.is-matched{ background:#2f8b76; border-color:#2f8b76; color:#fff8ee; cursor:default; }
+.pl-match-tile.is-matched i{ font-style:normal; }
+.pl-tl-list{ display:flex; flex-direction:column; gap:9px; }
+.pl-tl-card{ display:flex; align-items:center; gap:12px; min-height:62px; border-radius:16px; border:2px solid var(--tone-line); background:#fffdf8; color:#33291f; font-weight:800; font-size:1.12rem; padding:10px 14px; text-align:left; cursor:pointer; word-break:keep-all; touch-action: manipulation; }
+.pl-tl-card:active{ transform: scale(.98); }
+.pl-tl-num{ flex:none; width:2em; height:2em; display:grid; place-items:center; border-radius:50%; background:var(--tone-soft); color:var(--tone); font-size:1rem; border:2px solid var(--tone-line); }
+.pl-tl-card.is-picked{ background: var(--tone-soft); border-color: var(--tone); }
+.pl-tl-card.is-picked .pl-tl-num{ background: var(--tone); color:#fff8ee; border-color: var(--tone); }
+.pl-tl-status{ text-align:center; font-size:.86rem; font-weight:800; color:#8a7a66; }
+
+/* 빙고: 긴 곡명·문장이 들어가는 칸은 글자를 더 줄여 한눈에 들어오게 */
+.pl-cell.is-xlong{ font-size: clamp(.52rem, 2.2vw, .74rem); letter-spacing: -.05em; line-height:1.08; }
+.pl-bingo-grid.cols-5 .pl-cell.is-xlong{ font-size: clamp(.44rem, 1.9vw, .62rem); letter-spacing: -.06em; }

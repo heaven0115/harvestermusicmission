@@ -47,6 +47,34 @@
     var m = String(s).match(/[\uac00-\ud7a3]/g);
     return m ? m.length : 0;
   }
+  /* 빙고는 엔진을 함께 씁니다: type === "bingo" 또는 id가 bingo로 시작 */
+  function isBingoId(id) { return !!id && (id === "bingo" || String(id).indexOf("bingo") === 0); }
+  function isBingoGame(g) { return !!(g && (g.type === "bingo" || isBingoId(g.id))); }
+  var CHO_LIST = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  function chosungOf(s) {
+    var out = "";
+    String(s == null ? "" : s).split("").forEach(function (ch) {
+      var code = ch.charCodeAt(0) - 0xAC00;
+      if (code >= 0 && code <= 11171) out += CHO_LIST.charAt(Math.floor(code / 588));
+      else if (/[\u3131-\u318e]/.test(ch)) out += ch;
+    });
+    return out;
+  }
+  function shuffledOrder(n) {
+    var a = [];
+    for (var i = 0; i < n; i++) a.push(i);
+    for (var t = 0; t < 12; t++) {
+      shuffleArr(a);
+      var same = true;
+      for (var k = 0; k < n; k++) if (a[k] !== k) { same = false; break; }
+      if (!same) break;
+    }
+    return a;
+  }
+  function matchCanonical(pairs) {
+    return pairs.map(function (p) { return p[0] + "=" + p[1]; }).sort().join("|");
+  }
+  function matchAnswerHash(pairs) { return answerHash(matchCanonical(pairs)); }
   var toastTimer = null;
   function toast(msg) {
     var el = $("#toast");
@@ -276,7 +304,7 @@
 
   /* ---------------------------------------------------------------- home */
   function cardHTML(g, i) {
-    var isBingo = g.id === "bingo";
+    var isBingo = isBingoGame(g);
     var countLabel = isBingo ? ((g.words || []).length + "낱말") : (g.items.length + "문제");
     return '<a class="game-card tone-' + g.tone + '" href="#/g/' + g.id + '" aria-label="' + esc(g.title) + ', ' + countLabel + '">' +
       '<div class="gc-eyebrow"><span>GAME ' + pad(i + 1) + '</span><span class="gc-count">' + countLabel + '</span></div>' +
@@ -299,7 +327,7 @@
     $("#dock").hidden = true;
     $("#app-title").textContent = "교회 레크레이션 게임";
     $("#app-sub").textContent = GAMES.length + "가지 게임 · " + totalItems() + "문제";
-    document.title = "교회 레크레이션 게임 · 10종";
+    document.title = "교회 레크레이션 게임 · " + GAMES.length + "종";
     $("#view").className = "view";
     $("#view").innerHTML =
       '<section class="hero">' +
@@ -335,7 +363,7 @@
     var game = null;
     for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) game = GAMES[i];
     if (!game) { location.hash = "#/"; return; }
-    if (game.id === "bingo") { openBingo(game); return; }
+    if (isBingoGame(game)) { openBingo(game); return; }
     quizQuestionChanged();
     state.game = game;
     state.items = itemsFor(game);
@@ -619,14 +647,125 @@
           '</div>' +
           '<div class="blank-msg' + (ex.msgKind ? " " + ex.msgKind : "") + '" id="blank-msg" aria-live="polite">' + esc(ex.msg || "") + '</div>';
       }
+    },
+
+    /* 10. ⭕❌ 성경 O/X 퀴즈 (어른용 터치) */
+    ox: {
+      sub: function (item) { return "O/X · " + (item.ref || "성경"); },
+      body: function (item) {
+        var ans = item.a
+          ? '<div class="ox-answer is-o"><span class="ox-big">⭕</span><b>맞다 (O)</b></div>'
+          : '<div class="ox-answer is-x"><span class="ox-big">❌</span><b>아니다 (X)</b></div>';
+        return '<span class="badge badge-lg">⭕ 맞다 / ❌ 아니다</span>' +
+          '<div class="giant-prompt ox-q">' + esc(item.q) + '</div>' +
+          (state.revealed
+            ? ans + '<div class="answer-box"><h4>정답 · ' + (item.a ? "O" : "X") + '</h4>' +
+                '<p class="answer-line">' + esc(item.note) + '</p>' +
+                '<p class="ref">' + esc(item.ref) + ' (개역개정)</p></div>'
+            : '<p class="lead">성도님 폰에 <b>⭕ 맞다 / ❌ 아니다</b> 두 버튼이 뜹니다. 탭 한 번으로 바로 채점! 정답 공개는 <b>정답 보기 (R)</b>.</p>');
+      }
+    },
+
+    /* 11. 🔢 성경 터치 사지선다 (어른용 터치) */
+    choice: {
+      sub: function (item) { return "4지선다 · " + (item.ref || "성경"); },
+      body: function (item) { return choiceHostHTML(item, ""); }
+    },
+
+    /* 12. 🃏 성경 짝맞추기 터치 (어른용 터치) */
+    match: {
+      sub: function (item) { return (item.title || "4쌍 짝맞추기") + " · " + item.pairs.length + "쌍"; },
+      body: function (item) {
+        var n = item.pairs.length;
+        if (!Array.isArray(state.extra.matchOrder) || state.extra.matchOrder.length !== n) state.extra.matchOrder = shuffledOrder(n);
+        var order = state.extra.matchOrder;
+        var ll = item.leftLabel || "왼쪽", rl = item.rightLabel || "오른쪽";
+        var lefts = item.pairs.map(function (p) { return '<span class="match-chip is-left">' + esc(p[0]) + '</span>'; }).join("");
+        var rights = order.map(function (k) { return '<span class="match-chip is-right">' + esc(item.pairs[k][1]) + '</span>'; }).join("");
+        var answer = state.revealed
+          ? '<div class="answer-box"><h4>정답 짝</h4>' +
+            item.pairs.map(function (p) { return '<p class="match-pair"><b>' + esc(p[0]) + '</b><span>↔</span>' + esc(p[1]) + '</p>'; }).join("") +
+            '<p class="ref">' + esc(item.note || "") + '</p></div>'
+          : '<p class="lead">성도님 폰에서 <b>' + esc(ll) + '</b>를 누르고 짝이 맞는 <b>' + esc(rl) + '</b>를 누르면 한 쌍이 잠깁니다. 4쌍을 모두 맞히면 자동으로 순위 등록!</p>';
+        return '<span class="badge badge-lg">🃏 4쌍 짝맞추기 · ' + esc(item.title || "") + '</span>' +
+          '<div class="match-board">' +
+            '<div class="match-col"><h5>' + esc(ll) + '</h5>' + lefts + '</div>' +
+            '<div class="match-col"><h5>' + esc(rl) + '</h5>' + rights + '</div>' +
+          '</div>' + answer;
+      }
+    },
+
+    /* 13. 🔠 성경 초성 퀴즈 (청장년) */
+    chosung: {
+      sub: function (item) { return (item.cat || "성경 초성") + " · " + item.answer.replace(/\s/g, "").length + "글자"; },
+      body: function (item) {
+        var tiles = item.chosung.split("").map(function (c) { return '<span class="cho-tile">' + esc(c) + '</span>'; }).join("");
+        return '<span class="badge badge-lg">' + esc(item.cat || "성경 초성") + ' · ' + item.answer.replace(/\s/g, "").length + '글자</span>' +
+          '<div class="cho-line" aria-label="초성 ' + esc(item.chosung.split("").join(" ")) + '">' + tiles + '</div>' +
+          '<p class="cho-hint">💡 ' + esc(item.hint) + (item.ref ? ' · ' + esc(item.ref) : '') + '</p>' +
+          (state.revealed
+            ? '<div class="answer-box"><h4>정답</h4><p class="answer-line">' + esc(item.answer) + '</p>' +
+              (item.ref ? '<p class="ref">' + esc(item.ref) + ' (개역개정)</p>' : '') + '</div>'
+            : '<p class="lead">폰에서 초성을 보고 답을 입력합니다. 정확히 맞히면 선착순 순위 등록!</p>');
+      }
+    },
+
+    /* 14. 😂 성경 이모지 퀴즈 (청장년 · 4지선다 터치) */
+    emoji_quiz: {
+      sub: function (item) { return "이모지 퀴즈 · 4지선다"; },
+      body: function (item) {
+        var top = '<div class="emoji-stage" aria-label="이모지 조합">' + esc(item.emoji) + '</div>' +
+          (item.hint ? '<p class="lead emoji-hint">💡 ' + esc(item.hint) + '</p>' : '');
+        return top + choiceHostHTML(item, "", true);
+      }
+    },
+
+    /* 15. ⚡ 성경 타임라인 순서 터치 (청장년) */
+    timeline: {
+      sub: function (item) { return (item.title || "성경 역사") + " · 4개 사건"; },
+      body: function (item) {
+        var n = item.events.length;
+        if (!Array.isArray(state.extra.tlOrder) || state.extra.tlOrder.length !== n) state.extra.tlOrder = shuffledOrder(n);
+        var order = state.extra.tlOrder;
+        if (state.revealed) {
+          return '<span class="badge badge-lg">⚡ ' + esc(item.title || "") + '</span>' +
+            '<div class="tl-host-list">' + item.events.map(function (ev, i) {
+              return '<div class="tl-host-card is-correct"><span class="tl-host-num">' + (i + 1) + '</span><span>' + esc(ev) + '</span></div>';
+            }).join("") + '</div>' +
+            (item.ref ? '<p class="ref tl-host-ref">' + esc(item.ref) + '</p>' : '');
+        }
+        return '<span class="badge badge-lg">⚡ ' + esc(item.title || "") + '</span>' +
+          '<div class="tl-host-list">' + order.map(function (k) {
+            return '<div class="tl-host-card"><span class="tl-host-dot">•</span><span>' + esc(item.events[k]) + '</span></div>';
+          }).join("") + '</div>' +
+          '<p class="lead">성도님 폰에 사건 4개가 뒤섞여 나옵니다. 일어난 순서대로 <b>1 → 2 → 3 → 4</b> 탭하면 자동 채점·선착순 순위 등록!</p>';
+      }
     }
   };
+
+  function choiceHostHTML(item, extraTop, compact) {
+    var opts = item.options.map(function (o, i) {
+      var cls = "choice-opt";
+      if (state.revealed && i === item.answer) cls += " is-answer";
+      if (state.revealed && i !== item.answer) cls += " is-dim";
+      return '<div class="' + cls + '"><b>' + (i + 1) + '</b><span>' + esc(o) + '</span>' +
+        (state.revealed && i === item.answer ? '<em>정답</em>' : '') + '</div>';
+    }).join("");
+    var q = item.q ? '<div class="giant-prompt choice-q">' + esc(item.q) + '</div>' : "";
+    return (extraTop || "") + q +
+      '<div class="choice-grid' + (compact ? " is-compact" : "") + '">' + opts + '</div>' +
+      (state.revealed
+        ? '<div class="answer-box"><h4>정답은 ' + (item.answer + 1) + '번 · ' + esc(item.options[item.answer]) + '</h4>' +
+          (item.ref ? '<p class="ref">' + esc(item.ref) + ' (개역개정)</p>' : '') +
+          (item.note ? '<p class="answer-line">' + esc(item.note) + '</p>' : '') + '</div>'
+        : '<p class="lead">성도님 폰의 1~4번 큰 카드를 탭하면 바로 채점·순위 등록!</p>');
+  }
 
   /* ---------------------------------------------------------------- render */
   function renderGame() {
     var game = state.game;
     if (!game) return;
-    if (game.id === "bingo") { renderBingoHost(); quizAfterRender(); return; }
+    if (isBingoGame(game)) { renderBingoHost(); quizAfterRender(); return; }
     var view = VIEWS[game.id];
     if (!state.items.length) {
       $("#view").innerHTML = '<p class="lead">문제가 없습니다. <b>✎ 문제 편집</b>에서 문제를 추가해 주세요.</p>';
@@ -679,7 +818,7 @@
   }
 
   function next() {
-    if (!state.game || state.game.id === "bingo") return;
+    if (!state.game || isBingoGame(state.game)) return;
     state.revealed = false;
     state.extra = {};
     state.idx = state.idx + 1;
@@ -690,7 +829,7 @@
     renderGame();
   }
   function prev() {
-    if (!state.game || state.game.id === "bingo") return;
+    if (!state.game || isBingoGame(state.game)) return;
     state.revealed = false;
     state.extra = {};
     state.idx = state.idx - 1;
@@ -701,7 +840,7 @@
     renderGame();
   }
   function shuffleItems() {
-    if (!state.game || state.game.id === "bingo") return;
+    if (!state.game || isBingoGame(state.game)) return;
     shuffleArr(state.items);
     state.idx = 0;
     state.revealed = false;
@@ -713,7 +852,7 @@
     renderGame();
   }
   function toggleReveal() {
-    if (!state.game || state.game.id === "bingo") return;
+    if (!state.game || isBingoGame(state.game)) return;
     state.revealed = !state.revealed;
     Sound.pop();
     renderGame();
@@ -981,6 +1120,43 @@
       if (!Array.isArray(it.answers) || bl !== it.answers.length) return "verse의 {} 개수와 answers 개수가 같아야 합니다.";
       if (!Array.isArray(it.bank) || it.bank.length < it.answers.length) return "bank(보기 단어)가 answers보다 적습니다.";
       return "";
+    },
+    ox: function (it) {
+      return (typeof it.q === "string" && it.q.length > 0 && typeof it.a === "boolean" && typeof it.ref === "string")
+        ? "" : "q(질문), a(true/false), ref(장절), note(해설)가 필요합니다.";
+    },
+    choice: function (it) {
+      return (typeof it.q === "string" && it.q.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "q(질문), options(보기 4개), answer(정답 번호 0~3), ref(장절)가 필요합니다.";
+    },
+    emoji_quiz: function (it) {
+      return (typeof it.emoji === "string" && it.emoji.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "emoji, options(보기 4개), answer(정답 번호 0~3), note(해설)가 필요합니다.";
+    },
+    chosung: function (it) {
+      var answers = (Array.isArray(it.answers) && it.answers.length) ? it.answers : [it.answer];
+      var ok = typeof it.answer === "string" && it.answer.length > 0 && typeof it.chosung === "string" &&
+        answers.every(function (a) { return chosungOf(a) === it.chosung; });
+      return ok ? "" : "chosung(띄어쓰기 없이)은 answer(정답)의 초성과 같아야 합니다.";
+    },
+    match: function (it) {
+      if (!Array.isArray(it.pairs) || it.pairs.length !== 4) return "pairs에 4쌍 [왼쪽, 오른쪽]이 필요합니다.";
+      var seen = {};
+      for (var i = 0; i < it.pairs.length; i++) {
+        var p = it.pairs[i];
+        if (!Array.isArray(p) || p.length !== 2 || typeof p[0] !== "string" || typeof p[1] !== "string" || !p[0] || !p[1]) return "각 쌍은 [왼쪽, 오른쪽] 두 글자열이어야 합니다.";
+        var k1 = normAnswer(p[0]), k2 = normAnswer(p[1]);
+        if (seen[k1] || seen[k2]) return "한 문제 안에서 타일 글자가 겹치면 안 됩니다.";
+        seen[k1] = 1; seen[k2] = 1;
+      }
+      return "";
+    },
+    timeline: function (it) {
+      return (Array.isArray(it.events) && it.events.length === 4 &&
+        it.events.every(function (e) { return typeof e === "string" && e.length > 0; }))
+        ? "" : "events에 일어난 순서대로 사건 4개가 필요합니다.";
     }
   };
 
@@ -999,7 +1175,13 @@
       charades: "cat(분류), word(제시어), tip(힌트)",
       orders: "answer(지령), hint(힌트), note(설명), tiles(글자 9개)",
       speed: "answer(문장), ref(장절), rows[{c:글자, w:단어}]",
-      blank: "ref(장절), verse({}로 빈칸), answers([]), bank(보기 단어[])"
+      blank: "ref(장절), verse({}로 빈칸), answers([]), bank(보기 단어[])",
+      ox: "q(질문), a(true/false), ref(장절), note(해설)",
+      choice: "q(질문), options([보기 4개]), answer(정답 번호 0~3), ref(장절)",
+      emoji_quiz: "emoji, hint(힌트), options([보기 4개]), answer(정답 번호 0~3), note(해설)",
+      chosung: "chosung(초성), cat(분류), hint(힌트), answer(정답), answers([정답]), ref(장절)",
+      match: "title(제목), leftLabel, rightLabel, pairs([[왼쪽, 오른쪽] × 4]), note(해설)",
+      timeline: "title(제목), events(일어난 순서대로 사건 4개), ref(참고)"
     }[game.id];
     var modal = $("#modal");
     modal.hidden = false;
@@ -1171,13 +1353,14 @@
     ok = true; for (i = 0; i < n; i++) if (!marks[i * n + (n - 1 - i)]) ok = false; if (ok) lines++;
     return lines;
   }
-  /* 빙고 게임 데이터(낱말 풀) */
+  /* 빙고 게임 데이터(낱말 풀) — 지금 고른 빙고 게임의 낱말을 씁니다. */
   function bingoGame() {
-    for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === "bingo") return GAMES[i];
+    if (state.game && isBingoGame(state.game)) return state.game;
+    for (var i = 0; i < GAMES.length; i++) if (isBingoGame(GAMES[i])) return GAMES[i];
     return null;
   }
   function bingoPool() {
-    var g = bingoGame();
+    var g = state.game && isBingoGame(state.game) ? state.game : bingoGame();
     return (g && Array.isArray(g.words) && g.words.length) ? g.words.slice() : [];
   }
   /* 빙고판의 목표 줄 수를 맞혔을 때 칠해진 칸의 줄 수 */
@@ -1350,7 +1533,7 @@
     calledWords: [], ranks: [], forcePublish: false
   };
 
-  function currentGameIsBingo() { return !!(state.game && state.game.id === "bingo"); }
+  function currentGameIsBingo() { return isBingoGame(state.game); }
 
   function loadBingoPrefs() {
     var p = read(BINGO_LS, null);
@@ -1394,7 +1577,7 @@
 
   function renderBingoHost() {
     var game = state.game;
-    if (!game || game.id !== "bingo") return;
+    if (!game || !isBingoGame(game)) return;
     var pool = bingoPool();
     var called = Bingo.calledWords;
     var latest = called.length ? called[called.length - 1] : "";
@@ -1494,6 +1677,28 @@
     if (gameId === "speed") return { rows: (item.rows || []).map(function (r) { return { c: r.c, w: r.w }; }), hashes: [answerHash(item.answer)] };
     if (gameId === "orders") return { tiles: (item.tiles || []).slice(), len: String(item.answer || "").replace(/\s/g, "").length, hashes: [answerHash(item.answer)] };
     if (gameId === "blank") return { ref: item.ref, verse: item.verse, bank: (item.bank || []).slice(), blanks: (item.answers || []).length, hashes: (item.answers || []).map(answerHash) };
+    if (gameId === "ox") return { q: item.q, hashes: [answerHash(item.a ? "O" : "X")] };
+    if (gameId === "choice") return { q: item.q, options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "emoji_quiz") return { emoji: item.emoji, hint: item.hint || "", options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "chosung") {
+      var cAns = (Array.isArray(item.answers) && item.answers.length) ? item.answers : [item.answer];
+      return { chosung: item.chosung, cat: item.cat || "", hint: item.hint || "", ref: item.ref || "", len: String(item.answer || "").replace(/\s/g, "").length, hashes: uniqArr(cAns.map(answerHash)) };
+    }
+    if (gameId === "match") {
+      var n = (item.pairs || []).length;
+      var order = (Array.isArray(state.extra.matchOrder) && state.extra.matchOrder.length === n) ? state.extra.matchOrder : shuffledOrder(n);
+      return {
+        title: item.title || "", leftLabel: item.leftLabel || "왼쪽", rightLabel: item.rightLabel || "오른쪽",
+        left: item.pairs.map(function (p) { return { t: p[0], h: answerHash(p[1]) }; }),
+        right: order.map(function (k) { return { t: item.pairs[k][1] }; }),
+        hashes: [matchAnswerHash(item.pairs)]
+      };
+    }
+    if (gameId === "timeline") {
+      var m = (item.events || []).length;
+      var tl = (Array.isArray(state.extra.tlOrder) && state.extra.tlOrder.length === m) ? state.extra.tlOrder : shuffledOrder(m);
+      return { title: item.title || "", events: tl.map(function (k) { return item.events[k]; }), hashes: [answerHash(item.events.join(""))] };
+    }
     return null;
   }
 
@@ -1503,7 +1708,7 @@
       var bg = state.game;
       return {
         active: true, mode: "bingo", roundId: Bingo.roundId, startedAt: Bingo.startedAt,
-        gameId: "bingo", gameTitle: bg.title, gameEmoji: bg.emoji, gameTone: bg.tone,
+        gameId: bg.id, gameTitle: bg.title, gameEmoji: bg.emoji, gameTone: bg.tone,
         bingo: { gridSize: Bingo.gridSize, targetLines: Bingo.targetLines, words: bingoPool(), calledWords: Bingo.calledWords.slice() }
       };
     }
@@ -1621,7 +1826,7 @@
     var st = buildHostState();
     var head, sub, ranks, emptyText, countTag;
     if (isBingo) {
-      head = "🎯 성경 빙고 · " + Bingo.gridSize + "×" + Bingo.gridSize + " · 목표 " + Bingo.targetLines + "줄";
+      head = (st.gameEmoji || "🎯") + " " + (st.gameTitle || "빙고") + " · " + Bingo.gridSize + "×" + Bingo.gridSize + " · 목표 " + Bingo.targetLines + "줄";
       sub = "폰에서 목표 " + Bingo.targetLines + "줄을 먼저 채운 성도님부터 여기에 올라옵니다. (뽑은 낱말 " + Bingo.calledWords.length + "개)";
       ranks = Bingo.ranks;
       countTag = "BINGO ";
@@ -1786,12 +1991,16 @@
   var PLS = { name: "churchGames.playerName.v1", board: "churchGames.bingoBoard.v1" };
   var P = {
     id: SELF_ID, name: "", state: null, roundId: "", solved: false, pending: false, rank: 0, ms: 0,
-    fb: null, draft: "", orderText: "", blankPicks: [], blankTyped: "", bingo: null, retryTimer: null
+    fb: null, draft: "", orderText: "", blankPicks: [], blankTyped: "", bingo: null, retryTimer: null,
+    oxWrong: null, choiceWrong: {}, match: null, timeline: []
   };
 
   function saveName() { try { localStorage.setItem(PLS.name, P.name || ""); } catch (e) {} }
   function playerRequestSync() { rtSend("sync-request", { name: P.name || "" }); }
-  function resetDrafts() { P.draft = ""; P.orderText = ""; P.blankPicks = []; P.blankTyped = ""; }
+  function resetDrafts() {
+    P.draft = ""; P.orderText = ""; P.blankPicks = []; P.blankTyped = "";
+    P.oxWrong = null; P.choiceWrong = {}; P.match = null; P.timeline = [];
+  }
 
   function initPlayer() {
     document.body.classList.add("mode-play");
@@ -1830,7 +2039,7 @@
   function playerCardHTML() {
     var st = P.state;
     if (!st || !st.active) return playerWaitingHTML();
-    if (st.mode === "bingo" || st.gameId === "bingo") return playerBingoHTML(st);
+    if (st.mode === "bingo" || isBingoId(st.gameId)) return playerBingoHTML(st);
     if (!st.playable || !st.item) return playerLiveOnlyHTML(st);
     if (P.solved) return playerSolvedHTML(st);
     return playerQuestionHTML(st);
@@ -1950,6 +2159,86 @@
           '</div>' +
           '<p class="pl-tip">빈칸을 누르면 지워집니다.</p>' +
         '</div>';
+    } else if (gid === "ox") {
+      var wrongOx = P.oxWrong;
+      body =
+        '<div class="pl-prompt-wrap">' +
+          '<span class="pl-badge">⭕ 맞다 / ❌ 아니다</span>' +
+          '<div class="pl-prompt">' + esc(item.q) + '</div>' +
+        '</div>' +
+        '<div class="pl-touch-grid two">' +
+          '<button type="button" class="pl-touch-btn ox-o' + (wrongOx === "o" ? " is-wrong" : "") + '" data-pl-ox="o">' +
+            '<span class="pl-touch-emoji">⭕</span><span class="pl-touch-label">맞다</span></button>' +
+          '<button type="button" class="pl-touch-btn ox-x' + (wrongOx === "x" ? " is-wrong" : "") + '" data-pl-ox="x">' +
+            '<span class="pl-touch-emoji">❌</span><span class="pl-touch-label">아니다</span></button>' +
+        '</div>' +
+        '<p class="pl-tip">버튼을 한 번 탭하면 바로 채점됩니다.</p>';
+    } else if (gid === "choice" || gid === "emoji_quiz") {
+      var wrongMap = P.choiceWrong || {};
+      var optsHtml = (item.options || []).map(function (o, i) {
+        var cls = "pl-touch-btn choice" + (wrongMap[i] ? " is-wrong" : "");
+        return '<button type="button" class="' + cls + '" data-pl-choice="' + i + '"' + (wrongMap[i] ? ' aria-disabled="true"' : '') + '>' +
+          '<b class="pl-choice-num">' + (i + 1) + '</b><span class="pl-choice-text">' + esc(o) + '</span></button>';
+      }).join("");
+      body =
+        (gid === "emoji_quiz"
+          ? '<div class="pl-emoji-stage" aria-label="이모지 조합">' + esc(item.emoji) + '</div>' +
+            (item.hint ? '<p class="pl-lead pl-emoji-hint">💡 ' + esc(item.hint) + '</p>' : '')
+          : '<div class="pl-prompt-wrap"><span class="pl-badge">1~4번 중 하나를 탭!</span><div class="pl-prompt">' + esc(item.q) + '</div></div>') +
+        '<div class="pl-touch-grid choice-grid">' + optsHtml + '</div>' +
+        '<p class="pl-tip">보기 카드를 한 번 탭하면 바로 채점됩니다.</p>';
+    } else if (gid === "chosung") {
+      var chTiles = String(item.chosung || "").split("").map(function (c) { return '<span class="pl-cho-tile">' + esc(c) + '</span>'; }).join("");
+      body =
+        '<div class="pl-cho-wrap">' +
+          '<span class="pl-badge">' + esc(item.cat || "성경 초성") + ' · ' + esc(item.len || 0) + '글자</span>' +
+          '<div class="pl-cho-line">' + chTiles + '</div>' +
+          '<p class="pl-lead">💡 ' + esc(item.hint || "") + '</p>' +
+          (item.ref ? '<p class="pl-ref">' + esc(item.ref) + ' (개역개정)</p>' : '') +
+        '</div>' +
+        '<div class="pl-inputrow">' +
+          '<input id="pl-answer" class="pl-input pl-input-big" type="text" placeholder="초성에 맞는 답을 입력하세요" autocomplete="off" enterkeyhint="send" value="' + esc(P.draft) + '">' +
+          '<button class="pl-send" id="pl-submit" type="button">정답 보내기</button>' +
+        '</div>';
+    } else if (gid === "match") {
+      if (!P.match) P.match = { sel: null, matched: {} };
+      var mt = P.match;
+      var matchedRight = {};
+      Object.keys(mt.matched).forEach(function (lk) { matchedRight[mt.matched[lk]] = true; });
+      var leftTiles = (item.left || []).map(function (t, i) {
+        var done = mt.matched[i] !== undefined;
+        var cls = "pl-match-tile" + (done ? " is-matched" : (mt.sel === i ? " is-sel" : ""));
+        return '<button type="button" class="' + cls + '" data-pl-left="' + i + '"' + (done ? ' disabled aria-disabled="true"' : '') + '>' + esc(t.t) + (done ? ' <i>✓</i>' : '') + '</button>';
+      }).join("");
+      var rightTiles = (item.right || []).map(function (t, i) {
+        var done = !!matchedRight[i];
+        var cls = "pl-match-tile" + (done ? " is-matched" : "");
+        return '<button type="button" class="' + cls + '" data-pl-right="' + i + '"' + (done ? ' disabled aria-disabled="true"' : '') + '>' + esc(t.t) + (done ? ' <i>✓</i>' : '') + '</button>';
+      }).join("");
+      var doneCnt = Object.keys(mt.matched).length;
+      body =
+        '<div class="pl-match-progress">맞힌 짝 <b>' + doneCnt + ' / ' + (item.left || []).length + '</b>' +
+          (mt.sel !== null && mt.sel !== undefined ? ' · <span>이제 ' + esc(item.rightLabel || "오른쪽") + '를 탭하세요</span>' : '') + '</div>' +
+        '<div class="pl-match-grid">' +
+          '<div class="pl-match-col"><h4>' + esc(item.leftLabel || "왼쪽") + '</h4>' + leftTiles + '</div>' +
+          '<div class="pl-match-col"><h4>' + esc(item.rightLabel || "오른쪽") + '</h4>' + rightTiles + '</div>' +
+        '</div>' +
+        '<p class="pl-tip">왼쪽 타일을 누르고 짝이 맞는 오른쪽 타일을 누르세요. 틀리면 다시 고르면 돼요.</p>';
+    } else if (gid === "timeline") {
+      var picks = P.timeline || [];
+      var evs = item.events || [];
+      var cards = evs.map(function (t, i) {
+        var pos = picks.indexOf(i);
+        return '<button type="button" class="pl-tl-card' + (pos !== -1 ? " is-picked" : "") + '" data-pl-tl="' + i + '"' +
+          ' aria-pressed="' + (pos !== -1 ? 'true' : 'false') + '">' +
+          '<span class="pl-tl-num">' + (pos !== -1 ? (pos + 1) : "?") + '</span>' +
+          '<span class="pl-tl-text">' + esc(t) + '</span></button>';
+      }).join("");
+      body =
+        '<div class="pl-prompt-wrap"><span class="pl-badge">⚡ ' + esc(item.title || "성경 사건") + '</span>' +
+          '<p class="pl-lead">일어난 순서대로 <b>1 → 2 → 3 → 4</b> 탭하세요. 다시 누르면 취소됩니다.</p></div>' +
+        '<div class="pl-tl-list">' + cards + '</div>' +
+        '<div class="pl-tl-status">' + picks.length + ' / ' + evs.length + ' 선택' + (picks.length === evs.length ? ' · 채점!' : '') + '</div>';
     }
     return head + body + feedbackHTML();
   }
@@ -1986,6 +2275,7 @@
       if (b.marks[i]) cls += " marked";
       if (calledSet[w]) cls += " called";
       if (String(w).length >= 5) cls += " is-long";
+      if (String(w).length >= 9) cls += " is-xlong";
       return '<button type="button" class="' + cls + '" data-pl-cell="' + i + '" aria-pressed="' + (b.marks[i] ? "true" : "false") + '">' + esc(w) + '</button>';
     }).join("");
     var banner = "";
@@ -1999,8 +2289,8 @@
         '</div>';
     }
     return '<div class="pl-qhead">' +
-        '<span class="pl-qemoji" aria-hidden="true">🎯</span>' +
-        '<div><h2>성경 빙고</h2><p>' + n + '×' + n + ' 빙고판 · 목표 ' + target + '줄</p></div>' +
+        '<span class="pl-qemoji" aria-hidden="true">' + esc(st.gameEmoji || "🎯") + '</span>' +
+        '<div><h2>' + esc(st.gameTitle || "빙고") + '</h2><p>' + n + '×' + n + ' 빙고판 · 목표 ' + target + '줄</p></div>' +
       '</div>' +
       '<div class="pl-called">' +
         (latest ? '<div class="pl-called-latest">📣 방금 부른 낱말 <b>' + esc(latest) + '</b></div>' : '<div class="pl-called-latest is-empty">사회자가 낱말을 뽑으면 여기에 보여요</div>') +
@@ -2044,7 +2334,7 @@
       renderPlayer();
       return;
     }
-    if (st.mode === "bingo" || st.gameId === "bingo") {
+    if (st.mode === "bingo" || isBingoId(st.gameId)) {
       var b = st.bingo || {};
       var n = (b.gridSize === 5) ? 5 : 4;
       var words = Array.isArray(b.words) ? b.words : [];
@@ -2148,19 +2438,42 @@
     if (P.fb && P.fb.kind !== "ok") { P.fb = null; updateFeedback(); }
   }
 
-  function playerSubmit() {
-    var st = P.state;
-    if (!st || !st.active || !st.playable || !st.item || P.solved) return;
-    if (st.mode === "bingo" || st.gameId === "bingo") return;
+  /* 이름 확인 (매 탭마다 필요) */
+  function requirePlayerName() {
     var nameEl = $("#pl-name");
     var nm = cleanName(nameEl ? nameEl.value : P.name);
     if (!nm) {
       P.fb = { kind: "warn", text: "먼저 이름을 적어 주세요 🙂" };
-      updateFeedback();
-      if (nameEl) nameEl.focus();
-      return;
+      return null;
     }
     P.name = nm; saveName();
+    return nm;
+  }
+  function shakePlayerFeedback() {
+    var el = $("#pl-feedback");
+    if (!el) return;
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+  }
+  /* 정답을 보내고 “정답입니다!” 화면으로 */
+  function markSolvedAndSend(payload) {
+    var st = P.state;
+    if (!st) return;
+    P.solved = true; P.pending = true; P.rank = 0; P.ms = 0; P.fb = null;
+    Sound.success();
+    rtSend("quiz-answer", payload);
+    renderPlayer();
+    clearTimeout(P.retryTimer);
+    P.retryTimer = setTimeout(function () { if (P.solved && P.pending && !P.rank) rtSend("quiz-answer", payload); }, 2500);
+  }
+
+  function playerSubmit() {
+    var st = P.state;
+    if (!st || !st.active || !st.playable || !st.item || P.solved) return;
+    if (st.mode === "bingo" || isBingoId(st.gameId)) return;
+    var nm = requirePlayerName();
+    if (!nm) { updateFeedback(); var ne = $("#pl-name"); if (ne) ne.focus(); return; }
     var gid = st.gameId, item = st.item;
     var res;
     if (gid === "blank") {
@@ -2181,14 +2494,135 @@
       Sound.fail();
       return;
     }
-    P.solved = true; P.pending = true; P.rank = 0; P.ms = 0; P.fb = null;
     var payload = { roundId: st.roundId, id: P.id, name: P.name };
     if (gid === "blank") payload.parts = res.parts; else payload.h = res.h;
-    Sound.success();
-    rtSend("quiz-answer", payload);
+    markSolvedAndSend(payload);
+  }
+
+  /* ---- player: 어른용 터치 게임 (O/X · 사지선다 · 짝맞추기 · 타임라인) ---- */
+  function playerOxTap(val) {
+    var st = P.state;
+    if (!st || st.gameId !== "ox" || !st.item || P.solved) return;
+    if (!requirePlayerName()) { renderPlayer(); shakePlayerFeedback(); return; }
+    var h = hashRaw(normAnswer(val === "o" ? "O" : "X"));
+    if (st.item.hashes.indexOf(h) !== -1) {
+      markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: h });
+      return;
+    }
+    P.oxWrong = val;
+    P.fb = { kind: "no", text: "😅 아쉬워요! 다시 한번 생각해 보세요" };
+    Sound.fail();
     renderPlayer();
-    clearTimeout(P.retryTimer);
-    P.retryTimer = setTimeout(function () { if (P.solved && P.pending && !P.rank) rtSend("quiz-answer", payload); }, 2500);
+    shakePlayerFeedback();
+  }
+  function playerChoiceTap(i) {
+    var st = P.state;
+    if (!st || (st.gameId !== "choice" && st.gameId !== "emoji_quiz") || !st.item || P.solved) return;
+    var opts = st.item.options || [];
+    if (i < 0 || i >= opts.length) return;
+    if (P.choiceWrong && P.choiceWrong[i]) return;
+    if (!requirePlayerName()) { renderPlayer(); shakePlayerFeedback(); return; }
+    var h = hashRaw(normAnswer(opts[i]));
+    if (st.item.hashes.indexOf(h) !== -1) {
+      markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: h });
+      return;
+    }
+    P.choiceWrong = P.choiceWrong || {};
+    P.choiceWrong[i] = true;
+    P.fb = { kind: "no", text: "😅 아쉬워요! 다시 골라 보세요" };
+    Sound.fail();
+    renderPlayer();
+    shakePlayerFeedback();
+  }
+  function playerMatchTap(side, i) {
+    var st = P.state;
+    if (!st || st.gameId !== "match" || !st.item || P.solved) return;
+    var item = st.item;
+    if (!P.match) P.match = { sel: null, matched: {} };
+    var mt = P.match;
+    if (side === "left") {
+      if (mt.matched[i] !== undefined) return;
+      mt.sel = (mt.sel === i) ? null : i;
+      P.fb = null;
+      Sound.click();
+      renderPlayer();
+      return;
+    }
+    if (mt.sel === null || mt.sel === undefined) {
+      P.fb = { kind: "warn", text: "먼저 " + (item.leftLabel || "왼쪽") + " 타일을 누르세요" };
+      renderPlayer();
+      return;
+    }
+    var used = {};
+    Object.keys(mt.matched).forEach(function (k) { used[mt.matched[k]] = true; });
+    if (used[i]) return;
+    if (!requirePlayerName()) { renderPlayer(); shakePlayerFeedback(); return; }
+    var l = mt.sel;
+    var rightT = (item.right[i] || {}).t || "";
+    var rightHash = hashRaw(normAnswer(rightT));
+    if ((item.left[l] || {}).h === rightHash) {
+      mt.matched[l] = i;
+      mt.sel = null;
+      P.fb = null;
+      Sound.pop();
+      var doneCnt = Object.keys(mt.matched).length;
+      if (doneCnt >= (item.left || []).length) {
+        var canon = Object.keys(mt.matched).map(function (li) { return item.left[li].t + "=" + item.right[mt.matched[li]].t; }).sort().join("|");
+        var hh = answerHash(canon);
+        if ((item.hashes || []).indexOf(hh) === -1) { renderPlayer(); return; }
+        markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: hh });
+        return;
+      }
+      renderPlayer();
+      return;
+    }
+    mt.sel = null;
+    P.fb = { kind: "no", text: "😅 짝이 아니에요! 다시 골라 보세요" };
+    Sound.fail();
+    renderPlayer();
+    shakePlayerFeedback();
+  }
+  function playerTimelineTap(i) {
+    var st = P.state;
+    if (!st || st.gameId !== "timeline" || !st.item || P.solved) return;
+    var evs = st.item.events || [];
+    if (i < 0 || i >= evs.length) return;
+    if (!Array.isArray(P.timeline)) P.timeline = [];
+    var pos = P.timeline.indexOf(i);
+    if (pos !== -1) {
+      P.timeline.splice(pos, 1);
+      P.fb = null;
+      Sound.click();
+      renderPlayer();
+      return;
+    }
+    if (P.timeline.length >= evs.length) return;
+    P.timeline.push(i);
+    P.fb = null;
+    Sound.pop();
+    if (P.timeline.length === evs.length) {
+      var nm = cleanName($("#pl-name") ? $("#pl-name").value : P.name);
+      if (!nm) {
+        P.timeline.pop();
+        P.fb = { kind: "warn", text: "먼저 이름을 적어 주세요 🙂" };
+        renderPlayer();
+        return;
+      }
+      P.name = nm; saveName();
+      var seq = P.timeline.map(function (k) { return evs[k]; }).join("");
+      var h = answerHash(seq);
+      if ((st.item.hashes || []).indexOf(h) !== -1) {
+        markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: h });
+        return;
+      }
+      P.timeline = [];
+      P.fb = { kind: "no", text: "😅 순서가 달라요! 다시 차례대로 눌러 보세요" };
+      Sound.fail();
+      renderPlayer();
+      shakePlayerFeedback();
+      return;
+    }
+    renderPlayer();
   }
 
   /* ---- player: 빙고 ---- */
@@ -2221,7 +2655,7 @@
   }
   function playerCellTap(i) {
     var st = P.state;
-    if (!st || st.gameId !== "bingo") return;
+    if (!st || !isBingoId(st.gameId)) return;
     var b = P.bingo;
     if (!b || i < 0 || i >= b.marks.length) return;
     b.marks[i] = !b.marks[i];
@@ -2296,6 +2730,16 @@
       if (!t || !t.closest) return;
       var cell = t.closest("[data-pl-cell]");
       if (cell) { playerCellTap(Number(cell.dataset.plCell)); return; }
+      var oxBtn = t.closest("[data-pl-ox]");
+      if (oxBtn) { playerOxTap(oxBtn.dataset.plOx); return; }
+      var chBtn = t.closest("[data-pl-choice]");
+      if (chBtn) { playerChoiceTap(Number(chBtn.dataset.plChoice)); return; }
+      var lBtn = t.closest("[data-pl-left]");
+      if (lBtn) { playerMatchTap("left", Number(lBtn.dataset.plLeft)); return; }
+      var rBtn = t.closest("[data-pl-right]");
+      if (rBtn) { playerMatchTap("right", Number(rBtn.dataset.plRight)); return; }
+      var tlBtn = t.closest("[data-pl-tl]");
+      if (tlBtn) { playerTimelineTap(Number(tlBtn.dataset.plTl)); return; }
       var tile = t.closest("[data-pl-tile]");
       if (tile && P.state && P.state.gameId === "orders") { playerTileTap(Number(tile.dataset.plTile)); return; }
       var chip = t.closest("[data-pl-chip]");
@@ -2390,7 +2834,7 @@
     var t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === " ") { e.preventDefault(); if (state.game && state.game.id !== "bingo") Timer.toggle(); }
+    if (e.key === " ") { e.preventDefault(); if (state.game && !isBingoGame(state.game)) Timer.toggle(); }
     else if (e.key === "ArrowRight") { if (state.game) { e.preventDefault(); next(); } }
     else if (e.key === "ArrowLeft") { if (state.game) { e.preventDefault(); prev(); } }
     else if (e.key === "r" || e.key === "R") { if (state.game) toggleReveal(); }
@@ -2465,7 +2909,7 @@
   /* ---------------------------------------------------------------- router */
   function route() {
     var h = location.hash || "#/";
-    var m = h.match(/^#\/g\/([a-z]+)/);
+    var m = h.match(/^#\/g\/([a-z0-9_]+)/);
     if (m) {
       openGame(m[1]);
     } else {
