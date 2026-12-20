@@ -2005,6 +2005,16 @@
   function initPlayer() {
     document.body.classList.add("mode-play");
     try { P.name = (localStorage.getItem(PLS.name) || "").slice(0, 12); } catch (e) {}
+    /* 소통방처럼 ?name=... 또는 #name=... 로 들어오면 이름을 미리 채워 줍니다. */
+    try {
+      var pre = (QS && QS.get("name")) || "";
+      if (!pre) {
+        var hm = String(window.location.hash || "").match(/[#&]name=([^&]+)/);
+        if (hm) { try { pre = decodeURIComponent(hm[1].replace(/\+/g, " ")); } catch (e) { pre = hm[1]; } }
+      }
+      pre = cleanName(pre);
+      if (pre) { P.name = pre; saveName(); }
+    } catch (e) {}
     var host = document.createElement("div");
     host.id = "player";
     host.className = "player";

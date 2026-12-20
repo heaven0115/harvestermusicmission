@@ -11,6 +11,10 @@
   var LS = 'cpc_fellowship_' + ROOM;
   var AUTHOR_KEY = 'cpc_fellowship_author';
   var LISTEN_NAME_KEY = 'cpc_fellowship_listen_name';
+  var GAMES_MODE_KEY = 'cpc_fellowship_games_mode';
+  // 🎮 레크레이션 게임 — 소통방 안 iframe으로 바로 엽니다. (게임 자산을 고치면 버전을 함께 올립니다)
+  var GAMES_URL = '../games/';
+  var GAMES_VER = '20261220b';
 
   // 📷 월례회 QR 출석 — QR로 들어온 성도가 이름을 적으면 이 방의 회원 명부에 자동 등록합니다.
   // 명부는 공지 한 줄(태그)에 이름을 덧붙이는 방식이라, 여러 사람이 동시에 찍어도 서로 덮어쓰지 않습니다.
@@ -91,7 +95,8 @@
     { id: 'attend', label: '출석' },
     { id: 'photo', label: '사진' },
     { id: 'report', label: '모임보고서' },
-    { id: 'secret', label: '목사님께' }
+    { id: 'secret', label: '목사님께' },
+    { id: 'games', label: '🎮 게임' }
   ]);
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -106,6 +111,7 @@
     author: '',
     fetchedAt: 0,
     orgFilter: 'all',
+    gamesMode: 'play',
     rosterBible: null,
     bible: { since: 'month', board: null, names: null, word: null, loading: false }
   };
@@ -309,9 +315,10 @@
       case 'photo': body = renderPhotos(); break;
       case 'report': body = renderReport(); break;
       case 'secret': body = renderSecret(); break;
+      case 'games': body = renderGames(); break;
     }
     el.view.innerHTML = head + body;
-    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org');
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org' || state.tab === 'games');
     markTabs();
     if (state.tab === 'bible') {
       loadBibleWord();
@@ -329,6 +336,38 @@
 
   function emptyBox(title, sub) {
     return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(sub || '') + '</div>';
+  }
+
+  /* 게임 */
+  function gameUserName() {
+    return String(state.author || storeGet(LISTEN_NAME_KEY) || storeGet(QR_NAME_KEY) || '').trim();
+  }
+  function gamesSrc(mode) {
+    var src = GAMES_URL + '?v=' + GAMES_VER;
+    if (mode === 'host') return src;
+    src += '&mode=play';
+    var nm = gameUserName();
+    if (nm) src += '&name=' + encodeURIComponent(nm);
+    return src;
+  }
+  function renderGames() {
+    var mode = state.gamesMode === 'host' ? 'host' : 'play';
+    var nm = gameUserName();
+    var src = gamesSrc(mode);
+    var hint = mode === 'host'
+      ? '🎤 사회자 화면 — 소그룹·월례회에서 방장이 문제를 띄우고 진행할 때 쓰세요. 성도님들은 <b>📱 참여자 화면</b>으로 답을 보냅니다.'
+      : (nm
+        ? '🙋 <b>' + esc(nm) + '</b> 이름으로 바로 참여합니다. 게임 화면에서 이름을 바꿀 수 있어요.'
+        : '🙋 게임 화면 위쪽 “내 이름”에 이름을 적어 주세요. 한 번 적어 두면 다음부터 자동으로 채워집니다.');
+    return '<div class="games-bar">' +
+        '<div class="games-switch" role="group" aria-label="게임 화면 전환">' +
+          '<button type="button" class="games-mode-btn' + (mode === 'play' ? ' is-on' : '') + '" data-act="games-mode" data-mode="play" aria-pressed="' + (mode === 'play') + '">📱 참여자 화면</button>' +
+          '<button type="button" class="games-mode-btn' + (mode === 'host' ? ' is-on' : '') + '" data-act="games-mode" data-mode="host" aria-pressed="' + (mode === 'host') + '">🎤 사회자 화면</button>' +
+        '</div>' +
+        '<a class="games-open" href="' + esc(src) + '" target="_blank" rel="noopener">↗ 새 창</a>' +
+      '</div>' +
+      '<p class="games-hint">' + hint + '</p>' +
+      '<iframe id="games-frame" class="games-frame" src="' + esc(src) + '" title="교회 레크레이션 게임" allow="fullscreen; clipboard-write" allowfullscreen></iframe>';
   }
 
   /* 공지 */
@@ -2216,6 +2255,14 @@
         deleteWithPass('delete_prayer', { p_room: ROOM, p_code: state.code, p_id: id }, '기도제목을 삭제했습니다.');
         return;
       }
+      if (act === 'games-mode') {
+        var gm = t.getAttribute('data-mode') === 'host' ? 'host' : 'play';
+        if (state.gamesMode === gm) return;
+        state.gamesMode = gm;
+        storeSet(GAMES_MODE_KEY, gm);
+        render();
+        return;
+      }
       if (act === 'qr') { openQrSheet(id); return; }
       if (act === 'roster-reload') {
         state.rosterBible = null;
@@ -2523,6 +2570,7 @@
     el.toast = $('#toast');
 
     state.author = storeGet(AUTHOR_KEY) || '';
+    state.gamesMode = storeGet(GAMES_MODE_KEY) === 'host' ? 'host' : 'play';
     document.title = ROOM_TITLE;
     var t = $('#topbar-title');
     if (t) t.textContent = ROOM_NAME;
