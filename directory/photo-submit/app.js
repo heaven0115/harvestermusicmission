@@ -135,7 +135,7 @@
       state.processing = false;
       state.dataUrl = data;
       showPreview(data);
-      setMsg('사진이 준비되었습니다. 아래 [사진 올리기]를 눌러 주세요.', 'ok');
+      setMsg('사진이 준비되었습니다. 아래 버튼을 눌러 주세요.', 'ok');
       updateButton();
     }).catch(function () {
       state.processing = false;

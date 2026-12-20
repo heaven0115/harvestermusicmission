@@ -1381,14 +1381,14 @@
   function renderSubsDlg() {
     if (!SUBS) return;
     var list = SUBS.list || [];
-    var h = '<div class="sub-head"><h3>📥 제출된 사진 반영</h3>' +
-      '<p>성도님이 보내 주신 사진 <b>' + nf(list.length) + '장</b>이 기다리고 있습니다.<br>성함과 전화번호 뒷 4자리로 교적부 교인을 찾아 매칭했습니다.</p></div>';
+    var h = '<div class="sub-head"><h3>📥 제출된 사진 반영</h3>';
     if (!list.length) {
-      h += '<div class="sub-empty">대기 중인 제출 사진이 없습니다.<br><span>새 사진이 올라오면 [새로고침]을 눌러 주세요.</span></div>' +
-        '<div class="dlg-actions"><button class="primary" data-dlg="subReload">새로고침</button><button data-dlg="subLink">제출 링크 복사</button><button class="ghost" data-dlg="close">닫기</button></div>';
+      h += '<div class="sub-empty">지금은 대기 중인 제출 사진이 없습니다.<br><span>새 사진이 올라오면 [새로고침]을 눌러 주세요.</span></div>' +
+        '<div class="dlg-actions"><button class="primary" data-dlg="subReload">새로고침</button><button data-dlg="subLink">제출 링크 복사</button><button class="ghost" data-dlg="close">닫기</button></div></div>';
       openDlg(h, true);
       return;
     }
+    h += '<p>성도님이 보내 주신 사진 <b>' + nf(list.length) + '장</b>이 기다리고 있습니다.<br>성함과 전화번호 뒷 4자리로 교적부 교인을 찾아 매칭했습니다.</p></div>';
     var autoN = 0;
     list.forEach(function (sub) {
       if (SUBS.manual && typeof SUBS.manual[sub.id] === 'number') return;
