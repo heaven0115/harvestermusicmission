@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko" data-fs="md">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하베스터 뮤직 AI 오피스 · HARVESTER MUSIC</title>
+<meta name="description" content="하베스터 뮤직 AI 오피스 — 7F 대표실·비서실부터 1F 로비·카페휴게실까지, 층을 눌러 세리토스장로교회 사역 도구 36개로 바로 들어가는 웹앱.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#161513">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="하베스터 오피스">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161513'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='12' fill='%23E6C973'%3EHM%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css?v=20261221a">
+</head>
+<body id="top">
+
+<!-- ===================== 상단 바 ===================== -->
+<header class="topbar" id="topbar">
+  <button type="button" class="brand" id="brandBtn" title="사옥 전경 보기" aria-label="하베스터 뮤직 사옥 전경 보기">
+    <span class="brand-text">하베스터 뮤직</span>
+    <span class="brand-mark" aria-hidden="true">HM</span>
+  </button>
+  <span class="topbar-div" aria-hidden="true"></span>
+  <div class="topbar-title" aria-hidden="true">HARVESTER MUSIC <em>AI OFFICE</em></div>
+
+  <div class="topbar-tools">
+    <span class="live-pill" title="실시간 시계"><i aria-hidden="true"></i>실시간</span>
+    <button type="button" class="clock-btn" id="clockBtn" title="LA ↔ 한국 시간 전환 (누르면 바뀝니다)" aria-label="LA와 한국 시간 전환">
+      <span class="clock-main" id="clkMain">오전 10:30</span>
+      <span class="clock-sub" id="clkSub">서울 오전 02:30</span>
+    </button>
+    <div class="fs-ctl" role="group" aria-label="글씨 크기">
+      <button type="button" data-fs="md" class="on" aria-pressed="true">보통</button>
+      <button type="button" data-fs="lg" aria-pressed="false">크게</button>
+      <button type="button" data-fs="xl" aria-pressed="false">아주 크게</button>
+    </div>
+    <button type="button" class="building-btn" id="buildingBtn">🏢 사옥 전경</button>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ===================== 좌측 층별 안내 ===================== -->
+  <aside class="sidebar" aria-label="층별 안내">
+    <h2 class="side-title">층별 안내</h2>
+    <nav class="floor-nav" id="floorNav" aria-label="층 선택"></nav>
+    <div class="side-foot">
+      <div class="visit-line" title="이 앱의 오늘 · 누적 방문자 수 (한국 시간 기준)">
+        <span aria-hidden="true">👥</span> 오늘 <b id="vToday">–</b> · 누적 <b id="vTotal">–</b>
+      </div>
+      <p class="side-note">하베스터 뮤직 AI 오피스<br>세리토스장로교회 · 유효석 목사</p>
+    </div>
+  </aside>
+
+  <!-- ===================== 메인 ===================== -->
+  <main class="main" id="main">
+
+    <!-- 사옥 전경 -->
+    <section class="view" id="buildingView" hidden aria-labelledby="buildingTitle">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">HARVESTER MUSIC · HQ</p>
+          <h1 class="floor-title" id="buildingTitle">하베스터 뮤직 AI 오피스</h1>
+        </div>
+        <span class="count-pill" id="buildingPill">사역 36개</span>
+      </div>
+      <p class="floor-desc">남가주 세리토스의 햇살 아래 선 7층 사옥. 아래 층 카드를 누르면 그 층의 사역 도구로 바로 들어갑니다.</p>
+
+      <figure class="building-figure">
+        <img src="assets/building.png" alt="하베스터 뮤직 사옥 전경 — 상단에 하베스터 뮤직 HARVESTER MUSIC 간판이 있는 7층 유리·차콜·골드 오피스 타워" width="1344" height="756">
+        <figcaption>하베스터 뮤직 사옥 · Cerritos, California</figcaption>
+      </figure>
+
+      <div class="building-stats" id="buildingStats"></div>
+      <div class="building-floors" id="buildingFloors" aria-label="층별 입장"></div>
+    </section>
+
+    <!-- 층별 오피스 -->
+    <section class="view" id="floorView" hidden aria-labelledby="floorTitle">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow" id="floorEyebrow">FLOOR 7</p>
+          <h1 class="floor-title" id="floorTitle">7F 대표실 · 비서실</h1>
+        </div>
+        <span class="count-pill" id="floorPill">사역 36개</span>
+      </div>
+
+      <div class="floor-top">
+        <div class="floor-art" id="floorArt" aria-hidden="false"></div>
+        <div class="status-col" id="statusCol">
+          <div class="status-card is-done">
+            <div class="status-head">
+              <span class="badge badge-done"><i></i>DONE</span>
+              <span class="status-sub">오늘 완료 <b id="doneCount">0</b>건</span>
+            </div>
+            <ul class="status-list" id="doneList"></ul>
+            <button type="button" class="status-add" data-add="done">＋ 완료 항목 추가</button>
+          </div>
+          <div class="status-card is-live">
+            <div class="status-head">
+              <span class="badge badge-live"><i></i>LIVE</span>
+              <span class="status-sub">진행 중 <b id="liveCount">0</b>건</span>
+            </div>
+            <ul class="status-list" id="liveList"></ul>
+            <button type="button" class="status-add" data-add="live">＋ 진행 항목 추가</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="floor-desc" id="floorDesc"></p>
+
+      <section class="people-sec" id="peopleSec" hidden aria-labelledby="peopleTitle">
+        <div class="sec-head">
+          <h2 id="peopleTitle">이 층의 사람들</h2>
+          <span class="sec-rule" aria-hidden="true"></span>
+        </div>
+        <div class="people-grid" id="peopleGrid"></div>
+      </section>
+
+      <section class="tools-sec" aria-labelledby="toolsTitle">
+        <div class="sec-head">
+          <h2 id="toolsTitle">실무 바로가기</h2>
+          <span class="sec-count" id="toolsCount"></span>
+          <span class="sec-rule" aria-hidden="true"></span>
+        </div>
+        <div class="tools-grid" id="toolsGrid"></div>
+      </section>
+
+      <section class="memo-card" aria-labelledby="memoTitle">
+        <div class="memo-head">
+          <h2 id="memoTitle">📝 이 층 직접 메모</h2>
+          <span class="memo-hint" id="memoHint">이 기기에 자동 저장</span>
+        </div>
+        <textarea id="memoInput" rows="4" placeholder="이 층에 남길 메모, 확인할 일, 기도제목을 적어 두세요. 입력하면 이 기기에 바로 저장됩니다."></textarea>
+        <div class="memo-foot">
+          <span class="memo-tip">✏️ DONE·LIVE 항목도 글자를 눌러 바로 고칠 수 있습니다.</span>
+          <button type="button" class="reset-btn" id="resetFloorBtn" title="이 층의 DONE·LIVE·메모를 처음 기본값으로 되돌립니다">이 층 기본값으로</button>
+        </div>
+      </section>
+
+      <footer class="app-foot">
+        <span>🏢 하베스터 뮤직 AI 오피스</span>
+        <span aria-hidden="true">·</span>
+        <span>7F ~ 1F · 사역 도구 36개</span>
+        <span aria-hidden="true">·</span>
+        <span>heaven0115.github.io/harvestermusicmission/office</span>
+      </footer>
+    </section>
+
+  </main>
+</div>
+
+<script src="../portal-nav.js?v=20261212a" defer></script>
+<script src="app.js?v=20261221a" defer></script>
+</body>
+</html>
