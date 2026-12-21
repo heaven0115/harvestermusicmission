@@ -1,5 +1,5 @@
 /* =========================================================
-   하베스터 뮤직 AI 오피스 · app.js  (v20261221c)
+   하베스터 뮤직 AI 오피스 · app.js  (v20261221d)
    - 7F ~ 1F 층별 오피스 + 사옥 전경 전환
    - 모드 분리: 🌐 외부 공유용 보기(비로그인) ↔ 🔐 내부 업무 모드(로그인)
        · harvester-chat 과 같은 Supabase 인증·같은 origin 세션 저장 키 공유
@@ -66,14 +66,14 @@
       line: '유효석 목사님과 세 비서가 함께하는 하베스터 뮤직 본사',
       desc: '유효석 목사님의 대표실과 하베스터·므두셀라·효석아이패드 세 비서가 자리한 7층입니다. 한 주의 사역과 목회 일정, 운영팀 이야기를 이 층에서 가장 먼저 엽니다.',
       art: 'assets/floor7.png',
-      artAlt: '7F 대표실 · 비서실 아트워크 — 유효석 목사님 책상, 하베스터 비서실, 므두셀라, 창밖 도심 전경',
+      artAlt: '7F 대표실 · 비서실 아트워크 — 유효석 목사님 대표 책상, 라운지 소파, 두 AI 비서 데스크, 창밖 LA 전경',
       done: ['매일성경·출결·기도', '주일 설교 원고 점검', '교적부 이름 변경 확인'],
       live: ['찬양대 · 오피스'],
       people: [
-        { ico: '👨‍💼', name: '유효석 목사님', role: '대표 · 세리토스장로교회 부목사', chip: '대표' },
-        { ico: '🤖', name: '하베스터', role: '메인 비서 · 대화와 실행 총괄', chip: 'LIVE', live: true },
-        { ico: '🖥️', name: '므두셀라', role: '보조 비서 · @meudusella2', chip: '동기화' },
-        { ico: '📱', name: '효석아이패드', role: '보조 비서 · @hyoseogaipaedeu6', chip: '동기화' }
+        { ico: '👨‍💼', name: '유효석 목사님', role: '대표 · 세리토스장로교회 부목사', chip: '대표', pubRole: '대표 · 세리토스장로교회 부목사', pubChip: '대표' },
+        { ico: '🤖', name: '하베스터', role: '메인 비서 · 대화와 실행 총괄', chip: 'LIVE', live: true, pubRole: '메인 비서 · 대화와 실행 총괄', pubChip: '메인 비서' },
+        { ico: '🖥️', name: '므두셀라', role: '보조 비서 · @meudusella2', chip: '동기화', pubRole: '보조 비서 · 운영 지원', pubChip: '보조 비서' },
+        { ico: '📱', name: '효석아이패드', role: '보조 비서 · @hyoseogaipaedeu6', chip: '동기화', pubRole: '보조 비서 · 운영 지원', pubChip: '보조 비서' }
       ],
       tools: [
         { ico: '🗓️', name: '사역의 한 주', href: '../weekly/', desc: '주간 보드 · 설교 서재 404편 · 강단 PDF와 묵상카드' },
@@ -86,7 +86,7 @@
       line: '매일성경 묵상과 설교 준비가 매일 이 층에서 시작됩니다',
       desc: '오늘의 본문부터 설교 원고, 성경 공부 자료까지 — 말씀을 읽고 쓰고 전하는 도구가 모여 있는 6층입니다.',
       art: 'assets/floor6.png',
-      artAlt: '6F 매일성경 · 설교실 아트워크 — 책장과 설교 단상, 원고를 쓰는 유효석 목사님과 하베스터 비서',
+      artAlt: '6F 매일성경 · 설교실 아트워크 — 펼친 성경과 스탠드 조명이 놓인 설교 준비 책상, 책장, 설교 단상, 마이크',
       heroTags: ['오늘의 매일성경', 'Bible Reels', '성경 길잡이', '나만의 주석', '므두셀라 티칭'],
       done: ['오늘의 매일성경 발행', '주일 설교 본문 묵상'],
       live: ['10분 설교 원고 준비'],
@@ -103,7 +103,7 @@
       line: '찬양과 영상이 예배로 흘러 나가는 스튜디오',
       desc: '찬양대 사역과 HarvesterMusic 유튜브, 가사 PPT와 찬양 콘티를 한자리에서 다루는 5층입니다.',
       art: 'assets/floor5.png',
-      artAlt: '5F 유튜브 · 찬양스튜디오 아트워크 — 피아노와 HarvesterMusic 촬영 스튜디오, 소파 라운지',
+      artAlt: '5F 유튜브 · 찬양스튜디오 아트워크 — 방음 부스와 그랜드피아노, 촬영 카메라와 편집 데스크, 소파 라운지',
       heroTags: ['찬양대 앱', '찬양콘티', '가사 PPT', '호산나 찬양대', 'HarvesterMusic'],
       done: ['주일 찬양 콘티 확정'],
       live: ['찬양대 · 오피스'],
@@ -117,15 +117,15 @@
     },
     {
       id: '4F', num: '4F', name: '교회 웹앱 개발실', icon: '💻',
-      line: '사역 도구 36개를 만들고 나누는 개발실',
+      line: '사역 도구 31개를 만들고 나누는 개발실',
       desc: '전체 사역 포털과 교회 웹앱을 만들고, 다른 교회·목회자와 나눌 수 있는 도구 모음까지 — 4층에서 시작합니다.',
       art: 'assets/floor4.png',
-      artAlt: '4F 교회 웹앱 개발실 아트워크 — 모니터 작업 책상과 회의 테이블, 화이트보드, 세 비서',
+      artAlt: '4F 교회 웹앱 개발실 아트워크 — 듀얼 모니터 개발 책상 4개, 화이트보드, 서버 랙, 책장',
       heroTags: ['전체 사역 포털', '도구 나눔방', '주보·홈페이지', '레크레이션 게임'],
-      done: ['사역 도구 36개 운영', '교회 웹앱 점검'],
+      done: ['사역 도구 31개 운영', '교회 웹앱 점검'],
       live: ['새 웹앱 개발'],
       tools: [
-        { ico: '🏠', name: '전체 사역 포털', href: '../', desc: '사역 도구 36개를 한눈에 모은 통합 포털' },
+        { ico: '🏠', name: '전체 사역 포털', href: '../', desc: '통합 포털 전체 도구 36개를 한눈에 모은 사역 포털' },
         { ico: '🎁', name: '교회 사역 도구 나눔방', href: '../share-kit/', desc: '카드뉴스 · 교재 · 행정 양식 나눔' },
         { ico: '⛪', name: '하베스터 주보·홈페이지 스튜디오', href: '../church-web/', desc: '교회 홈페이지 · 모바일 주보 · 관리자/성도 화면 분리 게시' },
         { ico: '🎲', name: '성경 게임방 · 레크레이션 19종', href: '../games/', desc: '어른 터치 퀴즈 · 빙고 4종 · 청장년 초성·이모지 · 실시간 폰 참여' }
@@ -135,8 +135,9 @@
       id: '3F', num: '3F', name: '성도 · 교적 행정실', icon: '🗂️',
       line: '성도 한 분 한 분의 이름과 사진, 출석과 보고를 챙기는 곳',
       desc: '세리토스장로교회 교적부를 중심으로 사진 제출, 행정 서류, 출석체크, 주간 사역보고서를 다루는 3층입니다.',
+      pubDesc: '성도 한 분 한 분의 이름과 사진, 출석과 소식을 정성껏 챙기는 3층입니다. 성도 사진 제출 화면은 누구나 바로 열 수 있고, 내부 업무 도구는 로그인 후에 열립니다.',
       art: 'assets/floor3.png',
-      artAlt: '3F 성도 · 교적 행정실 아트워크 — 교적 서류 캐비닛과 접수 데스크, 복사기, 세 비서',
+      artAlt: '3F 성도 · 교적 행정실 아트워크 — 서류 캐비닛과 안내 데스크, 복사기, 체크인 태블릿 스탠드',
       heroTags: ['교적부', '성도 사진 제출', '행정 도우미', '주일 QR 출석', '사역보고서'],
       done: ['교적부 이름 변경 반영', '성도 사진 제출 링크 배포'],
       live: ['주일 출석 QR 준비'],
@@ -153,8 +154,9 @@
       id: '2F', num: '2F', name: '기획 · 회의실', icon: '🧭',
       line: '사역 기획과 회의, 인수인계와 전도회·서재가 모이는 곳',
       desc: '내년을 준비하는 플래너와 인수인계 문서, 자료 서재, 전도회 소통방까지 — 사역을 기획하고 나누는 회의실입니다.',
+      pubDesc: '사역의 계획과 회의, 자료 정리가 이뤄지는 기획 회의실입니다. 내부 업무 도구는 로그인 후에 열립니다.',
       art: 'assets/floor2.png',
-      artAlt: '2F 기획 · 회의실 아트워크 — 긴 회의 테이블과 2027 일정 화이트보드, 유효석 목사님과 비서들',
+      artAlt: '2F 기획 · 회의실 아트워크 — 긴 우드 회의 테이블과 화이트보드, 벽면 화면, 서재 책장',
       heroTags: ['2027 플래너', '사역 인수인계', '원드라이브 서재', '4·9전도회'],
       done: ['2027 올인원 플래너 정리'],
       live: ['사역 기획 회의 준비'],
@@ -171,7 +173,7 @@
       line: '성도님과 이웃이 웃으며 드나드는 로비와 카페',
       desc: '모임 주문과 교회 카페 주문·픽업, 어르신들을 위한 늘푸른대학이 있는 — 사람 냄새 나는 1층입니다.',
       art: 'assets/floor1.png',
-      artAlt: '1F 로비 · 카페휴게실 아트워크 — Gaius Coffee 카페 바와 라운지 소파, 유리 출입구',
+      artAlt: '1F 로비 · 카페휴게실 아트워크 — 에스프레소 카페 바와 라운지 소파, 카페 테이블, 유리 출입구',
       heroTags: ['모임 주문 노트', '교회 카페', '늘푸른대학'],
       done: ['모임 주문 노트 운영'],
       live: ['주일 카페 준비'],
@@ -595,9 +597,12 @@
     var box = $('buildingStats');
     if (!box) return;
     var pubView = isPublicView();
+    var pubTools = 0;
+    FLOORS.forEach(function (f) { pubTools += countTools(f).pub; });
     box.innerHTML =
       '<span class="stat-chip">🏢 <b>7</b>개 층</span>' +
       '<span class="stat-chip">🧰 사역 도구 <b>' + TOTAL_TOOLS + '</b>개</span>' +
+      (pubView ? '<span class="stat-chip">🌐 공개 도구 <b>' + pubTools + '</b>개</span>' : '') +
       '<span class="stat-chip">👥 오늘 <b>' + (visits.today == null ? '–' : fmtNum(visits.today)) + '</b>명</span>' +
       '<span class="stat-chip">📈 누적 <b>' + (visits.total == null ? '–' : fmtNum(visits.total)) + '</b>명</span>' +
       (pubView
@@ -668,7 +673,7 @@
   function renderArt(f) {
     var art = $('floorArt');
     if (f.art) {
-      art.innerHTML = '<img src="' + esc(f.art) + '?v=20261221c" alt="' + esc(f.artAlt || f.name) + '" width="1248" height="832">' +
+      art.innerHTML = '<img src="' + esc(f.art) + '?v=20261221d" alt="' + esc(f.artAlt || f.name) + '" width="1344" height="756">' +
         '<span class="art-cap">' + esc(f.num + ' ' + f.name) + '</span>';
     } else {
       var tags = (f.heroTags || []).map(function (t) {
@@ -689,13 +694,19 @@
     var sec = $('peopleSec'), grid = $('peopleGrid');
     if (!f.people || !f.people.length) { sec.hidden = true; return; }
     sec.hidden = false;
+    var pubView = isPublicView();
     grid.innerHTML = f.people.map(function (p) {
+      /* 공유용 화면: LIVE 칩·비서 핸들(@...)은 숨기고 일반 직함·역할만 */
+      var role = (pubView && p.pubRole) ? p.pubRole : p.role;
+      var chip = pubView ? (p.pubChip || '') : p.chip;
+      var live = !pubView && p.live;
       return '<div class="person">' +
         '<span class="p-ava" aria-hidden="true">' + p.ico + '</span>' +
         '<span class="p-body">' +
           '<span class="p-name">' + esc(p.name) +
-            '<span class="p-chip' + (p.live ? ' live' : '') + '">' + esc(p.chip) + '</span></span>' +
-          '<span class="p-role">' + esc(p.role) + '</span>' +
+            (chip ? '<span class="p-chip' + (live ? ' live' : '') + '">' + esc(chip) + '</span>' : '') +
+          '</span>' +
+          '<span class="p-role">' + esc(role) + '</span>' +
         '</span>' +
         '</div>';
     }).join('');
@@ -708,19 +719,11 @@
     $('toolsCount').textContent = pubView
       ? ('공개 ' + c.pub + '개' + (c.inner ? ' · 🔒 내부 ' + c.inner + '개' : ''))
       : (c.all + '개 도구');
-    grid.innerHTML = f.tools.map(function (t) {
+    var cards = f.tools.map(function (t) {
       var isPub = isToolPublic(t);
 
-      /* 공유용 화면에서 내부 업무 도구 → 잠금 소개 카드 */
-      if (pubView && !isPub) {
-        return '<button type="button" class="tool-card is-locked" data-locked-name="' + esc(t.name) + '" data-locked-href="' + esc(t.href) + '" aria-label="' + esc(t.name + ' — 로그인 후 이용 가능') + '">' +
-          '<span class="tool-top"><span class="tool-ico" aria-hidden="true">' + t.ico + '</span>' +
-          '<span class="tool-name">' + esc(t.name) + '</span></span>' +
-          '<span class="tool-desc">' + esc(t.desc) + '</span>' +
-          '<span class="tool-go"><span class="tool-lock">🔒 로그인 후 이용 가능</span>' +
-          '<span class="ext">내부 업무</span></span>' +
-          '</button>';
-      }
+      /* 공유용 화면에서는 내부 업무 도구의 이름·설명을 노출하지 않는다 (아래 요약 카드 1장으로) */
+      if (pubView && !isPub) return '';
 
       var ext = t.ext
         ? ' target="_blank" rel="noopener noreferrer"'
@@ -739,7 +742,19 @@
         '<span class="tool-desc">' + esc(t.desc) + '</span>' +
         '<span class="tool-go"><span>바로 열기 →</span>' +
         '<span class="ext">' + esc(note) + '</span></span></a>';
-    }).join('');
+    }).filter(function (h) { return !!h; });
+
+    /* 공유용 화면: 내부 업무 도구는 구체적 이름 없이 잠금 요약 카드 1장으로 */
+    if (pubView && c.inner) {
+      cards.push('<button type="button" class="tool-card is-locked is-summary" data-locked-name="" data-locked-href="" aria-label="🔒 내부 업무 도구 ' + c.inner + '개 — 로그인 후 열림">' +
+        '<span class="tool-top"><span class="tool-ico is-lock-ico" aria-hidden="true">🔒</span>' +
+        '<span class="tool-name">내부 업무 도구 <span class="tool-count">' + c.inner + '개</span></span></span>' +
+        '<span class="tool-desc">로그인 후 열리는 내부 업무 도구입니다.</span>' +
+        '<span class="tool-go"><span class="tool-lock">🔒 로그인 후 열림</span>' +
+        '<span class="ext">내부 업무</span></span>' +
+        '</button>');
+    }
+    grid.innerHTML = cards.join('');
   }
 
   function renderList(kind) {
@@ -781,7 +796,7 @@
     $('floorEyebrow').textContent = 'FLOOR ' + f.num.replace(/F$/, '');
     $('floorTitle').textContent = f.num + ' ' + f.name;
     $('floorPill').textContent = '사역 ' + TOTAL_TOOLS + '개';
-    $('floorDesc').textContent = f.desc;
+    $('floorDesc').textContent = (isPublicView() && f.pubDesc) ? f.pubDesc : f.desc;
     document.title = f.num + ' ' + f.name + ' · 하베스터 뮤직 AI 오피스';
 
     renderArt(f);
