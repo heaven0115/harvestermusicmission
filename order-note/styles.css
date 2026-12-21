@@ -507,10 +507,66 @@ main{padding:14px 12px 0}
 .quick-add .btn{flex:0 0 auto}
 .seq-done{font-size:.72rem;font-weight:800;color:var(--green);background:var(--green-soft);border:1px solid #B8D9C4;border-radius:999px;padding:2px 8px}
 body.member-view .pchip-mini{display:none}
+body.member-view .db-auth-badge{display:none !important}
 @media (max-width:520px){
   .menu-head-actions{width:100%}
   .menu-head-actions .btn{flex:1 1 auto}
 }
+
+/* ── 🔐 DB 관리자 인증 배지 ──────────────────────────────── */
+.db-auth-badge{
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  font-size:.72rem;font-weight:800;letter-spacing:-.01em;line-height:1.2;
+  padding:5px 11px;border-radius:999px;cursor:pointer;
+  color:#FFE4C4;background:rgba(168,50,42,.42);border:1px solid rgba(255,170,150,.55);
+  -webkit-tap-highlight-color:transparent;transition:background .15s ease;
+}
+.db-auth-badge:hover{background:rgba(168,50,42,.60)}
+.db-auth-badge.authed{color:#CDEBD8;background:rgba(31,107,74,.42);border-color:rgba(120,200,150,.55)}
+.db-auth-badge.authed:hover{background:rgba(31,107,74,.58)}
+
+/* ── 인앱 모달 (커피 톤 다크) ─────────────────────────────── */
+body.modal-open{overflow:hidden}
+.modal-backdrop{
+  position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(26,16,9,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+}
+.modal-backdrop[hidden]{display:none}
+.modal-card{
+  width:min(100%, 400px);max-height:calc(100vh - 36px);overflow:auto;
+  background:linear-gradient(165deg,#3B2416 0%,#2A1A10 100%);
+  color:#F7ECD9;border:1.5px solid rgba(246,227,185,.28);border-radius:20px;
+  padding:22px 20px 18px;box-shadow:0 26px 60px -18px rgba(0,0,0,.75),0 0 0 1px rgba(217,164,65,.12) inset;
+  animation:modalPop .18s ease-out;
+}
+@keyframes modalPop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.modal-icon{
+  width:46px;height:46px;margin:0 auto 10px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;font-size:1.45rem;
+  background:rgba(246,227,185,.10);border:1px solid rgba(246,227,185,.32);
+}
+.modal-title{margin:0 0 6px;text-align:center;font-size:1.08rem;font-weight:800;letter-spacing:-.02em;color:#FBF3E2}
+.modal-desc{margin:0 0 14px;text-align:center;font-size:.86rem;line-height:1.5;color:#D8C3A3;white-space:pre-line;word-break:keep-all}
+.modal-card input[type="password"],.modal-card input[type="text"]{
+  width:100%;min-height:52px;padding:12px 14px;border-radius:13px;
+  background:#FFFEFB;color:#2A1E14;border:1.5px solid #C9A77A;
+  font-size:1.15rem;font-weight:700;letter-spacing:.08em;text-align:center;
+  box-sizing:border-box;-webkit-appearance:none;appearance:none;
+}
+.modal-card input[type="text"]{letter-spacing:-.01em;font-size:1rem;text-align:left}
+.modal-card input:focus{outline:none;border-color:#D9A441;box-shadow:0 0 0 3px rgba(217,164,65,.35)}
+.modal-err{
+  margin:9px 0 0;padding:7px 10px;border-radius:10px;
+  background:rgba(168,50,42,.30);border:1px solid rgba(255,150,130,.45);
+  color:#FFD9D2;font-size:.82rem;font-weight:700;text-align:center;line-height:1.4;
+}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal-actions .btn{flex:1 1 0;min-height:48px;font-size:.98rem}
+.modal-actions .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(246,227,185,.28);color:#F0E2CB}
+.modal-actions .btn:not(.primary):hover{background:rgba(255,255,255,.16)}
+.modal-actions .btn.primary{border-color:#B96A2C;color:#FFF8EC}
+.modal-actions .btn:disabled{opacity:.55}
+@media print{.modal-backdrop{display:none !important}}
 
 /* ── 모바일 조정 ──────────────────────────────────────── */
 @media (max-width:520px){
@@ -525,6 +581,6 @@ body.member-view .pchip-mini{display:none}
   .g-price{margin-left:0}
 }
 @media print{
-  .tabbar,.order-fab,.mast-tools,.toast{display:none !important}
+  .tabbar,.order-fab,.mast-tools,.toast,.modal-backdrop{display:none !important}
   body{padding-bottom:0}
 }

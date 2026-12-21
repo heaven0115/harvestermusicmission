@@ -77,7 +77,11 @@
 | `POST /rest/v1/rpc/gaius_admin` | 관리자 PIN | `{ p_pin, p_action, p_payload }` — `verify_pin` · `seed_menus`(items) · `upsert_menu` · `toggle_menu_out` · `delete_menu` · `toggle_order_done` · `update_order_qty`(0 이하 삭제) · `delete_order` · `clear_orders` |
 
 - **초기 로드**: `☕ Gaius Coffee`를 고르거나 `?store=gaius-coffee&view=member` 로 열면 DB의 `gaius_menu`·`gaius_orders`를 GET 해 반영합니다(다른 탭에서 돌아올 때도 다시 읽음). DB 메뉴가 0행이면 기본 5종 그대로
-- **관리자 PIN**: 앱 코드에는 PIN이 없습니다. 목사님 기기(일반 주소)에서 메뉴 추가·품절·전달 체크·수량·삭제·초기화를 처음 할 때 **한 번만 `prompt`로 물어** `verify_pin` 으로 확인하고 `localStorage('hm_order_note_gaius_pin')`에 저장해 재사용합니다. 취소하거나 틀리면 DB에는 저장하지 않고 로컬·실시간 Broadcast만 반영하며 안내 토스트를 띄웁니다. **`?view=member` 성도 모드에서는 PIN을 묻지도 RPC를 부르지도 않습니다**
+- **관리자 PIN (인앱 모달)**: 앱 코드에는 PIN이 없습니다. 목사님 기기(일반 주소)에서 메뉴 추가·수정·삭제·품절·전달 체크·수량·주문 빼기·사람 빼기·초기화를 할 때 저장된 PIN 이 없으면 **인앱 PIN 모달**(`#pinModal`, `input[type="password"][inputmode="numeric"]` · Enter 제출 · Escape/배경 탭 닫기 · 틀리면 모달 안에 오류 표시)을 띄워 `verify_pin` 으로 확인하고 `localStorage('hm_order_note_gaius_pin')` 에 저장해 재사용합니다. `window.prompt`·`window.confirm` 은 쓰지 않습니다(iOS PWA·인앱 브라우저 대응). 취소하거나 확인이 실패하면 **로컬 주문·메뉴를 먼저 지우거나 바꾸지 않고** 그대로 둔 채 안내 토스트를 띄웁니다. PIN 확인을 취소한 뒤에도 다음 동작 때 모달이 다시 나타납니다(영구 차단 플래그 없음). **`?view=member` 성도 모드에서는 PIN을 묻지도 RPC를 부르지도 않습니다**
+- **DB 반영 성공 뒤에만 로컬 반영**: ☕ Gaius Coffee 주문의 빼기(`del-order`)·사람 빼기(`del-person`)·수량 −/＋(`update_order_qty`, 0이 되면 삭제)·전달 체크(`toggle_order_done`)·모두 전달·새 주문 시작(`clear_orders`)과 메뉴 관리 작업(`upsert_menu`·`delete_menu`·`toggle_menu_out`·`seed_menus`)은 `ensureGaiusPin()` → `gaius_admin` RPC 성공을 기다린 뒤에야 로컬 상태를 바꾸고 `save()`·`render()`·`publish`/`publishMenu` 합니다
+- **삭제 tombstone (60초)**: 지운 주문 ID 를 `deletedOrderIds` Map 에 60초 기록해, 늦게 도착한 `gaius_orders` 재조회(`gaiusApplyDbOrders`)나 다른 기기의 `sync-state` 가 방금 지운 주문을 되살리지 못하게 막습니다
+- **🔐 DB 관리자 인증 배지**: 일반 모드(`?view=member` 아님) 상단에 `🔐 DB 관리자 인증됨` / `🔒 관리자 인증 필요 (누르면 PIN 입력)` 작은 배지를 두어, 이 기기에 저장된 관리자 PIN 이 있는지 바로 보고 눌러서 미리 입력하거나 다시 확인할 수 있습니다
+- **인앱 확인·입력 모달**: `resetOrder`·사람 빼기·가게 삭제·프리셋 되돌리기·메뉴 삭제·백업 새로 바꾸기는 인앱 확인 모달(`#confirmModal`), 이름·가게 이름 입력은 인앱 글자 입력 모달(`#textModal`)을 씁니다
 - DB 메뉴가 비어 있을 때 첫 메뉴 변경은 먼저 `seed_menus`(현재 메뉴 목록) 후 작업 RPC를 부릅니다
 - `gaius_orders` 행은 `{ id, person_name, menu_id, menu_name, temp, size, tags(jsonb), memo, qty, done, created_at_ms }` — DB에서 읽은 주문은 `person_name` 으로 사람을 찾고(`db:이름`), 주문마다 한 행이라 같은 메뉴를 두 번 탭하면 별도 주문으로 들어갑니다(목사님 기기에서 수량 ＋/− 로 합칠 수 있음)
 - 주문 초기화(`clear_orders`)는 `gaiusResetAt` 도 기록해 다른 기기의 옛 주문이 `sync-state` 로 되살아나지 않게 합니다
@@ -113,7 +117,7 @@
 
 ## 테스트용 훅
 
-`window.__ON` — `state`, `parseMenuText`, `priceOfToken`, `normName`, `buildOcrCanvas`, `detectColumns`, `cutRegion`, `adaptiveBinarize`, `finalizeOcrResults`, `isMember`, `device`, `rt`, `gaiusStore`, `publish`, `gaiusDb` (화면 동작에는 쓰이지 않음)
+`window.__ON` — `state`, `parseMenuText`, `priceOfToken`, `normName`, `buildOcrCanvas`, `detectColumns`, `cutRegion`, `adaptiveBinarize`, `finalizeOcrResults`, `isMember`, `device`, `rt`, `gaiusStore`, `publish`, `gaiusDb`, `deletedOrderIds` (화면 동작에는 쓰이지 않음)
 
 ## 실시간 동기화 메시지 (Supabase Realtime Broadcast / `realtime:hm-order-gaius`)
 
@@ -122,7 +126,7 @@
 | `order-add` | `{ order, person }` | 새 주문 추가 |
 | `order-update` | `{ order }` | 수량·전달 완료·주문자 이름 변경 (`u` 최신일 때만 반영) |
 | `order-del` | `{ id }` 또는 `{ ids, personId }` | 주문 삭제(사람 빼기 포함) |
-| `order-reset` | `{ storeId }` | 주문 전체 초기화 |
+| `order-reset` | `{ storeId, resetAt }` | 주문 전체 초기화 |
 | `menu-sync` | `{ storeId, menuAt, items, name, currency }` | 메뉴·품절 상태 전체 동기화 |
 | `sync-request` | `{}` | 입장한 기기가 현재 상태 요청 |
 | `sync-state` | `{ to, storeId, menuAt, items, orders, people }` | 요청한 기기(`to`)에 현재 상태 응답 |
