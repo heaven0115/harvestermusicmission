@@ -46,7 +46,9 @@
 
 ### 4. 🛠 메뉴 관리
 - 가게 이름 저장, 통화(`$ 달러` / `₩ 원`), 가게 삭제, 새 가게 추가, 기본 프리셋 되돌리기
-- 메뉴 추가(이름·분류·가격), 메뉴별 **품절** 토글 · ✏️ 편집(이름·분류·가격) · 🗑 삭제
+- 메뉴 추가(이름·분류·가격), 메뉴별 **품절** 토글 · **`🙈 숨김` / `👁 보이기`** 토글 · ✏️ 편집(이름·분류·가격) · 🗑 삭제
+- **`🙈 숨김`**: 그날만 빼고 싶은 메뉴를 숨기면 `📝 주문 노트`와 성도님 주문 화면(`?view=member`) 모두에서 그 메뉴가 **아예 보이지 않습니다**(분류에 메뉴가 다 숨겨지면 분류 제목도 감춤, 전부 숨기면 `표시할 메뉴가 없어요 · 메뉴 관리에서 보이게 켜 주세요`). 숨긴 메뉴는 🛠 메뉴 관리에서 `🙈 숨김` 배지·흐린 표시로 남고 `👁 보이기`를 누르면 다시 나타납니다. 이미 들어온 주문서에는 영향이 없습니다
+  - ☕ Gaius Coffee는 `gaius_menu` 스키마 변경 없이 `cat` 앞에 `HIDDEN::` 접두사를 붙여 저장(`HIDDEN::커피`)하고 읽을 때 되돌립니다. `upsert_menu` RPC(PIN 확인) 성공 후에만 반영되며 `menu-sync`·`sync-state`로 성도님 폰에도 즉시 전달됩니다
 - `⬇ JSON 백업 내려받기` / `⬆ JSON 복원(합치기·새로 바꾸기)`
 
 ### 5. 노안 대비 & 방문자 수
@@ -57,7 +59,7 @@
 ### 6. ☕ Gaius Coffee 실시간 주문 (성도님 폰 ↔ 목사님 기기)
 - **실시간 동기화**: `☕ Gaius Coffee` 전용 채널 — 같은 브라우저는 `BroadcastChannel('hm_order_note_gaius')` 즉시, 다른 기기는 Supabase Realtime Broadcast `realtime:hm-order-gaius`(WebSocket, 공개 publishable key = `index.html`의 `window.HM_ORDER_CLOUD`)로 1초 안에
   - 주문: `order-add` · `order-update`(수량·전달 체크·이름 변경) · `order-del` · `order-reset`. 받는 기기는 `id` 기준으로 중복 없이 병합하고(최신 변경 시각 `u`) 새 주문이 들어오면 `☕ 새 주문: 홍길동 · 바닐라 라떼` 토스트를 띄웁니다
-  - 메뉴·품절: 목사님 기기에서 메뉴 추가·수정·삭제·`Sold Out` 토글 → `menu-sync`로 성도님 폰에도 즉시 반영
+  - 메뉴·품절·숨김: 목사님 기기에서 메뉴 추가·수정·삭제·`Sold Out` 토글·`🙈 숨김`/`👁 보이기` → `menu-sync`로 성도님 폰에도 즉시 반영
   - 입장 시: 채널에 들어오면 `sync-request` → 열려 있는 기기가 `sync-state`(현재 메뉴·품절·주문·사람)로 응답해 최신 상태를 맞춥니다
   - 상단(글씨 크기·글꼴 옆)에 작은 연결 상태 표시: `🟢 실시간 연결됨` / `🟡 연결 중…` (끊기면 자동 재연결·heartbeat 20초·화면 복귀 시 재동기화)
 - **성도님 주문 링크 `?store=gaius-coffee&view=member`**
@@ -71,7 +73,7 @@
 
 | 대상 | 방식 | 내용 |
 | --- | --- | --- |
-| `GET /rest/v1/gaius_menu?order=sort_order.asc` | anon 읽기 | 메뉴·품절. **0행이면 앱 기본 5종 유지** |
+| `GET /rest/v1/gaius_menu?order=sort_order.asc` | anon 읽기 | 메뉴·품절·숨김(`cat`의 `HIDDEN::` 접두사). **0행이면 앱 기본 5종 유지** |
 | `GET /rest/v1/gaius_orders?order=created_at_ms.asc` | anon 읽기 | 주문(주문 순서대로) |
 | `POST /rest/v1/gaius_orders` | anon 주문 등록 | 성도님 폰(과 목사님 기기)에서 새 주문을 한 줄씩 저장 — 실패하면 `pendingOrders`에 두고 20초마다·`online` 때 다시 POST |
 | `POST /rest/v1/rpc/gaius_admin` | 관리자 PIN | `{ p_pin, p_action, p_payload }` — `verify_pin` · `seed_menus`(items) · `upsert_menu` · `toggle_menu_out` · `delete_menu` · `toggle_order_done` · `update_order_qty`(0 이하 삭제) · `delete_order` · `clear_orders` |

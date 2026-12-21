@@ -455,6 +455,9 @@ main{padding:14px 12px 0}
 .mitem-price{font-weight:800;color:var(--caramel-2);white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
 .mitem-ctl{display:flex;gap:6px;flex-wrap:wrap}
 .mitem.out .mitem-name{text-decoration:line-through;color:var(--muted)}
+.mitem.is-hidden{opacity:.6}
+.mitem.is-hidden .mitem-name{color:var(--muted)}
+.mb-hidden{font-size:.68rem;font-weight:800;color:var(--caramel-2);border:1px solid var(--gold-soft);border-radius:6px;padding:1px 5px;margin-left:6px;vertical-align:middle;background:var(--gold-pale)}
 .mitem.editing{display:block;background:var(--gold-pale);border:1.5px solid var(--gold-soft);border-radius:12px;padding:10px}
 .mitem.editing .add-menu{margin-bottom:8px}
 .backup-row{display:flex;gap:8px;flex-wrap:wrap}
