@@ -11,6 +11,14 @@
   var LS_AUTHOR = 'cpc_report_author';
   var SS_TOKEN = 'cpc_report_admin_token';
 
+  /* 손글씨 사진 자동 기입 */
+  var OCR_MAX_SIDE = 1600;
+  var OCR_JPEG_QUALITY = 0.82;
+  var OCR_TIMEOUT_MS = 90000;
+  var OCR_FORM_KEYS = ['month', 'day', 'year', 'chair', 'secretary', 'social', 'prayer', 'preacher',
+    'place', 'attendees', 'nextMeeting', 'memberNews', 'plan', 'finance', 'etc'];
+  var OCR_DATE_KEYS = { month: 1, day: 1, year: 1 };
+
   var FIELDS = [
     { k: 'social', label: '사 회', max: 80, ph: '예) 김집사' },
     { k: 'prayer', label: '기 도', max: 80, ph: '예) 이권사' },
@@ -40,7 +48,9 @@
     loading: false,
     lastFile: null,
     pdfUrl: '',
-    previewSize: 0
+    previewSize: 0,
+    ocrRunning: false,
+    pendingOcr: null
   };
 
   var el = {};
@@ -146,6 +156,7 @@
   }
 
   function render() {
+    if (state.view !== 'form') { state.ocrRunning = false; state.pendingOcr = null; }
     updateHeader();
     var v = el.view;
     if (state.view === 'form' && state.g) v.innerHTML = formHTML(state.g);
@@ -211,8 +222,9 @@
     }).join('');
 
     return '<section class="card">' +
-        '<div class="form-head"><h2>' + g + '전도회 · ' + month + '월 정기모임 보고서</h2>' +
+        '<div class="form-head"><h2 id="form-title">' + g + '전도회 · ' + month + '월 정기모임 보고서</h2>' +
           '<span class="badge">' + CHURCH + '</span></div>' +
+        ocrBoxHTML() +
         (hasContent(d) ? '<div class="draft-note"><span>✍️ 작성 중이던 내용을 불러왔습니다.</span>' +
           '<button type="button" class="link-btn" id="btn-clear">처음부터 쓰기</button></div>' : '') +
         (notice ? '<p class="submit-msg ' + (notice.ok ? 'ok' : '') + '">' + esc(notice.msg) + '</p>' : '') +
@@ -248,6 +260,28 @@
         '<div class="paper-wrap" id="paper-wrap"></div>' +
         '<p class="paper-hint">Letter 한 장 · 위 내용을 고치면 바로 반영됩니다.</p>' +
       '</section>';
+  }
+
+  function ocrBoxHTML() {
+    return '<div class="ocr-box" id="ocr-box">' +
+        '<input type="file" id="ocr-file" class="ocr-file" accept="image/*" tabindex="-1" aria-hidden="true">' +
+        '<button type="button" class="btn btn-ocr btn-block" id="btn-ocr">📷 손글씨 사진으로 자동 기입</button>' +
+        '<div class="ocr-progress" id="ocr-progress" role="status" aria-live="polite" hidden>' +
+          '<span class="spinner" aria-hidden="true"></span>' +
+          '<span id="ocr-progress-text">손글씨를 읽는 중이에요...</span>' +
+        '</div>' +
+        '<p class="ocr-hint">보고서에 손으로 적은 종이를 사진으로 찍어 올리면 읽어서 아래 칸에 채워 드려요.<br>' +
+          '읽히지 않는 칸은 비워 두니 <b>제출 전에 꼭 확인</b>해 주세요.</p>' +
+        '<div class="ocr-choice" id="ocr-choice" hidden>' +
+          '<p id="ocr-choice-text"></p>' +
+          '<div class="ocr-choice-btns">' +
+            '<button type="button" class="btn btn-ghost btn-sm" id="ocr-fill-empty">빈 칸만 채우기</button>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="ocr-overwrite">모두 덮어쓰기</button>' +
+            '<button type="button" class="link-btn" id="ocr-cancel">취소</button>' +
+          '</div>' +
+        '</div>' +
+        '<p class="submit-msg" id="ocr-msg" role="status"></p>' +
+      '</div>';
   }
 
   function readForm(g) {
@@ -289,7 +323,236 @@
     if (pdfBtn) pdfBtn.addEventListener('click', function () { exportPdf(readForm(g)); });
     $('#btn-docx').addEventListener('click', function () { exportDocx(readForm(g)); });
 
+    var ocrBtn = $('#btn-ocr');
+    var ocrFile = $('#ocr-file');
+    if (ocrBtn && ocrFile) {
+      ocrBtn.addEventListener('click', function () { if (!state.ocrRunning) ocrFile.click(); });
+      ocrFile.addEventListener('change', function () {
+        var f = ocrFile.files && ocrFile.files[0];
+        try { ocrFile.value = ''; } catch (e) {}
+        if (f) startOcr(g, f);
+      });
+    }
+    var oe = $('#ocr-fill-empty');
+    if (oe) oe.addEventListener('click', function () { resolveOcrChoice('empty'); });
+    var ow = $('#ocr-overwrite');
+    if (ow) ow.addEventListener('click', function () { resolveOcrChoice('all'); });
+    var oc = $('#ocr-cancel');
+    if (oc) oc.addEventListener('click', function () { resolveOcrChoice('cancel'); });
+
     if (state.formNotice) state.formNotice = null;
+  }
+
+  /* ---------------- 손글씨 사진 자동 기입 (ocrReport) ---------------- */
+  function ocrFieldLabel(k) {
+    var fixed = { month: '월', day: '일', year: '년', chair: '회장', secretary: '서기', social: '사회', prayer: '기도' };
+    if (fixed[k]) return fixed[k];
+    var i;
+    for (i = 0; i < FIELDS.length; i++) if (FIELDS[i].k === k) return FIELDS[i].label;
+    for (i = 0; i < BLOCKS.length; i++) if (BLOCKS[i].k === k) return BLOCKS[i].label;
+    return k;
+  }
+
+  function todayDateVal_(k) {
+    var d = new Date();
+    if (k === 'month') return String(d.getMonth() + 1);
+    if (k === 'day') return String(d.getDate());
+    if (k === 'year') return String(d.getFullYear());
+    return '';
+  }
+
+  function ocrMsg(text, ok) {
+    var m = $('#ocr-msg');
+    if (!m) return;
+    m.className = 'submit-msg' + (ok ? ' ok' : '');
+    m.textContent = text || '';
+  }
+
+  function setOcrBusy(on, text) {
+    state.ocrRunning = !!on;
+    var btn = $('#btn-ocr'), prog = $('#ocr-progress'), ptxt = $('#ocr-progress-text');
+    if (btn) {
+      btn.disabled = !!on;
+      btn.textContent = on ? '📷 사진을 읽는 중…' : '📷 손글씨 사진으로 자동 기입';
+    }
+    if (prog) prog.hidden = !on;
+    if (on && ptxt && text) ptxt.textContent = text;
+  }
+
+  function ocrErrorText(e) {
+    var code = (e && e.payload && e.payload.code) || '';
+    if (code === 'no_api_key') return '아직 서버에 Gemini API 키가 설정되지 않았어요. 백엔드 업데이트·API 키 설정 후 바로 작동합니다.';
+    if (code === 'unknown_action') return '아직 서버에 손글씨 읽기 기능이 반영되지 않았어요. 백엔드 업데이트·API 키 설정 후 바로 작동합니다.';
+    if (code === 'bad_api_key') return '서버에 설정된 Gemini API 키가 올바르지 않아요. 담당자에게 알려 주세요.';
+    if (code === 'rate_limit') return '지금 사용량이 잠시 몰렸어요. 1~2분 뒤에 다시 시도해 주세요.';
+    if (code === 'too_large') return '사진이 너무 커요. 다시 찍거나 크기를 줄여서 올려 주세요.';
+    if (code === 'no_image' || code === 'bad_image') return '사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.';
+    if (code === 'ocr_failed') return '손글씨를 읽지 못했어요. 밝고 또렷하게 다시 찍어 올려 주세요.';
+    if (e && e.name === 'AbortError') return '시간이 오래 걸려 그만두었어요. 잠시 후 다시 시도해 주세요.';
+    var msg = (e && e.message) ? String(e.message) : '';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    return msg || '손글씨를 읽지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(new Error('사진을 불러오지 못했어요.')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function loadImageEl(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('이 사진은 열 수 없어요. JPEG 사진으로 다시 올려 주세요.')); };
+      img.src = src;
+    });
+  }
+
+  /* 브라우저 캔버스에서 긴 변 최대 1600px · JPEG 0.82 로 줄여 전송합니다. */
+  function resizeImageForOcr(file) {
+    return fileToDataUrl(file).then(function (url) {
+      return loadImageEl(url).then(function (img) {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('사진 크기를 읽지 못했어요.');
+        var sc = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
+        var tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
+        var c = document.createElement('canvas');
+        c.width = tw; c.height = th;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tw, th);
+        ctx.imageSmoothingEnabled = true;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, tw, th);
+        var out = c.toDataURL('image/jpeg', OCR_JPEG_QUALITY);
+        var b64 = out.slice(out.indexOf(',') + 1);
+        if (!b64) throw new Error('사진을 변환하지 못했어요.');
+        return { imageBase64: b64, mimeType: 'image/jpeg' };
+      });
+    });
+  }
+
+  function collectOcrFields(raw) {
+    var out = {};
+    for (var i = 0; i < OCR_FORM_KEYS.length; i++) {
+      var k = OCR_FORM_KEYS[i];
+      var v = (raw && raw[k] != null) ? String(raw[k]).replace(/\r\n/g, '\n').trim() : '';
+      if (OCR_DATE_KEYS[k]) v = v.replace(/[^0-9]/g, '');
+      if (v) out[k] = v;
+    }
+    return out;
+  }
+
+  function ocrDone(n) {
+    toast('자동 기입 완료 — 제출 전에 내용을 꼭 확인해 주세요!');
+    ocrMsg(n + '칸을 채웠어요. 제출 전에 내용을 꼭 확인해 주세요!', true);
+  }
+
+  function fillOcr(g, fields, mode) {
+    var form = $('#form-body');
+    if (!form) return 0;
+    var n = 0;
+    Object.keys(fields).forEach(function (k) {
+      var elx = form.querySelector('[data-k="' + k + '"]');
+      if (!elx) return;
+      var cur = str(elx.value).trim();
+      if (mode === 'empty' && cur) {
+        if (!OCR_DATE_KEYS[k]) return;
+        if (cur !== todayDateVal_(k)) return; // 손수 고친 날짜는 그대로 둡니다
+      }
+      if (elx.value === fields[k]) return;
+      elx.value = fields[k];
+      n++;
+      elx.classList.remove('ocr-filled');
+      void elx.offsetWidth;
+      elx.classList.add('ocr-filled');
+    });
+    var ti = $('#form-title');
+    if (ti && fields.month) ti.textContent = g + '전도회 · ' + fields.month + '월 정기모임 보고서';
+    if (n > 0) {
+      updatePreview();
+      saveDraft(g, readForm(g));
+    }
+    return n;
+  }
+
+  function applyOcrFields(g, raw) {
+    var fields = collectOcrFields(raw);
+    var keys = Object.keys(fields);
+    if (!keys.length) {
+      ocrMsg('사진에서 읽을 수 있는 내용을 찾지 못했어요. 밝고 또렷하게 다시 찍어 주세요.');
+      return;
+    }
+    var form = $('#form-body');
+    if (!form) return;
+    var conflicts = [];
+    keys.forEach(function (k) {
+      var elx = form.querySelector('[data-k="' + k + '"]');
+      if (!elx) return;
+      var cur = str(elx.value).trim();
+      if (!cur || cur === fields[k]) return;
+      if (OCR_DATE_KEYS[k] && cur === todayDateVal_(k)) return; // 아직 손대지 않은 오늘 날짜 기본값
+      conflicts.push(k);
+    });
+    if (conflicts.length) {
+      state.pendingOcr = { g: g, fields: fields };
+      var box = $('#ocr-choice'), txt = $('#ocr-choice-text');
+      if (txt) {
+        var names = conflicts.slice(0, 4).map(ocrFieldLabel).join(', ') + (conflicts.length > 4 ? ' 등' : '');
+        txt.textContent = '이미 적혀 있는 ' + conflicts.length + '칸(' + names + ')이 있어요. 빈 칸만 채울까요, 모두 새 내용으로 바꿀까요?';
+      }
+      if (box) box.hidden = false;
+      ocrMsg('');
+      return;
+    }
+    var n = fillOcr(g, fields, 'all');
+    if (n > 0) ocrDone(n);
+    else ocrMsg('이미 같은 내용이 들어 있어요.', true);
+  }
+
+  function resolveOcrChoice(mode) {
+    var pend = state.pendingOcr;
+    state.pendingOcr = null;
+    var box = $('#ocr-choice');
+    if (box) box.hidden = true;
+    if (!pend) return;
+    if (mode === 'cancel') { ocrMsg('자동 기입을 취소했어요.'); return; }
+    if (state.view !== 'form' || state.g !== pend.g) return;
+    var n = fillOcr(pend.g, pend.fields, mode);
+    if (n > 0) ocrDone(n);
+    else ocrMsg(mode === 'empty' ? '채울 빈 칸이 없어요.' : '바꿀 내용이 없어요.', true);
+  }
+
+  function startOcr(g, file) {
+    if (state.ocrRunning) return;
+    if (!file || !/^image\//i.test(file.type || '')) {
+      ocrMsg('사진 파일만 올릴 수 있어요.');
+      return;
+    }
+    ocrMsg('');
+    state.pendingOcr = null;
+    var box = $('#ocr-choice');
+    if (box) box.hidden = true;
+    setOcrBusy(true, '사진을 준비하는 중이에요...');
+    resizeImageForOcr(file).then(function (img) {
+      if (state.view !== 'form' || state.g !== g) { state.ocrRunning = false; return null; }
+      setOcrBusy(true, '손글씨를 읽는 중이에요...');
+      return api({ action: 'ocrReport', imageBase64: img.imageBase64, mimeType: img.mimeType }, OCR_TIMEOUT_MS);
+    }).then(function (o) {
+      var same = (state.view === 'form' && state.g === g);
+      if (same) setOcrBusy(false); else state.ocrRunning = false;
+      if (!same || !o) return;
+      applyOcrFields(g, (o && o.fields) || {});
+    }).catch(function (e) {
+      var same = (state.view === 'form' && state.g === g);
+      if (same) setOcrBusy(false); else state.ocrRunning = false;
+      if (!same) return;
+      ocrMsg(ocrErrorText(e));
+    });
   }
 
   /* ---------------- 오리지날 양식 (화면·인쇄 공용) ---------------- */
