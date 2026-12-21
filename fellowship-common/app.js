@@ -20,6 +20,8 @@
   // 명부는 공지 한 줄(태그)에 이름을 덧붙이는 방식이라, 여러 사람이 동시에 찍어도 서로 덮어쓰지 않습니다.
   var MEMBER_NOTICE_TAG = '[CPC_MEMBERS_V1]';
   var QR_NAME_KEY = 'cpc_fellowship_qr_name_' + ROOM;
+  // 🔐 관리자 모드 — PIN 확인 후 세션(탭) 동안만 유지
+  var ADMIN_SESS_KEY = 'cpc_fellowship_admin_' + ROOM;
 
   // 매일성경 청취 체크 — 이 방에 대응하는 Supabase room 값
   var BIBLE_ROOM = (ROOM === 'cpc9') ? 'fellowship-9' : 'fellowship-4';
@@ -112,6 +114,7 @@
     fetchedAt: 0,
     orgFilter: 'all',
     gamesMode: 'play',
+    admin: false,
     rosterBible: null,
     bible: { since: 'month', board: null, names: null, word: null, loading: false }
   };
@@ -133,6 +136,133 @@
   function sessGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function sessSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
   function sessDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+
+  /* ---------- 관리자 모드 (PIN 확인 후 수정·삭제 기능 열기) ---------- */
+  // 기본 진입은 일반 회원 모드입니다. 상단 「🔐 관리자」 → 인앱 PIN 모달로 PIN을 확인하면
+  // 관리자 모드가 되어 삭제·수정 버튼이 나타나고, 「나가기」를 누르면 곧바로 회원 모드로 돌아갑니다.
+  // PIN은 코드에 적지 않고 서버(RPC)가 확인해 줍니다.
+  function isAdmin() { return state.admin === true; }
+
+  var modalResolve = null;
+  function hideAdminModal() {
+    if (el.adminModal) el.adminModal.hidden = true;
+    if (el.adminModalCard) el.adminModalCard.innerHTML = '';
+    document.body.style.overflow = ((el.sheet && !el.sheet.hidden) || (el.lightbox && !el.lightbox.hidden)) ? 'hidden' : '';
+  }
+  function showAdminModal(html) {
+    if (!el.adminModal || !el.adminModalCard) return;
+    el.adminModalCard.innerHTML = html;
+    el.adminModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function modalAnswer(ok) {
+    var fn = modalResolve;
+    modalResolve = null;
+    hideAdminModal();
+    if (fn) fn(!!ok);
+  }
+  function uiConfirm(opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      modalResolve = resolve;
+      showAdminModal(
+        '<div class="am-ico" aria-hidden="true">' + esc(opts.icon || '❓') + '</div>' +
+        '<h2 class="am-title">' + esc(opts.title || '확인') + '</h2>' +
+        '<p class="am-desc">' + esc(opts.desc || '').replace(/\n/g, '<br>') + '</p>' +
+        '<div class="am-actions">' +
+        '<button type="button" class="btn btn-ghost" data-am="cancel">' + esc(opts.cancelText || '취소') + '</button>' +
+        '<button type="button" class="btn ' + (opts.danger ? 'btn-danger-solid' : 'btn-primary') + '" data-am="ok">' + esc(opts.okText || '확인') + '</button>' +
+        '</div>');
+    });
+  }
+  function openAdminLogin(msg) {
+    showAdminModal(
+      '<div class="am-ico" aria-hidden="true">🔐</div>' +
+      '<h2 class="am-title">관리자 로그인</h2>' +
+      '<p class="am-desc">관리자 PIN을 입력하시면 관리자 모드로 전환되어 수정·삭제 기능이 열립니다.</p>' +
+      '<form id="admin-pin-form" autocomplete="off">' +
+      '<input id="admin-pin-input" class="am-input" name="pin" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="관리자 PIN" autocomplete="off" enterkeyhint="go">' +
+      '<p class="am-msg" id="admin-pin-msg" role="alert">' + esc(msg || '') + '</p>' +
+      '<div class="am-actions">' +
+      '<button type="button" class="btn btn-ghost" data-am="cancel">취소</button>' +
+      '<button type="submit" class="btn btn-primary" id="admin-pin-ok">확인</button>' +
+      '</div></form>');
+    setTimeout(function () {
+      var inp = document.getElementById('admin-pin-input');
+      if (inp && window.innerWidth > 640) { try { inp.focus(); } catch (e) {} }
+    }, 60);
+  }
+  function submitAdminPin(form) {
+    var input = form.querySelector('input[name=pin]');
+    var msg = document.getElementById('admin-pin-msg');
+    var btn = document.getElementById('admin-pin-ok');
+    var pin = String((input && input.value) || '').trim();
+    if (!/^\d{3,8}$/.test(pin)) {
+      if (msg) msg.textContent = '숫자 PIN을 입력해 주세요.';
+      if (input) { try { input.focus(); } catch (e) {} }
+      return;
+    }
+    if (msg) msg.textContent = '';
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    if (input) input.disabled = true;
+    rpc('get_secret_messages', { p_room: ROOM, p_pass: pin }).then(function (list) {
+      enterAdmin(pin, list);
+    }, function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '확인'; }
+      if (input) { input.disabled = false; try { input.focus(); input.select(); } catch (err) {} }
+      if (msg) msg.textContent = (e && e.code === '28000') ? 'PIN이 맞지 않습니다. 다시 입력해 주세요.' : ((e && e.message) || '확인하지 못했습니다. 네트워크를 확인해 주세요.');
+    });
+  }
+  function enterAdmin(pin, list) {
+    state.admin = true;
+    state.secretPass = pin;
+    state.secrets = Array.isArray(list) ? list : [];
+    sessSet(ADMIN_SESS_KEY, pin);
+    modalResolve = null;
+    hideAdminModal();
+    renderAdminBar();
+    render();
+    toast('🔓 관리자 모드로 들어왔습니다.');
+  }
+  function exitAdmin(silent) {
+    state.admin = false;
+    state.secretPass = '';
+    state.secrets = null;
+    sessDel(ADMIN_SESS_KEY);
+    renderAdminBar();
+    render();
+    if (!silent) toast('일반 회원 모드로 돌아왔습니다.');
+  }
+  function renderAdminBar() {
+    if (!el.adminBar) return;
+    if (state.admin) {
+      el.adminBar.className = 'admin-bar is-admin';
+      el.adminBar.innerHTML = '<span class="admin-badge">🔓 관리자 모드</span>' +
+        '<button type="button" class="admin-exit-btn" data-admin="exit">나가기</button>';
+    } else {
+      el.adminBar.className = 'admin-bar is-member';
+      el.adminBar.innerHTML = '<button type="button" class="admin-login-btn" data-admin="login">🔐 관리자</button>';
+    }
+    el.adminBar.hidden = false;
+  }
+  // 탭을 새로 연 경우(관리자 모드 유지) — 서버에 PIN을 다시 확인해 유효할 때만 유지합니다.
+  function restoreAdminSession() {
+    var pass = sessGet(ADMIN_SESS_KEY);
+    if (!pass) return;
+    state.admin = true;
+    state.secretPass = pass;
+    renderAdminBar();
+    rpc('get_secret_messages', { p_room: ROOM, p_pass: pass }).then(function (list) {
+      state.secrets = Array.isArray(list) ? list : [];
+      if (state.tab === 'secret' || state.tab === 'report') render();
+    }, function (e) {
+      if (e && e.code === '28000') {
+        state.admin = false; state.secretPass = ''; state.secrets = null; sessDel(ADMIN_SESS_KEY);
+        renderAdminBar(); render();
+        toast('관리자 모드가 풀렸습니다. 다시 로그인해 주세요.', true);
+      }
+    });
+  }
 
   function fmtDate(iso) {
     var d = new Date(iso);
@@ -229,13 +359,13 @@
     toast((e && e.message) ? e.message : (fallback || '문제가 생겼습니다.'), true);
   }
 
-  /* ---------- 삭제 (목사님 비밀번호 0420) ---------- */
+  /* ---------- 삭제 (관리자 PIN 필요) ---------- */
   function isBadPassword(e) {
     return !!e && (e.code === '42501' || /invalid_password/.test(String(e.message || '')));
   }
 
-  // 공지·기도·일정·출석·사진·목사님께(비밀 메시지) 여섯 곳의 삭제는 모두 0420이 있어야 합니다.
-  // 「목사님께」 탭에서 이미 0420 잠금을 풀어 두었다면 그 비밀번호를 그대로 씁니다.
+  // 공지·기도·일정·출석·사진·목사님께(비밀 메시지) 여섯 곳의 삭제는 모두 관리자 PIN이 있어야 합니다.
+  // 관리자 모드로 들어가 있으면 그 PIN을 그대로 씁니다.
   function deleteWithPass(name, params, okMsg, opts) {
     opts = opts || {};
     var passKey = opts.passKey || 'p_pass';
@@ -318,7 +448,7 @@
       case 'games': body = renderGames(); break;
     }
     el.view.innerHTML = head + body;
-    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org' || state.tab === 'games');
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org' || state.tab === 'games' || (state.tab === 'attend' && !isAdmin()));
     markTabs();
     if (state.tab === 'bible') {
       loadBibleWord();
@@ -383,7 +513,7 @@
         (n.body ? '<p class="card-body">' + esc(n.body) + '</p>' : '') +
         '<div class="card-meta"><span>' + esc(n.author || '이름 없음') + '</span><span class="dot"></span>' +
         '<span>' + fmtFull(n.created_at) + '</span>' +
-        '<button class="link-btn" data-act="del-notice" data-id="' + esc(n.id) + '">삭제</button></div>' +
+        (isAdmin() ? '<button class="link-btn" data-act="del-notice" data-id="' + esc(n.id) + '">삭제</button>' : '') + '</div>' +
         '</article>';
     }).join('');
   }
@@ -466,7 +596,7 @@
 
     out += '<section class="card">' +
       '<div class="org-card-head"><h2>임원 · 부장 · 차장</h2>' +
-      '<button type="button" class="org-mini-btn" data-act="org-edit-officers">수정</button></div>' +
+      (isAdmin() ? '<button type="button" class="org-mini-btn" data-act="org-edit-officers">수정</button>' : '') + '</div>' +
       '<div class="org-grid">' + officers.map(function (o) {
         return '<div class="org-item"><span class="org-role">' + esc(o.role) + '</span>' +
           '<span class="org-name">' + esc(o.name || '미정') + '</span></div>';
@@ -494,16 +624,18 @@
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px">' +
             '<span class="count">' + members.length + '명</span>' +
-            '<button type="button" class="org-mini-btn" data-act="org-edit-leader" data-gid="' + esc(g.id) + '">반장 ' + (hasLeader ? '수정' : '지정') + '</button>' +
+            (isAdmin() ? '<button type="button" class="org-mini-btn" data-act="org-edit-leader" data-gid="' + esc(g.id) + '">반장 ' + (hasLeader ? '수정' : '지정') + '</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="chips">' + (members.length ? members.map(function (m, idx) {
-          return '<button type="button" class="chip" data-act="org-rm-member" data-gid="' + esc(g.id) + '" data-idx="' + idx + '" title="눌러서 삭제">' + esc(m) + ' ✕</button>';
-        }).join('') : '<span class="muted" style="font-size:13.5px">아직 등록된 반원이 없습니다. 아래에서 추가해 주세요.</span>') + '</div>' +
-        '<form class="att-form" data-org-add="' + esc(g.id) + '">' +
+          return isAdmin()
+            ? '<button type="button" class="chip" data-act="org-rm-member" data-gid="' + esc(g.id) + '" data-idx="' + idx + '" title="눌러서 삭제">' + esc(m) + ' ✕</button>'
+            : '<span class="chip is-static">' + esc(m) + '</span>';
+        }).join('') : '<span class="muted" style="font-size:13.5px">아직 등록된 반원이 없습니다.' + (isAdmin() ? ' 아래에서 추가해 주세요.' : '') + '</span>') + '</div>' +
+        (isAdmin() ? '<form class="att-form" data-org-add="' + esc(g.id) + '">' +
           '<input name="name" placeholder="' + esc(g.name) + ' 반원 이름 입력 (예: 홍길동 집사)" maxlength="30" autocomplete="off" enterkeyhint="done">' +
           '<button type="submit">+ 추가</button>' +
-        '</form>' +
+        '</form>' : '') +
         '</article>';
     }).join('');
 
@@ -581,7 +713,7 @@
       return '<article class="card" data-prayer="' + esc(p.id) + '">' +
         '<p class="prayer-body">' + esc(p.body) + '</p>' +
         '<div class="card-meta"><span>' + esc(p.author || '이름 없음') + '</span><span class="dot"></span><span>' + fmtDate(p.created_at) + '</span>' +
-        '<button class="link-btn" data-act="del-prayer" data-id="' + esc(p.id) + '">삭제</button></div>' +
+        (isAdmin() ? '<button class="link-btn" data-act="del-prayer" data-id="' + esc(p.id) + '">삭제</button>' : '') + '</div>' +
         '<div class="prayer-actions">' +
         '<button class="pill" data-act="amen" data-id="' + esc(p.id) + '">🙏 아멘 <b data-amen>' + (p.amen_count || 0) + '</b></button>' +
         '<button class="pill" data-act="praying" data-id="' + esc(p.id) + '">🤝 함께 기도 <b data-praying>' + (p.praying_count || 0) + '</b></button>' +
@@ -611,7 +743,7 @@
         (e.place ? '<div class="event-line">📍 ' + esc(e.place) + '</div>' : '') +
         (e.memo ? '<p class="event-memo">' + esc(e.memo) + '</p>' : '') +
         '<div class="card-meta"><span>' + esc(e.author || '이름 없음') + '</span>' +
-        '<button class="link-btn" data-act="del-event" data-id="' + esc(e.id) + '">삭제</button></div>' +
+        (isAdmin() ? '<button class="link-btn" data-act="del-event" data-id="' + esc(e.id) + '">삭제</button>' : '') + '</div>' +
         '</div></article>';
     }
 
@@ -622,12 +754,56 @@
   }
 
   /* 출석 */
+  // QR로 등록된 회원 기록 — [CPC_MEMBERS_V1] 공지에 이름이 덧붙여진 것입니다.
+  // 관리자 모드에서만 보이고, 이름 옆 「삭제」로 DB에서 지웁니다.
+  function qrRegistrations() {
+    var out = [];
+    ((state.data && state.data.notices) || []).forEach(function (n) {
+      if (n.title !== MEMBER_NOTICE_TAG || !n.body) return;
+      var o = null;
+      try { o = JSON.parse(n.body); } catch (e) { o = null; }
+      var names = (o && Array.isArray(o.add)) ? o.add : [];
+      names.forEach(function (nm) {
+        var v = normName(nm);
+        if (!v) return;
+        out.push({ noticeId: n.id, name: v, at: n.created_at || (o && o.at) || '' });
+      });
+    });
+    return out;
+  }
+
+  function attChipsHtml(sid, names) {
+    if (!names || !names.length) return '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>';
+    return names.map(function (n) {
+      return isAdmin()
+        ? '<button class="chip" data-act="rm-att" data-sid="' + esc(sid) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>'
+        : '<span class="chip is-static">' + esc(n) + '</span>';
+    }).join('');
+  }
+
   function rosterCardHtml() {
     var roster = rosterFromData();
+    var regs = isAdmin() ? qrRegistrations() : [];
+    var regBox = '';
+    if (isAdmin()) {
+      regBox = '<div class="qr-reg-box">' +
+        '<p class="qr-reg-title">📷 QR로 등록된 사람 (' + regs.length + '명)</p>' +
+        (regs.length
+          ? '<div class="qr-reg-list">' + regs.map(function (r) {
+            return '<div class="qr-reg-row">' +
+              '<span class="qr-reg-name">' + esc(r.name) + '</span>' +
+              (r.at ? '<span class="qr-reg-at">' + fmtFull(r.at) + '</span>' : '') +
+              '<button type="button" class="qr-reg-del" data-act="del-qr-member" data-id="' + esc(r.noticeId) + '" data-name="' + esc(r.name) + '">삭제</button>' +
+            '</div>';
+          }).join('') + '</div>'
+          : '<p class="qr-reg-empty">QR로 등록된 이름이 없습니다.</p>') +
+        '</div>';
+    }
     return '<section class="card roster-card">' +
       '<div class="roster-head"><h2>👥 회원 명부 <b>' + roster.length + '명</b></h2>' +
       '<button type="button" class="link-btn" data-act="roster-reload">새로고침</button></div>' +
       '<p class="hint">QR로 출석한 새 이름은 이 명부에 자동으로 등록됩니다.</p>' +
+      regBox +
       (roster.length
         ? '<div class="chips roster-chips">' + roster.map(function (n) {
           return '<span class="chip is-roster">' + esc(n) + '</span>';
@@ -641,7 +817,9 @@
     var head = rosterCardHtml();
 
     if (!list.length) {
-      return head + emptyBox('월례회 출석 명단이 없습니다', '+ 버튼으로 「' + (new Date().getMonth() + 1) + '월 전도회 월례회」 명단을 만들고 📷 QR코드를 띄워 보세요.');
+      return head + emptyBox('월례회 출석 명단이 없습니다', isAdmin()
+        ? '+ 버튼으로 「' + (new Date().getMonth() + 1) + '월 전도회 월례회」 명단을 만들고 📷 QR코드를 띄워 보세요.'
+        : '관리자가 월례회 출석 명단을 만들면 여기에 나타납니다.');
     }
 
     return head +
@@ -652,13 +830,11 @@
           '<div class="session-head"><div><strong>' + esc(s.meeting_name) + '</strong><div class="date">' + fmtDateOnly(s.meeting_date) + '</div></div>' +
           '<span class="count" data-count>' + names.length + '명</span>' +
           '<button type="button" class="qr-btn" data-act="qr" data-id="' + esc(s.id) + '" title="현장 QR코드 보기">📷 QR코드</button></div>' +
-          '<div class="chips" data-chips>' + (names.length ? names.map(function (n) {
-            return '<button class="chip" data-act="rm-att" data-sid="' + esc(s.id) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
-          }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>') + '</div>' +
-          '<form class="att-form" data-att="' + esc(s.id) + '">' +
+          '<div class="chips" data-chips>' + attChipsHtml(s.id, names) + '</div>' +
+          (isAdmin() ? '<form class="att-form" data-att="' + esc(s.id) + '">' +
           '<input name="name" type="text" inputmode="text" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
           '<button type="submit">출석</button></form>' +
-          '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' +
+          '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' : '') +
           '</article>';
       }).join('');
   }
@@ -723,6 +899,93 @@
       p_body: JSON.stringify({ add: [name], src: 'qr', at: new Date().toISOString() }),
       p_author: ROOM_NAME,
       p_pinned: false
+    });
+  }
+
+  /* ---------- 🗑 QR로 등록된 회원 삭제 (관리자 모드) ---------- */
+  // ① QR 등록 기록([CPC_MEMBERS_V1] 공지)을 DB에서 지우고 ② 월례회 출석 명단에 남은 같은 이름을 빼고
+  // ③ 매일성경 명단에 같은 이름이 있으면 그 기록도 지웁니다. (모두 서버에 바로 반영)
+  function askDeleteQrMember(noticeId, name) {
+    if (!isAdmin()) return;
+    uiConfirm({
+      icon: '🗑️', title: 'QR 등록 회원 삭제',
+      desc: '「' + name + '」 님을 QR 등록 명단과 출석 기록에서 삭제할까요?\n되돌릴 수 없습니다.',
+      okText: '삭제', cancelText: '취소', danger: true
+    }).then(function (ok) { if (ok) deleteQrMember(noticeId, name); });
+  }
+
+  function deleteQrMember(noticeId, name) {
+    if (!isAdmin()) return;
+    var pass = state.secretPass;
+    if (!pass) { toast('관리자 PIN을 다시 확인해 주세요.', true); return; }
+    var target = normName(name);
+    var key = nameKey(target);
+    var notices = ((state.data && state.data.notices) || []).filter(function (n) {
+      return n.title === MEMBER_NOTICE_TAG && n.body;
+    });
+    var targets = notices.filter(function (n) {
+      if (String(n.id) === String(noticeId)) return true;
+      try { return (JSON.parse(n.body).add || []).some(function (x) { return nameKey(x) === key; }); } catch (e) { return false; }
+    });
+    if (!targets.length) { toast('QR 등록 기록을 찾지 못했습니다. 새로고침 후 다시 시도해 주세요.', true); return; }
+
+    toast(target + ' 님을 삭제하는 중…');
+
+    // ① QR 등록 공지 삭제 — 같은 이름이 담긴 공지가 여러 건이면 함께 정리하고,
+    //    한 공지에 다른 이름이 남아 있으면 남은 이름으로 다시 기록합니다.
+    var step = Promise.resolve();
+    targets.forEach(function (n) {
+      step = step.then(function () {
+        var parsed = null;
+        try { parsed = JSON.parse(n.body); } catch (e) { parsed = null; }
+        var all = (parsed && Array.isArray(parsed.add)) ? parsed.add : [target];
+        var rest = all.filter(function (x) { return nameKey(x) !== key; });
+        return rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: n.id, p_pass: pass }).then(function () {
+          if (!rest.length) return null;
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: MEMBER_NOTICE_TAG,
+            p_body: JSON.stringify({ add: rest, src: 'qr', at: new Date().toISOString() }),
+            p_author: ROOM_NAME, p_pinned: false
+          });
+        });
+      });
+    });
+
+    return step.then(function () {
+      // ② 월례회 출석 명단에서 같은 이름 빼기
+      var sessions = ((state.data && state.data.sessions) || []).filter(function (s) {
+        return (s.names || []).some(function (n) { return nameKey(n) === key; });
+      });
+      var fails = 0;
+      var chain = Promise.resolve();
+      sessions.forEach(function (s) {
+        var stored = (s.names || []).filter(function (n) { return nameKey(n) === key; })[0] || target;
+        chain = chain.then(function () {
+          return rpc('remove_attendance', { p_room: ROOM, p_code: state.code, p_session_id: s.id, p_name: stored })
+            .catch(function () { fails++; });
+        });
+      });
+      // ③ 매일성경 청취 명단에 같은 이름이 있으면 그 기록도 지웁니다.
+      var bibleName = null;
+      (state.rosterBible || []).forEach(function (n) { if (!bibleName && nameKey(n) === key) bibleName = n; });
+      if (bibleName) {
+        chain = chain.then(function () {
+          return rpc('delete_fellowship_bible_member_admin', {
+            p_room: BIBLE_ROOM, p_member_name: bibleName, p_listen_date: null, p_admin_pin: pass
+          }).catch(function () { fails++; });
+        });
+      }
+      return chain.then(function () {
+        state.rosterBible = null;
+        loadData(false).then(function () {
+          if (state.tab === 'attend') loadRosterBible();
+        });
+        if (fails) toast(target + ' 님을 QR 등록에서 지웠습니다. (출석·청취 기록 ' + fails + '건은 지우지 못했습니다)', true);
+        else toast('「' + target + '」 님을 삭제했습니다.');
+      });
+    }, function (e) {
+      if (isBadPassword(e)) toast('관리자 PIN이 맞지 않습니다.', true);
+      else handleError(e, '삭제하지 못했습니다.');
     });
   }
 
@@ -1126,10 +1389,14 @@
       '<label class="check" style="margin-top:0"><input type="checkbox" name="anonymous"> 익명으로 보내기</label>' +
       '<div class="field"><textarea name="body" placeholder="전하고 싶은 내용을 적어 주세요." maxlength="3000" required></textarea></div>' +
       '<button type="submit" class="btn btn-primary btn-block">보내기</button>' +
-      '</form></section>' +
-      '<section class="card panel">' +
+      '</form></section>';
+
+    // 일반 회원 모드에서는 보내기만 — 목사님 전용 열람은 관리자 모드에서만 보입니다.
+    if (!isAdmin()) return html;
+
+    html += '<section class="card panel">' +
       '<h2>목사님 전용 열람</h2>' +
-      '<p class="hint">비밀번호를 아는 분만 볼 수 있습니다.</p>';
+      '<p class="hint">관리자 모드에서만 보이는 목사님 전용 공간입니다.</p>';
 
     if (!state.secretPass) {
       html += '<form id="secret-unlock" class="secret-lock">' +
@@ -1139,7 +1406,7 @@
     } else {
       var reportCount = reportItems().length;
       html += '<div style="display:flex;justify-content:flex-end;margin-bottom:4px">' +
-        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>' +
+        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔓 관리자 나가기</button></div>' +
         (reportCount ? '<p class="hint" style="margin:0 0 10px">📝 정기모임 보고서 ' + reportCount + '건은 「모임보고서」 탭에서 볼 수 있습니다.</p>' : '');
       var list = visibleSecrets();
       if (!list.length) {
@@ -1277,17 +1544,22 @@
 
   function renderReport() {
     var draft = reportDraft();
-    var html = '<section class="card compose report-compose">' +
+    var compose = '<section class="card compose report-compose">' +
       '<h2>전도회 정기모임 보고서</h2>' +
       '<p class="hint">모임을 마친 뒤 여기에 바로 적어 제출하실 수 있습니다. 제출한 보고서는 <b>목사님만</b> 열람하며 회원에게는 보이지 않습니다.</p>' +
       (reportDraftHasContent(draft)
         ? '<p class="hint" style="margin:-6px 0 12px">✍️ 작성 중이던 내용을 불러왔습니다. <button type="button" class="link-btn" data-act="report-clear">처음부터 쓰기</button></p>'
         : '') +
       reportFormHtml() +
-      '</section>' +
+      '</section>';
+
+    // 일반 회원 모드에서는 작성·제출만 — 목사님 전용 열람은 관리자 모드에서만 보입니다.
+    if (!isAdmin()) return compose;
+
+    var html = compose +
       '<section class="card panel">' +
       '<h2>목사님 전용 열람</h2>' +
-      '<p class="hint">비밀번호를 아는 분만 볼 수 있습니다. 「목사님께」 탭과 같은 비밀번호입니다.</p>';
+      '<p class="hint">관리자 모드에서만 보이는 목사님 전용 공간입니다. 「목사님께」 탭과 같은 목록입니다.</p>';
 
     if (!state.secretPass) {
       html += '<form id="report-unlock" class="secret-lock">' +
@@ -1297,7 +1569,7 @@
     } else {
       var list = reportItems();
       html += '<div style="display:flex;justify-content:flex-end;margin-bottom:6px">' +
-        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔒 다시 잠그기</button></div>';
+        '<button class="btn btn-ghost" data-act="secret-lock" style="padding:7px 12px;font-size:13px">🔓 관리자 나가기</button></div>';
       if (!list.length) {
         html += emptyBox('도착한 정기모임 보고서가 없습니다', '전도회에서 제출한 보고서가 이곳에 차례로 쌓입니다.');
       } else {
@@ -1844,7 +2116,7 @@
     var rank = 0, prev = -1;
     var html = '<table class="rank"><thead><tr><th class="rk">순위</th><th class="nm">이름</th>' +
       '<th class="ct">횟수</th><th class="dt">최근</th>' +
-      (state.secretPass ? '<th class="dl"></th>' : '') + '</tr></thead><tbody>';
+      (isAdmin() ? '<th class="dl"></th>' : '') + '</tr></thead><tbody>';
 
     rows.forEach(function (r, i) {
       var n = Number(r.listen_count || 0);
@@ -1857,7 +2129,7 @@
         '<td class="nm">' + esc(r.member_name) + '</td>' +
         '<td class="ct"><b>' + n + '</b>회</td>' +
         '<td class="dt">' + fmtDateOnly(r.last_date) + '</td>' +
-        (state.secretPass ? '<td class="dl"><button type="button" class="rank-del" data-act="del-bible" data-name="' + esc(r.member_name) + '" title="목사님 기록 삭제">✕</button></td>' : '') +
+        (isAdmin() ? '<td class="dl"><button type="button" class="rank-del" data-act="del-bible" data-name="' + esc(r.member_name) + '" title="관리자 기록 삭제">✕</button></td>' : '') +
         '</tr>';
     });
     html += '</tbody></table>';
@@ -1912,39 +2184,10 @@
       '<p class="hint">기간을 골라 순위를 볼 수 있습니다. 1·2·3등에게는 메달이 붙습니다.</p>' +
       '<div class="filters">' + filters + '</div>' +
       '<div id="bible-board-body"><div class="loading"><div class="spinner"></div></div></div>' +
-      (state.secretPass
-        ? '<div class="admin-line"><span class="badge ok">목사님 관리 중</span><button type="button" class="link-btn" data-act="bible-lock">관리 닫기</button></div>'
-        : '<div class="admin-line"><button type="button" class="admin-open" data-act="bible-admin">목사님 기록 정리 (비밀번호 0420)</button></div>') +
+      (isAdmin()
+        ? '<div class="admin-line"><span class="badge ok">🔓 관리자 모드 — 기록 정리 가능</span><button type="button" class="link-btn" data-act="bible-lock">관리자 나가기</button></div>'
+        : '') +
       '</section>';
-  }
-
-  function openBibleAdmin() {
-    openSheet('목사님 기록 정리',
-      '<form id="bible-admin-form">' +
-      '<p class="hint" style="margin:0 0 12px">잘못 올라간 이름이나 시험 삼아 남긴 기록을 지울 수 있습니다. 목사님 비밀번호를 입력해 주세요.</p>' +
-      '<div class="field"><input name="pass" type="tel" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off" required></div>' +
-      '<p class="hint" id="bible-admin-msg" role="alert" style="margin:0 0 8px;min-height:18px;color:#c0342b"></p>' +
-      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
-      '<button type="submit" class="btn btn-primary">확인</button></div></form>');
-
-    var form = $('#bible-admin-form');
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var pass = (form.pass.value || '').trim();
-      if (!pass) { form.pass.focus(); return; }
-      var btn = form.querySelector('button[type=submit]');
-      btn.disabled = true; btn.textContent = '확인 중…';
-      rpc('get_secret_messages', { p_room: ROOM, p_pass: pass }).then(function () {
-        state.secretPass = pass;
-        closeSheet();
-        render();
-        toast('목사님 관리가 열렸습니다.');
-      }, function (e) {
-        btn.disabled = false; btn.textContent = '확인';
-        var m = $('#bible-admin-msg');
-        if (m) m.textContent = (e && e.code === '28000') ? '비밀번호가 맞지 않습니다.' : ((e && e.message) || '확인하지 못했습니다.');
-      });
-    });
   }
 
   function submitBibleCheck(form) {
@@ -2211,7 +2454,7 @@
       '<div class="lightbox-bar"><div class="cap">' + esc(p.caption || '사진') +
       '<small>' + esc(p.author || '') + (p.author ? ' · ' : '') + fmtFull(p.created_at) + '</small></div>' +
       '<button data-close>닫기</button>' +
-      '<button data-del-photo="' + esc(p.id) + '">삭제</button></div>' +
+      (isAdmin() ? '<button data-del-photo="' + esc(p.id) + '">삭제</button>' : '') + '</div>' +
       '<img src="' + photoUrl(p.storage_path) + '" alt="' + esc(p.caption || '사진') + '">';
     el.lightbox.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -2246,13 +2489,19 @@
       }
 
       if (act === 'del-notice') {
-        if (!confirm('이 공지를 삭제할까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id }, '공지를 삭제했습니다.');
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '공지 삭제', desc: '이 공지를 삭제할까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_notice', { p_room: ROOM, p_code: state.code, p_id: id }, '공지를 삭제했습니다.');
+        });
         return;
       }
       if (act === 'del-prayer') {
-        if (!confirm('이 기도제목을 삭제할까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_prayer', { p_room: ROOM, p_code: state.code, p_id: id }, '기도제목을 삭제했습니다.');
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '기도제목 삭제', desc: '이 기도제목을 삭제할까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_prayer', { p_room: ROOM, p_code: state.code, p_id: id }, '기도제목을 삭제했습니다.');
+        });
         return;
       }
       if (act === 'games-mode') {
@@ -2272,21 +2521,35 @@
         return;
       }
       if (act === 'del-session') {
-        if (!confirm('이 출석 명단을 삭제할까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_attendance_session', { p_room: ROOM, p_code: state.code, p_session_id: id }, '출석 명단을 삭제했습니다.');
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '출석 명단 삭제', desc: '이 출석 명단을 삭제할까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_attendance_session', { p_room: ROOM, p_code: state.code, p_session_id: id }, '출석 명단을 삭제했습니다.');
+        });
         return;
       }
       if (act === 'del-event') {
-        if (!confirm('이 일정을 삭제할까요?')) return;
-        deleteWithPass('delete_event', { p_room: ROOM, p_code: state.code, p_id: id }, '일정을 삭제했습니다.');
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '일정 삭제', desc: '이 일정을 삭제할까요?', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_event', { p_room: ROOM, p_code: state.code, p_id: id }, '일정을 삭제했습니다.');
+        });
         return;
       }
       if (act === 'del-secret') {
-        if (!confirm('이 메시지를 삭제할까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '메시지를 삭제했습니다.', { after: loadSecrets });
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '메시지 삭제', desc: '이 메시지를 삭제할까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '메시지를 삭제했습니다.', { after: loadSecrets });
+        });
+        return;
+      }
+      if (act === 'del-qr-member') {
+        askDeleteQrMember(id, t.getAttribute('data-name') || '');
         return;
       }
       if (act === 'rm-att') {
+        if (!isAdmin()) return;
         var sid = t.getAttribute('data-sid');
         var name = t.getAttribute('data-name');
         rpc('remove_attendance', { p_room: ROOM, p_code: state.code, p_session_id: sid, p_name: name })
@@ -2304,23 +2567,28 @@
         return;
       }
       if (act === 'org-edit-officers') {
+        if (!isAdmin()) return;
         openOrgOfficersForm();
         return;
       }
       if (act === 'org-edit-leader') {
+        if (!isAdmin()) return;
         openGroupLeaderForm(t.getAttribute('data-gid'));
         return;
       }
       if (act === 'org-rm-member') {
+        if (!isAdmin()) return;
         var rGid = t.getAttribute('data-gid');
         var rIdx = parseInt(t.getAttribute('data-idx'), 10);
         var orgNow = getOrgData();
         var targetGrp = (orgNow.groups || []).filter(function (g) { return String(g.id) === String(rGid); })[0];
         if (!targetGrp || !Array.isArray(targetGrp.members) || isNaN(rIdx) || rIdx < 0 || rIdx >= targetGrp.members.length) return;
         var removedName = targetGrp.members[rIdx];
-        if (!confirm(targetGrp.name + '에서 "' + removedName + '"님을 삭제할까요?')) return;
-        targetGrp.members.splice(rIdx, 1);
-        saveOrgData(orgNow, targetGrp.name + ' 명단에서 삭제했습니다.');
+        uiConfirm({ icon: '🗑️', title: '반원 삭제', desc: targetGrp.name + '에서 "' + removedName + '" 님을 삭제할까요?', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          targetGrp.members.splice(rIdx, 1);
+          saveOrgData(orgNow, targetGrp.name + ' 명단에서 삭제했습니다.');
+        });
         return;
       }
       if (act === 'bible-since') {
@@ -2334,22 +2602,22 @@
         loadBibleBoard(true);
         return;
       }
-      if (act === 'bible-admin') { openBibleAdmin(); return; }
-      if (act === 'bible-lock') { state.secretPass = ''; state.secrets = null; render(); return; }
+      if (act === 'bible-lock') { exitAdmin(); return; }
       if (act === 'del-bible') {
+        if (!isAdmin()) return;
         var who = t.getAttribute('data-name');
-        if (!confirm(who + '님의 매일성경 청취 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_fellowship_bible_member_admin', {
-          p_room: BIBLE_ROOM, p_member_name: who, p_listen_date: null
-        }, '기록을 삭제했습니다.', {
-          passKey: 'p_admin_pin',
-          after: function () { state.bible.names = null; loadBibleBoard(false); loadBibleNames(); }
+        uiConfirm({ icon: '🗑️', title: '기록 삭제', desc: who + ' 님의 매일성경 청취 기록을 모두 지울까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_fellowship_bible_member_admin', {
+            p_room: BIBLE_ROOM, p_member_name: who, p_listen_date: null
+          }, '기록을 삭제했습니다.', {
+            passKey: 'p_admin_pin',
+            after: function () { state.bible.names = null; loadBibleBoard(false); loadBibleNames(); }
+          });
         });
         return;
       }
-      if (act === 'secret-lock') {
-        state.secretPass = ''; state.secrets = null; render(); return;
-      }
+      if (act === 'secret-lock') { exitAdmin(); return; }
       if (act === 'report-copy') {
         var rc = findReport(id);
         if (!rc) return;
@@ -2372,15 +2640,20 @@
         return;
       }
       if (act === 'report-clear') {
-        if (!confirm('작성 중이던 내용을 지우고 처음부터 쓰시겠습니까?')) return;
-        storeDel(REPORT_DRAFT_KEY);
-        render();
-        toast('새 보고서로 시작합니다.');
+        uiConfirm({ icon: '📝', title: '처음부터 쓰기', desc: '작성 중이던 내용을 지우고 처음부터 쓰시겠습니까?', okText: '지우기' }).then(function (ok) {
+          if (!ok) return;
+          storeDel(REPORT_DRAFT_KEY);
+          render();
+          toast('새 보고서로 시작합니다.');
+        });
         return;
       }
       if (act === 'del-report') {
-        if (!confirm('이 정기모임 보고서를 삭제할까요? 되돌릴 수 없습니다.')) return;
-        deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '보고서를 삭제했습니다.', { after: loadSecrets });
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '보고서 삭제', desc: '이 정기모임 보고서를 삭제할까요?\n되돌릴 수 없습니다.', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_secret_message', { p_room: ROOM, p_id: id }, '보고서를 삭제했습니다.', { after: loadSecrets });
+        });
         return;
       }
       if (act === 'mark-read') {
@@ -2424,6 +2697,7 @@
       var ogid = form.getAttribute('data-org-add');
       if (ogid) {
         ev.preventDefault();
+        if (!isAdmin()) return;
         var oInput = form.querySelector('input[name=name]');
         var mName = (oInput.value || '').trim();
         if (!mName) { oInput.focus(); return; }
@@ -2444,6 +2718,7 @@
       var sid = form.getAttribute('data-att');
       if (sid) {
         ev.preventDefault();
+        if (!isAdmin()) return;
         var input = form.querySelector('input[name=name]');
         var name = (input.value || '').trim();
         if (!name) { input.focus(); return; }
@@ -2465,9 +2740,7 @@
     if (!card) return;
     card.querySelector('[data-count]').textContent = (names || []).length + '명';
     var chips = card.querySelector('[data-chips]');
-    chips.innerHTML = (names && names.length) ? names.map(function (n) {
-      return '<button class="chip" data-act="rm-att" data-sid="' + esc(sid) + '" data-name="' + esc(n) + '" title="눌러서 출석 취소">' + esc(n) + ' ✕</button>';
-    }).join('') : '<span class="muted" style="font-size:13.5px">아직 출석한 이름이 없습니다</span>';
+    chips.innerHTML = attChipsHtml(sid, names);
   }
 
   function sendSecret(form) {
@@ -2529,7 +2802,8 @@
   function lockApp() {
     sessDel(LS + '_code');
     storeDel(LS + '_code');
-    state.code = ''; state.data = null; state.secretPass = ''; state.secrets = null;
+    sessDel(ADMIN_SESS_KEY);
+    state.code = ''; state.data = null; state.secretPass = ''; state.secrets = null; state.admin = false;
     showLock('');
     el.codeInput.value = '';
     document.title = ROOM_TITLE;
@@ -2538,6 +2812,8 @@
   function enterApp() {
     el.screenLock.hidden = true;
     el.screenApp.hidden = false;
+    renderAdminBar();
+    restoreAdminSession();
     loadData(true);
   }
 
@@ -2568,6 +2844,36 @@
     el.sheetCard = $('#sheet-card');
     el.lightbox = $('#lightbox');
     el.toast = $('#toast');
+    el.adminBar = $('#admin-bar');
+    el.adminModal = $('#admin-modal');
+    el.adminModalCard = $('#admin-modal-card');
+
+    // 🔐 관리자 모드 버튼 · 인앱 모달(로그인 / 확인)
+    if (el.adminBar) {
+      el.adminBar.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-admin]');
+        if (!b) return;
+        var a = b.getAttribute('data-admin');
+        if (a === 'login') { openAdminLogin(''); return; }
+        if (a === 'exit') { exitAdmin(); return; }
+      });
+      renderAdminBar();
+    }
+    if (el.adminModal) {
+      el.adminModal.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-am-close]')) { modalAnswer(false); return; }
+        var b = ev.target.closest('[data-am]');
+        if (!b) return;
+        if (b.getAttribute('data-am') === 'ok') modalAnswer(true);
+        else modalAnswer(false);
+      });
+      el.adminModal.addEventListener('submit', function (ev) {
+        if (ev.target && ev.target.id === 'admin-pin-form') {
+          ev.preventDefault();
+          submitAdminPin(ev.target);
+        }
+      });
+    }
 
     state.author = storeGet(AUTHOR_KEY) || '';
     state.gamesMode = storeGet(GAMES_MODE_KEY) === 'host' ? 'host' : 'play';
@@ -2618,11 +2924,14 @@
       if (navigator.share) { navigator.share(data).catch(function () {}); return; }
       var done = function () { toast('링크를 복사했습니다.'); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done, function () { window.prompt('링크를 복사해 주세요', url); });
-      } else { window.prompt('링크를 복사해 주세요', url); }
+        navigator.clipboard.writeText(url).then(done, function () { if (legacyCopy(url)) done(); else toast('링크를 복사하지 못했습니다.', true); });
+      } else if (legacyCopy(url)) done();
+      else toast('링크를 복사하지 못했습니다.', true);
     });
     $('#lock-btn').addEventListener('click', function () {
-      if (confirm('잠그고 나갈까요? 다시 들어오려면 입장 코드가 필요합니다.')) lockApp();
+      uiConfirm({ icon: '🔒', title: '잠그고 나가기', desc: '잠그고 나갈까요?\n다시 들어오르려면 입장 코드가 필요합니다.', okText: '잠그기' }).then(function (ok) {
+        if (ok) lockApp();
+      });
     });
 
     el.fab.addEventListener('click', function () {
@@ -2652,12 +2961,19 @@
       if (ev.target === el.lightbox || ev.target.closest('[data-close]')) { closeLightbox(); return; }
       var del = ev.target.closest('[data-del-photo]');
       if (del) {
-        if (!confirm('이 사진을 삭제할까요?')) return;
-        deleteWithPass('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') }, '사진을 삭제했습니다.', { above: true });
+        if (!isAdmin()) return;
+        uiConfirm({ icon: '🗑️', title: '사진 삭제', desc: '이 사진을 삭제할까요?', okText: '삭제', danger: true }).then(function (ok) {
+          if (!ok) return;
+          deleteWithPass('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') }, '사진을 삭제했습니다.', { above: true });
+        });
       }
     });
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') { if (!el.sheet.hidden) closeSheet(); if (!el.lightbox.hidden) closeLightbox(); }
+      if (ev.key === 'Escape') {
+        if (el.adminModal && !el.adminModal.hidden) { modalAnswer(false); return; }
+        if (!el.sheet.hidden) closeSheet();
+        if (!el.lightbox.hidden) closeLightbox();
+      }
     });
 
     bindView();

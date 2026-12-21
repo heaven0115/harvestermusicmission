@@ -607,3 +607,36 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
   .tab{font-size:11px}
 }
 
+/* ---------- 관리자 모드 (일반 회원 모드 ↔ 관리자 모드) ---------- */
+.admin-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.admin-bar.is-admin{background:linear-gradient(160deg,#fff8ea,#fdf3e2);justify-content:space-between}
+.admin-login-btn{border:1px solid #d7dce8;background:#f8fafe;color:var(--brand);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700}
+.admin-login-btn:active{background:#eaf0fb}
+.admin-badge{display:inline-flex;align-items:center;gap:4px;background:var(--ok);color:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800}
+.admin-exit-btn{border:0;background:transparent;color:var(--muted);font-size:12.5px;text-decoration:underline;text-underline-offset:2px;padding:4px 2px}
+.chip.is-static{cursor:default}
+.qr-reg-box{margin:10px 0 12px;padding:10px 12px;border:1px dashed #d7dce8;border-radius:12px;background:#fbfcff}
+.qr-reg-title{margin:0 0 6px;font-size:12.5px;font-weight:800;color:var(--brand)}
+.qr-reg-list{display:flex;flex-direction:column;gap:6px}
+.qr-reg-row{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.qr-reg-name{font-weight:700;color:var(--ink)}
+.qr-reg-at{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.qr-reg-del{border:0;border-radius:8px;background:#fdeceb;color:var(--danger);font-size:12px;font-weight:700;padding:5px 9px;white-space:nowrap}
+.qr-reg-del:active{background:#fbdcd9}
+.qr-reg-empty{margin:0;font-size:12.5px;color:var(--muted)}
+
+/* 인앱 모달 (관리자 PIN · 확인) */
+.am{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px}
+.am-backdrop{position:absolute;inset:0;background:rgba(14,22,44,.5);backdrop-filter:blur(2px)}
+.am-card{position:relative;width:100%;max-width:360px;background:#fff;border-radius:20px;padding:22px 20px 18px;box-shadow:0 20px 50px rgba(10,20,45,.3);text-align:center;max-height:90vh;overflow-y:auto}
+.am-ico{font-size:34px;line-height:1.1;margin-bottom:4px}
+.am-title{margin:0 0 6px;font-size:18px;letter-spacing:-.02em}
+.am-desc{margin:0 0 14px;font-size:13.5px;color:var(--muted);line-height:1.6;white-space:pre-line}
+.am-input{width:100%;padding:13px 12px;border:2px solid var(--line);border-radius:12px;font-size:20px;font-weight:700;letter-spacing:.3em;text-align:center;background:#fbfcff}
+.am-input::placeholder{letter-spacing:0;font-size:14.5px;font-weight:500;color:#a6adbf}
+.am-input:focus{outline:none;border-color:var(--brand-2);background:#fff}
+.am-msg{min-height:18px;margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--danger)}
+.am-actions{display:flex;gap:8px;margin-top:14px}
+.am-actions .btn{flex:1}
+.btn-danger-solid{background:#b4402f;color:#fff}
+
