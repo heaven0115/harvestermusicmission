@@ -53,6 +53,15 @@
     { k: 'finance', label: '회계보고', max: 500 },
     { k: 'etc', label: '기타사항', max: 400 }
   ];
+  // 📷 손글씨 보고서 사진 자동 기입 — 단독 「전도회 모임 보고서」(fellowship-report)의
+  // Apps Script 백엔드를 그대로 씁니다. Gemini API 키는 서버(스크립트 속성)에만 있고 여기엔 없습니다.
+  var REPORT_API_URL = 'https://script.google.com/macros/s/AKfycbxE6pjLMwhUt3i8DMXDoBd2DzbKqIhMJMblu3Axg_Yis7NrLdMOfD7wTp28YFh6xCQP/exec';
+  var OCR_MAX_SIDE = 1600;
+  var OCR_JPEG_QUALITY = 0.82;
+  var OCR_TIMEOUT_MS = 90000;
+  var OCR_FORM_KEYS = ['month', 'day', 'year', 'chair', 'secretary', 'social', 'prayer', 'preacher',
+    'place', 'attendees', 'nextMeeting', 'memberNews', 'plan', 'finance', 'etc'];
+  var OCR_DATE_KEYS = { month: 1, day: 1, year: 1 };
 
   var ORG_NOTICE_TAG = '[CPC_ORG_DATA_V1]';
   var DEFAULT_CPC9_ORG = {
@@ -116,7 +125,9 @@
     gamesMode: 'play',
     admin: false,
     rosterBible: null,
-    bible: { since: 'month', board: null, names: null, word: null, loading: false }
+    bible: { since: 'month', board: null, names: null, word: null, loading: false },
+    reportOcrRunning: false,
+    reportOcrPending: null
   };
 
   var el = {};
@@ -432,6 +443,9 @@
 
   /* ---------- 화면 ---------- */
   function render() {
+    // 화면을 다시 그리면 손글씨 선택 바도 사라지므로 대기 중이던 선택은 비웁니다.
+    state.reportOcrPending = null;
+    if (state.tab !== 'report') state.reportOcrRunning = false;
     var meta = TABS.filter(function (t) { return t.id === state.tab; })[0] || TABS[0];
     var head = '<div class="section-head"><h1>' + esc(meta.label) + '</h1><span class="hint">' + esc(ROOM_NAME) + '</span></div>';
     var body = '';
@@ -448,6 +462,7 @@
       case 'games': body = renderGames(); break;
     }
     el.view.innerHTML = head + body;
+    if (state.tab === 'report' && state.reportOcrRunning) setReportOcrBusy(true, '손글씨를 읽는 중이에요...');
     el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org' || state.tab === 'games' || (state.tab === 'attend' && !isAdmin()));
     markTabs();
     if (state.tab === 'bible') {
@@ -1496,6 +1511,28 @@
     return false;
   }
 
+  function reportOcrBoxHtml() {
+    return '<div class="ocr-box" id="report-ocr-box">' +
+      '<input type="file" id="report-ocr-file" class="ocr-file" accept="image/*" tabindex="-1" aria-hidden="true">' +
+      '<button type="button" class="btn btn-ocr btn-block" id="report-ocr-btn" data-act="report-ocr">📷 손글씨 사진으로 자동 기입</button>' +
+      '<div class="ocr-progress" id="report-ocr-progress" role="status" aria-live="polite" hidden>' +
+        '<span class="spinner" aria-hidden="true"></span>' +
+        '<span id="report-ocr-progress-text">손글씨를 읽는 중이에요...</span>' +
+      '</div>' +
+      '<p class="ocr-hint">보고서에 손으로 적은 종이를 사진으로 찍어 올리면 읽어서 아래 칸에 채워 드려요.<br>' +
+        '읽히지 않는 칸은 비워 두니 <b>제출 전에 꼭 확인</b>해 주세요.</p>' +
+      '<div class="ocr-choice" id="report-ocr-choice" hidden>' +
+        '<p id="report-ocr-choice-text"></p>' +
+        '<div class="ocr-choice-btns">' +
+          '<button type="button" class="btn btn-ghost" id="report-ocr-fill-empty" data-act="report-ocr-empty">빈 칸만 채우기</button>' +
+          '<button type="button" class="btn btn-primary" id="report-ocr-overwrite" data-act="report-ocr-all">모두 덮어쓰기</button>' +
+          '<button type="button" class="link-btn" id="report-ocr-cancel" data-act="report-ocr-cancel">취소</button>' +
+        '</div>' +
+      '</div>' +
+      '<p class="rp-msg" id="report-ocr-msg" role="status"></p>' +
+    '</div>';
+  }
+
   function reportFormHtml() {
     var d = reportDraft();
     var now = new Date();
@@ -1514,6 +1551,7 @@
     }).join('');
 
     return '<form id="report-form" class="report-form" autocomplete="off">' +
+      reportOcrBoxHtml() +
       '<div class="rp-title">' +
         '<div class="rp-title-row">' +
           '<input name="fellowship" maxlength="20" value="' + esc(d.fellowship || ORG_SHORT) + '" aria-label="전도회">' +
@@ -1665,6 +1703,7 @@
   function resetReportForm(form) {
     clearTimeout(reportDraftTimer);
     reportDraftTimer = null;
+    state.reportOcrPending = null;
     storeDel(REPORT_DRAFT_KEY);
     if (!form || !form.parentNode) return;
     form.outerHTML = reportFormHtml();
@@ -1721,6 +1760,261 @@
     }, function (e) {
       btn.disabled = false; btn.textContent = '목사님께 제출';
       handleError(e, '보고서를 보내지 못했습니다.');
+    });
+  }
+
+  /* ---------- 📷 손글씨 사진 자동 기입 (ocrReport) ---------- */
+  // 단독 fellowship-report 앱과 같은 백엔드·같은 규칙(긴 변 1600px · JPEG 0.82 · 90초 타임아웃).
+  function reportOcrLabel(k) {
+    var fixed = { month: '월', day: '일', year: '년', chair: '회장', secretary: '서기' };
+    if (fixed[k]) return fixed[k];
+    var i;
+    for (i = 0; i < REPORT_FIELDS.length; i++) if (REPORT_FIELDS[i].k === k) return REPORT_FIELDS[i].label;
+    for (i = 0; i < REPORT_BLOCKS.length; i++) if (REPORT_BLOCKS[i].k === k) return REPORT_BLOCKS[i].label;
+    return k;
+  }
+
+  function reportOcrLimit(k) {
+    if (k === 'month' || k === 'day') return 2;
+    if (k === 'year') return 4;
+    if (k === 'chair' || k === 'secretary') return 30;
+    var i;
+    for (i = 0; i < REPORT_FIELDS.length; i++) if (REPORT_FIELDS[i].k === k) return REPORT_FIELDS[i].max;
+    for (i = 0; i < REPORT_BLOCKS.length; i++) if (REPORT_BLOCKS[i].k === k) return REPORT_BLOCKS[i].max;
+    return 0;
+  }
+
+  function reportOcrTodayVal(k) {
+    var d = new Date();
+    if (k === 'month') return String(d.getMonth() + 1);
+    if (k === 'day') return String(d.getDate());
+    if (k === 'year') return String(d.getFullYear());
+    return '';
+  }
+
+  function reportOcrMsg(text, ok) {
+    var m = $('#report-ocr-msg');
+    if (!m) return;
+    m.className = 'rp-msg' + (ok ? ' ok' : '');
+    m.textContent = text || '';
+  }
+
+  function setReportOcrBusy(on, text) {
+    state.reportOcrRunning = !!on;
+    var btn = $('#report-ocr-btn'), prog = $('#report-ocr-progress'), ptxt = $('#report-ocr-progress-text');
+    if (btn) {
+      btn.disabled = !!on;
+      btn.textContent = on ? '📷 사진을 읽는 중…' : '📷 손글씨 사진으로 자동 기입';
+    }
+    if (prog) prog.hidden = !on;
+    if (on && ptxt && text) ptxt.textContent = text;
+  }
+
+  function reportOcrErrorText(e) {
+    var code = (e && e.payload && e.payload.code) || '';
+    if (code === 'no_api_key') return '아직 서버에 Gemini API 키가 설정되지 않았어요. Apps Script 업데이트·API 키 설정 후 바로 작동합니다.';
+    if (code === 'unknown_action') return '아직 서버에 손글씨 읽기 기능이 반영되지 않았어요. Apps Script 업데이트·API 키 설정 후 바로 작동합니다.';
+    if (code === 'bad_api_key') return '서버에 설정된 Gemini API 키가 올바르지 않아요. 담당자에게 알려 주세요.';
+    if (code === 'rate_limit') return '지금 사용량이 잠시 몰렸어요. 1~2분 뒤에 다시 시도해 주세요.';
+    if (code === 'too_large') return '사진이 너무 커요. 다시 찍거나 크기를 줄여서 올려 주세요.';
+    if (code === 'no_image' || code === 'bad_image') return '사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.';
+    if (code === 'ocr_failed') return '손글씨를 읽지 못했어요. 밝고 또렷하게 다시 찍어 올려 주세요.';
+    if (e && e.name === 'AbortError') return '시간이 오래 걸려 그만두었어요. 잠시 후 다시 시도해 주세요.';
+    var msg = (e && e.message) ? String(e.message) : '';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    return msg || '손글씨를 읽지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function reportFileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(new Error('사진을 불러오지 못했어요.')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function reportLoadImageEl(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('이 사진은 열 수 없어요. JPEG 사진으로 다시 올려 주세요.')); };
+      img.src = src;
+    });
+  }
+
+  /* 브라우저 캔버스에서 긴 변 최대 1600px · JPEG 0.82 로 줄여 전송합니다(흰 배경 합성). */
+  function resizeReportImageForOcr(file) {
+    return reportFileToDataUrl(file).then(function (url) {
+      return reportLoadImageEl(url).then(function (img) {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('사진 크기를 읽지 못했어요.');
+        var sc = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
+        var tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
+        var c = document.createElement('canvas');
+        c.width = tw; c.height = th;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tw, th);
+        ctx.imageSmoothingEnabled = true;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, tw, th);
+        var out = c.toDataURL('image/jpeg', OCR_JPEG_QUALITY);
+        var b64 = out.slice(out.indexOf(',') + 1);
+        if (!b64) throw new Error('사진을 변환하지 못했어요.');
+        return { imageBase64: b64, mimeType: 'image/jpeg' };
+      });
+    });
+  }
+
+  function collectReportOcrFields(raw) {
+    var out = {};
+    for (var i = 0; i < OCR_FORM_KEYS.length; i++) {
+      var k = OCR_FORM_KEYS[i];
+      var v = (raw && raw[k] != null) ? String(raw[k]).replace(/\r\n/g, '\n').trim() : '';
+      if (OCR_DATE_KEYS[k]) v = v.replace(/[^0-9]/g, '');
+      var lim = reportOcrLimit(k);
+      if (lim > 0 && v.length > lim) v = v.slice(0, lim);
+      if (v) out[k] = v;
+    }
+    return out;
+  }
+
+  function reportOcrDone(n) {
+    toast('자동 기입 완료 — 제출 전에 내용을 꼭 확인해 주세요!');
+    reportOcrMsg(n + '칸을 채웠어요. 제출 전에 내용을 꼭 확인해 주세요!', true);
+  }
+
+  function fillReportOcr(fields, mode) {
+    var form = $('#report-form');
+    if (!form) return 0;
+    var n = 0;
+    Object.keys(fields).forEach(function (k) {
+      var elx = form.elements[k];
+      if (!elx || typeof elx.value !== 'string') return;
+      var cur = String(elx.value || '').trim();
+      if (mode === 'empty' && cur) {
+        if (!OCR_DATE_KEYS[k]) return;
+        if (cur !== reportOcrTodayVal(k)) return; // 손수 고친 날짜는 그대로 둡니다
+      }
+      if (elx.value === fields[k]) return;
+      elx.value = fields[k];
+      n++;
+      elx.classList.remove('ocr-filled');
+      void elx.offsetWidth;
+      elx.classList.add('ocr-filled');
+    });
+    if (n > 0) {
+      saveReportDraft(form);
+    }
+    return n;
+  }
+
+  function applyReportOcrFields(raw) {
+    var fields = collectReportOcrFields(raw);
+    var keys = Object.keys(fields);
+    if (!keys.length) {
+      reportOcrMsg('사진에서 읽을 수 있는 내용을 찾지 못했어요. 밝고 또렷하게 다시 찍어 주세요.');
+      return;
+    }
+    var form = $('#report-form');
+    if (!form) return;
+    var conflicts = [];
+    keys.forEach(function (k) {
+      var elx = form.elements[k];
+      if (!elx || typeof elx.value !== 'string') return;
+      var cur = String(elx.value || '').trim();
+      if (!cur || cur === fields[k]) return;
+      if (OCR_DATE_KEYS[k] && cur === reportOcrTodayVal(k)) return; // 아직 손대지 않은 오늘 날짜 기본값
+      conflicts.push(k);
+    });
+    if (conflicts.length) {
+      state.reportOcrPending = { fields: fields };
+      var box = $('#report-ocr-choice'), txt = $('#report-ocr-choice-text');
+      if (txt) {
+        var names = conflicts.slice(0, 4).map(reportOcrLabel).join(', ') + (conflicts.length > 4 ? ' 등' : '');
+        txt.textContent = '이미 적혀 있는 ' + conflicts.length + '칸(' + names + ')이 있어요. 빈 칸만 채울까요, 모두 새 내용으로 바꿀까요?';
+      }
+      if (box) box.hidden = false;
+      reportOcrMsg('');
+      return;
+    }
+    var n = fillReportOcr(fields, 'all');
+    if (n > 0) reportOcrDone(n);
+    else reportOcrMsg('이미 같은 내용이 들어 있어요.', true);
+  }
+
+  function resolveReportOcrChoice(mode) {
+    var pend = state.reportOcrPending;
+    state.reportOcrPending = null;
+    var box = $('#report-ocr-choice');
+    if (box) box.hidden = true;
+    if (!pend) return;
+    if (mode === 'cancel') { reportOcrMsg('자동 기입을 취소했어요.'); return; }
+    if (state.tab !== 'report' || !$('#report-form')) return;
+    var n = fillReportOcr(pend.fields, mode);
+    if (n > 0) reportOcrDone(n);
+    else reportOcrMsg(mode === 'empty' ? '채울 빈 칸이 없어요.' : '바꿀 내용이 없어요.', true);
+  }
+
+  function startReportOcr(file) {
+    if (state.reportOcrRunning) return;
+    if (!file || !/^image\//i.test(file.type || '')) {
+      reportOcrMsg('사진 파일만 올릴 수 있어요.');
+      return;
+    }
+    reportOcrMsg('');
+    state.reportOcrPending = null;
+    var box = $('#report-ocr-choice');
+    if (box) box.hidden = true;
+    setReportOcrBusy(true, '사진을 준비하는 중이에요...');
+    var stillHere = function () { return state.tab === 'report' && !!$('#report-form'); };
+    resizeReportImageForOcr(file).then(function (img) {
+      if (!stillHere()) { state.reportOcrRunning = false; return null; }
+      setReportOcrBusy(true, '손글씨를 읽는 중이에요...');
+      return reportApi({ action: 'ocrReport', imageBase64: img.imageBase64, mimeType: img.mimeType }, OCR_TIMEOUT_MS);
+    }).then(function (o) {
+      var same = stillHere();
+      if (same) setReportOcrBusy(false); else state.reportOcrRunning = false;
+      if (!same || !o) return;
+      applyReportOcrFields((o && o.fields) || {});
+    }).catch(function (e) {
+      var same = stillHere();
+      if (same) setReportOcrBusy(false); else state.reportOcrRunning = false;
+      if (!same) return;
+      reportOcrMsg(reportOcrErrorText(e));
+    });
+  }
+
+  /* fellowship-report Apps Script 백엔드 호출 (Supabase rpc 와 별개) */
+  function reportApi(payload, timeoutMs) {
+    if (!REPORT_API_URL) {
+      return Promise.reject(new Error('서버 주소가 아직 연결되지 않았습니다.'));
+    }
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 30000);
+    var opts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(REPORT_API_URL, opts).then(function (r) {
+      return r.text();
+    }).then(function (txt) {
+      clearTimeout(timer);
+      var o;
+      try { o = JSON.parse(txt); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다.'); }
+      if (o && o.ok === false) {
+        var err = new Error(o.message || '요청을 처리하지 못했습니다.');
+        err.payload = o;
+        throw err;
+      }
+      return o;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
     });
   }
 
@@ -2618,6 +2912,15 @@
         return;
       }
       if (act === 'secret-lock') { exitAdmin(); return; }
+      if (act === 'report-ocr') {
+        if (state.reportOcrRunning) return;
+        var ocrIn = $('#report-ocr-file');
+        if (ocrIn) ocrIn.click();
+        return;
+      }
+      if (act === 'report-ocr-empty') { resolveReportOcrChoice('empty'); return; }
+      if (act === 'report-ocr-all') { resolveReportOcrChoice('all'); return; }
+      if (act === 'report-ocr-cancel') { resolveReportOcrChoice('cancel'); return; }
       if (act === 'report-copy') {
         var rc = findReport(id);
         if (!rc) return;
@@ -2678,6 +2981,15 @@
           }, function (e) { t.disabled = false; handleError(e); });
         return;
       }
+    });
+
+    // 손글씨 사진 선택 → 자동 기입
+    el.view.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (!t || t.id !== 'report-ocr-file') return;
+      var f = t.files && t.files[0];
+      try { t.value = ''; } catch (e) {}
+      if (f) startReportOcr(f);
     });
 
     // 모임보고서는 쓰는 중에 잃어버리지 않게 이 기기에 임시저장한다.

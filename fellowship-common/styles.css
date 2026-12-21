@@ -315,6 +315,44 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .rp-msg{margin:8px 0 0;min-height:18px;font-size:13px;color:var(--danger);text-align:center}
 .rp-msg.ok{color:var(--ok);font-weight:700}
 
+/* ---------- 📷 손글씨 사진 자동 기입 (모임보고서) ---------- */
+.ocr-box{margin:0 0 12px}
+.ocr-file{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.btn-ocr{
+  background:linear-gradient(160deg,#fff8eb,#fdeecf);color:#7a5210;
+  border:1.5px solid #ecd7ad;box-shadow:0 3px 10px rgba(200,150,62,.12);
+  font-size:15px;letter-spacing:-.01em;
+}
+.ocr-hint{margin:7px 2px 0;font-size:12px;color:var(--muted);line-height:1.6;text-align:center}
+.ocr-hint b{color:var(--ink)}
+.ocr-progress{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  background:#f7f9ff;border:1px solid #dfe7f7;border-radius:12px;
+  padding:10px 12px;font-size:13.5px;font-weight:700;color:var(--brand);margin-top:8px;
+}
+.ocr-progress .spinner{
+  width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid #c9d6ee;
+  border-top-color:var(--brand-2);animation:spin .8s linear infinite;
+}
+.ocr-choice{
+  background:#fffaf0;border:1px solid #f0dfbf;border-radius:12px;
+  padding:10px 12px;margin-top:8px;
+}
+.ocr-choice p{margin:0 0 8px;font-size:12.5px;color:#6d5220;line-height:1.55;font-weight:600}
+.ocr-choice-btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ocr-choice-btns .btn{padding:9px 13px;font-size:13.5px}
+.ocr-choice-btns .link-btn{margin-left:auto}
+.rp-cell input.ocr-filled,.rp-block textarea.ocr-filled{animation:ocr-flash 1.6s ease-out}
+.rp-title-row input.ocr-filled{animation:ocr-flash-date 1.6s ease-out}
+@keyframes ocr-flash{
+  0%{background:#fff3cf;border-color:#e4bf6e}
+  100%{background:#fbfcff;border-color:var(--line)}
+}
+@keyframes ocr-flash-date{
+  0%{background:#fff3cf}
+  100%{background:transparent}
+}
+
 .report-item{border-top:1px solid var(--line);padding:14px 0 6px;margin-top:12px}
 .report-item:first-of-type{border-top:0;margin-top:0;padding-top:2px}
 .report-item.is-unread{background:#fbfcff;border-radius:12px;padding:12px}
