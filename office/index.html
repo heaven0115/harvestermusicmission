@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>하베스터 뮤직 AI 오피스 · HARVESTER MUSIC</title>
-<meta name="description" content="하베스터 뮤직 AI 오피스 — 7F 대표실·비서실부터 1F 로비·카페휴게실까지, 층을 눌러 세리토스장로교회 사역 도구 36개로 바로 들어가는 웹앱.">
+<meta name="description" content="하베스터 뮤직 AI 오피스 — 7F 대표실·비서실부터 1F 로비·카페휴게실까지, 층을 눌러 세리토스장로교회 사역 도구 31개로 바로 들어가는 웹앱.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#161513">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161513'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='12' fill='%23E6C973'%3EHM%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20261221b">
+<link rel="stylesheet" href="styles.css?v=20261221c">
 </head>
 <body id="top">
 
@@ -39,6 +39,7 @@
       <button type="button" data-fs="xl" aria-pressed="false">아주 크게</button>
     </div>
     <button type="button" class="building-btn" id="buildingBtn">🏢 사옥 전경</button>
+    <div class="mode-ctl" id="modeCtl"></div>
   </div>
 </header>
 
@@ -59,6 +60,9 @@
   <!-- ===================== 메인 ===================== -->
   <main class="main" id="main">
 
+    <!-- 모드 안내 배너 (공유용 화면 · 미리보기일 때만 표시) -->
+    <div class="mode-banner" id="modeBanner" hidden></div>
+
     <!-- 사옥 전경 -->
     <section class="view" id="buildingView" hidden aria-labelledby="buildingTitle">
       <div class="view-head">
@@ -66,7 +70,7 @@
           <p class="eyebrow">HARVESTER MUSIC · HQ</p>
           <h1 class="floor-title" id="buildingTitle">하베스터 뮤직 AI 오피스</h1>
         </div>
-        <span class="count-pill" id="buildingPill">사역 36개</span>
+        <span class="count-pill" id="buildingPill">사역 31개</span>
       </div>
       <p class="floor-desc">남가주 세리토스의 햇살 아래 선 7층 사옥. 아래 층 카드를 누르면 그 층의 사역 도구로 바로 들어갑니다.</p>
 
@@ -86,12 +90,18 @@
           <p class="eyebrow" id="floorEyebrow">FLOOR 7</p>
           <h1 class="floor-title" id="floorTitle">7F 대표실 · 비서실</h1>
         </div>
-        <span class="count-pill" id="floorPill">사역 36개</span>
+        <span class="count-pill" id="floorPill">사역 31개</span>
       </div>
 
       <div class="floor-top">
         <div class="floor-art" id="floorArt" aria-hidden="false"></div>
         <div class="status-col" id="statusCol">
+          <div class="status-lock" id="statusLock" hidden>
+            <span class="status-lock-ico" aria-hidden="true">🔒</span>
+            <strong>내부 업무 현황</strong>
+            <p>DONE · LIVE · 결재 대기 현황은<br>로그인 후에 보입니다.</p>
+            <button type="button" class="status-lock-btn" data-open-login="1">🔐 로그인</button>
+          </div>
           <div class="status-card is-done">
             <div class="status-head">
               <span class="badge badge-done"><i></i>DONE</span>
@@ -135,8 +145,9 @@
           <h2 id="memoTitle">📝 이 층 직접 메모</h2>
           <span class="memo-hint" id="memoHint">이 기기에 자동 저장</span>
         </div>
+        <div class="memo-lock" id="memoLock" hidden>🔒 이 층의 업무 메모는 내부 업무 전용입니다. 로그인 후에 작성할 수 있습니다.</div>
         <textarea id="memoInput" rows="4" placeholder="이 층에 남길 메모, 확인할 일, 기도제목을 적어 두세요. 입력하면 이 기기에 바로 저장됩니다."></textarea>
-        <div class="memo-foot">
+        <div class="memo-foot" id="memoFoot">
           <span class="memo-tip">✏️ DONE·LIVE 항목도 글자를 눌러 바로 고칠 수 있습니다.</span>
           <button type="button" class="reset-btn" id="resetFloorBtn" title="이 층의 DONE·LIVE·메모를 처음 기본값으로 되돌립니다">이 층 기본값으로</button>
         </div>
@@ -145,7 +156,7 @@
       <footer class="app-foot">
         <span>🏢 하베스터 뮤직 AI 오피스</span>
         <span aria-hidden="true">·</span>
-        <span>7F ~ 1F · 사역 도구 36개</span>
+        <span>7F ~ 1F · 사역 도구 31개</span>
         <span aria-hidden="true">·</span>
         <span>heaven0115.github.io/harvestermusicmission/office</span>
       </footer>
@@ -154,7 +165,28 @@
   </main>
 </div>
 
+<!-- ===================== 내부 업무 로그인 모달 ===================== -->
+<div class="modal-back" id="loginModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-describedby="loginLead">
+    <button type="button" class="modal-x" id="loginClose" aria-label="로그인 창 닫기">×</button>
+    <p class="modal-eyebrow">HARVESTER MUSIC · INTERNAL</p>
+    <h2 class="modal-title" id="loginTitle">🔐 내부 업무 로그인</h2>
+    <p class="modal-lead" id="loginLead">하베스터 사내 채팅방과 같은 아이디·비밀번호로 로그인합니다. 로그인하면 전체 사역 도구와 내부 현황이 열립니다.</p>
+    <p class="modal-for" id="loginFor" hidden></p>
+    <form id="loginForm" autocomplete="off" novalidate>
+      <label class="fld-label" for="loginUser">이메일 / 아이디</label>
+      <input id="loginUser" class="fld-input" type="text" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="예: hyoseok" enterkeyhint="next">
+      <label class="fld-label" for="loginPass">비밀번호</label>
+      <input id="loginPass" class="fld-input" type="password" maxlength="64" autocomplete="current-password" placeholder="비밀번호" enterkeyhint="go">
+      <label class="remember"><input type="checkbox" id="rememberLogin" checked> 이 기기에서 기억하기</label>
+      <p class="login-msg" id="loginMsg" role="alert"></p>
+      <button type="submit" class="login-submit" id="loginSubmit">로그인</button>
+    </form>
+    <p class="modal-foot">운영팀 관리자에게 받은 아이디·비밀번호를 입력하세요.<br>사내 채팅방과 같은 계정으로, 로그인하면 이 기기에서 함께 유지됩니다.</p>
+  </div>
+</div>
+
 <script src="../portal-nav.js?v=20261212a" defer></script>
-<script src="app.js?v=20261221b" defer></script>
+<script src="app.js?v=20261221c" defer></script>
 </body>
 </html>
