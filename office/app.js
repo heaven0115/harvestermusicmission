@@ -97,12 +97,12 @@
       ]
     },
     {
-      id: '2F', num: '2F', name: '기획 · 청빙회의실', icon: '🧭',
-      line: '2027년 사역 계획과 인수인계, 기도로 모으는 회의실',
-      desc: '내년을 준비하는 플래너와 인수인계 문서, 자료 서재, 전도회 소통방까지 — 계획하고 나누는 2층입니다.',
+      id: '2F', num: '2F', name: '기획 · 회의실', icon: '🧭',
+      line: '사역 기획과 회의, 인수인계와 전도회·서재가 모이는 곳',
+      desc: '내년을 준비하는 플래너와 인수인계 문서, 자료 서재, 전도회 소통방까지 — 사역을 기획하고 나누는 회의실입니다.',
       heroTags: ['2027 플래너', '사역 인수인계', '원드라이브 서재', '4·9전도회'],
       done: ['2027 올인원 플래너 정리'],
-      live: ['청빙 기도회 준비'],
+      live: ['사역 기획 회의 준비'],
       tools: [
         { ico: '🗓️', name: '2027 올인원 플래너', href: '../planner-2027/', desc: '2027년 사역 계획과 일정' },
         { ico: '🔁', name: '담당사역 인수인계 · 2027', href: '../handover/', desc: '맡은 사역의 인수인계 문서 정리' },
@@ -286,7 +286,7 @@
   function renderArt(f) {
     var art = $('floorArt');
     if (f.art) {
-      art.innerHTML = '<img src="' + esc(f.art) + '?v=20261221a" alt="' + esc(f.artAlt || f.name) + '" width="1250" height="838">' +
+      art.innerHTML = '<img src="' + esc(f.art) + '?v=20261221b" alt="' + esc(f.artAlt || f.name) + '" width="1250" height="838">' +
         '<span class="art-cap">' + esc(f.num + ' ' + f.name) + '</span>';
     } else {
       var tags = (f.heroTags || []).map(function (t) {
@@ -396,6 +396,7 @@
 
   function show(route) {
     if (route !== 'building' && !floorById(route)) route = '7F';
+    var prevRoute = activeRoute;
     activeRoute = route;
     var bView = $('buildingView'), fView = $('floorView');
     if (route === 'building') {
@@ -413,6 +414,7 @@
     paintSidebarActive(route);
     state.last = route;
     saveState();
+    if (prevRoute !== route) { try { window.scrollTo(0, 0); } catch (e) { /* 스크롤 불가 환경 */ } }
   }
 
   function navigate(route, opts) {
