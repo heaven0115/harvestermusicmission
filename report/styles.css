@@ -375,24 +375,57 @@ table.report [contenteditable="true"]:focus{
 
 /* ---------- 인쇄 ---------- */
 @media print{
-  @page{size:letter portrait; margin:0.5in}
-  html,body{background:#fff !important}
-  .topbar,.tabs,.panel-log,.panel-visit,.panel-note,.preview-head,.preview-hint,.modal,.toast{display:none !important}
-  .layout{display:block !important; max-width:none; margin:0; padding:0; gap:0}
-  .panel-preview{
-    display:block !important; border:0 !important; box-shadow:none !important;
-    padding:0 !important; border-radius:0 !important; position:static !important;
+  /* [2026-12-22] 인쇄 잘림 근본 수정
+     - iOS Safari(iPhone·iPad)는 @page 여백을 무시하고(window.print → 인쇄) 내용을 용지
+       가장자리까지 채워, 오른쪽 '비고·사진' 칸 외곽선과 위·오른쪽 테두리가 잘렸습니다.
+     - 그래서 안전 여백을 두 겹으로 둡니다:
+         1) @page margin 0.2in — Chrome·Edge·Firefox·최신 Safari가 페이지마다 적용
+         2) .paper 안쪽 padding 0.3in — @page 여백을 무시하는 브라우저에서도 내용 자체에
+            여백이 생겨 어떤 경우에도 테두리가 용지 밖으로 나가지 않습니다.
+         @page 여백이 함께 적용되면 합계 0.5in로 원본 워드 양식(여백 0.5in)과 같습니다.
+     - @page size는 지정하지 않습니다(용지 크기는 인쇄 대화상자·프린터 기본값을 따름).
+       표는 폭 100%의 고정 레이아웃이라 US Letter·A4 어느 용지에서도 잘리지 않게 맞춰집니다. */
+  @page{margin:0.2in}
+  html,body{
+    width:100% !important; max-width:100% !important; margin:0 !important; padding:0 !important;
+    overflow:visible !important; background:#fff !important;
   }
-  .paper-scroll{background:#fff !important; border:0 !important; padding:0 !important; overflow:visible !important; border-radius:0 !important}
-  .paper-scale{width:auto !important; height:auto !important; transform:none !important; margin:0 !important}
+  .topbar,.tabs,.panel-log,.panel-visit,.panel-note,.preview-head,.preview-hint,.modal,.toast,.hm-portal-nav{display:none !important}
+  .layout{display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; padding:0 !important; gap:0 !important}
+  .panel-preview,.preview-panel{
+    display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important;
+    margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important;
+    box-shadow:none !important; position:static !important; overflow:visible !important;
+  }
+  .paper-scroll,.paper-wrap{
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important;
+    box-shadow:none !important; overflow:visible !important; background:#fff !important;
+  }
+  .paper-scale{
+    width:100% !important; max-width:100% !important; min-width:0 !important; height:auto !important;
+    margin:0 !important; padding:0 !important; transform:none !important; overflow:visible !important;
+  }
   .paper{
-    width:auto !important; min-height:0 !important; padding:0 !important;
-    box-shadow:none !important; margin:0 !important; transform:none !important;
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    min-height:0 !important; height:auto !important; margin:0 !important;
+    padding:0.3in !important; box-sizing:border-box !important;
+    border:0 !important; border-radius:0 !important; box-shadow:none !important;
+    transform:none !important; overflow:visible !important; background:#fff !important;
   }
-  table.report{width:100% !important}
-  /* 비고·사진 칸이 걸린 첫 날짜 행은 페이지를 넘어가도 되게 두고, 나머지 행은 쪼개지 않게 */
+  table.report{
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    table-layout:fixed !important; border-collapse:collapse !important; box-sizing:border-box !important;
+  }
+  table.report th,table.report td{
+    box-sizing:border-box !important; overflow-wrap:anywhere !important; max-width:100% !important;
+  }
+  table.report thead{display:table-header-group}
   tr:not(.note-start){break-inside:avoid; page-break-inside:avoid}
-  .pv-photo, .pv-photo img{break-inside:avoid; page-break-inside:avoid}
+  /* 비고·사진 칸 사진이 인쇄 폭을 넘지 않도록 */
+  td.note-cell,.pv-photo,.pv-photo figcaption{max-width:100% !important}
+  .pv-photo,.pv-photo img{break-inside:avoid; page-break-inside:avoid}
+  .pv-photo img{max-width:100% !important; height:auto !important}
   tr.note td{min-height:0}
   /* 화면용 안내 문구(비고 메모)는 인쇄하지 않습니다 */
   td.note-cell .note-memo:empty::before{content:none}
