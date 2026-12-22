@@ -25,15 +25,24 @@
 | 항목 | 설명 |
 | --- | --- |
 | 모임 분류 기본값 | 새 회의록의 기본 분류 |
-| Apps Script 웹앱 URL (선택) | 서버에 설정된 Gemini 키로 받아쓰기 (권장) |
+| Apps Script 웹앱 URL (선택) | 비워 두면 아래 「배포된 백엔드」의 기본 URL 을 씁니다. 이 기기에 다른 URL 을 넣으면 그 값이 우선합니다 |
 | 내 Gemini API 키 (선택) | **이 기기 브라우저 localStorage 에만** 저장되고 받아쓰기 요청 때만 Google Gemini 로 전송됩니다. 저장소·서버에는 저장되지 않습니다. |
 
-## Apps Script 백엔드 (`gas/code.gs`) — 최초 1회 배포
+## 배포된 백엔드 (2026-12-22)
+
+- Apps Script 프로젝트: **CPC 사역자 회의록 백엔드** (소유 계정 `heaven0115@gmail.com`, script id `1hao6DKoasZsxbdFYpJIRoaimRHag0ePtBOmLXNbK8LKzTu2UMqa0HeVU`)
+- 웹 앱 URL (`/exec`) — `app.js` 의 `DEFAULT_API_URL` 에 기본값으로 들어 있음:
+  `https://script.google.com/macros/s/AKfycbxiziO48kWyB-4pbDQlLz9VFFOOPxTvJtZvkeevuhvBqGYQkFchIDBXnCpixyqEDWGA/exec`
+- 배포: 웹 앱 · 다음 사용자로 실행 **나** · 액세스 권한 **모든 사용자** · 버전 1 (2026-12-22 14:31 ET)
+- 스크립트 속성: **`GEMINI_API_KEY`** (AI Studio · 프로젝트 `CPC Minutes` 에서 만든 키) — 등록 여부는 `?action=ping` 의 `hasKey` 로 확인. (선택: `GEMINI_MODEL`)
+- 코드나 URL 을 바꿔 새 버전을 배포해 `/exec` 주소가 바뀌면 `minutes/app.js` 의 `DEFAULT_API_URL` 도 함께 고칩니다.
+
+## Apps Script 백엔드 (`gas/code.gs`) — 새로 배포할 때
 
 1. https://script.google.com → 새 프로젝트 → `gas/code.gs` 전체 붙여넣기.
 2. 프로젝트 설정 → 스크립트 속성에 **`GEMINI_API_KEY`** 추가(값은 본인 Gemini API 키). (선택: `GEMINI_MODEL`)
 3. [배포] → [새 배포] → 유형 **웹 앱** · 실행 계정 **나** · 액세스 권한 **모든 사용자**.
-4. 나온 `/exec` 주소를 앱 ⚙️ 설정의 **Apps Script 웹앱 URL** 에 붙여넣고 저장.
+4. 나온 `/exec` 주소를 `app.js` 의 `DEFAULT_API_URL` 에 넣거나, 앱 ⚙️ 설정의 **Apps Script 웹앱 URL** 에 붙여넣고 저장.
 
 동작: `ping`(상태 확인), `transcribeMinutes`(오디오 base64 → Gemini `generateContent`, JSON 스키마 출력, 모델 폴백). 키가 없으면 `{ok:false, code:'no_api_key'}` 를 돌려주고 앱은 로컬 정리 안내로 이어집니다. **백엔드는 오디오·회의록을 시트나 드라이브에 저장하지 않습니다.**
 

@@ -10,6 +10,9 @@
   var LS_ITEMS = 'hm_minutes_items_v1';
   var LS_SET = 'hm_minutes_settings_v1';
   var LS_DRAFT = 'hm_minutes_draft_v1';
+  /* 사역자 회의록 전용 Apps Script 웹앱 (프로젝트: CPC 사역자 회의록 백엔드 · heaven0115@gmail.com)
+     ⚙️ 설정에서 이 기기에 다른 URL을 넣으면 그 값이 우선합니다. */
+  var DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxiziO48kWyB-4pbDQlLz9VFFOOPxTvJtZvkeevuhvBqGYQkFchIDBXnCpixyqEDWGA/exec';
   var CATS = ['사역자', '4전도회', '9전도회', '기타'];
   var GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
   var MAX_AUDIO_B64 = 18 * 1024 * 1024;
@@ -194,7 +197,7 @@
     try {
       var o = JSON.parse(lsGet(LS_SET) || '{}');
       if (o && typeof o === 'object') {
-        state.settings.apiUrl = String(o.apiUrl || '').trim();
+        state.settings.apiUrl = String(o.apiUrl || '').trim() || DEFAULT_API_URL;
         state.settings.geminiKey = String(o.geminiKey || '').trim();
         state.settings.defaultCategory = CATS.indexOf(o.defaultCategory) >= 0 ? o.defaultCategory : '사역자';
       }
@@ -1541,7 +1544,7 @@
         '<label>Apps Script 웹앱 URL (선택)<input type="url" name="apiUrl" value="' + esc(st.apiUrl) + '" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
         '<label>내 Gemini API 키 (선택)<input type="password" name="geminiKey" value="' + esc(st.geminiKey) + '" placeholder="AIza…" autocomplete="off" spellcheck="false"></label>' +
         '<div class="modal-note">· <b>Gemini API 키</b>는 이 기기 브라우저(<b>localStorage</b>)에만 저장되고, 받아쓰기 요청 때만 Google Gemini로 전송됩니다. 저장소·서버에는 저장되지 않습니다.<br>' +
-        '· <b>Apps Script URL</b>을 넣으면 서버 속성의 키를 쓰므로 여기에 키를 넣지 않아도 됩니다.<br>' +
+        '· <b>Apps Script URL</b>은 사역자 회의록 전용 서버가 기본으로 연결되어 있고, 주소 칸을 비우고 저장해도 기본 서버로 돌아옵니다. 서버 속성의 키를 쓰므로 여기에 키를 넣지 않아도 됩니다.<br>' +
         '· 실시간 받아쓰기: ' + (speechSupported() ? '이 브라우저 지원 ✓' : '이 브라우저는 미지원 — 녹음 후 AI 받아쓰기 또는 원문 붙여넣기') + '<br>' +
         '· 녹음·Gemini 받아쓰기를 쓰려면 HTTPS(GitHub Pages)로 열어야 합니다.</div>' +
         '<div class="modal-section"><h3>💾 백업 · 복원 (JSON)</h3>' +
@@ -1557,7 +1560,7 @@
   }
   function saveSettingsForm(form) {
     state.settings.defaultCategory = CATS.indexOf(form.elements.defaultCategory.value) >= 0 ? form.elements.defaultCategory.value : '사역자';
-    state.settings.apiUrl = String(form.elements.apiUrl.value || '').trim();
+    state.settings.apiUrl = String(form.elements.apiUrl.value || '').trim() || DEFAULT_API_URL;
     state.settings.geminiKey = String(form.elements.geminiKey.value || '').trim();
     saveSettings();
     closeModal();

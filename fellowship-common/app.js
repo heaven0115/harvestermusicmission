@@ -1587,7 +1587,7 @@
      소통방 안에서 바로 녹음·정리·복사할 수 있습니다. (아이프레임 높이는 앱이 postMessage 로 알려 줌) */
   function renderMinutes() {
     var room = ROOM === 'cpc9' ? 'cpc9' : 'cpc4';
-    var v = '20261222a';
+    var v = '20261222b';
     var embedUrl = '../minutes/?embed=1&room=' + room + '&v=' + v;
     var openUrl = '../minutes/?room=' + room + '&v=' + v;
     return '<section class="card panel minutes-card">' +
