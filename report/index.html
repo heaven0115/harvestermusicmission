@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2b4a6f">
 <title>사역보고서 · 유효석 목사</title>
-<link rel="stylesheet" href="styles.css?v=20261222c">
+<link rel="stylesheet" href="styles.css?v=20261222d">
 </head>
 <body data-tab="log">
 
@@ -17,6 +17,11 @@
         <h1>사역보고서</h1>
         <p class="sub" id="saveState">자동 저장</p>
       </div>
+    </div>
+
+    <div class="syncbar">
+      <button id="syncChip" class="sync-chip locked" type="button" title="눌러서 지금 클라우드와 동기화">🔒 잠금</button>
+      <button id="btnLock" class="ghost small lock-btn" type="button" hidden title="잠그기 (이 기기 자동 로그인 해제)">🔓 잠그기</button>
     </div>
 
     <div class="weekbar">
@@ -135,6 +140,20 @@
 
 </main>
 
+<!-- 관리자 잠금 화면 -->
+<div class="lock-gate" id="lockGate" hidden>
+  <div class="lock-card" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-icon" aria-hidden="true">📋</div>
+    <h2 id="lockTitle">사역보고서</h2>
+    <p class="lock-sub">관리자 비밀번호를 입력해 주세요</p>
+    <input id="lockPin" class="lock-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+           placeholder="비밀번호" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">
+    <p id="lockMsg" class="lock-msg" hidden></p>
+    <button id="lockGo" class="primary lock-go" type="button">열기</button>
+    <p class="lock-note">한 번 열면 이 기기에서는 다음부터 자동으로 열리고,<br>폰·아이패드·사무실 컴퓨터가 같은 내용으로 동기화됩니다.</p>
+  </div>
+</div>
+
 <!-- 이메일 모달 -->
 <div class="modal" id="mailModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mailTitle">
@@ -177,7 +196,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="vendor/jszip.min.js?v=20261211a"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="app.js?v=20261222d"></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

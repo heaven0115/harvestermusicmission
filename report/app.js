@@ -109,6 +109,11 @@
   function normalizeWeek(k) {
     var w = state.weeks[k];
     if (!w || typeof w !== 'object') { state.weeks[k] = blankWeek(k); return; }
+    normalizeWeekObj(k, w);
+  }
+  /* 주간 객체 하나를 표준 모양으로 맞춥니다(클라우드에서 받은 사본에도 씁니다). */
+  function normalizeWeekObj(k, w) {
+    if (!w || typeof w !== 'object') { return; }
     if (!Array.isArray(w.days) || w.days.length !== 6) {
       var days = [];
       for (var i = 0; i < 6; i++) { days.push({ date: addDays(k, i), text: '' }); }
@@ -156,6 +161,11 @@
   }
   function flushSave() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    var ok = writeLocal();
+    if (ok) { cloudScan(); }
+    return ok;
+  }
+  function writeLocal() {
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(state));
       setStatus('자동 저장됨', true);
@@ -192,6 +202,498 @@
     currentWeek();
     flushSave();
   }
+
+  /* ------------------------------------------------------------------ *
+   *  ☁ Supabase 클라우드 동기화 + 관리자 잠금 (2026-12-22)
+   *  - 데이터는 Supabase RPC(security definer)로만 오갑니다.
+   *      mr_list_weeks(p_pin) / mr_upsert_week(p_pin, p_week_start, p_payload)
+   *    서버가 bcrypt 해시로 비밀번호를 확인하므로 공개 소스에는 비밀번호가 없습니다.
+   *  - 비밀번호는 이 기기 브라우저 저장소(mr_admin_pin_v1)에만 둡니다.
+   *  - Supabase SQL 설정 전이거나 오프라인이어도 이 기기 저장(localStorage)으로 그대로 동작합니다.
+   * ------------------------------------------------------------------ */
+  var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
+  var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var LS_PIN = 'mr_admin_pin_v1';
+  var LS_SYNC = 'mr_sync_meta_v1';
+
+  var cloud = {
+    mode: 'locked',        // locked(잠김) | cloud(클라우드 연결) | pending(준비 대기·기기 저장)
+    pin: '',
+    busy: false,
+    rerun: false,
+    pushTimer: null,
+    lastOk: true,
+    lastSyncAt: 0,
+    lastRetryAt: 0,
+    repullNeeded: false,
+    dirty: {},             // week_start -> true (아직 클라우드에 못 올린 이 기기 변경)
+    meta: { synced: {}, ts: {}, hashes: {} }   // synced: 마지막으로 맞춘 해시 · ts: 이 기기 마지막 수정 시각 · hashes: 저장된 해시
+  };
+
+  function loadSyncMeta() {
+    try {
+      var m = JSON.parse(localStorage.getItem(LS_SYNC) || 'null');
+      if (m && typeof m === 'object') {
+        cloud.meta.synced = (m.synced && typeof m.synced === 'object') ? m.synced : {};
+        cloud.meta.ts = (m.ts && typeof m.ts === 'object') ? m.ts : {};
+        cloud.meta.hashes = (m.hashes && typeof m.hashes === 'object') ? m.hashes : {};
+        cloud.dirty = (m.dirty && typeof m.dirty === 'object') ? m.dirty : {};
+      }
+    } catch (e) { /* 무시 */ }
+  }
+  function saveSyncMeta() {
+    try {
+      localStorage.setItem(LS_SYNC, JSON.stringify({ synced: cloud.meta.synced, ts: cloud.meta.ts, hashes: cloud.meta.hashes, dirty: cloud.dirty }));
+    } catch (e) { /* 무시 */ }
+  }
+
+  /* 주간 내용을 고정된 순서의 모양으로 → 내용이 같으면 항상 같은 해시가 나옵니다. */
+  function canonWeek(w) {
+    var out = {
+      start: String((w && w.start) || ''),
+      submit: String((w && w.submit) || ''),
+      days: [],
+      visits: [],
+      note: { memo: String((w && w.note && w.note.memo) || ''), photos: [] }
+    };
+    var days = (w && Array.isArray(w.days)) ? w.days : [];
+    days.forEach(function (d) { out.days.push({ date: String((d && d.date) || ''), text: String((d && d.text) || '') }); });
+    var visits = (w && Array.isArray(w.visits)) ? w.visits : [];
+    visits.forEach(function (v) { out.visits.push({ name: String((v && v.name) || ''), text: String((v && v.text) || '') }); });
+    var photos = (w && w.note && Array.isArray(w.note.photos)) ? w.note.photos : [];
+    photos.forEach(function (p) {
+      out.note.photos.push({ id: String(p.id || ''), data: String(p.data || ''), caption: String(p.caption || ''), w: Number(p.w) || 0, h: Number(p.h) || 0 });
+    });
+    return out;
+  }
+  function hashStr(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return s.length.toString(36) + '.' + h.toString(36);
+  }
+  function weekHash(w) { return hashStr(JSON.stringify(canonWeek(w))); }
+
+  /* 어느 주간에 내용이 더 들어 있는지 비교하는 점수 (빈 주간은 0) */
+  function weekScore(w) {
+    if (!w) { return 0; }
+    var c = canonWeek(w), s = 0;
+    c.days.forEach(function (d) { s += d.text.trim().length; });
+    c.visits.forEach(function (v) {
+      s += v.text.trim().length;
+      if (v.name && DEFAULT_VISITS.indexOf(v.name) < 0) { s += 5; }
+    });
+    s += c.note.memo.trim().length;
+    s += c.note.photos.length * 50;
+    return s;
+  }
+  function weekHasContent(w) { return weekScore(w) > 0; }
+
+  /* ---------------- Supabase RPC ---------------- */
+  async function sbRpc(fn, body) {
+    var res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      cache: 'no-store'
+    });
+    var txt = await res.text(), j = null;
+    try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
+    if (!res.ok) {
+      var err = new Error((j && j.message) || ('HTTP ' + res.status));
+      err.code = (j && (j.code || j.hint)) || '';
+      err.status = res.status;
+      throw err;
+    }
+    return j;
+  }
+  function sbMissing(e) {
+    return /could not find the function|PGRST202|does not exist|schema cache|404/i.test(String((e && e.message) || e) + ' ' + String((e && e.code) || ''));
+  }
+  function sbInvalidPin(e) {
+    return /invalid_pin|28000/i.test(String((e && e.message) || e) + ' ' + String((e && e.code) || ''));
+  }
+  function sbNetwork(e) { return !e || e.status == null; }
+
+  /* ---------------- 상단 상태 칩 ---------------- */
+  function setSyncChip(kind, text) {
+    var chip = qs('#syncChip');
+    if (!chip) { return; }
+    chip.className = 'sync-chip ' + kind;
+    chip.textContent = text;
+  }
+  function hhmmNow() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function chipOk() { setSyncChip('ok', '☁ 동기화됨 ' + hhmmNow()); }
+  function chipPending() { setSyncChip('pending', '☁ 클라우드 준비 대기(기기 저장 중)'); }
+  function chipLocked() { setSyncChip('locked', '🔒 잠금'); }
+
+  /* ---------------- 관리자 잠금 화면 ---------------- */
+  function gateMsg(t) {
+    var m = qs('#lockMsg');
+    if (!m) { return; }
+    m.textContent = t || '';
+    m.hidden = !t;
+  }
+  function showGate(msg) {
+    var g = qs('#lockGate');
+    if (!g) { return; }
+    g.hidden = false;
+    document.documentElement.classList.add('mr-locked');
+    var lk = qs('#btnLock'); if (lk) { lk.hidden = true; }
+    gateMsg(msg || '');
+    var inp = qs('#lockPin');
+    if (inp) {
+      inp.value = '';
+      setTimeout(function () { try { inp.focus(); } catch (e) { /* 무시 */ } }, 80);
+    }
+  }
+  function hideGate() {
+    var g = qs('#lockGate');
+    if (g) { g.hidden = true; }
+    document.documentElement.classList.remove('mr-locked');
+    var lk = qs('#btnLock'); if (lk) { lk.hidden = false; }
+    gateMsg('');
+    /* 잠금 화면을 닫을 때 입력칸에 남아 있는 포커스를 내려놓습니다(첫 동기화가 편집 중으로 오해하지 않게). */
+    try {
+      var a = document.activeElement;
+      if (a && a !== document.body && a.blur) { a.blur(); }
+    } catch (e) { /* 무시 */ }
+  }
+
+  async function gateSubmit() {
+    var inp = qs('#lockPin'), btn = qs('#lockGo');
+    if (!inp || !btn || btn.disabled) { return; }
+    var pin = String(inp.value || '').trim();
+    if (!pin) { gateMsg('비밀번호를 입력해 주세요.'); try { inp.focus(); } catch (e) {} return; }
+    var oldLabel = btn.textContent;
+    btn.disabled = true; btn.textContent = '확인 중…';
+    gateMsg('');
+    try {
+      await sbRpc('mr_list_weeks', { p_pin: pin });
+      cloud.pin = pin;
+      cloud.mode = 'cloud';
+      cloud.lastOk = true;
+      try { localStorage.setItem(LS_PIN, pin); } catch (e) { /* 무시 */ }
+      hideGate();
+      setSyncChip('syncing', '🔄 동기화 중…');
+      await cloudSync('login');
+    } catch (e) {
+      if (sbInvalidPin(e)) {
+        gateMsg('비밀번호가 맞지 않습니다. 다시 입력해 주세요.');
+        try { inp.select(); } catch (x) { /* 무시 */ }
+      } else {
+        /* Supabase SQL 설정 전이거나 네트워크가 안 될 때 → 이 기기 저장으로 부드럽게 계속 */
+        cloud.pin = pin;
+        cloud.mode = 'pending';
+        try { localStorage.setItem(LS_PIN, pin); } catch (x) { /* 무시 */ }
+        hideGate();
+        chipPending();
+        toast('☁ 클라우드 설정 전이라 이 기기에 저장합니다. 설정되면 자동으로 연결됩니다.', 4200);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    }
+  }
+
+  function cloudLock() {
+    if (!window.confirm('잠그면 이 기기에서 자동 로그인이 풀립니다.\n(이 기기에 저장된 사역보고서 내용은 그대로 남습니다.)\n잠글까요?')) { return; }
+    try { localStorage.removeItem(LS_PIN); } catch (e) { /* 무시 */ }
+    cloud.pin = '';
+    cloud.mode = 'locked';
+    if (cloud.pushTimer) { clearTimeout(cloud.pushTimer); cloud.pushTimer = null; }
+    cloud.repullNeeded = false;
+    chipLocked();
+    showGate('잠겼습니다. 다시 열려면 비밀번호를 입력해 주세요.');
+  }
+
+  /* ---------------- 동기화 ---------------- */
+  function isEditing() {
+    var a = document.activeElement;
+    if (!a) { return false; }
+    var t = a.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') { return true; }
+    return !!a.isContentEditable;
+  }
+
+  /* 이 기기 저장이 바뀌었는지 해시로 살펴 dirty 표시 → 600ms 뒤 클라우드에 올림 */
+  function cloudScan() {
+    var changed = false;
+    Object.keys(state.weeks).forEach(function (k) {
+      var h = weekHash(state.weeks[k]);
+      if (cloud.meta.hashes[k] !== h) {
+        cloud.meta.hashes[k] = h;
+        cloud.meta.ts[k] = Date.now();
+        cloud.dirty[k] = true;
+        changed = true;
+      }
+    });
+    Object.keys(cloud.dirty).forEach(function (k) {
+      if (!state.weeks[k]) { delete cloud.dirty[k]; changed = true; }
+    });
+    if (!changed) { return; }
+    saveSyncMeta();
+    if (cloud.mode === 'cloud' && Object.keys(cloud.dirty).length) {
+      if (cloud.pushTimer) { clearTimeout(cloud.pushTimer); }
+      setSyncChip('syncing', '🔄 저장 중…');
+      cloud.pushTimer = setTimeout(function () {
+        cloud.pushTimer = null;
+        cloudPushOnly();
+      }, 600);
+    }
+  }
+
+  async function flushDirty() {
+    var keys = Object.keys(cloud.dirty);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var wk = state.weeks[k];
+      if (!wk) { delete cloud.dirty[k]; continue; }
+      if (!weekHasContent(wk) && !cloud.meta.synced[k]) { delete cloud.dirty[k]; continue; }
+      var payload = canonWeek(wk);
+      var sent = hashStr(JSON.stringify(payload));
+      await sbRpc('mr_upsert_week', { p_pin: cloud.pin, p_week_start: k, p_payload: payload });
+      var nowH = state.weeks[k] ? weekHash(state.weeks[k]) : '';
+      if (nowH === sent) {
+        cloud.meta.synced[k] = sent;
+        cloud.meta.hashes[k] = sent;
+        cloud.meta.ts[k] = Date.now();
+        delete cloud.dirty[k];
+      }
+      /* 올리는 동안 다시 고친 주간은 dirty 로 남아 다음 저장 때 또 올라갑니다. */
+    }
+    saveSyncMeta();
+  }
+
+  function handleCloudErr(e) {
+    if (sbInvalidPin(e)) {
+      try { localStorage.removeItem(LS_PIN); } catch (x) { /* 무시 */ }
+      cloud.pin = '';
+      cloud.mode = 'locked';
+      chipLocked();
+      showGate('비밀번호가 바뀌었거나 맞지 않습니다. 다시 입력해 주세요.');
+      return 'pin';
+    }
+    if (sbMissing(e) || sbNetwork(e)) {
+      cloud.mode = 'pending';
+      chipPending();
+      return 'pending';
+    }
+    cloud.lastOk = false;
+    setSyncChip('error', '⚠ 동기화 오류 · 다시 시도');
+    return 'error';
+  }
+
+  /* 클라우드 목록과 이 기기를 맞춥니다.
+     규칙: ① 이 기기에만 있는 주간은 올림 ② 이 기기만 바뀌었으면 올림 ③ 클라우드만 바뀌었으면 내려 받음
+           ④ 첫 연결에서 내용이 다르면 내용이 더 많은 쪽, 같으면 최신 시각 → 그래도 같으면 이 기기 우선. */
+  async function cloudApplyRows(rows, force) {
+    var cloudMap = {};
+    (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      if (!r || !isISODate(r.week_start) || !r.payload || typeof r.payload !== 'object') { return; }
+      var pw = JSON.parse(JSON.stringify(r.payload));
+      pw.start = pw.start || r.week_start;
+      normalizeWeekObj(r.week_start, pw);
+      cloudMap[r.week_start] = { week: pw, hash: weekHash(pw), updated_at: Date.parse(r.updated_at) || 0 };
+    });
+
+    var keys = {}, pushes = [], pulls = [];
+    Object.keys(state.weeks).forEach(function (k) { keys[k] = 1; });
+    Object.keys(cloudMap).forEach(function (k) { keys[k] = 1; });
+
+    Object.keys(keys).sort().forEach(function (k) {
+      var lw = state.weeks[k] || null;
+      var cr = cloudMap[k] || null;
+      if (lw && !cr) {
+        if (weekHasContent(lw) || cloud.dirty[k]) { pushes.push(k); }
+        return;
+      }
+      if (!lw && cr) { pulls.push(k); return; }
+      var lh = weekHash(lw);
+      if (lh === cr.hash) {
+        cloud.meta.synced[k] = lh;
+        cloud.meta.hashes[k] = lh;
+        if (!cloud.meta.ts[k]) { cloud.meta.ts[k] = cr.updated_at || Date.now(); }
+        delete cloud.dirty[k];
+        return;
+      }
+      var sh = cloud.meta.synced[k] || null;
+      if (sh === lh) { pulls.push(k); return; }        // 이 기기는 그대로 · 클라우드가 바뀜
+      if (sh === cr.hash) { pushes.push(k); return; }  // 클라우드는 그대로 · 이 기기가 바뀜
+      if (!sh) {
+        var ls = weekScore(lw), cs = weekScore(cr.week);
+        if (ls > cs) { pushes.push(k); return; }
+        if (cs > ls) { pulls.push(k); return; }
+        var lts0 = cloud.meta.ts[k] || 0;
+        if (lts0 > cr.updated_at) { pushes.push(k); return; }
+        if (cr.updated_at > lts0) { pulls.push(k); return; }
+        if (ls === 0) { pulls.push(k); } else { pushes.push(k); }
+        return;
+      }
+      /* 양쪽 다 바뀜 → 시각, 같으면 내용 많은 쪽 */
+      var lts = cloud.meta.ts[k] || 0;
+      if (lts > cr.updated_at) { pushes.push(k); return; }
+      if (cr.updated_at > lts) { pulls.push(k); return; }
+      if (weekScore(lw) >= weekScore(cr.week)) { pushes.push(k); } else { pulls.push(k); }
+    });
+
+    /* 편집 중에는 내려받기를 잠시 미룹니다(타이핑이 끊기지 않게). 수동 동기화(force)는 바로 받습니다. */
+    if (pulls.length && !force && isEditing()) {
+      cloud.repullNeeded = true;
+      pulls = [];
+    }
+
+    if (pulls.length) {
+      var overwrite = pulls.some(function (k) { return !!state.weeks[k]; });
+      if (overwrite) { try { snapshot(); } catch (e) { /* 무시 */ } }
+      pulls.forEach(function (k) {
+        var cr = cloudMap[k];
+        state.weeks[k] = cr.week;
+        cloud.meta.synced[k] = cr.hash;
+        cloud.meta.hashes[k] = cr.hash;
+        cloud.meta.ts[k] = cr.updated_at || Date.now();
+        delete cloud.dirty[k];
+      });
+      if (!state.weeks[state.current]) { state.current = thisWeekStart(); }
+      currentWeek();
+      writeLocal();
+      saveSyncMeta();
+      renderAll();
+    }
+
+    if (pushes.length) {
+      pushes.forEach(function (k) { cloud.dirty[k] = true; });
+      saveSyncMeta();
+    }
+    if (Object.keys(cloud.dirty).length) { await flushDirty(); }
+  }
+
+  async function cloudSync(reason) {
+    if (cloud.mode !== 'cloud') { return; }
+    if (cloud.busy) { cloud.rerun = true; return; }
+    cloud.busy = true;
+    try {
+      if (reason === 'manual') { setSyncChip('syncing', '🔄 동기화 중…'); }
+      var rows = await sbRpc('mr_list_weeks', { p_pin: cloud.pin });
+      await cloudApplyRows(rows, reason === 'manual');
+      cloud.lastOk = true;
+      cloud.lastSyncAt = Date.now();
+      if (Object.keys(cloud.dirty).length === 0) { chipOk(); }
+      if (reason === 'manual') { toast('☁ 클라우드와 동기화했습니다' + (reason === 'manual' ? ' · ' + hhmmNow() : '')); }
+    } catch (e) {
+      var kind = handleCloudErr(e);
+      if (reason === 'manual' && kind === 'error') {
+        toast('동기화에 실패했습니다. 이 기기에 저장된 내용은 그대로입니다.');
+      }
+    } finally {
+      cloud.busy = false;
+      if (cloud.rerun) {
+        cloud.rerun = false;
+        setTimeout(function () { cloudSync('rerun'); }, 60);
+      }
+    }
+  }
+
+  async function cloudPushOnly() {
+    if (cloud.mode !== 'cloud') { return; }
+    if (cloud.busy) { cloud.rerun = true; return; }
+    cloud.busy = true;
+    try {
+      if (Object.keys(cloud.dirty).length) { await flushDirty(); }
+      cloud.lastOk = true;
+      cloud.lastSyncAt = Date.now();
+      if (Object.keys(cloud.dirty).length === 0) { chipOk(); }
+    } catch (e) {
+      handleCloudErr(e);
+    } finally {
+      cloud.busy = false;
+      if (cloud.rerun) {
+        cloud.rerun = false;
+        setTimeout(function () { cloudSync('rerun'); }, 60);
+      }
+    }
+  }
+
+  async function cloudRetryPending() {
+    if (cloud.mode !== 'pending') { return; }
+    if (Date.now() - cloud.lastRetryAt < 8000) { return; }
+    cloud.lastRetryAt = Date.now();
+    setSyncChip('syncing', '🔄 연결 확인 중…');
+    try {
+      await sbRpc('mr_list_weeks', { p_pin: cloud.pin });
+      cloud.mode = 'cloud';
+      await cloudSync('retry');
+    } catch (e) {
+      if (sbInvalidPin(e)) { handleCloudErr(e); return; }
+      if (sbMissing(e) || sbNetwork(e)) { chipPending(); return; }
+      handleCloudErr(e);
+    }
+  }
+
+  function cloudMaybePull() {
+    if (cloud.mode === 'pending') { cloudRetryPending(); return; }
+    if (cloud.mode !== 'cloud') { return; }
+    if (cloud.busy || cloud.pushTimer) { return; }
+    if (Date.now() - cloud.lastSyncAt < 4000) { return; }
+    cloudSync('pull');
+  }
+
+  function cloudInit() {
+    loadSyncMeta();
+    var saved = '';
+    try { saved = localStorage.getItem(LS_PIN) || ''; } catch (e) { /* 무시 */ }
+    if (saved) {
+      cloud.pin = saved;
+      cloud.mode = 'cloud';
+      var lk = qs('#btnLock'); if (lk) { lk.hidden = false; }
+      setSyncChip('syncing', '🔄 동기화 중…');
+      cloudSync('auto');
+    } else {
+      cloud.mode = 'locked';
+      chipLocked();
+      showGate('');
+    }
+  }
+
+  if (qs('#syncChip')) {
+    qs('#syncChip').addEventListener('click', function () {
+      if (cloud.mode === 'locked') { showGate(''); return; }
+      if (cloud.mode === 'pending') { cloudRetryPending(); return; }
+      if (cloud.busy) { toast('동기화 중…', 1500); return; }
+      cloudSync('manual');
+    });
+  }
+  if (qs('#btnLock')) { qs('#btnLock').addEventListener('click', cloudLock); }
+  if (qs('#lockGo')) { qs('#lockGo').addEventListener('click', gateSubmit); }
+  if (qs('#lockPin')) {
+    qs('#lockPin').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); gateSubmit(); }
+    });
+    qs('#lockPin').addEventListener('input', function () { gateMsg(''); });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { cloudMaybePull(); } });
+  window.addEventListener('focus', function () { cloudMaybePull(); });
+  window.addEventListener('online', function () { cloud.lastRetryAt = 0; cloudMaybePull(); });
+  document.addEventListener('focusout', function () {
+    if (!cloud.repullNeeded) { return; }
+    setTimeout(function () {
+      if (cloud.repullNeeded && !isEditing() && cloud.mode === 'cloud') {
+        cloud.repullNeeded = false;
+        cloudSync('after-edit');
+      }
+    }, 500);
+  });
+
+  /* 점검용: 콘솔에서 동기화 상태를 볼 수 있게 합니다. */
+  window.__mrCloud = function () {
+    return {
+      mode: cloud.mode, busy: cloud.busy, lastOk: cloud.lastOk, lastSyncAt: cloud.lastSyncAt,
+      current: state.current,
+      dirty: Object.keys(cloud.dirty), synced: Object.keys(cloud.meta.synced), weeks: Object.keys(state.weeks)
+    };
+  };
 
   /* ------------------------------------------------------------------ *
    *  URL 해시(#fill=...) 자동 입력
@@ -1699,8 +2201,10 @@
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
   });
 
+  loadSyncMeta();
   load();
   if (!applyFillHash()) { renderAll(); }
+  cloudInit();
   setTimeout(fitPaper, 120);
 
   /* 앱을 켜 둔 상태에서 #fill= 링크를 다시 누른 경우 */

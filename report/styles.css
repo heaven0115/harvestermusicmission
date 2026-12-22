@@ -332,6 +332,55 @@ table.report [contenteditable="true"]:focus{
 }
 .toast[hidden]{display:none}
 
+/* ---------- ☁ 클라우드 동기화 상태 칩 ---------- */
+.syncbar{display:flex; align-items:center; gap:6px}
+.sync-chip{
+  display:inline-flex; align-items:center; gap:4px;
+  border:1px solid var(--line); background:var(--soft); color:#3a4a5c;
+  border-radius:999px; padding:6px 11px; font-size:12px; font-weight:700;
+  min-height:32px; white-space:nowrap; cursor:pointer; max-width:100%;
+}
+.sync-chip.ok{background:#eaf5ee; border-color:#bfdfca; color:#2f7d4f}
+.sync-chip.syncing{background:#eaf1f8; border-color:#c3d6ea; color:var(--accent)}
+.sync-chip.pending{background:#fdf5e3; border-color:#ecd7a4; color:#8a5a10}
+.sync-chip.error{background:#fbeee9; border-color:#ecc4b6; color:var(--warn)}
+.sync-chip.locked{background:var(--soft); border-color:var(--line); color:#3a4a5c}
+.lock-btn{padding:6px 10px; min-height:32px; font-size:12px}
+
+/* ---------- 관리자 잠금 화면 ---------- */
+html.mr-locked, html.mr-locked body{overflow:hidden}
+.lock-gate{
+  position:fixed; inset:0; z-index:200;
+  display:flex; align-items:center; justify-content:center;
+  padding:20px;
+  background:linear-gradient(160deg,#eef1f5 0%,#dfe7f0 100%);
+  overflow:auto;
+}
+.lock-gate[hidden]{display:none}
+.lock-card{
+  width:100%; max-width:380px; background:#fff; border:1px solid var(--line);
+  border-radius:20px; box-shadow:0 18px 50px rgba(20,40,70,.18);
+  padding:28px 22px 22px; text-align:center;
+}
+.lock-icon{font-size:38px; line-height:1; margin-bottom:8px}
+.lock-card h2{margin:0 0 4px; font-size:21px; letter-spacing:-.3px}
+.lock-sub{margin:0 0 18px; font-size:14px; color:var(--muted)}
+.lock-pin{
+  width:100%; border:1.5px solid var(--line); border-radius:14px;
+  padding:16px 14px; font-size:26px; font-weight:700; text-align:center;
+  letter-spacing:.35em; text-indent:.35em; background:#fff; color:var(--ink);
+  min-height:62px;
+}
+.lock-pin:focus{outline:3px solid rgba(43,74,111,.22); border-color:var(--accent-2)}
+.lock-pin:placeholder-shown{letter-spacing:.04em; text-indent:0; font-size:20px; font-weight:600}
+.lock-pin::placeholder{color:#9aa4ad}
+.lock-msg{margin:10px 0 0; font-size:13.5px; font-weight:700; color:var(--warn)}
+.lock-msg[hidden]{display:none}
+.lock-go{width:100%; margin-top:14px; min-height:54px; font-size:17px; border-radius:14px}
+.lock-go:disabled{opacity:.65}
+.lock-note{margin:14px 0 0; font-size:12px; color:var(--muted); line-height:1.5; word-break:keep-all}
+@media (max-width:400px){ .lock-pin{font-size:24px} }
+
 /* ---------- 오프스크린 PDF 렌더링 (PWA standalone용) ---------- */
 .pdf-export-host{
   position:fixed; left:-99999px; top:0; width:720px;
@@ -394,7 +443,7 @@ table.report [contenteditable="true"]:focus{
     width:100% !important; max-width:100% !important; margin:0 !important; padding:0 !important;
     overflow:visible !important; background:#fff !important;
   }
-  .topbar,.tabs,.panel-log,.panel-visit,.panel-note,.preview-head,.preview-hint,.modal,.toast,.hm-portal-nav{display:none !important}
+  .topbar,.tabs,.panel-log,.panel-visit,.panel-note,.preview-head,.preview-hint,.modal,.toast,.hm-portal-nav,.lock-gate,.syncbar{display:none !important}
   .layout{display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important; margin:0 !important; padding:0 !important; gap:0 !important}
   .panel-preview,.preview-panel{
     display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important;
