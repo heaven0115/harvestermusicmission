@@ -25,7 +25,7 @@
   var SEC2 = '주간 심방 내용 (담임목사님이 알아야 할 내용 및 심방 필요)';
   var SEC3 = '비고 (메모 및 사진)';
   var SEC3_HEAD = '비고·사진';   // 표 오른쪽 4번째 열 머리글
-  var DEFAULT_VISITS = ['찬양대', '결석자전화심방', '수요새벽예배', '칸타타연습', '3전도회 및 5-6전도회 총회'];
+  var DEFAULT_VISITS = ['찬양대', '결석자전화심방', '수요새벽예배', '토요새벽예배', '주일사역'];   // 2026-12-22 사용자 요청 기본 세팅
   var TOTAL_ROWS = 36;          // 원본 워드 폼의 전체 행 수
   var ROWS_BEFORE_VISITS = 10;  // 스페이서 + 제목 + 섹션1 + 6일 + 섹션2
 
@@ -127,6 +127,11 @@
     w.visits = w.visits.map(function (v) {
       return { name: String((v && v.name) || ''), text: String((v && v.text) || '') };
     });
+    /* 이미 저장해 둔 주간의 심방 항목은 그대로 둡니다.
+       심방 행이 하나도 없거나 전부 비어 있는 주간에만 새 기본 항목 5개를 채웁니다. */
+    if (!w.visits.length || w.visits.every(function (v) { return !v.name.trim() && !v.text.trim(); })) {
+      w.visits = DEFAULT_VISITS.map(function (n) { return { name: n, text: '' }; });
+    }
     if (!w.note || typeof w.note !== 'object') { w.note = { memo: '', photos: [] }; }
     w.note.memo = String(w.note.memo == null ? '' : w.note.memo);
     if (!Array.isArray(w.note.photos)) { w.note.photos = []; }
@@ -546,7 +551,7 @@
     html += '<tr class="sec"><td colspan="3">' + escHtml(SEC1) + '</td>' +
       '<td class="note-head">' + escHtml(SEC3_HEAD) + '</td></tr>';
     wk.days.forEach(function (d, i) {
-      html += '<tr class="day' + (i === 0 ? ' note-start' : '') + '"><td>' + escHtml(dateLabel(wk, i)) + '</td><td></td>' +
+      html += '<tr class="day' + (i === 0 ? ' note-start' : '') + '"><td class="date-cell">' + escHtml(dateLabel(wk, i)) + '</td><td></td>' +
         '<td contenteditable="true" data-edit="day:' + i + '">' + escHtml(d.text).replace(/\n/g, '<br>') + '</td>';
       if (i === 0) { html += noteCellHtml(wk, noteSpan); }
       html += '</tr>';
@@ -903,6 +908,39 @@
     });
   }
 
+  /* 날짜 칸을 가로·세로 가운데 정렬 (원본 양식의 3~4행은 이미 가운데지만
+     5~8행은 양쪽 정렬 + 첫줄 들여쓰기로 되어 있어 워드 결과도 가운데로 맞춥니다). */
+  function centerCellParagraphs(cell) {
+    var doc = cell.ownerDocument;
+    childEls(cell, 'p').forEach(function (p) {
+      var pPr = childEls(p, 'pPr')[0];
+      if (!pPr) {
+        pPr = wEl(doc, 'pPr');
+        p.insertBefore(pPr, p.firstChild);
+      }
+      var ind = childEls(pPr, 'ind')[0];
+      if (ind) { pPr.removeChild(ind); }
+      var jc = childEls(pPr, 'jc')[0];
+      if (!jc) {
+        jc = wEl(doc, 'jc');
+        var rPr = childEls(pPr, 'rPr')[0];
+        if (rPr) { pPr.insertBefore(jc, rPr); } else { pPr.appendChild(jc); }
+      }
+      jc.setAttributeNS(W_NS, 'w:val', 'center');
+    });
+  }
+  function centerCellVertically(cell) {
+    var doc = cell.ownerDocument;
+    var tcPr = childEls(cell, 'tcPr')[0];
+    if (!tcPr) { return; }
+    var va = childEls(tcPr, 'vAlign')[0];
+    if (!va) {
+      va = wEl(doc, 'vAlign');
+      tcPr.appendChild(va);
+    }
+    va.setAttributeNS(W_NS, 'w:val', 'center');
+  }
+
   /* 행 안의 글자 크기를 원본 본문 크기(11pt = 22 half-points)로 맞춥니다.
      원본 양식의 일부 셀은 12pt로 되어 있어 그대로 복제하면 크기가 달라집니다. */
   function normalizeRowSize(row, half) {
@@ -1112,6 +1150,8 @@
       var cells = childEls(row, 'tc');
       if (!cells.length) { continue; }
       fillCell(cells[0], [dateLabel(wk, i)]);
+      centerCellParagraphs(cells[0]);
+      centerCellVertically(cells[0]);
       if (cells[2]) { fillCell(cells[2], textLines(wk.days[i].text)); }
       if (cells[3]) {
         var nc = importXmlEl(doc, i === 0 ? noteCellXml(note, photoRels) : noteMergeCellXml());

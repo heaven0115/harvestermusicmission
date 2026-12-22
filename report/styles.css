@@ -262,6 +262,8 @@ tr.title p{margin:0}
 tr.sec td{background:#d9d9d9; height:28.8pt; text-indent:11pt}
 tr.sec td.note-head{text-indent:0; text-align:center; white-space:nowrap}
 tr.day td{height:34pt}
+/* 날짜 칸(12/22, 23 …) 가운데 정렬 — 화면 미리보기·인쇄 공통 */
+tr.day td.date-cell{text-align:center; vertical-align:middle; padding-left:2pt; padding-right:2pt}
 tr.visit td{height:27.2pt}
 tr.blank td{height:27.2pt}
 /* 오른쪽 4열 비고·사진 칸 (11/24 행부터 표 끝까지 세로 병합) */
