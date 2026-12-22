@@ -1085,7 +1085,7 @@
   function callBackend(p) {
     var url = (state.settings.apiUrl || '').trim();
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 180000);
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 360000);
     var opts = {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1164,7 +1164,7 @@
       { key: 'prep', label: '오디오 준비', state: 'run' },
       { key: 'stt', label: 'AI 받아쓰기 · 회의록 정리', state: 'skip' },
       { key: 'fill', label: '회의록 5대 항목에 채우기', state: 'skip' }
-    ], 'AI가 녹음을 듣고 받아쓰는 중이에요… (1~2분 걸릴 수 있습니다)');
+    ], 'AI가 녹음을 듣고 받아쓰는 중이에요… (1~3분 걸릴 수 있습니다)');
     var fr = new FileReader();
     fr.onload = function () {
       var b64 = String(fr.result || '');
