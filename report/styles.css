@@ -374,18 +374,20 @@ table.report [contenteditable="true"]:focus{
 }
 
 /* ---------- 인쇄 ---------- */
+/* 인쇄 여백 1단(페이지 규칙): Chrome·Edge·Firefox·최신 Safari가 페이지마다 적용합니다.
+   @page는 @media print 바깥 최상위에 둔 것이 브라우저 호환에 안전합니다. */
+@page{margin:0.2in}
 @media print{
   /* [2026-12-22] 인쇄 잘림 근본 수정
      - iOS Safari(iPhone·iPad)는 @page 여백을 무시하고(window.print → 인쇄) 내용을 용지
        가장자리까지 채워, 오른쪽 '비고·사진' 칸 외곽선과 위·오른쪽 테두리가 잘렸습니다.
      - 그래서 안전 여백을 두 겹으로 둡니다:
-         1) @page margin 0.2in — Chrome·Edge·Firefox·최신 Safari가 페이지마다 적용
+         1) @page margin 0.2in — @page 여백을 적용하는 브라우저가 페이지마다 적용
          2) .paper 안쪽 padding 0.3in — @page 여백을 무시하는 브라우저에서도 내용 자체에
             여백이 생겨 어떤 경우에도 테두리가 용지 밖으로 나가지 않습니다.
          @page 여백이 함께 적용되면 합계 0.5in로 원본 워드 양식(여백 0.5in)과 같습니다.
      - @page size는 지정하지 않습니다(용지 크기는 인쇄 대화상자·프린터 기본값을 따름).
        표는 폭 100%의 고정 레이아웃이라 US Letter·A4 어느 용지에서도 잘리지 않게 맞춰집니다. */
-  @page{margin:0.2in}
   html,body{
     width:100% !important; max-width:100% !important; margin:0 !important; padding:0 !important;
     overflow:visible !important; background:#fff !important;
