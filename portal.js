@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 36개 ───────────────────────────────────── */
+  /* ── 사역 도구 37개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -159,6 +159,7 @@
     { name: 'CPC 전체 전도회', href: './cpc-jeondo/', ico: '🤝', cat: 'community', desc: '전체 전도회 현황과 명단' },
     { name: 'CPC 전도회', href: './jeondo/', ico: '📇', cat: 'community', desc: '전도회별 모임과 교인 관리' },
     { name: '전도회 모임 보고서', href: './fellowship-report/', ico: '📝', cat: 'community', desc: '모임 보고서 작성과 제출' },
+    { name: '사역자 회의록', href: './minutes/?v=20261222a', ico: '🎙️', cat: 'community', desc: '녹음 → 받아쓰기 → 회의록 정리 · 안건·결정·담당·기도제목 · 지난 회의록 공유·US Letter 인쇄' },
     { name: 'CPC 4전도회 소통방', href: './fellowship-4/', ico: '💬', cat: 'community', desc: '4전도회 소식과 나눔' },
     { name: 'CPC 9전도회 소통방', href: './fellowship-9/', ico: '💬', cat: 'community', desc: '9전도회 소식과 나눔' },
     { name: '늘푸른대학', href: './evergreen/', ico: '🌿', cat: 'edu', desc: '시니어 사역 수업과 자료' },

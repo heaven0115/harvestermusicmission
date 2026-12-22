@@ -106,6 +106,7 @@
     { id: 'attend', label: '출석' },
     { id: 'photo', label: '사진' },
     { id: 'report', label: '모임보고서' },
+    { id: 'minutes', label: '회의록', icon: '🎙️' },
     { id: 'secret', label: '목사님께' },
     { id: 'games', label: '🎮 게임' }
   ]);
@@ -458,12 +459,13 @@
       case 'attend': body = renderAttendance(); break;
       case 'photo': body = renderPhotos(); break;
       case 'report': body = renderReport(); break;
+      case 'minutes': body = renderMinutes(); break;
       case 'secret': body = renderSecret(); break;
       case 'games': body = renderGames(); break;
     }
     el.view.innerHTML = head + body;
     if (state.tab === 'report' && state.reportOcrRunning) setReportOcrBusy(true, '손글씨를 읽는 중이에요...');
-    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'org' || state.tab === 'games' || (state.tab === 'attend' && !isAdmin()));
+    el.fab.hidden = (state.tab === 'secret' || state.tab === 'bible' || state.tab === 'report' || state.tab === 'minutes' || state.tab === 'org' || state.tab === 'games' || (state.tab === 'attend' && !isAdmin()));
     markTabs();
     if (state.tab === 'bible') {
       loadBibleWord();
@@ -1578,6 +1580,28 @@
       '<p class="rp-foot">작성하신 보고서는 목사님께만 전달되며, 다른 회원에게는 보이지 않습니다.</p>' +
       '<p class="rp-msg" id="report-msg" role="status"></p>' +
       '</form>';
+  }
+
+  /* 🎙️ 회의록 — 단독 「사역자 회의록」(../minutes/) 앱을 같은 origin iframe 으로 끼워 넣습니다.
+     같은 origin 이라 localStorage(저장한 회의록)를 단독 앱과 100% 공유하고,
+     소통방 안에서 바로 녹음·정리·복사할 수 있습니다. (아이프레임 높이는 앱이 postMessage 로 알려 줌) */
+  function renderMinutes() {
+    var room = ROOM === 'cpc9' ? 'cpc9' : 'cpc4';
+    var v = '20261222a';
+    var embedUrl = '../minutes/?embed=1&room=' + room + '&v=' + v;
+    var openUrl = '../minutes/?room=' + room + '&v=' + v;
+    return '<section class="card panel minutes-card">' +
+      '<div class="minutes-head">' +
+        '<div class="minutes-head-text">' +
+          '<h2>🎙️ 회의록</h2>' +
+          '<p class="hint">이 화면에서 바로 녹음·일시정지·종료하고, 받아쓰기 원문을 <b>안건별 논의·결정사항·담당자와 마감일·기도제목</b>으로 정리해 보관할 수 있습니다. 저장한 회의록은 「사역자 회의록」 단독 앱과 같습니다.</p>' +
+        '</div>' +
+        '<a class="btn btn-primary minutes-open" href="' + openUrl + '" target="_blank" rel="noopener">↗ 「사역자 회의록」 단독 앱 열기</a>' +
+      '</div>' +
+      '<div class="minutes-frame-wrap">' +
+        '<iframe class="minutes-frame" id="minutes-frame" src="' + embedUrl + '" title="사역자 회의록" allow="microphone; clipboard-write; clipboard-read" allowfullscreen></iframe>' +
+      '</div>' +
+    '</section>';
   }
 
   function renderReport() {
@@ -3279,6 +3303,14 @@
           deleteWithPass('delete_photo', { p_room: ROOM, p_code: state.code, p_id: del.getAttribute('data-del-photo') }, '사진을 삭제했습니다.', { above: true });
         });
       }
+    });
+    // 🎙️ 회의록 iframe 높이 맞춤 — minutes 앱이 내용 높이를 알려 오면 iframe 높이를 늘립니다.
+    window.addEventListener('message', function (ev) {
+      if (!ev || !ev.data || ev.data.type !== 'hm-minutes-height') return;
+      var f = document.getElementById('minutes-frame');
+      if (!f) return;
+      var h = Number(ev.data.height) || 0;
+      if (h > 0) f.style.height = Math.max(640, Math.min(3200, h)) + 'px';
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') {

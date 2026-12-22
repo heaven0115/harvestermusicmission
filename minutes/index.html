@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>사역자 회의록 · 세리토스장로교회</title>
+<meta name="description" content="세리토스장로교회 사역자 회의록 — 녹음·일시정지·종료, 자동 받아쓰기, 안건별 논의·결정사항·담당자와 마감일·기도제목 정리, 지난 회의록 보관과 공유">
+<meta name="theme-color" content="#1c3a6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="사역자 회의록">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest?v=20261222a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="styles.css?v=20261222a">
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <div class="tb-main">
+    <span class="tb-mark" aria-hidden="true">🎙️</span>
+    <div class="tb-text">
+      <strong>사역자 회의록</strong>
+      <span>녹음 → 받아쓰기 → 회의록 정리</span>
+    </div>
+  </div>
+  <div class="tb-actions">
+    <button type="button" class="icon-btn" id="btn-settings" aria-label="설정" title="설정">⚙️</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="메뉴">
+  <button type="button" class="tab is-active" data-tab="rec" id="tab-rec">🎙️ 녹음·정리</button>
+  <button type="button" class="tab" data-tab="list" id="tab-list">📚 지난 회의록 <span class="tab-count" id="tab-count">0</span></button>
+</nav>
+
+<main class="wrap" id="view">
+
+  <!-- ===== 녹음·정리 ===== -->
+  <section id="view-rec">
+
+    <section class="card rec-card" id="rec-card">
+      <div class="rec-head">
+        <div class="rec-head-l">
+          <h2>회의 녹음</h2>
+          <p class="hint" id="rec-support-hint"></p>
+        </div>
+        <div class="chips rec-cats" id="rec-cats" role="group" aria-label="모임 분류"></div>
+      </div>
+
+      <div class="rec-stage" id="rec-stage" data-status="idle">
+        <div class="rec-timer" id="rec-timer" aria-live="off">00:00</div>
+        <div class="rec-status" id="rec-status"><span class="rec-dot" aria-hidden="true"></span><span id="rec-status-text">녹음 준비</span></div>
+        <div class="rec-meter" id="rec-meter" aria-hidden="true"><i id="rec-meter-fill"></i></div>
+      </div>
+
+      <div class="rec-btns">
+        <button type="button" class="btn btn-rec" id="btn-rec-start">● 녹음 시작</button>
+        <button type="button" class="btn btn-rec-ghost" id="btn-rec-pause" hidden>⏸ 일시정지</button>
+        <button type="button" class="btn btn-rec" id="btn-rec-resume" hidden>▶ 계속 녹음</button>
+        <button type="button" class="btn btn-stop" id="btn-rec-stop" hidden>⏹ 녹음 종료</button>
+      </div>
+
+      <div class="rec-alt">
+        <button type="button" class="btn btn-ghost" id="btn-upload">📁 오디오 파일 불러오기</button>
+        <span class="hint">아이폰 음성 메모(m4a)·mp3·wav 도 됩니다</span>
+      </div>
+
+      <div class="rec-live" id="rec-live" hidden>
+        <div class="rec-live-head">
+          <span>🗣️ 실시간 받아쓰기 미리보기</span>
+          <span class="rec-live-state" id="rec-live-state"></span>
+        </div>
+        <div class="rec-live-text" id="rec-live-text"></div>
+      </div>
+
+      <div class="rec-play" id="rec-play" hidden>
+        <div class="rec-play-title">🔊 녹음 / 불러온 오디오</div>
+        <audio id="audio-el" controls preload="metadata"></audio>
+        <div class="rec-play-row">
+          <span class="rec-file-info" id="rec-file-info"></span>
+          <a class="btn btn-ghost" id="btn-save-audio" download>💾 오디오 파일 저장</a>
+          <button type="button" class="btn btn-ghost" id="btn-rec-reset">🔄 지우고 처음부터</button>
+        </div>
+      </div>
+
+      <div class="rec-pipe" id="rec-pipe" hidden>
+        <div class="rec-pipe-steps" id="rec-pipe-steps"></div>
+        <p class="rec-pipe-msg" id="rec-pipe-msg" role="status"></p>
+        <div class="rec-pipe-actions" id="rec-pipe-actions" hidden>
+          <button type="button" class="btn btn-primary" id="btn-pipe-ai">🤖 AI로 받아쓰기·정리</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="transcript-card">
+      <div class="card-head">
+        <h2>받아쓰기 원문</h2>
+        <span class="hint" id="transcript-count"></span>
+      </div>
+      <p class="hint">녹음이 끝나면 자동으로 채워지고, 여기서 고친 뒤 <b>「✨ 회의록으로 정리」</b>를 누르면 안건·결정·담당·기도제목으로 다시 정리됩니다. 원문을 직접 붙여넣어도 됩니다.</p>
+      <textarea id="transcript-input" rows="6" placeholder="받아쓰기 원문이 여기에 나타납니다. 직접 붙여넣어도 됩니다.&#10;예) 오늘 12월 22일 화요일 사역자 회의 시작합니다. 참석자는 유효석 목사님, 김집사님, 박권사님입니다. 첫째 안건은 성탄절 예배 준비입니다..."></textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-organize">✨ 회의록으로 정리</button>
+        <button type="button" class="btn btn-ghost" id="btn-new-blank">📝 빈 회의록 쓰기</button>
+      </div>
+    </section>
+
+    <section class="card editor-card" id="editor-card" hidden>
+      <div class="card-head">
+        <h2>📋 회의록</h2>
+        <span class="hint" id="ed-saved-state"></span>
+      </div>
+
+      <div class="ed-grid">
+        <label class="ed-field ed-wide">제목
+          <input type="text" id="ed-title" placeholder="예) 사역자 회의" autocomplete="off">
+        </label>
+        <label class="ed-field">모임 분류
+          <select id="ed-cat">
+            <option value="사역자">사역자</option>
+            <option value="4전도회">4전도회</option>
+            <option value="9전도회">9전도회</option>
+            <option value="기타">기타</option>
+          </select>
+        </label>
+        <label class="ed-field">날짜
+          <input type="date" id="ed-date">
+        </label>
+        <label class="ed-field ed-wide">참석자
+          <input type="text" id="ed-attendees" placeholder="쉼표로 구분 (예: 유효석 목사님, 김집사님, 박권사님)" autocomplete="off">
+        </label>
+      </div>
+
+      <p class="ed-summary" id="ed-summary-wrap" hidden></p>
+
+      <section class="ed-sec">
+        <div class="ed-sec-head"><h3>📌 안건별 논의</h3></div>
+        <div id="ed-agenda" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-add" data-add="agenda">＋ 안건 추가</button>
+      </section>
+
+      <section class="ed-sec">
+        <div class="ed-sec-head"><h3>✅ 결정사항</h3></div>
+        <div id="ed-decisions" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-add" data-add="decision">＋ 결정사항 추가</button>
+      </section>
+
+      <section class="ed-sec">
+        <div class="ed-sec-head"><h3>👤 담당자 · 마감일</h3></div>
+        <div id="ed-tasks" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-add" data-add="task">＋ 담당 추가</button>
+      </section>
+
+      <section class="ed-sec">
+        <div class="ed-sec-head"><h3>🙏 기도제목</h3></div>
+        <div id="ed-prayers" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-add" data-add="prayer">＋ 기도제목 추가</button>
+      </section>
+
+      <details class="ed-sec ed-transcript" id="ed-transcript-box">
+        <summary>📝 전체 받아쓰기 원문 <span class="hint" id="ed-transcript-meta"></span></summary>
+        <textarea id="ed-transcript" rows="8" placeholder="전체 받아쓰기 원문이 여기에 보관됩니다."></textarea>
+      </details>
+
+      <div class="ed-actions">
+        <button type="button" class="btn btn-primary" id="btn-save">💾 저장</button>
+        <button type="button" class="btn btn-ghost" id="btn-copy">📋 복사해서 공유</button>
+        <button type="button" class="btn btn-ghost" id="btn-share">📤 공유</button>
+        <button type="button" class="btn btn-ghost" id="btn-md">⬇️ .md 저장</button>
+        <button type="button" class="btn btn-ghost" id="btn-txt">⬇️ .txt 저장</button>
+        <button type="button" class="btn btn-ghost" id="btn-print">🖨️ Letter 인쇄/PDF</button>
+        <button type="button" class="btn btn-danger" id="btn-del" hidden>🗑 삭제</button>
+      </div>
+    </section>
+
+  </section>
+
+  <!-- ===== 지난 회의록 ===== -->
+  <section id="view-list" hidden>
+    <div class="list-tools">
+      <input type="search" id="list-search" class="list-search" placeholder="제목 · 참석자 · 내용 검색" autocomplete="off">
+      <div class="chips list-filters" id="list-filters" role="group" aria-label="분류 필터"></div>
+    </div>
+    <div id="list" class="m-list"></div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span>세리토스장로교회 · 사역자 회의록</span>
+  <span class="foot-sub">저장한 회의록과 설정은 이 기기 브라우저에만 보관됩니다.</span>
+</footer>
+
+<div id="print-root" aria-hidden="true"></div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card" id="modal-card" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<input type="file" id="audio-file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+<input type="file" id="json-file" accept=".json,application/json,text/plain" hidden>
+
+<script src="app.js?v=20261222a"></script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>

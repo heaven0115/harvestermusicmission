@@ -1,0 +1,15 @@
+{
+  "name": "사역자 회의록 — 세리토스장로교회",
+  "short_name": "사역자 회의록",
+  "description": "녹음·일시정지·종료, 자동 받아쓰기, 안건별 논의·결정사항·담당자와 마감일·기도제목 회의록 정리와 공유",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1c3a6e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
