@@ -330,8 +330,8 @@ body.is-embed .foot{display:none}
 /* ---------- 좁은 화면 ---------- */
 @media (max-width:420px){
   .rec-timer{font-size:40px}
-  .ed-task-row{grid-template-columns:1fr 1fr;}
-  .ed-task-row input.ed-task-task{grid-column:1 / -1;order:-1}
+  .ed-task-row{grid-template-columns:1fr;}
+  .ed-task-row input.ed-task-task{order:0}
   .tab{font-size:12.5px;padding:9px 4px}
   .ed-actions .btn{flex:1 1 44%;font-size:13px;padding:10px 6px}
   .ed-actions .btn-primary,.ed-actions #btn-save{flex:1 1 100%}
