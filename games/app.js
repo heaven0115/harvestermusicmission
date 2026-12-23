@@ -50,6 +50,13 @@
   /* 빙고는 엔진을 함께 씁니다: type === "bingo" 또는 id가 bingo로 시작 */
   function isBingoId(id) { return !!id && (id === "bingo" || String(id).indexOf("bingo") === 0); }
   function isBingoGame(g) { return !!(g && (g.type === "bingo" || isBingoId(g.id))); }
+  /* 4지선다 터치 게임(보기 4개 중 하나를 탭해 바로 채점) — 기존 choice·emoji_quiz + 2026-12-23 추가 5종 */
+  function isChoiceGame(gid) { return gid === "choice" || gid === "emoji_quiz" || gid === "praise_emoji" || gid === "quote" || gid === "assoc" || gid === "nonsense" || gid === "church_trivia"; }
+  /* 두뇌 기억력 퀴즈: 짝 하나의 열쇠 값(해시) */
+  function memPairKey(p) { return answerHash(p[0] + "=" + p[1]); }
+  function memCanonical(pairs) {
+    return pairs.map(function (p) { return [p[0], p[1]].sort().join("="); }).sort().join("|");
+  }
   var CHO_LIST = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
   function chosungOf(s) {
     var out = "";
@@ -367,6 +374,8 @@
     quizQuestionChanged();
     state.game = game;
     state.items = itemsFor(game);
+    /* 🎴 행동 지령 카드: 열 때마다 카드 덱을 섞어, 다음 카드 뽑기가 새 미션이 되게 합니다 */
+    if (game.id === "action_card") shuffleArr(state.items);
     state.idx = 0;
     state.revealed = false;
     state.extra = {};
@@ -380,7 +389,7 @@
     document.title = game.title + " · 교회 레크레이션";
     $("#view").className = "view view-game tone-" + game.tone;
     var relaySec = Number(state.items[0] && state.items[0].sec) || 15;
-    Timer.loadForGame(game.id, game.id === "charades" ? 60 : (game.id === "relay" ? relaySec : 30));
+    Timer.loadForGame(game.id, game.id === "charades" ? 60 : (game.id === "relay" ? relaySec : (game.id === "action_card" ? (relaySec || 20) : 30)));
     renderGame();
     renderPanel();
     window.scrollTo({ top: 0 });
@@ -740,6 +749,91 @@
           }).join("") + '</div>' +
           '<p class="lead">성도님 폰에 사건 4개가 뒤섞여 나옵니다. 일어난 순서대로 <b>1 → 2 → 3 → 4</b> 탭하면 자동 채점·선착순 순위 등록!</p>';
       }
+    },
+
+    /* 20. 🎶 찬양 이모지 퀴즈 (4지선다 터치) */
+    praise_emoji: {
+      sub: function (item) { return "찬양 이모지 · 4지선다"; },
+      body: function (item) {
+        var top = '<div class="emoji-stage" aria-label="찬양 이모지 조합">' + esc(item.emoji) + '</div>' +
+          (item.hint ? '<p class="lead emoji-hint">💡 ' + esc(item.hint) + '</p>' : '');
+        return top + choiceHostHTML(item, "", true);
+      }
+    },
+
+    /* 21. 💬 성경인물 명대사 퀴즈 (4지선다 터치) */
+    quote: {
+      sub: function () { return "명대사 · 4지선다"; },
+      body: function (item) {
+        return '<span class="badge badge-lg">💬 이 말을 한 사람은?</span>' +
+          '<blockquote class="quote-stage"><span class="quote-mark" aria-hidden="true">“</span>' + esc(item.quote) + '<span class="quote-mark" aria-hidden="true">”</span></blockquote>' +
+          choiceHostHTML(item, "", true);
+      }
+    },
+
+    /* 22. 🔍 성경책 연상 퀴즈 (4지선다 터치) */
+    assoc: {
+      sub: function (item) { return "연상 낱말 " + (item.clues || []).length + "개 · 성경책"; },
+      body: function (item) {
+        var clues = '<div class="clue-wrap">' + (item.clues || []).map(function (c, i) {
+          return '<span class="clue-chip"><i>' + (i + 1) + '</i>' + esc(c) + '</span>';
+        }).join("") + '</div>';
+        return '<span class="badge badge-lg">🔍 이 성경책은?</span>' + clues + choiceHostHTML(item, "", true);
+      }
+    },
+
+    /* 23. 🤪 교회 넌센스퀴즈 (4지선다 터치) */
+    nonsense: {
+      sub: function () { return "넌센스 · 4지선다"; },
+      body: function (item) { return choiceHostHTML(item, "", true); }
+    },
+
+    /* 24. ⛪ 교회 상식 퀴즈 (4지선다 터치) */
+    church_trivia: {
+      sub: function () { return "교회 상식 · 4지선다"; },
+      body: function (item) { return choiceHostHTML(item, "", true); }
+    },
+
+    /* 25. 🎴 행동 지령 카드 뽑기 (지령 카드 + 타이머) */
+    action_card: {
+      sub: function (item) { return (item.cat || "지령") + " · " + secLabel(Number(item.sec) || 20); },
+      body: function (item) {
+        var sec = Number(item.sec) || 20;
+        return '<div class="directive">' +
+          '<div class="directive-top"><span class="badge badge-lg">🎴 ' + esc(item.cat || "행동 지령") + '</span>' +
+            '<span class="directive-no">지령 카드 ' + (state.idx + 1) + ' / ' + state.items.length + '</span></div>' +
+          '<div class="directive-card"><span class="directive-corner" aria-hidden="true">🎴</span>' +
+            '<p class="directive-lead">지금 바로 이 지령을 수행하세요!</p>' +
+            '<div class="giant-word directive-word">' + esc(item.mission) + '</div>' +
+            '<p class="directive-time">⏱ ' + secLabel(sec) + ' 안에</p></div>' +
+          '<div class="charade-actions">' +
+            '<button class="btn btn-primary btn-lg" type="button" data-act="start-timer" data-sec="' + sec + '">⏱ ' + secLabel(sec) + ' 시작</button>' +
+            '<button class="btn btn-lg" type="button" data-act="draw-card">🎴 다음 지령 카드 뽑기</button>' +
+          '</div>' +
+          (state.revealed
+            ? '<div class="answer-box"><h4>지령 팁</h4><p class="answer-line">' + esc(item.tip || "") + '</p></div>'
+            : '<p class="lead">성도님 폰에도 같은 지령 카드가 뜽니다. 수행을 마친 성도님이 폰의 <b>✅ 완료!</b>를 누르면 순위판에 도착 순서대로 올라갑니다.</p>') +
+        '</div>';
+      }
+    },
+
+    /* 26. 🧠 두뇌 기억력 퀴즈 (카드 6쌍 뒤집어 맞히기) */
+    memory_game: {
+      sub: function (item) { return (item.theme || "기억력") + " · " + (item.pairs || []).length + "쌍"; },
+      body: function (item) {
+        var n = (item.pairs || []).length * 2;
+        var backs = "";
+        for (var i = 0; i < n; i++) backs += '<span class="mem-back" aria-hidden="true">?</span>';
+        var pairs = state.revealed
+          ? '<div class="answer-box"><h4>이번 판의 짝</h4><div class="chips">' + (item.pairs || []).map(function (p) {
+              return '<span class="chip answer">' + esc(p[0]) + ' ↔ ' + esc(p[1]) + '</span>';
+            }).join("") + '</div>' + (item.note ? '<p class="ref">' + esc(item.note) + '</p>' : '') + '</div>'
+          : '';
+        return '<span class="badge badge-lg">🧠 ' + esc(item.theme || "기억력") + ' · ' + (item.pairs || []).length + '쌍</span>' +
+          '<div class="mem-board-host" aria-label="뒤집힌 카드 ' + n + '장">' + backs + '</div>' +
+          (state.revealed ? pairs
+            : '<p class="lead">성도님 폰에 카드 ' + n + '장이 섞여 나옵니다. 두 장씩 뒤집어 <b>' + (item.pairs || []).length + '쌍</b>을 모두 맞히면 자동으로 순위 등록! 정답 보기(<b>R</b>)로 짝을 확인하세요.</p>');
+      }
     }
   };
 
@@ -756,7 +850,7 @@
       '<div class="choice-grid' + (compact ? " is-compact" : "") + '">' + opts + '</div>' +
       (state.revealed
         ? '<div class="answer-box"><h4>정답은 ' + (item.answer + 1) + '번 · ' + esc(item.options[item.answer]) + '</h4>' +
-          (item.ref ? '<p class="ref">' + esc(item.ref) + ' (개역개정)</p>' : '') +
+          (item.ref ? '<p class="ref">' + esc(item.ref) + (item.refPlain ? '' : ' (개역개정)') + '</p>' : '') +
           (item.note ? '<p class="answer-line">' + esc(item.note) + '</p>' : '') + '</div>'
         : '<p class="lead">성도님 폰의 1~4번 큰 카드를 탭하면 바로 채점·순위 등록!</p>');
   }
@@ -813,6 +907,10 @@
     if (state.game.id === "relay" && !Timer.custom) {
       var it = state.items[state.idx];
       Timer.apply(Number(it && it.sec) || 15, false);
+    }
+    if (state.game.id === "action_card" && !Timer.custom) {
+      var itc = state.items[state.idx];
+      Timer.apply(Number(itc && itc.sec) || 20, false);
     }
     if (!Timer.running) Timer.reset();
   }
@@ -1004,6 +1102,11 @@
       case "bingo-restart": bingoRestart(); return;
       case "bingo-size": bingoSetSize(Number(el.dataset.size)); return;
       case "bingo-target": bingoSetTarget(Number(el.dataset.lines)); return;
+      case "draw-card":
+        Sound.pop();
+        next();
+        toast("🎴 새 지령 카드를 뽑았습니다.");
+        return;
       default: return;
     }
   }
@@ -1157,6 +1260,46 @@
       return (Array.isArray(it.events) && it.events.length === 4 &&
         it.events.every(function (e) { return typeof e === "string" && e.length > 0; }))
         ? "" : "events에 일어난 순서대로 사건 4개가 필요합니다.";
+    },
+    praise_emoji: function (it) {
+      return (typeof it.emoji === "string" && it.emoji.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "emoji(이모지), hint(힌트), options(보기 4개), answer(정답 번호 0~3), ref·note(해설)가 필요합니다.";
+    },
+    quote: function (it) {
+      return (typeof it.quote === "string" && it.quote.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "quote(명대사), options(보기 4개), answer(정답 번호 0~3), ref(장절), note(해설)가 필요합니다.";
+    },
+    assoc: function (it) {
+      return (Array.isArray(it.clues) && it.clues.length >= 2 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "clues(연상 낱말 2개 이상), options(보기 4개), answer(정답 번호 0~3), ref, note가 필요합니다.";
+    },
+    nonsense: function (it) {
+      return (typeof it.q === "string" && it.q.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "q(질문), options(보기 4개), answer(정답 번호 0~3), note(해설)가 필요합니다.";
+    },
+    church_trivia: function (it) {
+      return (typeof it.q === "string" && it.q.length > 0 && Array.isArray(it.options) && it.options.length === 4 &&
+        Number(it.answer) >= 0 && Number(it.answer) < 4)
+        ? "" : "q(질문), options(보기 4개), answer(정답 번호 0~3), ref, note(해설)가 필요합니다.";
+    },
+    action_card: function (it) {
+      return (typeof it.mission === "string" && it.mission.length > 0 && Number(it.sec) > 0)
+        ? "" : "cat(분류), mission(지령), tip(팁), sec(제한 시간 초)가 필요합니다.";
+    },
+    memory_game: function (it) {
+      if (!Array.isArray(it.pairs) || it.pairs.length < 3) return "pairs에 [카드1, 카드2] 짝이 3개 이상 필요합니다.";
+      var seen = {};
+      for (var i = 0; i < it.pairs.length; i++) {
+        var p = it.pairs[i];
+        if (!Array.isArray(p) || p.length !== 2 || typeof p[0] !== "string" || typeof p[1] !== "string" || !p[0] || !p[1]) return "각 쌍은 [카드1, 카드2] 두 글자열이어야 합니다.";
+        if (seen[p[0]] || seen[p[1]]) return "한 판 안에서 카드 내용이 겹치면 안 됩니다.";
+        seen[p[0]] = 1; seen[p[1]] = 1;
+      }
+      return "";
     }
   };
 
@@ -1181,7 +1324,14 @@
       emoji_quiz: "emoji, hint(힌트), options([보기 4개]), answer(정답 번호 0~3), note(해설)",
       chosung: "chosung(초성), cat(분류), hint(힌트), answer(정답), answers([정답]), ref(장절)",
       match: "title(제목), leftLabel, rightLabel, pairs([[왼쪽, 오른쪽] × 4]), note(해설)",
-      timeline: "title(제목), events(일어난 순서대로 사건 4개), ref(참고)"
+      timeline: "title(제목), events(일어난 순서대로 사건 4개), ref(참고)",
+      praise_emoji: "emoji(이모지), hint(힌트), options([보기 4개]), answer(정답 번호 0~3), ref(출처), note(해설)",
+      quote: "quote(명대사), options([보기 4개]), answer(정답 번호 0~3), ref(장절), note(해설)",
+      assoc: "clues([연상 낱말]), options([보기 4개]), answer(정답 번호 0~3), ref(성경책), note(해설)",
+      nonsense: "q(질문), options([보기 4개]), answer(정답 번호 0~3), note(해설)",
+      church_trivia: "q(질문), options([보기 4개]), answer(정답 번호 0~3), ref, note(해설)",
+      action_card: "cat(분류), mission(지령), tip(팁), sec(제한 시간 초)",
+      memory_game: "theme(제목), pairs([[카드1, 카드2] × 3~6쌍]), note(해설)"
     }[game.id];
     var modal = $("#modal");
     modal.hidden = false;
@@ -1699,6 +1849,20 @@
       var tl = (Array.isArray(state.extra.tlOrder) && state.extra.tlOrder.length === m) ? state.extra.tlOrder : shuffledOrder(m);
       return { title: item.title || "", events: tl.map(function (k) { return item.events[k]; }), hashes: [answerHash(item.events.join(""))] };
     }
+    if (gameId === "praise_emoji") return { emoji: item.emoji, hint: item.hint || "", options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "quote") return { quote: item.quote, options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "assoc") return { clues: (item.clues || []).slice(), options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "nonsense" || gameId === "church_trivia") return { q: item.q, options: (item.options || []).slice(), hashes: [answerHash(item.options[item.answer])] };
+    if (gameId === "action_card") return { cat: item.cat || "", mission: item.mission, sec: Number(item.sec) || 20, hashes: [answerHash("완료")] };
+    if (gameId === "memory_game") {
+      var cards = [];
+      (item.pairs || []).forEach(function (p) {
+        var k = memPairKey(p);
+        cards.push({ t: p[0], k: k, s: 0 });
+        cards.push({ t: p[1], k: k, s: 1 });
+      });
+      return { theme: item.theme || "기억력", cards: cards, hashes: [answerHash(memCanonical(item.pairs || []))] };
+    }
     return null;
   }
 
@@ -1992,7 +2156,7 @@
   var P = {
     id: SELF_ID, name: "", state: null, roundId: "", solved: false, pending: false, rank: 0, ms: 0,
     fb: null, draft: "", orderText: "", blankPicks: [], blankTyped: "", bingo: null, retryTimer: null,
-    oxWrong: null, choiceWrong: {}, match: null, timeline: []
+    oxWrong: null, choiceWrong: {}, match: null, timeline: [], mem: null, memTimer: null
   };
 
   function saveName() { try { localStorage.setItem(PLS.name, P.name || ""); } catch (e) {} }
@@ -2000,6 +2164,7 @@
   function resetDrafts() {
     P.draft = ""; P.orderText = ""; P.blankPicks = []; P.blankTyped = "";
     P.oxWrong = null; P.choiceWrong = {}; P.match = null; P.timeline = [];
+    clearTimeout(P.memTimer); P.mem = null;
   }
 
   function initPlayer() {
@@ -2183,20 +2348,59 @@
             '<span class="pl-touch-emoji">❌</span><span class="pl-touch-label">아니다</span></button>' +
         '</div>' +
         '<p class="pl-tip">버튼을 한 번 탭하면 바로 채점됩니다.</p>';
-    } else if (gid === "choice" || gid === "emoji_quiz") {
+    } else if (isChoiceGame(gid)) {
       var wrongMap = P.choiceWrong || {};
       var optsHtml = (item.options || []).map(function (o, i) {
         var cls = "pl-touch-btn choice" + (wrongMap[i] ? " is-wrong" : "");
         return '<button type="button" class="' + cls + '" data-pl-choice="' + i + '"' + (wrongMap[i] ? ' aria-disabled="true"' : '') + '>' +
           '<b class="pl-choice-num">' + (i + 1) + '</b><span class="pl-choice-text">' + esc(o) + '</span></button>';
       }).join("");
-      body =
-        (gid === "emoji_quiz"
-          ? '<div class="pl-emoji-stage" aria-label="이모지 조합">' + esc(item.emoji) + '</div>' +
-            (item.hint ? '<p class="pl-lead pl-emoji-hint">💡 ' + esc(item.hint) + '</p>' : '')
-          : '<div class="pl-prompt-wrap"><span class="pl-badge">1~4번 중 하나를 탭!</span><div class="pl-prompt">' + esc(item.q) + '</div></div>') +
+      var leadHtml;
+      if (gid === "emoji_quiz" || gid === "praise_emoji") {
+        leadHtml = '<div class="pl-emoji-stage" aria-label="이모지 조합">' + esc(item.emoji) + '</div>' +
+          (item.hint ? '<p class="pl-lead pl-emoji-hint">💡 ' + esc(item.hint) + '</p>' : '');
+      } else if (gid === "quote") {
+        leadHtml = '<div class="pl-prompt-wrap"><span class="pl-badge">💬 이 말을 한 사람은?</span>' +
+          '<div class="pl-quote">“' + esc(item.quote) + '”</div></div>';
+      } else if (gid === "assoc") {
+        leadHtml = '<div class="pl-prompt-wrap"><span class="pl-badge">🔍 이 성경책은?</span>' +
+          '<div class="pl-clues">' + (item.clues || []).map(function (c) { return '<span class="pl-clue">' + esc(c) + '</span>'; }).join("") + '</div></div>';
+      } else {
+        leadHtml = '<div class="pl-prompt-wrap"><span class="pl-badge">' + (gid === "nonsense" ? "🤪 넌센스 퀴즈" : gid === "church_trivia" ? "⛪ 교회 상식" : "1~4번 중 하나를 탭!") + '</span>' +
+          '<div class="pl-prompt">' + esc(item.q) + '</div></div>';
+      }
+      body = leadHtml +
         '<div class="pl-touch-grid choice-grid">' + optsHtml + '</div>' +
         '<p class="pl-tip">보기 카드를 한 번 탭하면 바로 채점됩니다.</p>';
+    } else if (gid === "action_card") {
+      body =
+        '<div class="pl-directive">' +
+          '<span class="pl-badge">🎴 ' + esc(item.cat || "행동 지령") + ' · ' + esc(item.sec) + '초</span>' +
+          '<p class="pl-lead">사회자가 뽑은 지령 카드예요! 지금 바로 수행하세요.</p>' +
+          '<div class="pl-directive-card">' + esc(item.mission) + '</div>' +
+        '</div>' +
+        '<button type="button" class="pl-send pl-action-done" id="pl-action-done">✅ 완료! (먼저 누르면 1등)</button>' +
+        '<p class="pl-tip">수행을 마친 뒤 누르세요. 사회자 화면 순위판에 도착한 순서대로 올라갑니다.</p>';
+    } else if (gid === "memory_game") {
+      if (!P.mem || P.mem.roundId !== st.roundId) initMemory(st);
+      var mem = P.mem;
+      var memCards = item.cards || [];
+      var matchedCards = Object.keys(mem.matched).length;
+      var memCells = mem.order.map(function (ci) {
+        var c = memCards[ci] || { t: "" };
+        var isOpen = mem.open.indexOf(ci) !== -1;
+        var isMatched = !!mem.matched[ci];
+        var show = isOpen || isMatched;
+        var cls = "pl-mem-card" + (show ? " is-open" : "") + (isMatched ? " is-matched" : "") + (c.s === 0 ? " is-side-a" : " is-side-b");
+        return '<button type="button" class="' + cls + '" data-pl-mem="' + ci + '"' + (isMatched ? ' disabled aria-disabled="true"' : '') + (show ? '' : ' aria-label="뒤집힌 카드"') + '>' +
+          (show ? '<span class="pl-mem-face">' + esc(c.t) + '</span>' : '<span class="pl-mem-back" aria-hidden="true">🧠</span>') + '</button>';
+      }).join("");
+      body =
+        '<div class="pl-prompt-wrap"><span class="pl-badge">🧠 ' + esc(item.theme || "기억력") + ' · ' + (memCards.length / 2) + '쌍</span>' +
+          '<p class="pl-lead">카드 두 장을 눌러 뒤집으세요. 같은 짝이면 그대로 열리고, 다르면 다시 덮여요.</p></div>' +
+        '<div class="pl-mem-status">맞힌 짝 <b>' + Math.floor(matchedCards / 2) + ' / ' + (memCards.length / 2) + '</b> · 뒤집은 횟수 <b>' + mem.flips + '</b></div>' +
+        '<div class="pl-mem-grid" role="group" aria-label="기억력 카드 ' + memCards.length + '장">' + memCells + '</div>' +
+        '<p class="pl-tip">' + (memCards.length / 2) + '쌍을 모두 맞히면 자동으로 순위 등록!</p>';
     } else if (gid === "chosung") {
       var chTiles = String(item.chosung || "").split("").map(function (c) { return '<span class="pl-cho-tile">' + esc(c) + '</span>'; }).join("");
       body =
@@ -2527,7 +2731,7 @@
   }
   function playerChoiceTap(i) {
     var st = P.state;
-    if (!st || (st.gameId !== "choice" && st.gameId !== "emoji_quiz") || !st.item || P.solved) return;
+    if (!st || !isChoiceGame(st.gameId) || !st.item || P.solved) return;
     var opts = st.item.options || [];
     if (i < 0 || i >= opts.length) return;
     if (P.choiceWrong && P.choiceWrong[i]) return;
@@ -2543,6 +2747,77 @@
     Sound.fail();
     renderPlayer();
     shakePlayerFeedback();
+  }
+  /* 🎴 행동 지령 카드: 수행을 마치고 ‘완료!’를 누르면 사회자 순위판에 도착 순서대로 등록 */
+  function playerActionDone() {
+    var st = P.state;
+    if (!st || st.gameId !== "action_card" || !st.item || P.solved) return;
+    if (!requirePlayerName()) { renderPlayer(); shakePlayerFeedback(); return; }
+    var h = hashRaw(normAnswer("완료"));
+    if ((st.item.hashes || []).indexOf(h) === -1) return;
+    markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: h });
+  }
+  /* 🧠 두뇌 기억력 퀴즈: 폰에 카드 12장을 섞어 놓고 두 장씩 뒤집어 짝을 맞춥니다 */
+  function initMemory(st) {
+    var cards = ((st && st.item && st.item.cards) || []).slice();
+    var order = [];
+    for (var i = 0; i < cards.length; i++) order.push(i);
+    for (var t = 0; t < 8; t++) {
+      shuffleArr(order);
+      var same = true;
+      for (var k = 0; k < order.length; k++) if (order[k] !== k) { same = false; break; }
+      if (!same) break;
+    }
+    clearTimeout(P.memTimer);
+    P.mem = { roundId: st.roundId, order: order, open: [], matched: {}, flips: 0, lock: false };
+  }
+  function playerMemTap(ci) {
+    var st = P.state;
+    if (!st || st.gameId !== "memory_game" || !st.item || P.solved) return;
+    if (!P.mem || P.mem.roundId !== st.roundId) initMemory(st);
+    var mem = P.mem;
+    var cards = st.item.cards || [];
+    if (mem.lock || mem.matched[ci] || mem.open.indexOf(ci) !== -1) return;
+    if (typeof cards[ci] !== "object") return;
+    mem.open.push(ci);
+    Sound.click();
+    if (mem.open.length < 2) { renderPlayer(); return; }
+    if (!requirePlayerName()) {
+      mem.open.pop();
+      renderPlayer();
+      shakePlayerFeedback();
+      return;
+    }
+    mem.flips++;
+    var a = mem.open[0], b = mem.open[1];
+    if (cards[a].k === cards[b].k) {
+      mem.matched[a] = true; mem.matched[b] = true;
+      mem.open = [];
+      Sound.pop();
+      if (Object.keys(mem.matched).length >= cards.length) {
+        var groups = {};
+        Object.keys(mem.matched).forEach(function (ix) {
+          var c = cards[Number(ix)];
+          (groups[c.k] = groups[c.k] || []).push(c.t);
+        });
+        var canon = Object.keys(groups).map(function (k) { return groups[k].slice().sort().join("="); }).sort().join("|");
+        var h = answerHash(canon);
+        if ((st.item.hashes || []).indexOf(h) !== -1) {
+          markSolvedAndSend({ roundId: st.roundId, id: P.id, name: P.name, h: h });
+          return;
+        }
+      }
+      renderPlayer();
+      return;
+    }
+    mem.lock = true;
+    renderPlayer();
+    clearTimeout(P.memTimer);
+    P.memTimer = setTimeout(function () {
+      if (!P.mem) return;
+      P.mem.open = []; P.mem.lock = false;
+      renderPlayer();
+    }, 800);
   }
   function playerMatchTap(side, i) {
     var st = P.state;
@@ -2750,6 +3025,8 @@
       if (rBtn) { playerMatchTap("right", Number(rBtn.dataset.plRight)); return; }
       var tlBtn = t.closest("[data-pl-tl]");
       if (tlBtn) { playerTimelineTap(Number(tlBtn.dataset.plTl)); return; }
+      var memBtn = t.closest("[data-pl-mem]");
+      if (memBtn) { playerMemTap(Number(memBtn.dataset.plMem)); return; }
       var tile = t.closest("[data-pl-tile]");
       if (tile && P.state && P.state.gameId === "orders") { playerTileTap(Number(tile.dataset.plTile)); return; }
       var chip = t.closest("[data-pl-chip]");
@@ -2757,6 +3034,7 @@
       var slot = t.closest("[data-pl-slot]");
       if (slot && P.state && P.state.gameId === "blank") { playerSlotTap(Number(slot.dataset.plSlot)); return; }
       if (t.closest("#pl-submit")) { playerSubmit(); return; }
+      if (t.closest("#pl-action-done")) { playerActionDone(); return; }
       if (t.closest("#pl-orders-back")) { orderBack(); return; }
       if (t.closest("#pl-orders-clear")) { P.orderText = ""; syncOrdersUI(); return; }
       if (t.closest("#pl-blank-reset")) { P.blankPicks = []; P.blankTyped = ""; P.fb = null; renderPlayer(); return; }

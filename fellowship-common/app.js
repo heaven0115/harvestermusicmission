@@ -14,7 +14,7 @@
   var GAMES_MODE_KEY = 'cpc_fellowship_games_mode';
   // 🎮 레크레이션 게임 — 소통방 안 iframe으로 바로 엽니다. (게임 자산을 고치면 버전을 함께 올립니다)
   var GAMES_URL = '../games/';
-  var GAMES_VER = '20261220b';
+  var GAMES_VER = '20261223a';
 
   // 📷 월례회 QR 출석 — QR로 들어온 성도가 이름을 적으면 이 방의 회원 명부에 자동 등록합니다.
   // 명부는 공지 한 줄(태그)에 이름을 덧붙이는 방식이라, 여러 사람이 동시에 찍어도 서로 덮어쓰지 않습니다.
