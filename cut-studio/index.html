@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>하베스터 컷 스튜디오 — 무음 자동 컷 · 브라우저에서 바로 MP4 편집</title>
+<meta name="description" content="영상 파일을 올리면 브라우저 안에서 무음 구간을 찾아 자르고, 음량을 맞추고, 완성 MP4로 내려받는 무료 웹 편집 도구. 가입·설치·서버 업로드 없음.">
+<meta name="theme-color" content="#0f1116">
+<meta property="og:title" content="하베스터 컷 스튜디오 — 브라우저에서 바로 MP4 편집">
+<meta property="og:description" content="무음 자동 컷 · 음량 정규화 · 직접 구간 자르기 · 배속까지, 파일은 기기 안에서만 처리되는 무료 웹 앱.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1116'/%3E%3Ccircle cx='11' cy='21' r='4' fill='none' stroke='%23f5a524' stroke-width='2.4'/%3E%3Ccircle cx='21' cy='21' r='4' fill='none' stroke='%23f5a524' stroke-width='2.4'/%3E%3Cpath d='M9 9l12 9M23 9L11 18' stroke='%23a3e635' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap">
+<style>
+  :root {
+    --bg: #0f1116;
+    --panel: #171a22;
+    --panel-2: #1f232e;
+    --panel-3: #262b38;
+    --line: rgba(255,255,255,0.09);
+    --line-strong: rgba(255,255,255,0.16);
+    --text: #f4f1ea;
+    --muted: #a6abb8;
+    --amber: #f5a524;
+    --amber-soft: rgba(245,165,36,0.16);
+    --lime: #a3e635;
+    --lime-soft: rgba(163,230,53,0.15);
+    --red: #f25555;
+    --red-soft: rgba(242,85,85,0.16);
+    --blue: #58a6ff;
+    --blue-soft: rgba(88,166,255,0.16);
+    --radius: 14px;
+    --scale: 1;
+  }
+
+  body.large-text { --scale: 1.14; }
+  body.light-theme {
+    --bg: #f6f4ef;
+    --panel: #ffffff;
+    --panel-2: #efece4;
+    --panel-3: #e5e0d5;
+    --line: rgba(20,22,28,0.10);
+    --line-strong: rgba(20,22,28,0.20);
+    --text: #181a20;
+    --muted: #5b6170;
+    --amber: #b86b00;
+    --amber-soft: rgba(184,107,0,0.12);
+    --lime: #3b7a00;
+    --lime-soft: rgba(59,122,0,0.12);
+    --red: #c92a2a;
+    --red-soft: rgba(201,42,42,0.12);
+    --blue: #1961c6;
+    --blue-soft: rgba(25,97,198,0.12);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+    font-size: calc(15px * var(--scale));
+    line-height: 1.48;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.92em; }
+
+  .app {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 14px 14px calc(110px + env(safe-area-inset-bottom));
+  }
+
+  /* ── Header ─────────────────────────────────────────── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .rec-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 4px var(--lime-soft);
+    flex: 0 0 auto;
+  }
+  .brand-title {
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: calc(23px * var(--scale));
+    letter-spacing: -0.01em;
+    margin: 0;
+    line-height: 1.1;
+  }
+  .brand-sub { font-size: calc(12px * var(--scale)); color: var(--muted); margin-top: 2px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .free-badge {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px; font-weight: 700;
+    color: var(--lime);
+    background: var(--lime-soft);
+    border: 1px solid rgba(163,230,53,0.28);
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .chip-btn {
+    min-height: 44px; padding: 0 13px;
+    border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--panel);
+    font-size: calc(13px * var(--scale)); font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .chip-btn:active { transform: scale(0.97); }
+
+  .privacy-note {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 13px; border-radius: 12px;
+    background: var(--lime-soft);
+    border: 1px solid rgba(163,230,53,0.28);
+    font-size: calc(13px * var(--scale));
+    margin-bottom: 14px;
+  }
+  .privacy-note .pn-ico { font-size: 16px; line-height: 1.3; }
+
+  /* ── Layout ─────────────────────────────────────────── */
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  @media (min-width: 900px) {
+    .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  }
+  .col { min-width: 0; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 15px;
+    min-width: 0;
+  }
+  .card + .card { margin-top: 12px; }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 11px; flex-wrap: wrap;
+  }
+  .card-title { font-size: calc(16px * var(--scale)); font-weight: 700; margin: 0; }
+  .card-desc { font-size: calc(13px * var(--scale)); color: var(--muted); margin: 2px 0 0; word-break: keep-all; }
+  .muted { color: var(--muted); font-weight: 400; }
+  .hint { font-size: calc(12.5px * var(--scale)); color: var(--muted); margin: 8px 0 0; line-height: 1.5; word-break: keep-all; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+
+  /* ── Dropzone & preview ─────────────────────────────── */
+  .dropzone {
+    display: block;
+    border: 1.5px dashed var(--line-strong);
+    border-radius: 12px;
+    padding: 22px 14px;
+    text-align: center;
+    background: var(--panel-2);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone.drag { border-color: var(--amber); background: var(--amber-soft); }
+  .dropzone input { display: none; }
+  .drop-icon { font-size: 30px; line-height: 1.1; margin-bottom: 6px; }
+  .drop-main { font-weight: 700; font-size: calc(15.5px * var(--scale)); margin-bottom: 4px; }
+  .drop-sub { font-size: calc(12.5px * var(--scale)); color: var(--muted); word-break: keep-all; }
+
+  .file-pill {
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .file-pill-main { min-width: 0; flex: 1; }
+  .file-pill-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13.5px * var(--scale)); }
+  .file-pill-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  .monitor {
+    background: #07080b;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 10px;
+  }
+  .monitor video { display: block; width: 100%; max-height: 420px; background: #000; }
+
+  .transport {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-top: 10px; flex-wrap: wrap;
+  }
+  .tc-readout { font-size: calc(14px * var(--scale)); font-weight: 700; color: var(--amber); letter-spacing: 0.02em; }
+
+  /* ── Mode cards ─────────────────────────────────────── */
+  .mode-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 600px) { .mode-grid { grid-template-columns: repeat(3, 1fr); } }
+  .mode-btn {
+    text-align: left; padding: 12px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel-2); cursor: pointer; min-height: 44px;
+  }
+  .mode-btn.active { border-color: var(--amber); background: var(--amber-soft); }
+  .mode-btn:active { transform: scale(0.98); }
+  .mode-name { font-weight: 700; font-size: calc(14.5px * var(--scale)); margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .mode-tag { font-size: 11px; font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--amber); }
+  .mode-info { font-size: calc(12px * var(--scale)); color: var(--muted); line-height: 1.42; word-break: keep-all; }
+
+  /* ── Form controls ──────────────────────────────────── */
+  label.field { display: block; margin: 0; }
+  .field-label { display: block; font-size: calc(12.5px * var(--scale)); font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .input, select.input, textarea.input {
+    width: 100%; min-height: 44px; padding: 9px 12px;
+    border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--panel-2); color: var(--text);
+    font-size: calc(14px * var(--scale));
+  }
+  .input:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: var(--amber); }
+  .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 12px; }
+  .switch-row {
+    display: flex; gap: 9px; align-items: center;
+    margin-top: 10px; padding: 9px 11px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    font-size: calc(13px * var(--scale)); cursor: pointer;
+  }
+  .switch-row input { width: 20px; height: 20px; accent-color: var(--lime); flex: 0 0 auto; }
+  .vol-field { margin-top: 10px; }
+  input[type="range"] { width: 100%; accent-color: var(--amber); height: 32px; }
+  output { color: var(--amber); font-weight: 700; }
+
+  /* ── Buttons ────────────────────────────────────────── */
+  .btn {
+    min-height: 44px; padding: 0 15px;
+    border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--panel-3);
+    font-weight: 600; font-size: calc(13.5px * var(--scale));
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn.sm { min-height: 38px; padding: 0 11px; font-size: calc(12.5px * var(--scale)); border-radius: 9px; }
+  .btn.big { min-height: 54px; font-size: calc(16px * var(--scale)); border-radius: 12px; padding: 0 18px; }
+  .btn.primary { background: var(--amber); border-color: var(--amber); color: #14110b; font-weight: 700; }
+  .btn.lime { background: var(--lime); border-color: var(--lime); color: #0e1406; font-weight: 700; }
+  .btn.danger { background: var(--red-soft); border-color: rgba(242,85,85,0.38); color: var(--red); }
+  .btn.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn-row > .btn.big, .btn-row > a.btn.big { flex: 1 1 240px; }
+  #btnExport { width: 100%; }
+
+  /* ── Cut lists ──────────────────────────────────────── */
+  .cut-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .cut-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 11px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .cut-item.is-cut { border-left: 3px solid var(--red); }
+  .cut-item.is-keep { border-left: 3px solid var(--lime); opacity: .82; }
+  .cut-check { display: flex; align-items: center; }
+  .cut-check input { width: 22px; height: 22px; accent-color: var(--red); }
+  .cut-main { flex: 1; min-width: 0; }
+  .cut-time { font-weight: 700; font-size: calc(13.5px * var(--scale)); word-break: break-word; }
+  .cut-sub { margin-top: 2px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+  .badge.cut { background: var(--red-soft); color: var(--red); }
+  .badge.keep { background: var(--lime-soft); color: var(--lime); }
+  .sil-status { font-size: calc(12.5px * var(--scale)); color: var(--amber); margin-top: 8px; line-height: 1.5; }
+  .mini-input {
+    width: 70px; min-height: 36px; padding: 4px 6px;
+    border-radius: 7px; border: 1px solid var(--line-strong);
+    background: var(--panel); font-size: 12.5px; text-align: center;
+  }
+
+  /* ── Timeline ───────────────────────────────────────── */
+  .tl-wrap { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .tl-track {
+    position: relative; height: 46px;
+    background: var(--panel-3); border-radius: 8px;
+    overflow: hidden; cursor: pointer; touch-action: none;
+  }
+  .tl-track::before {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(163,230,53,0.20) 0 3px, transparent 3px 7px);
+    opacity: .5;
+  }
+  .tl-cut {
+    position: absolute; top: 0; bottom: 0;
+    background: rgba(242,85,85,0.42);
+    border-left: 1px solid var(--red); border-right: 1px solid var(--red);
+    z-index: 2;
+  }
+  .tl-head {
+    position: absolute; top: 0; bottom: 0; width: 2.5px;
+    background: var(--text);
+    box-shadow: 0 0 8px rgba(255,255,255,0.55);
+    z-index: 4; pointer-events: none;
+  }
+  .tl-empty {
+    position: absolute; inset: 0; z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(12.5px * var(--scale)); color: var(--muted);
+    text-align: center; padding: 0 10px;
+  }
+  .tl-ruler {
+    display: flex; justify-content: space-between;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px; color: var(--muted); margin-top: 6px;
+  }
+  .inout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 12px 0 10px; }
+  .inout-box {
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .inout-box .btn { white-space: normal; }
+  #btnAddCut { width: 100%; }
+
+  /* ── Export card ────────────────────────────────────── */
+  .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip {
+    display: inline-flex; align-items: center;
+    font-size: calc(12px * var(--scale)); font-weight: 600;
+    padding: 4px 9px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .chip.on { background: var(--amber-soft); border-color: rgba(245,165,36,0.4); color: var(--amber); }
+  .plan-line {
+    padding: 11px 12px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    font-size: calc(13px * var(--scale)); margin-bottom: 12px; line-height: 1.55; word-break: keep-all;
+  }
+  .plan-final { color: var(--lime); font-size: calc(15px * var(--scale)); }
+
+  /* ── Result card ────────────────────────────────────── */
+  .result-card {
+    border-color: rgba(245,165,36,0.55);
+    box-shadow: 0 0 0 1px rgba(245,165,36,0.14), 0 12px 30px rgba(0,0,0,0.25);
+  }
+  .result-banner { display: flex; align-items: center; gap: 12px; }
+  .rb-check {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: var(--lime); color: #0e1406;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 900; flex: 0 0 auto;
+  }
+  .rb-title { font-family: "Do Hyeon", "Pretendard", sans-serif; font-size: calc(22px * var(--scale)); line-height: 1.15; }
+  .rb-sub { font-size: calc(12.5px * var(--scale)); color: var(--muted); word-break: break-all; }
+  .compare-strip { display: flex; align-items: stretch; gap: 8px; margin: 12px 0 8px; }
+  .cmp {
+    flex: 1; min-width: 0; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .cmp-k { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+  .cmp-v { font-size: calc(19px * var(--scale)); font-weight: 800; }
+  .cmp-s { font-size: 12px; color: var(--muted); }
+  .cmp.good { border-color: rgba(163,230,53,0.45); background: var(--lime-soft); }
+  .cmp.good .cmp-v { color: var(--lime); }
+  .cmp-arrow { align-self: center; font-size: 20px; color: var(--muted); }
+  .save-line { font-size: calc(13px * var(--scale)); margin: 8px 0; line-height: 1.55; }
+  .save-line.small { font-size: calc(12px * var(--scale)); color: var(--muted); }
+
+  /* ── Advanced details ───────────────────────────────── */
+  .adv-summary { cursor: pointer; font-weight: 700; font-size: calc(14px * var(--scale)); list-style: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .adv-summary::-webkit-details-marker { display: none; }
+  .adv-summary::before { content: '▸'; color: var(--amber); }
+  details[open] > .adv-summary::before { content: '▾'; }
+  .adv-body { margin-top: 12px; }
+  .adv-block { padding: 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+  .adv-block + .adv-block { margin-top: 10px; }
+  .adv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .adv-head h3 { margin: 0; font-size: calc(14px * var(--scale)); }
+  .sub-item { padding: 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); margin-top: 8px; }
+  .sub-item-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .sub-tc-inputs { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+  .sub-tc-inputs input {
+    width: 82px; min-height: 36px; padding: 4px 8px; border-radius: 7px;
+    border: 1px solid var(--line-strong); background: var(--panel-2);
+    font-size: 12px; text-align: center; color: var(--text);
+  }
+  #btnDlSrt { margin-top: 10px; }
+  pre.code {
+    margin: 8px 0 0; padding: 13px; border-radius: 11px;
+    background: #090b0f; color: #dbe3f4;
+    border: 1px solid var(--line-strong);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px; line-height: 1.55;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+  }
+
+  .foot {
+    margin-top: 18px; display: flex; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12px; padding-bottom: 8px;
+  }
+
+  /* ── Job dock (floating progress) ───────────────────── */
+  .job-dock {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    width: min(560px, calc(100vw - 24px));
+    background: var(--panel); border: 1px solid var(--line-strong);
+    border-radius: 16px; padding: 13px 14px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.45);
+    z-index: 80;
+  }
+  .job-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; font-size: calc(14px * var(--scale)); margin-bottom: 8px; }
+  .job-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-pct { color: var(--amber); font-weight: 800; flex: 0 0 auto; }
+  .prog { height: 12px; border-radius: 999px; background: var(--panel-3); overflow: hidden; border: 1px solid var(--line); }
+  .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--amber), var(--lime)); transition: width .18s; }
+  .job-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; margin-top: 8px; font-size: calc(12px * var(--scale)); color: var(--muted); }
+  .job-sub-text { flex: 1 1 200px; min-width: 0; word-break: break-word; }
+  .job-dock.error .job-title { color: var(--red); }
+  .job-dock.error .prog-fill { background: var(--red); }
+
+  /* ── Toast ──────────────────────────────────────────── */
+  .toast {
+    position: fixed; left: 50%; top: 14px;
+    transform: translateX(-50%) translateY(-16px);
+    background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 999px;
+    font-weight: 700; font-size: 13.5px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    z-index: 90; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 420px) {
+    .inout-grid { gap: 7px; }
+    .cmp { padding: 9px 10px; }
+    .compare-strip { gap: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="rec-dot" aria-hidden="true"></div>
+      <div>
+        <h1 class="brand-title">하베스터 컷 스튜디오</h1>
+        <div class="brand-sub">무음 자동 컷 · 음량 정규화 · 브라우저에서 바로 MP4</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="free-badge">100% 무료 · 로그인 없음</span>
+      <button type="button" class="chip-btn" id="btnLargeText" aria-label="큰 글씨 전환">가+ 크게</button>
+      <button type="button" class="chip-btn" id="btnTheme" aria-label="화면 테마 전환">밝은 테마</button>
+    </div>
+  </header>
+
+  <div class="privacy-note">
+    <span class="pn-ico" aria-hidden="true">🔒</span>
+    <span><b>파일은 이 기기 브라우저 안에서만 처리됩니다.</b> 서버 업로드 없음 · 설치 없음 · 가입 없음 — 편집 엔진도 버튼을 누를 때만 한 번 받아 와요.</span>
+  </div>
+
+  <div class="grid-2">
+    <div class="col">
+      <!-- ① 영상 올리기 -->
+      <section class="card" id="cardFile">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">① 영상 올리기</h2>
+            <p class="card-desc">MP4 · MOV · WEBM — 스마트폰 세로 쇼츠 영상도 그대로 좋아요</p>
+          </div>
+        </div>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <div class="drop-icon" aria-hidden="true">🎬</div>
+          <div class="drop-main">영상 파일을 여기에 놓거나 눌러서 고르기</div>
+          <div class="drop-sub">파일은 서버로 보내지 않고 이 브라우저 안에서만 편집돼요</div>
+          <input type="file" id="fileInput" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm">
+        </label>
+        <div id="filePanel" hidden>
+          <div class="file-pill">
+            <div class="file-pill-main">
+              <div class="file-pill-name" id="fileName"></div>
+              <div class="file-pill-meta mono" id="fileMeta"></div>
+            </div>
+            <button type="button" class="btn ghost sm" id="btnChangeFile">다른 영상</button>
+          </div>
+          <div class="monitor" id="srcMonitor"><video id="srcVideo" playsinline controls preload="metadata"></video></div>
+          <div class="transport">
+            <div class="btn-row">
+              <button type="button" class="btn sm" id="btnBack1">-1초</button>
+              <button type="button" class="btn sm" id="btnBack01">-0.1초</button>
+              <button type="button" class="btn sm" id="btnFwd01">+0.1초</button>
+              <button type="button" class="btn sm" id="btnFwd1">+1초</button>
+            </div>
+            <div class="tc-readout mono" id="tcReadout">00:00.0 / 00:00.0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ② 편집 모드 -->
+      <section class="card" id="cardMode">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">② 편집 모드 고르기</h2>
+            <p class="card-desc">누르면 아래 설정이 한 번에 맞춰져요. 세부 값은 직접 바꿔도 됩니다.</p>
+          </div>
+        </div>
+        <div class="mode-grid" id="modeGrid">
+          <button type="button" class="mode-btn active" data-mode="fast">
+            <div class="mode-name">템플릿 <span class="mode-tag">FAST</span></div>
+            <div class="mode-info">무음 <b>-35dB · 0.7초↑</b> 자동 컷 + 음량 <b>-14 LUFS</b> 정규화. 빠르고 간단.</div>
+          </button>
+          <button type="button" class="mode-btn" data-mode="pro">
+            <div class="mode-name">디렉터 <span class="mode-tag">PRO</span></div>
+            <div class="mode-info">말 사이 틈을 더 바짝 — <b>-32dB · 0.5초↑</b> + <b>-14 LUFS</b> + 720p/1080p 선택.</div>
+          </button>
+          <button type="button" class="mode-btn" data-mode="free">
+            <div class="mode-name">프리스타일 <span class="mode-tag">AUTO</span></div>
+            <div class="mode-info">자동 컷 없음. 시작~끝 직접 자르기 · <b>배속</b> · <b>소리 크기</b> 자유롭게.</div>
+          </button>
+        </div>
+        <div class="opt-grid">
+          <label class="field"><span class="field-label">무음 기준 (dB)</span><input type="number" class="input mono" id="optDb" min="-60" max="-10" step="1" value="-35"></label>
+          <label class="field"><span class="field-label">최소 무음 길이 (초)</span><input type="number" class="input mono" id="optSec" min="0.2" max="5" step="0.1" value="0.7"></label>
+          <label class="field"><span class="field-label">배속</span>
+            <select class="input" id="optSpeed">
+              <option value="1">1.0x (원래 속도)</option>
+              <option value="1.15">1.15x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">해상도</span>
+            <select class="input" id="optRes">
+              <option value="source">원본 유지</option>
+              <option value="1080">1080p (짧은 변 1080)</option>
+              <option value="720">720p (짧은 변 720 · 공유용)</option>
+            </select>
+          </label>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="optLoud" checked><span>음량 정규화 <b>-14 LUFS</b> <span class="muted">(유튜브·릴스 표준)</span></span></label>
+        <label class="field vol-field"><span class="field-label">소리 크기 보정 <output id="optVolOut" class="mono">0 dB</output> <span class="muted" id="optVolHint"></span></span>
+          <input type="range" id="optVol" min="-12" max="12" step="1" value="0">
+        </label>
+      </section>
+
+      <!-- ③ 무음 구간 자동 찾기 -->
+      <section class="card" id="cardSilence">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">③ 무음 구간 자동 찾기</h2>
+            <p class="card-desc">기준: <span id="silParams">-35dB · 0.7초↑</span> — 실제 엔진이 소리를 분석해 정확한 시점을 찾아요.</p>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btnDetect">🔍 무음 구간 자동 찾기</button>
+          <button type="button" class="btn ghost sm" id="btnSilAllCut" hidden>전부 자르기</button>
+          <button type="button" class="btn ghost sm" id="btnSilAllKeep" hidden>전부 살리기</button>
+        </div>
+        <p class="hint" id="silEmpty">영상을 올리고 버튼을 누르면 잘라낼 수 있는 무음 구간이 여기에 나와요. 처음 한 번은 엔진을 받느라 잠깐 기다릴 수 있어요.</p>
+        <div class="sil-status" id="silStatus"></div>
+        <div class="cut-list" id="silenceList"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- ④ 직접 자르기 · 타임라인 -->
+      <section class="card" id="cardCut">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">④ 직접 자르기 · 타임라인</h2>
+            <p class="card-desc">영상을 멈춘 위치를 시작·끝으로 찍어 원하는 구간을 잘라낼 수 있어요.</p>
+          </div>
+        </div>
+        <div class="tl-wrap">
+          <div class="tl-track" id="tlTrack">
+            <div class="tl-empty" id="tlEmpty">영상을 올리면 잘라낼 구간이 여기에 표시됩니다</div>
+            <div id="tlCuts"></div>
+            <div class="tl-head" id="tlHead" hidden></div>
+          </div>
+          <div class="tl-ruler"><span>00:00.0</span><span id="tlMid">—</span><span id="tlEnd">—</span></div>
+        </div>
+        <div class="inout-grid">
+          <div class="inout-box">
+            <div class="field-label">시작 지점 (초)</div>
+            <input type="number" class="input mono" id="inPoint" min="0" step="0.01" inputmode="decimal" placeholder="예: 12.50">
+            <button type="button" class="btn sm" id="btnSetIn">📍 현재 위치로</button>
+          </div>
+          <div class="inout-box">
+            <div class="field-label">끝 지점 (초)</div>
+            <input type="number" class="input mono" id="outPoint" min="0" step="0.01" inputmode="decimal" placeholder="예: 15.00">
+            <button type="button" class="btn sm" id="btnSetOut">📍 현재 위치로</button>
+          </div>
+        </div>
+        <button type="button" class="btn lime" id="btnAddCut">✂️ 잘라낼 구간 추가</button>
+        <div class="cut-list" id="manualList"></div>
+      </section>
+
+      <!-- ⑤ MP4 만들기 -->
+      <section class="card" id="cardExport">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">⑤ MP4 만들기</h2>
+            <p class="card-desc">이 브라우저 안에서 실제로 잘라 이어붙이고 다시 인코딩합니다.</p>
+          </div>
+        </div>
+        <div class="opt-chips" id="optChips"></div>
+        <div class="plan-line" id="planLine">영상을 올리면 예상 완성 길이가 여기에 표시됩니다.</div>
+        <button type="button" class="btn primary big" id="btnExport">🎬 바로 편집 · MP4 만들기</button>
+      </section>
+
+      <!-- 결과 -->
+      <section class="card result-card" id="cardResult" hidden>
+        <div class="result-banner">
+          <div class="rb-check" aria-hidden="true">✓</div>
+          <div>
+            <div class="rb-title">완성됐어요!</div>
+            <div class="rb-sub" id="resultSub"></div>
+          </div>
+        </div>
+        <div class="compare-strip">
+          <div class="cmp">
+            <span class="cmp-k">원본</span>
+            <span class="cmp-v mono" id="cmpOrigDur">—</span>
+            <span class="cmp-s mono" id="cmpOrigSize">—</span>
+          </div>
+          <div class="cmp-arrow" aria-hidden="true">→</div>
+          <div class="cmp good">
+            <span class="cmp-k">완성</span>
+            <span class="cmp-v mono" id="cmpOutDur">—</span>
+            <span class="cmp-s mono" id="cmpOutSize">—</span>
+          </div>
+        </div>
+        <div class="save-line" id="saveLine"></div>
+        <div class="monitor" id="outMonitor"><video id="outVideo" playsinline controls preload="metadata"></video></div>
+        <div class="btn-row" style="margin-top:12px;">
+          <a class="btn lime big" id="btnDlMp4" href="#" download>⬇️ 완성 MP4 다운로드</a>
+          <button type="button" class="btn big" id="btnShare">⚡ 공유용 경량 MP4 만들기</button>
+          <a class="btn lime big" id="shareLink" href="#" download hidden>⬇️ 공유용 경량 MP4 다운로드</a>
+        </div>
+        <div class="save-line small" id="shareNote" hidden></div>
+        <div class="save-line small" id="resultNote"></div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button type="button" class="btn ghost sm" id="btnEditAgain">↩️ 다시 편집하기</button>
+          <button type="button" class="btn ghost sm" id="btnNewFile">🆕 새 영상</button>
+        </div>
+      </section>
+
+      <!-- 고급 -->
+      <details class="card" id="advDetails">
+        <summary class="adv-summary">🧰 고급 · 자막(.srt) 만들기 &amp; PC용 .sh 스크립트 <span class="muted">— 1시간처럼 긴 영상은 PC의 ffmpeg가 훨씬 빨라요</span></summary>
+        <div class="adv-body">
+          <div class="adv-block">
+            <div class="adv-head">
+              <h3>자막 파일(.srt) 만들기</h3>
+              <button type="button" class="btn sm" id="btnAddSub">+ 줄 추가</button>
+            </div>
+            <p class="hint">영상에 자막을 입히는 것이 아니라 유튜브·쇼츠에 올릴 자막 파일만 만들어요. 시간은 완성 영상 기준으로 적어 주세요.</p>
+            <div id="subList"></div>
+            <button type="button" class="btn lime sm" id="btnDlSrt">⬇️ SRT 다운로드</button>
+          </div>
+          <div class="adv-block">
+            <div class="adv-head">
+              <h3>PC용 <code>.sh</code> 스크립트</h3>
+              <span class="btn-row">
+                <button type="button" class="btn sm" id="btnCopySh">복사</button>
+                <button type="button" class="btn sm" id="btnDlSh">⬇️ cut.sh 받기</button>
+              </span>
+            </div>
+            <p class="hint">지금 화면의 자르기·음량·배속 설정 그대로 PC의 ffmpeg에서 실행하는 명령어예요. <code>bash cut.sh 내영상.mp4</code></p>
+            <pre class="code" id="shPre">영상을 올리면 현재 설정에 맞는 스크립트가 여기에 나와요.</pre>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>하베스터 컷 스튜디오 <span class="mono">v20261226a</span></span>
+    <span>전부 브라우저 안에서 처리 · 서버 업로드 없음 · ffmpeg.wasm</span>
+  </footer>
+</div>
+
+<div class="job-dock" id="jobDock" hidden aria-live="polite">
+  <div class="job-top">
+    <span class="job-title" id="jobTitle">편집 엔진 준비 중…</span>
+    <span class="job-pct mono" id="jobPct">0%</span>
+  </div>
+  <div class="prog"><div class="prog-fill" id="jobFill"></div></div>
+  <div class="job-sub">
+    <span class="job-sub-text" id="jobSub"></span>
+    <span class="job-elapsed mono" id="jobElapsed"></span>
+    <button type="button" class="btn danger sm" id="jobCancel" hidden>취소</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p style="padding:20px;text-align:center;">이 앱은 자바스크립트가 필요합니다. 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+
+<script src="vendor/ffmpeg.js?v=20261226a"></script>
+<script src="vendor/util.js?v=20261226a"></script>
+<script src="../portal-nav.js?v=20261226a"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ══════════════ 0. helpers ══════════════ */
+  const $ = function (id) { return document.getElementById(id); };
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function fmtClock(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    const m = Math.floor(sec / 60);
+    const s = sec - m * 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      return h + ':' + String(m % 60).padStart(2, '0') + ':' + s.toFixed(1).padStart(4, '0');
+    }
+    return String(m).padStart(2, '0') + ':' + s.toFixed(1).padStart(4, '0');
+  }
+  function fmtKo(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    if (sec < 60) return sec.toFixed(1) + '초';
+    const m = Math.floor(sec / 60);
+    const rest = sec - m * 60;
+    if (m >= 60) { const h = Math.floor(m / 60); return h + '시간 ' + (m % 60) + '분'; }
+    return m + '분 ' + rest.toFixed(1) + '초';
+  }
+  function fmtBytes(b) {
+    if (!b) return '0B';
+    if (b < 1024) return b + 'B';
+    if (b < 1048576) return (b / 1024).toFixed(0) + 'KB';
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + 'MB';
+    return (b / 1073741824).toFixed(2) + 'GB';
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function downloadBlob(blob, filename) {
+    const a = document.createElement('a');
+    const u = URL.createObjectURL(blob);
+    a.href = u; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 1500);
+  }
+  function safeNfc(s) { try { return String(s).normalize('NFC'); } catch (e) { return String(s); } }
+
+  /* ══════════════ 1. state ══════════════ */
+  const MODES = {
+    fast: { db: -35, sec: 0.7, loud: true, speed: 1, res: 'source', vol: 0 },
+    pro:  { db: -32, sec: 0.5, loud: true, speed: 1, res: '1080', vol: 0 },
+    free: { db: -40, sec: 1.0, loud: false, speed: 1, res: 'source', vol: 0 }
+  };
+  const state = {
+    file: null, fileUrl: '',
+    duration: 0, width: 0, height: 0, videoCodec: '', hasAudio: true, probed: false,
+    mode: 'fast',
+    silenceDb: -35, silenceSec: 0.7, loudnorm: true, speed: 1, res: 'source', volDb: 0,
+    silences: [], silenceTried: false, silenceFound: 0,
+    manual: [], inPoint: null, outPoint: null,
+    subs: [],
+    result: null, share: null,
+    exporting: false, sharing: false, detecting: false,
+    lastGraph: '', lastArgs: null
+  };
+
+  const els = {
+    btnLargeText: $('btnLargeText'), btnTheme: $('btnTheme'),
+    dropzone: $('dropzone'), fileInput: $('fileInput'), filePanel: $('filePanel'),
+    fileName: $('fileName'), fileMeta: $('fileMeta'), btnChangeFile: $('btnChangeFile'),
+    srcVideo: $('srcVideo'), tcReadout: $('tcReadout'),
+    btnBack1: $('btnBack1'), btnBack01: $('btnBack01'), btnFwd01: $('btnFwd01'), btnFwd1: $('btnFwd1'),
+    modeGrid: $('modeGrid'), optDb: $('optDb'), optSec: $('optSec'), optSpeed: $('optSpeed'), optRes: $('optRes'),
+    optLoud: $('optLoud'), optVol: $('optVol'), optVolOut: $('optVolOut'), optVolHint: $('optVolHint'),
+    silParams: $('silParams'), btnDetect: $('btnDetect'), btnSilAllCut: $('btnSilAllCut'), btnSilAllKeep: $('btnSilAllKeep'),
+    silEmpty: $('silEmpty'), silStatus: $('silStatus'), silenceList: $('silenceList'),
+    tlTrack: $('tlTrack'), tlCuts: $('tlCuts'), tlHead: $('tlHead'), tlEmpty: $('tlEmpty'), tlMid: $('tlMid'), tlEnd: $('tlEnd'),
+    inPoint: $('inPoint'), outPoint: $('outPoint'), btnSetIn: $('btnSetIn'), btnSetOut: $('btnSetOut'),
+    btnAddCut: $('btnAddCut'), manualList: $('manualList'),
+    optChips: $('optChips'), planLine: $('planLine'), btnExport: $('btnExport'),
+    cardResult: $('cardResult'), resultSub: $('resultSub'),
+    cmpOrigDur: $('cmpOrigDur'), cmpOrigSize: $('cmpOrigSize'), cmpOutDur: $('cmpOutDur'), cmpOutSize: $('cmpOutSize'),
+    saveLine: $('saveLine'), outVideo: $('outVideo'), btnDlMp4: $('btnDlMp4'), btnShare: $('btnShare'), shareLink: $('shareLink'),
+    shareNote: $('shareNote'), resultNote: $('resultNote'), btnEditAgain: $('btnEditAgain'), btnNewFile: $('btnNewFile'),
+    advDetails: $('advDetails'), btnAddSub: $('btnAddSub'), subList: $('subList'), btnDlSrt: $('btnDlSrt'),
+    shPre: $('shPre'), btnCopySh: $('btnCopySh'), btnDlSh: $('btnDlSh'),
+    jobDock: $('jobDock'), jobTitle: $('jobTitle'), jobPct: $('jobPct'), jobFill: $('jobFill'),
+    jobSub: $('jobSub'), jobElapsed: $('jobElapsed'), jobCancel: $('jobCancel'),
+    toast: $('toast')
+  };
+
+  let toastTimer = null;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, 2400);
+  }
+
+  /* ══════════════ 2. job dock ══════════════ */
+  let jobCancelHandler = null;
+  function showJob(o) {
+    o = o || {};
+    els.jobDock.hidden = false;
+    els.jobDock.classList.toggle('error', !!o.error);
+    if (o.title !== undefined) els.jobTitle.textContent = o.title;
+    setJob({ pct: o.pct === undefined ? 0 : o.pct });
+    if (o.sub !== undefined) els.jobSub.textContent = o.sub;
+    els.jobElapsed.textContent = '';
+    els.jobCancel.hidden = !o.cancellable;
+    els.jobCancel.textContent = o.cancelLabel || '취소';
+    jobCancelHandler = o.onCancel || (o.cancellable ? cancelCurrentJob : null);
+  }
+  function setJob(p) {
+    if (!p) return;
+    if (p.title !== undefined) els.jobTitle.textContent = p.title;
+    if (p.pct !== undefined) {
+      const v = clamp(p.pct, 0, 100);
+      els.jobFill.style.width = v.toFixed(1) + '%';
+      els.jobPct.textContent = Math.round(v) + '%';
+    }
+    if (p.sub !== undefined) els.jobSub.textContent = p.sub;
+    if (p.elapsed !== undefined) els.jobElapsed.textContent = p.elapsed;
+    if (p.cancellable !== undefined) els.jobCancel.hidden = !p.cancellable;
+    if (p.cancelLabel !== undefined) els.jobCancel.textContent = p.cancelLabel;
+    if (p.error !== undefined) els.jobDock.classList.toggle('error', !!p.error);
+  }
+  function hideJob() { els.jobDock.hidden = true; jobCancelHandler = null; }
+  els.jobCancel.addEventListener('click', function () {
+    if (jobCancelHandler) { jobCancelHandler(); } else { hideJob(); }
+  });
+
+  /* ══════════════ 3. ffmpeg.wasm engine ══════════════ */
+  let ffmpeg = null;
+  let ffmpegReady = false;
+  let enginePromise = null;
+  let inputWritten = false;
+  let writtenKey = '';
+  let cancelRequested = false;
+  let logBuf = [];
+  const engineCache = { coreUrl: '', wasmUrl: '', source: '' };
+  const progressCtx = { active: false, plannedDur: 0, onProgress: null, onLog: null };
+
+  const CORE_SOURCES = [
+    { name: 'jsDelivr CDN', base: 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd' },
+    { name: 'unpkg CDN', base: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd' },
+    { name: '이 사이트 내장', base: 'vendor/core' }
+  ];
+
+  function onFfmpegLog(ev) {
+    const line = ev && ev.message != null ? String(ev.message) : '';
+    logBuf.push(line);
+    if (logBuf.length > 6000) logBuf.splice(0, 2000);
+    if (progressCtx.active && progressCtx.onLog) { try { progressCtx.onLog(line); } catch (e) {} }
+  }
+  function onFfmpegProgress(ev) {
+    if (progressCtx.active && progressCtx.onProgress) {
+      try { progressCtx.onProgress(ev && ev.progress, ev && ev.time); } catch (e) {}
+    }
+  }
+
+  async function fetchBlobProgress(url, mime, onProgress) {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' — ' + url);
+    const total = Number(res.headers.get('content-length')) || 0;
+    if (!res.body || typeof res.body.getReader !== 'function') {
+      const b = await res.blob();
+      if (onProgress) onProgress(b.size, b.size);
+      return new Blob([b], { type: mime });
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value);
+      got += step.value.length;
+      if (onProgress) onProgress(got, total);
+    }
+    return new Blob(chunks, { type: mime });
+  }
+
+  function loadEngine() {
+    if (ffmpegReady) return Promise.resolve(true);
+    if (enginePromise) return enginePromise;
+    enginePromise = (async function () {
+      try {
+        const NS = window.FFmpegWASM;
+        if (!NS || !NS.FFmpeg) throw new Error('편집 엔진 스크립트를 읽지 못했어요.');
+        showJob({
+          title: '편집 엔진 준비 중… 0%', pct: 0,
+          sub: '처음 한 번만 받아 두면 다음부터는 바로 시작해요 (약 31MB).',
+          cancellable: false, error: false
+        });
+        if (!engineCache.coreUrl) {
+          for (let i = 0; i < CORE_SOURCES.length; i++) {
+            const src = CORE_SOURCES[i];
+            try {
+              setJob({ title: '편집 엔진 준비 중… (' + src.name + ')', pct: 1, sub: '엔진 구성 파일을 확인하는 중…' });
+              const coreBlob = await fetchBlobProgress(src.base + '/ffmpeg-core.js', 'text/javascript', function (g, t) {
+                setJob({ pct: 1 + (t ? 3 * Math.min(1, g / t) : 1), sub: '엔진 구성 파일 받는 중 · ' + fmtBytes(g) });
+              });
+              const wasmBlob = await fetchBlobProgress(src.base + '/ffmpeg-core.wasm', 'application/wasm', function (g, t) {
+                const frac = t ? g / t : Math.min(0.97, g / 32129114);
+                setJob({
+                  pct: 4 + frac * 78,
+                  sub: '엔진 파일 받는 중 (' + src.name + ') · ' + fmtBytes(g) + (t ? ' / ' + fmtBytes(t) : '')
+                });
+              });
+              engineCache.coreUrl = URL.createObjectURL(coreBlob);
+              engineCache.wasmUrl = URL.createObjectURL(wasmBlob);
+              engineCache.source = src.name;
+              break;
+            } catch (e) {
+              console.warn('[cut-studio] 엔진 파일 받기 실패:', src.name, e);
+            }
+          }
+          if (!engineCache.coreUrl) throw new Error('엔진 파일을 받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+        }
+        ffmpeg = new NS.FFmpeg();
+        ffmpeg.on('log', onFfmpegLog);
+        ffmpeg.on('progress', onFfmpegProgress);
+        setJob({ title: '편집 엔진 준비 중…', pct: 84, sub: '브라우저 안에서 엔진을 켜는 중…' });
+        await ffmpeg.load({ coreURL: engineCache.coreUrl, wasmURL: engineCache.wasmUrl });
+        ffmpegReady = true;
+        inputWritten = false; writtenKey = '';
+        state.probed = false;
+        logBuf = [];
+        setJob({ title: '편집 엔진 준비 완료', pct: 100, sub: '파일은 이 기기 브라우저 안에서만 처리됩니다.' });
+        return true;
+      } catch (err) {
+        console.error('[cut-studio] engine load failed', err);
+        ffmpeg = null; ffmpegReady = false;
+        setJob({
+          title: '편집 엔진을 준비하지 못했어요', pct: 100,
+          sub: (err && err.message) || String(err),
+          error: true, cancellable: true, cancelLabel: '닫기'
+        });
+        throw err;
+      } finally {
+        enginePromise = null;
+      }
+    })();
+    return enginePromise;
+  }
+
+  function inName() {
+    const m = /\.([a-z0-9]{2,5})$/i.exec((state.file && state.file.name) || '');
+    const ext = m ? m[1].toLowerCase() : 'mp4';
+    return ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'ts', '3gp'].indexOf(ext) >= 0 ? 'input.' + ext : 'input.mp4';
+  }
+
+  async function ensureInputWritten(onStage) {
+    const key = state.file.name + '|' + state.file.size + '|' + state.file.lastModified;
+    if (inputWritten && writtenKey === key) return;
+    if (onStage) onStage();
+    const buf = new Uint8Array(await state.file.arrayBuffer());
+    await ffmpeg.writeFile(inName(), buf);
+    inputWritten = true; writtenKey = key; state.probed = false;
+  }
+
+  async function probeInput() {
+    logBuf.length = 0;
+    try { await ffmpeg.exec(['-hide_banner', '-nostats', '-i', inName()]); } catch (e) {}
+    const txt = logBuf.join('\n');
+    const dm = txt.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+    const pdur = dm ? (+dm[1]) * 3600 + (+dm[2]) * 60 + (+dm[3]) : 0;
+    const vm = txt.match(/Stream #0:\d+[^\n]*Video:\s*([A-Za-z0-9_]+)[^\n]*?(\d{2,5})x(\d{2,5})/);
+    if (vm) {
+      state.videoCodec = vm[1];
+      if (!state.width || !state.height) { state.width = +vm[2]; state.height = +vm[3]; }
+    }
+    state.hasAudio = /Stream #0:\d+[^\n]*Audio:/.test(txt);
+    if ((!state.duration || !isFinite(state.duration) || state.duration <= 0) && pdur > 0) state.duration = pdur;
+    state.probed = true;
+    renderFileInfo();
+    renderPlan();
+    return txt;
+  }
+
+  function explainFfmpegFailure() {
+    const txt = logBuf.slice(-120).join('\n');
+    if (/Cannot enlarge memory|out of memory|OOM/i.test(txt)) {
+      return '브라우저 메모리가 부족해 처리하지 못했어요. 해상도를 720p로 낮추거나 더 짧은 구간으로 다시 시도해 주세요.';
+    }
+    if (/Decoder .*not found|Unknown decoder|decoder .*not found/i.test(txt)) {
+      return '이 영상의 코덱을 편집 엔진이 읽지 못했어요. 카메라 앱에서 MP4(H.264)로 다시 저장한 영상을 올려 주세요.';
+    }
+    if (/Invalid data found|moov atom not found/i.test(txt)) {
+      return '영상 파일을 읽지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.';
+    }
+    const last = txt.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s && s !== 'Aborted()'; }).slice(-1)[0] || '';
+    return '변환 중 문제가 생겼어요' + (last ? ': ' + last.slice(0, 160) : '');
+  }
+
+  /* ══════════════ 4. intervals & plan ══════════════ */
+  function mergeIntervals(list, dur) {
+    const a = list.map(function (x) {
+      const s = Math.max(0, Math.min(x.start, x.end));
+      const e = Math.min(dur, Math.max(x.start, x.end));
+      return { s: s, e: e };
+    }).filter(function (x) { return x.e - x.s > 0.02; }).sort(function (x, y) { return x.s - y.s; });
+    const out = [];
+    for (let i = 0; i < a.length; i++) {
+      const it = a[i];
+      if (out.length && it.s <= out[out.length - 1].e + 0.001) out[out.length - 1].e = Math.max(out[out.length - 1].e, it.e);
+      else out.push({ s: it.s, e: it.e });
+    }
+    return out;
+  }
+  function planSummary() {
+    const dur = state.duration || 0;
+    const raw = [];
+    state.silences.forEach(function (s) { if (s.cut) raw.push({ start: s.start, end: s.end }); });
+    state.manual.forEach(function (m) { raw.push({ start: m.start, end: m.end }); });
+    const cuts = dur > 0 ? mergeIntervals(raw, dur) : [];
+    const keep = [];
+    if (dur > 0) {
+      let pos = 0;
+      for (let i = 0; i < cuts.length; i++) {
+        if (cuts[i].s - pos > 0.05) keep.push({ s: pos, e: cuts[i].s });
+        pos = Math.max(pos, cuts[i].e);
+      }
+      if (dur - pos > 0.05) keep.push({ s: pos, e: dur });
+    }
+    const kept = keep.reduce(function (t, k) { return t + (k.e - k.s); }, 0);
+    const cutSec = Math.max(0, dur - kept);
+    const speed = Number(state.speed) || 1;
+    return { cuts: cuts, keep: keep, kept: kept, cut: cutSec, final: kept / speed, dur: dur, speed: speed };
+  }
+
+  function exportOpts() {
+    const sw = state.width || 0, sh = state.height || 0;
+    let outW = sw, outH = sh, scale = null;
+    if (state.res !== 'source' && sw >= 2 && sh >= 2) {
+      const t = state.res === '720' ? 720 : 1080;
+      if (Math.min(sw, sh) > t) {
+        if (sw <= sh) { outW = t; outH = Math.round(t * sh / sw / 2) * 2; }
+        else { outH = t; outW = Math.round(t * sw / sh / 2) * 2; }
+        if (outW !== sw || outH !== sh) scale = { w: outW, h: outH };
+      }
+    }
+    return {
+      hasAudio: state.probed ? !!state.hasAudio : true,
+      speed: Number(state.speed) || 1,
+      loudnorm: !!state.loudnorm,
+      volDb: state.loudnorm ? 0 : (Number(state.volDb) || 0),
+      scale: scale, outW: outW, outH: outH, crf: 23, preset: 'ultrafast'
+    };
+  }
+
+  function buildFilterGraph(plan, opts, dur) {
+    // 한 번에 흘려보내며 잘라내는 select/aselect 방식 — 구간을 메모리에 쌓지 않아
+    // 브라우저(wasm) 메모리 한도에서도 긴 영상이 버틴다.
+    const cuts = (dur > 0 && plan.cuts && plan.cuts.length) ? plan.cuts : [];
+    const hasCuts = cuts.length > 0;
+    const F = [];
+    const f3 = function (x) { return (Math.round(x * 1000) / 1000).toFixed(3); };
+    if (hasCuts) {
+      const expr = cuts.map(function (c) { return 'not(between(t,' + f3(c.s) + ',' + f3(c.e) + '))'; }).join('*');
+      F.push("[0:v]select='" + expr + "',setpts=N/FRAME_RATE" + (opts.speed !== 1 ? '/' + opts.speed : '') + '/TB[vcat]');
+      if (opts.hasAudio) F.push("[0:a]aselect='" + expr + "',asetpts=N/SR/TB[acat]");
+    } else if (opts.speed !== 1) {
+      F.push('[0:v]setpts=PTS/' + opts.speed + '[vcat]');
+      if (opts.hasAudio) F.push('[0:a]anull[acat]');
+    } else {
+      F.push('[0:v]null[vcat]');
+      if (opts.hasAudio) F.push('[0:a]anull[acat]');
+    }
+    const vf = [];
+    if (opts.scale) vf.push('scale=' + opts.scale.w + ':' + opts.scale.h + ':flags=bicubic');
+    vf.push('format=yuv420p');
+    F.push('[vcat]' + vf.join(',') + '[vout]');
+    if (opts.hasAudio) {
+      const af = [];
+      if (opts.speed !== 1) af.push('atempo=' + opts.speed);
+      if (opts.loudnorm) {
+        // ffmpeg 5.1(wasm)은 loudnorm 뒤 채널 레이아웃이 비어 aac 연결이 실패하므로 aformat으로 명시
+        af.push('loudnorm=I=-14:TP=-1.5:LRA=11', 'aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo');
+      } else {
+        if (opts.volDb) af.push('volume=' + opts.volDb + 'dB');
+        af.push('aresample=48000');
+      }
+      F.push('[acat]' + af.join(',') + '[aout]');
+    }
+    return F.join(';');
+  }
+
+  function buildArgs(opts, graph, outName) {
+    const args = ['-hide_banner', '-y', '-i', inName(), '-filter_complex', graph, '-map', '[vout]'];
+    if (opts.hasAudio) args.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '128k');
+    args.push('-c:v', 'libx264', '-preset', opts.preset || 'ultrafast', '-crf', String(opts.crf || 23), '-movflags', '+faststart', outName);
+    return args;
+  }
+
+  /* ══════════════ 5. silence scan ══════════════ */
+  function parseSilences(lines, dur, minDur) {
+    const out = [];
+    let cur = null;
+    const need = Math.max(0.05, minDur - 0.08);
+    for (let i = 0; i < lines.length; i++) {
+      const line = String(lines[i]);
+      let m = line.match(/silence_start:\s*(-?[\d.]+)/);
+      if (m) { cur = Math.max(0, parseFloat(m[1])); continue; }
+      m = line.match(/silence_end:\s*([\d.]+)/);
+      if (m && cur !== null) {
+        const e = Math.min(dur, parseFloat(m[1]));
+        if (e - cur >= need) out.push({ start: cur, end: e });
+        cur = null;
+      }
+    }
+    if (cur !== null && dur - cur >= need) out.push({ start: cur, end: dur });
+    return out;
+  }
+
+  async function scanSilences(minDur, db) {
+    logBuf.length = 0;
+    progressCtx.active = true;
+    progressCtx.plannedDur = state.duration;
+    progressCtx.onProgress = null;
+    let lastPct = 4;
+    progressCtx.onLog = function (line) {
+      const m = String(line).match(/time=(\d+):(\d+):([\d.]+)/);
+      if (m) {
+        const sec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+        const pct = 4 + clamp(sec / state.duration, 0, 1) * 90;
+        if (pct > lastPct + 1) { lastPct = pct; setJob({ pct: pct }); }
+      }
+    };
+    try {
+      await ffmpeg.exec(['-hide_banner', '-i', inName(), '-vn', '-af', 'silencedetect=noise=' + db + 'dB:d=' + minDur, '-f', 'null', '-']);
+    } finally {
+      progressCtx.active = false;
+      progressCtx.onLog = null;
+    }
+    return parseSilences(logBuf, state.duration, minDur);
+  }
+
+  /* ══════════════ 6. export & share ══════════════ */
+  function readVideoMeta(url, timeoutMs) {
+    return new Promise(function (resolve) {
+      const v = document.createElement('video');
+      v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+      let done = false;
+      function finish(val) {
+        if (done) return;
+        done = true;
+        try { v.removeAttribute('src'); v.load(); } catch (e) {}
+        resolve(val);
+      }
+      v.onloadedmetadata = function () {
+        finish({ duration: isFinite(v.duration) ? v.duration : 0, width: v.videoWidth, height: v.videoHeight });
+      };
+      v.onerror = function () { finish(null); };
+      setTimeout(function () { finish(null); }, timeoutMs || 5000);
+      v.src = url;
+    });
+  }
+
+  function createMonitor(plannedDur) {
+    const t0 = performance.now();
+    progressCtx.active = true;
+    progressCtx.plannedDur = plannedDur;
+    progressCtx.onProgress = null;
+    progressCtx.onLog = null;
+    let pct = 6, stopped = false;
+    const tick = setInterval(function () {
+      if (stopped) return;
+      els.jobElapsed.textContent = Math.round((performance.now() - t0) / 1000) + '초 경과';
+    }, 500);
+    function apply(p) {
+      const np = clamp(p, pct, 95);
+      if (np > pct + 0.4) { pct = np; setJob({ pct: pct }); }
+    }
+    progressCtx.onProgress = function (progress, time) {
+      if (typeof progress === 'number' && isFinite(progress) && progress > 0) {
+        apply(6 + clamp(progress, 0, 1) * 89);
+      } else if (typeof time === 'number' && time > 0 && plannedDur > 0) {
+        apply(6 + clamp((time / 1e6) / plannedDur, 0, 1) * 89);
+      }
+    };
+    progressCtx.onLog = function (line) {
+      const m = String(line).match(/time=(\d+):(\d+):([\d.]+)/);
+      if (m && plannedDur > 0) {
+        const sec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+        apply(6 + clamp(sec / plannedDur, 0, 1) * 89);
+      }
+    };
+    return {
+      stop: function () {
+        stopped = true; clearInterval(tick);
+        progressCtx.active = false; progressCtx.onProgress = null; progressCtx.onLog = null;
+      },
+      elapsed: function () { return (performance.now() - t0) / 1000; }
+    };
+  }
+
+  function cancelCurrentJob() {
+    if (!state.exporting && !state.sharing) return;
+    cancelRequested = true;
+    try { if (ffmpeg) ffmpeg.terminate(); } catch (e) {}
+    ffmpeg = null; ffmpegReady = false; inputWritten = false; writtenKey = '';
+  }
+
+  function baseName() {
+    let n = (state.file && state.file.name) || 'video';
+    n = safeNfc(n).replace(/\.[a-z0-9]{2,5}$/i, '');
+    return n || 'video';
+  }
+
+  async function doExport() {
+    if (state.exporting || state.sharing || state.detecting) return;
+    if (!state.file) { toast('먼저 영상 파일을 올려 주세요'); els.dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    state.exporting = true; cancelRequested = false;
+    els.btnExport.disabled = true;
+    els.btnExport.textContent = '⏳ 편집하는 중…';
+    const tStart = performance.now();
+    let monitor = null;
+    try {
+      await loadEngine();
+      showJob({
+        title: '영상 파일 준비 중…', pct: 3,
+        sub: '영상 파일을 편집 공간으로 옮기는 중…',
+        cancellable: true, error: false
+      });
+      await ensureInputWritten();
+      setJob({ title: '영상 정보를 확인하는 중…', pct: 5, sub: '', cancellable: true });
+      if (!state.probed) await probeInput();
+      if (!state.duration || state.duration <= 0) throw new Error('영상 길이를 읽지 못했어요. 다른 MP4 파일로 시도해 주세요.');
+      if (cancelRequested) { const ce = new Error('canceled'); ce.canceled = true; throw ce; }
+
+      // FAST/PRO: 아직 무음을 찾은 적이 없고 직접 자른 구간도 없으면 먼저 자동으로 찾는다
+      if (!state.silenceTried && state.mode !== 'free' && state.manual.length === 0 && state.hasAudio) {
+        const db = clamp(Number(state.silenceDb) || -35, -60, -10);
+        const d = clamp(Number(state.silenceSec) || 0.7, 0.1, 5);
+        setJob({ title: '무음 구간을 먼저 찾는 중…', pct: 4, sub: db + 'dB · ' + d + '초↑ 기준으로 자동 분석', cancellable: true });
+        const found = await scanSilences(d, db);
+        if (cancelRequested) { const ce = new Error('canceled'); ce.canceled = true; throw ce; }
+        state.silenceTried = true; state.silenceFound = found.length;
+        state.silences = found.map(function (f, i) { return { id: 'sa' + Date.now() + '_' + i, start: f.start, end: f.end, cut: true }; });
+        setSilEmptyDefault(); renderSilence();
+      }
+
+      const plan = planSummary();
+      if (!plan.keep.length) throw new Error('잘라낼 구간이 영상 전체를 덮고 있어요. 무음 목록이나 직접 자르기에서 몇 곳을 풀어 주세요.');
+      const opts = exportOpts();
+      const graph = buildFilterGraph(plan, opts, state.duration);
+      const args = buildArgs(opts, graph, 'out.mp4');
+      state.lastGraph = graph; state.lastArgs = args;
+
+      monitor = createMonitor(plan.final);
+      setJob({
+        title: 'MP4로 편집·인코딩하는 중…', pct: 6,
+        sub: plan.keep.length + '개 구간 이어붙이기 · ' + (opts.hasAudio ? '음량 처리 포함' : '소리 없음') + ' · H.264',
+        cancellable: true, elapsed: '0초 경과', error: false
+      });
+      const code = await ffmpeg.exec(args);
+      monitor.stop();
+      if (cancelRequested) { const ce = new Error('canceled'); ce.canceled = true; throw ce; }
+      if (code !== 0) throw new Error(explainFfmpegFailure());
+
+      setJob({ title: '완성 파일 마무리 중…', pct: 97, sub: '' });
+      const data = await ffmpeg.readFile('out.mp4');
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (bytes.length < 1000) throw new Error('완성 파일이 비어 있어요. 다시 시도해 주세요.');
+      const blob = new Blob([bytes], { type: 'video/mp4' });
+      const outUrl = URL.createObjectURL(blob);
+      const meta = await readVideoMeta(outUrl, 6000);
+      const elapsedSec = (performance.now() - tStart) / 1000;
+
+      if (state.result) URL.revokeObjectURL(state.result.url);
+      if (state.share) { URL.revokeObjectURL(state.share.url); state.share = null; }
+      state.result = {
+        blob: blob, url: outUrl, name: baseName() + '_컷.mp4',
+        duration: (meta && meta.duration) ? meta.duration : plan.final,
+        width: (meta && meta.width) ? meta.width : opts.outW,
+        height: (meta && meta.height) ? meta.height : opts.outH,
+        size: blob.size, elapsedSec: elapsedSec,
+        plan: { dur: plan.dur, cut: plan.cut, final: plan.final, cuts: plan.cuts.length, keep: plan.keep.length },
+        opts: { hasAudio: opts.hasAudio, speed: opts.speed, loudnorm: opts.loudnorm, outW: opts.outW, outH: opts.outH },
+        cutCount: plan.cuts.length, cutSec: plan.cut, speed: opts.speed, loudnorm: opts.loudnorm
+      };
+      renderResult();
+      setJob({ title: '완성! MP4를 만들었어요', pct: 100, sub: '아래에서 미리 보고 내려받으세요.', cancellable: false });
+      toast('✅ 완성! MP4가 만들어졌어요');
+      els.cardResult.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      if (monitor) monitor.stop();
+      if (cancelRequested || (err && err.canceled)) {
+        cancelRequested = false;
+        setJob({ title: '편집을 취소했어요', pct: 100, sub: '다른 설정으로 다시 시도해 보세요.', cancellable: false });
+        setTimeout(function () { if (!state.exporting && !state.sharing) hideJob(); }, 1000);
+      } else {
+        console.error('[cut-studio] export error', err);
+        console.error('[cut-studio] ffmpeg log tail:\n' + logBuf.slice(-40).join('\n'));
+        setJob({
+          title: 'MP4를 만들지 못했어요', pct: 100,
+          sub: (err && err.message) || String(err),
+          error: true, cancellable: true, cancelLabel: '닫기'
+        });
+        toast('변환에 실패했어요 — 안내를 확인해 주세요');
+      }
+    } finally {
+      state.exporting = false;
+      els.btnExport.disabled = false;
+      els.btnExport.textContent = '🎬 바로 편집 · MP4 만들기';
+      if (!state.sharing && state.result && !els.jobDock.classList.contains('error')) {
+        setTimeout(function () { if (!state.exporting && !state.sharing) hideJob(); }, 1200);
+      }
+    }
+  }
+
+  async function doShare() {
+    if (!state.result || state.sharing || state.exporting || state.detecting) return;
+    state.sharing = true; cancelRequested = false;
+    els.btnShare.disabled = true;
+    els.btnShare.textContent = '⏳ 줄이는 중…';
+    let monitor = null;
+    try {
+      await loadEngine();
+      showJob({
+        title: '공유용 경량 MP4 준비 중…', pct: 3,
+        sub: '완성 영상을 가볍게 다시 담는 중…',
+        cancellable: true, error: false
+      });
+      const srcBytes = new Uint8Array(await state.result.blob.arrayBuffer());
+      await ffmpeg.writeFile('share_in.mp4', srcBytes);
+      const sw = state.result.width || 0, sh = state.result.height || 0;
+      let ow = sw, oh = sh, scalePrefix = '';
+      if (Math.min(sw, sh) > 720) {
+        if (sw <= sh) { ow = 720; oh = Math.round(720 * sh / sw / 2) * 2; }
+        else { oh = 720; ow = Math.round(720 * sw / sh / 2) * 2; }
+        scalePrefix = 'scale=' + ow + ':' + oh + ':flags=bicubic,';
+      }
+      const args = ['-hide_banner', '-y', '-i', 'share_in.mp4', '-vf', scalePrefix + 'format=yuv420p',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-c:a', 'aac', '-b:a', '96k',
+        '-movflags', '+faststart', 'share.mp4'];
+      monitor = createMonitor(state.result.duration);
+      setJob({ title: '공유용 경량 MP4로 줄이는 중…', pct: 6, sub: ow + '×' + oh + ' · 가볍게 보내기용', cancellable: true, elapsed: '0초 경과' });
+      const code = await ffmpeg.exec(args);
+      monitor.stop();
+      if (cancelRequested) { const ce = new Error('canceled'); ce.canceled = true; throw ce; }
+      if (code !== 0) throw new Error(explainFfmpegFailure());
+      const data = await ffmpeg.readFile('share.mp4');
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (bytes.length < 500) throw new Error('공유용 파일이 비어 있어요.');
+      const blob = new Blob([bytes], { type: 'video/mp4' });
+      const url = URL.createObjectURL(blob);
+      if (state.share) URL.revokeObjectURL(state.share.url);
+      state.share = { blob: blob, url: url, size: blob.size, name: baseName() + '_공유용.mp4', width: ow, height: oh };
+      els.btnShare.hidden = true;
+      els.shareLink.hidden = false;
+      els.shareLink.href = url;
+      els.shareLink.setAttribute('download', state.share.name);
+      els.shareLink.textContent = '⬇️ 공유용 경량 MP4 다운로드 (' + fmtBytes(blob.size) + ')';
+      els.shareNote.hidden = false;
+      els.shareNote.textContent = ow + '×' + oh + ' · ' + fmtBytes(blob.size) + ' · 완성본의 ' +
+        Math.max(1, Math.round(blob.size / state.result.size * 100)) + '% 크기 — 메신저·문자로 보내기 좋아요.';
+      setJob({ title: '공유용 경량 MP4 완성!', pct: 100, sub: '아래 버튼으로 내려받으세요.', cancellable: false });
+      toast('⚡ 공유용 경량 MP4를 만들었어요');
+    } catch (err) {
+      if (monitor) monitor.stop();
+      if (cancelRequested || (err && err.canceled)) {
+        cancelRequested = false;
+        setJob({ title: '취소했어요', pct: 100, sub: '', cancellable: false });
+        setTimeout(function () { if (!state.exporting && !state.sharing) hideJob(); }, 900);
+      } else {
+        console.error('[cut-studio] share error', err);
+        console.error('[cut-studio] ffmpeg log tail:\n' + logBuf.slice(-40).join('\n'));
+        setJob({
+          title: '공유용 MP4를 만들지 못했어요', pct: 100,
+          sub: (err && err.message) || String(err),
+          error: true, cancellable: true, cancelLabel: '닫기'
+        });
+      }
+    } finally {
+      state.sharing = false;
+      if (els.shareLink.hidden) {
+        els.btnShare.disabled = false;
+        els.btnShare.textContent = '⚡ 공유용 경량 MP4 만들기';
+      }
+      if (!state.exporting && !els.jobDock.classList.contains('error')) {
+        setTimeout(function () { if (!state.exporting && !state.sharing) hideJob(); }, 1400);
+      }
+    }
+  }
+
+  /* ══════════════ 7. render ══════════════ */
+  let metaFallbackTimer = null;
+
+  function renderFileInfo() {
+    if (!state.file) { els.filePanel.hidden = true; els.dropzone.hidden = false; return; }
+    els.dropzone.hidden = true; els.filePanel.hidden = false;
+    const m = /\.([a-z0-9]{2,5})$/i.exec(state.file.name || '');
+    const bits = [];
+    if (state.width && state.height) bits.push(state.width + '×' + state.height);
+    if (state.duration) bits.push(fmtKo(state.duration));
+    bits.push(fmtBytes(state.file.size));
+    if (m) bits.push(m[1].toUpperCase());
+    els.fileMeta.textContent = bits.join(' · ');
+    updatePlayhead();
+  }
+
+  function updatePlayhead() {
+    const v = els.srcVideo;
+    const dur = state.duration || 0;
+    const t = v.currentTime || 0;
+    els.tcReadout.textContent = fmtClock(t) + ' / ' + fmtClock(dur);
+    if (dur > 0) {
+      els.tlHead.hidden = false;
+      els.tlHead.style.left = clamp(t / dur * 100, 0, 100).toFixed(2) + '%';
+      els.tlMid.textContent = fmtClock(dur / 2);
+      els.tlEnd.textContent = fmtClock(dur);
+    }
+  }
+
+  function renderTimeline(plan) {
+    const dur = state.duration || 0;
+    if (!state.file || dur <= 0) {
+      els.tlCuts.innerHTML = '';
+      els.tlHead.hidden = true;
+      els.tlEmpty.hidden = false;
+      els.tlMid.textContent = '—'; els.tlEnd.textContent = '—';
+      return;
+    }
+    els.tlEmpty.hidden = true;
+    els.tlCuts.innerHTML = plan.cuts.map(function (c) {
+      const l = c.s / dur * 100;
+      const w = Math.max(0.4, (c.e - c.s) / dur * 100);
+      return '<div class="tl-cut" style="left:' + l.toFixed(2) + '%;width:' + w.toFixed(2) + '%" title="잘라냄 ' + c.s.toFixed(2) + 's ~ ' + c.e.toFixed(2) + 's"></div>';
+    }).join('');
+    els.tlMid.textContent = fmtClock(dur / 2);
+    els.tlEnd.textContent = fmtClock(dur);
+    updatePlayhead();
+  }
+
+  function renderChips(plan) {
+    const chips = [];
+    const nSil = state.silences.filter(function (s) { return s.cut; }).length;
+    if (nSil) chips.push({ on: true, t: '무음 ' + nSil + '곳 자동 컷' });
+    if (state.manual.length) chips.push({ on: true, t: '직접 ' + state.manual.length + '곳 컷' });
+    if (!nSil && !state.manual.length) chips.push({ on: false, t: '잘라낼 구간 없음' });
+    if (state.loudnorm) chips.push({ on: true, t: '음량 -14 LUFS 정규화' });
+    else if (state.volDb) chips.push({ on: true, t: '소리 ' + (state.volDb > 0 ? '+' : '') + state.volDb + ' dB' });
+    else chips.push({ on: false, t: '원래 음량 그대로' });
+    chips.push({ on: state.speed !== 1, t: '배속 ' + state.speed + 'x' });
+    let resT = '원본 해상도';
+    if (state.res === '720') resT = '720p (짧은 변 기준)';
+    else if (state.res === '1080') resT = '1080p (짧은 변 기준)';
+    chips.push({ on: state.res !== 'source', t: resT });
+    chips.push({ on: false, t: 'H.264 · AAC · MP4' });
+    els.optChips.innerHTML = chips.map(function (c) {
+      return '<span class="chip' + (c.on ? ' on' : '') + '">' + escHtml(c.t) + '</span>';
+    }).join('');
+  }
+
+  function buildShScript(plan) {
+    if (!state.file || !state.duration || state.duration <= 0 || !plan.keep.length) return '';
+    const opts = exportOpts();
+    const graph = buildFilterGraph(plan, opts, state.duration);
+    const lines = [];
+    lines.push('#!/bin/bash');
+    lines.push('# 하베스터 컷 스튜디오 — PC ffmpeg용 편집 스크립트 (v20261226a)');
+    lines.push('# 1시간처럼 긴 영상은 컴퓨터에 설치된 ffmpeg가 훨씬 빠릅니다.');
+    lines.push('# 사용법:  bash cut.sh 내영상.mp4');
+    lines.push('set -e');
+    lines.push('IN="${1:-input.mp4}"');
+    lines.push('OUT="${IN%.*}_cut.mp4"');
+    lines.push('');
+    // 필터 그래프는 select='...' 처럼 작은따옴표를 포함하므로 큰따옴표로 감싼다
+    const qGraph = graph.replace(/["`$\\]/g, function (m) { return '\\' + m; });
+    let cmd = 'ffmpeg -y -i "$IN" -filter_complex "' + qGraph + '" -map "[vout]"';
+    if (opts.hasAudio) cmd += ' -map "[aout]" -c:a aac -b:a 128k';
+    cmd += ' -c:v libx264 -preset ' + opts.preset + ' -crf ' + opts.crf + ' -movflags +faststart "$OUT"';
+    lines.push(cmd);
+    lines.push('echo "완성: $OUT"');
+    return lines.join('\n');
+  }
+
+  function renderSh(plan) {
+    const s = buildShScript(plan);
+    els.shPre.textContent = s || '영상을 올리면 현재 설정에 맞는 스크립트가 여기에 나와요.';
+    els.btnCopySh.disabled = !s;
+    els.btnDlSh.disabled = !s;
+  }
+
+  function renderPlan() {
+    const dur = state.duration || 0;
+    const plan = planSummary();
+    if (!state.file || dur <= 0) {
+      els.planLine.textContent = state.file
+        ? '영상 길이를 읽는 중…'
+        : '영상을 올리면 예상 완성 길이가 여기에 표시됩니다.';
+    } else {
+      const nSil = state.silences.filter(function (s) { return s.cut; }).length;
+      const nMan = state.manual.length;
+      let cutTxt;
+      if (plan.cuts.length === 0) cutTxt = '잘라낼 구간 없음 — 원본 그대로';
+      else {
+        cutTxt = '잘라내는 구간 <b>' + plan.cuts.length + '곳</b>';
+        if (nSil || nMan) cutTxt += ' (무음 ' + nSil + ' · 직접 ' + nMan + ')';
+      }
+      let saveTxt = plan.cut > 0.01 ? '-' + plan.cut.toFixed(2) + '초 절약' : '길이 변화 없음';
+      if (plan.speed !== 1) saveTxt += ' · 배속 ' + plan.speed + 'x 반영';
+      els.planLine.innerHTML = '<b class="plan-final">예상 완성 길이 ' + fmtKo(plan.final) + '</b> ' +
+        '<span class="muted">· 원본 ' + fmtKo(dur) + ' → ' + saveTxt + ' · ' + cutTxt + '</span>';
+    }
+    renderTimeline(plan);
+    renderChips(plan);
+    renderSh(plan);
+  }
+
+  function setSilEmptyDefault() {
+    if (state.silences.length) return;
+    if (state.silenceTried && state.silenceFound === 0) {
+      els.silEmpty.textContent = '이 기준에서는 무음이 없었어요. ②의 무음 기준(dB)을 -40처럼 낮추거나 최소 길이를 줄여 다시 찾아보세요.';
+    } else {
+      els.silEmpty.textContent = '영상을 올리고 「무음 구간 자동 찾기」를 누르면 잘라낼 수 있는 무음 구간이 여기에 나와요. 처음 한 번은 엔진을 받느라 잠깐 기다릴 수 있어요.';
+    }
+  }
+
+  function renderSilence() {
+    const list = state.silences;
+    els.silEmpty.hidden = list.length > 0;
+    els.btnSilAllCut.hidden = list.length === 0;
+    els.btnSilAllKeep.hidden = list.length === 0;
+    els.silenceList.innerHTML = list.map(function (s) {
+      const cutSec = s.end - s.start;
+      return '<div class="cut-item ' + (s.cut ? 'is-cut' : 'is-keep') + '">' +
+        '<label class="cut-check"><input type="checkbox" data-sil="' + s.id + '" ' + (s.cut ? 'checked' : '') + ' aria-label="이 무음 구간 자르기"></label>' +
+        '<div class="cut-main">' +
+          '<div class="cut-time mono">' + s.start.toFixed(2) + 's ~ ' + s.end.toFixed(2) + 's</div>' +
+          '<div class="cut-sub">' + (s.cut
+            ? '<span class="badge cut">' + cutSec.toFixed(2) + '초 잘라냄</span>'
+            : '<span class="badge keep">살림 · ' + cutSec.toFixed(2) + '초</span>') + '</div>' +
+        '</div>' +
+        '<button type="button" class="btn ghost sm" data-seek-sil="' + s.start.toFixed(2) + '">▶ 들어보기</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderManual() {
+    els.manualList.innerHTML = state.manual.map(function (m, i) {
+      return '<div class="cut-item is-cut">' +
+        '<div class="cut-main">' +
+          '<div class="cut-time">직접 컷 ' + (i + 1) + ' — ' +
+            '<input type="number" class="mini-input mono" data-man-start="' + m.id + '" value="' + m.start.toFixed(2) + '" step="0.01" min="0" aria-label="시작 초"> s ~ ' +
+            '<input type="number" class="mini-input mono" data-man-end="' + m.id + '" value="' + m.end.toFixed(2) + '" step="0.01" min="0" aria-label="끝 초"> s' +
+          '</div>' +
+          '<div class="cut-sub"><span class="badge cut">' + (m.end - m.start).toFixed(2) + '초 잘라냄</span></div>' +
+        '</div>' +
+        '<button type="button" class="btn ghost sm" data-man-del="' + m.id + '" aria-label="삭제">🗑</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderMode() {
+    const btns = els.modeGrid.querySelectorAll('.mode-btn');
+    for (let i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i].dataset.mode === state.mode);
+  }
+
+  function syncOptInputs() {
+    els.optDb.value = state.silenceDb;
+    els.optSec.value = state.silenceSec;
+    els.optLoud.checked = !!state.loudnorm;
+    els.optSpeed.value = String(state.speed);
+    els.optRes.value = state.res;
+    els.optVol.value = state.volDb;
+    els.optVolOut.textContent = (state.volDb > 0 ? '+' : '') + state.volDb + ' dB';
+    els.optVolHint.textContent = state.loudnorm ? '음량 정규화 중에는 자동으로 맞춰져요' : '';
+    els.silParams.textContent = state.silenceDb + 'dB · ' + state.silenceSec + '초↑';
+  }
+
+  function setMode(m) {
+    const p = MODES[m];
+    if (!p) return;
+    state.mode = m;
+    state.silenceDb = p.db; state.silenceSec = p.sec; state.loudnorm = p.loud;
+    state.speed = p.speed; state.res = p.res; state.volDb = p.vol;
+    syncOptInputs();
+    renderMode();
+    renderPlan();
+    try { localStorage.setItem('hcs_mode', m); } catch (e) {}
+  }
+
+  function renderResult() {
+    const r = state.result;
+    if (!r) { els.cardResult.hidden = true; return; }
+    const orig = state.file;
+    els.cardResult.hidden = false;
+    els.resultSub.textContent = r.name + ' · ' + fmtBytes(r.size);
+    els.cmpOrigDur.textContent = fmtKo(r.plan.dur);
+    els.cmpOrigSize.textContent = fmtBytes(orig.size);
+    els.cmpOutDur.textContent = fmtKo(r.duration);
+    els.cmpOutSize.textContent = fmtBytes(r.size);
+    const saved = r.plan.dur - r.duration;
+    const parts = [];
+    if (r.cutCount > 0) parts.push('✂️ ' + r.cutCount + '곳 잘라내기');
+    if (saved > 0.05) parts.push('<b>-' + saved.toFixed(1) + '초 절약</b>');
+    else if (saved < -0.3) parts.push('+' + Math.abs(saved).toFixed(1) + '초');
+    if (r.loudnorm) parts.push('음량 -14 LUFS');
+    if (r.speed !== 1) parts.push('배속 ' + r.speed + 'x');
+    parts.push(r.width + '×' + r.height);
+    parts.push(Math.max(1, Math.round(r.elapsedSec)) + '초 만에 완성');
+    els.saveLine.innerHTML = parts.join(' · ');
+    els.outVideo.src = r.url;
+    els.btnDlMp4.href = r.url;
+    els.btnDlMp4.setAttribute('download', r.name);
+    els.btnDlMp4.textContent = '⬇️ 완성 MP4 다운로드 (' + fmtBytes(r.size) + ')';
+    els.btnShare.hidden = false;
+    els.btnShare.disabled = false;
+    els.btnShare.textContent = '⚡ 공유용 경량 MP4 만들기';
+    els.shareLink.hidden = true;
+    els.shareNote.hidden = true;
+    els.shareNote.textContent = '';
+    state.share = null;
+    if (r.size > orig.size) {
+      els.resultNote.textContent = '원본이 이미 가볍게 압축된 영상이라 다시 인코딩하면서 용량이 커질 수 있어요. 가볍게 보낼 땐 「공유용 경량 MP4」를 눌러 보세요.';
+    } else if (orig.size > 0) {
+      els.resultNote.textContent = '원본보다 ' + Math.max(1, Math.round((1 - r.size / orig.size) * 100)) + '% 가벼워졌어요.';
+    } else {
+      els.resultNote.textContent = '';
+    }
+  }
+
+  /* ══════════════ 8. subtitles (srt) ══════════════ */
+  let subSeq = 0;
+  function srtTime(sec) {
+    const ms = Math.max(0, Math.round((Number(sec) || 0) * 1000));
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    const r = ms % 1000;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + ',' + String(r).padStart(3, '0');
+  }
+  function buildSrt() {
+    const rows = state.subs.filter(function (s) { return (s.text || '').trim(); }).slice().sort(function (a, b) { return a.start - b.start; });
+    return rows.map(function (r, i) {
+      return (i + 1) + '\n' + srtTime(r.start) + ' --> ' + srtTime(r.end) + '\n' + r.text.trim() + '\n';
+    }).join('\n');
+  }
+  function renderSubs() {
+    if (!state.subs.length) {
+      els.subList.innerHTML = '<p class="hint">아직 자막 줄이 없어요. 「+ 줄 추가」로 문장을 적으면 SRT 파일이 만들어져요.</p>';
+      return;
+    }
+    els.subList.innerHTML = state.subs.map(function (s) {
+      return '<div class="sub-item">' +
+        '<div class="sub-item-head">' +
+          '<div class="sub-tc-inputs">' +
+            '<input type="number" step="0.01" min="0" data-sub-start="' + s.id + '" value="' + (+s.start).toFixed(2) + '" aria-label="시작 초">' +
+            '<span>~</span>' +
+            '<input type="number" step="0.01" min="0" data-sub-end="' + s.id + '" value="' + (+s.end).toFixed(2) + '" aria-label="끝 초">' +
+            '<span>초</span>' +
+          '</div>' +
+          '<button type="button" class="btn ghost sm" data-sub-del="' + s.id + '" aria-label="줄 삭제">🗑</button>' +
+        '</div>' +
+        '<input type="text" class="input" data-sub-text="' + s.id + '" value="' + escHtml(s.text) + '" placeholder="자막 문장을 적으세요">' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ══════════════ 9. file handling ══════════════ */
+  function handleFile(file) {
+    if (!file) return;
+    const okType = /^video\//.test(file.type || '') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(file.name || '');
+    if (!okType) { toast('영상 파일(MP4 · MOV · WEBM)을 골라 주세요'); return; }
+    if (state.exporting || state.sharing || state.detecting) { toast('작업이 끝난 뒤에 바꿔 주세요'); return; }
+    if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+    if (state.result) { URL.revokeObjectURL(state.result.url); state.result = null; els.outVideo.removeAttribute('src'); }
+    if (state.share) { URL.revokeObjectURL(state.share.url); state.share = null; }
+    state.file = file;
+    state.fileUrl = URL.createObjectURL(file);
+    state.duration = 0; state.width = 0; state.height = 0; state.videoCodec = '';
+    state.hasAudio = true; state.probed = false;
+    state.silences = []; state.silenceTried = false; state.silenceFound = 0;
+    state.manual = []; state.inPoint = null; state.outPoint = null;
+    state.lastGraph = ''; state.lastArgs = null;
+    els.inPoint.value = ''; els.outPoint.value = '';
+    els.silStatus.textContent = '';
+    els.cardResult.hidden = true;
+    els.fileName.textContent = safeNfc(file.name);
+    els.fileMeta.textContent = fmtBytes(file.size) + ' · 영상 정보를 읽는 중…';
+    els.srcVideo.src = state.fileUrl;
+    try { els.srcVideo.load(); } catch (e) {}
+    setSilEmptyDefault();
+    renderSilence(); renderManual(); renderPlan(); renderFileInfo();
+    clearTimeout(metaFallbackTimer);
+    metaFallbackTimer = setTimeout(function () {
+      if (state.file === file && !state.duration) {
+        els.fileMeta.textContent = fmtBytes(file.size) + ' · 미리보기를 지원하지 않는 형식일 수 있어요 (편집 엔진이 계속 시도합니다)';
+      }
+    }, 3500);
+  }
+
+  function needFile() {
+    if (!state.file) { toast('먼저 영상 파일을 올려 주세요'); return false; }
+    return true;
+  }
+  function seekTo(t) {
+    if (!state.file) return;
+    const dur = state.duration || (isFinite(els.srcVideo.duration) ? els.srcVideo.duration : 0);
+    els.srcVideo.currentTime = clamp(t, 0, Math.max(0, dur - 0.01));
+    updatePlayhead();
+  }
+  function addManualCut() {
+    if (!needFile()) return;
+    const a = parseFloat(els.inPoint.value), b = parseFloat(els.outPoint.value);
+    if (!isFinite(a) || !isFinite(b)) { toast('시작·끝 지점을 먼저 정해 주세요 (영상을 멈추고 「현재 위치로」)'); return; }
+    const dur = state.duration || 0;
+    if (dur <= 0) { toast('영상 길이를 아직 읽지 못했어요'); return; }
+    const s = clamp(a, 0, dur), e = clamp(b, 0, dur);
+    if (e - s < 0.05) { toast('끝 지점이 시작 지점보다 뒤여야 해요'); return; }
+    const id = 'm' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    state.manual.push({ id: id, start: s, end: e });
+    state.inPoint = null; state.outPoint = null;
+    els.inPoint.value = ''; els.outPoint.value = '';
+    renderManual(); renderPlan();
+    toast('✂️ ' + s.toFixed(2) + 's ~ ' + e.toFixed(2) + 's 잘라내기 추가');
+  }
+
+  /* ══════════════ 10. event wiring ══════════════ */
+  els.fileInput.addEventListener('change', function (e) {
+    const f = e.target.files && e.target.files[0];
+    handleFile(f);
+    e.target.value = '';
+  });
+  els.btnChangeFile.addEventListener('click', function () { els.fileInput.click(); });
+  els.btnNewFile.addEventListener('click', function () { els.fileInput.click(); });
+  els.dropzone.addEventListener('dragenter', function (e) { e.preventDefault(); els.dropzone.classList.add('drag'); });
+  els.dropzone.addEventListener('dragover', function (e) { e.preventDefault(); els.dropzone.classList.add('drag'); });
+  els.dropzone.addEventListener('dragleave', function (e) { e.preventDefault(); els.dropzone.classList.remove('drag'); });
+  els.dropzone.addEventListener('drop', function (e) {
+    e.preventDefault(); els.dropzone.classList.remove('drag');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  els.srcVideo.addEventListener('loadedmetadata', function () {
+    if (!state.file) return;
+    if (isFinite(els.srcVideo.duration) && els.srcVideo.duration > 0) state.duration = els.srcVideo.duration;
+    if (els.srcVideo.videoWidth) state.width = els.srcVideo.videoWidth;
+    if (els.srcVideo.videoHeight) state.height = els.srcVideo.videoHeight;
+    renderFileInfo(); renderPlan();
+  });
+  els.srcVideo.addEventListener('timeupdate', updatePlayhead);
+  els.srcVideo.addEventListener('seeked', updatePlayhead);
+  els.srcVideo.addEventListener('error', function () {
+    if (!state.file) return;
+    els.fileMeta.textContent = fmtBytes(state.file.size) + ' · 이 브라우저가 미리보기를 못 여는 형식일 수 있어요 (편집 엔진이 계속 시도합니다)';
+  });
+  els.btnBack1.addEventListener('click', function () { seekTo((els.srcVideo.currentTime || 0) - 1); });
+  els.btnBack01.addEventListener('click', function () { seekTo((els.srcVideo.currentTime || 0) - 0.1); });
+  els.btnFwd01.addEventListener('click', function () { seekTo((els.srcVideo.currentTime || 0) + 0.1); });
+  els.btnFwd1.addEventListener('click', function () { seekTo((els.srcVideo.currentTime || 0) + 1); });
+
+  els.modeGrid.addEventListener('click', function (e) {
+    const b = e.target.closest('.mode-btn');
+    if (!b) return;
+    setMode(b.dataset.mode);
+    toast(b.dataset.mode === 'fast' ? '템플릿 FAST 설정을 불러왔어요' : b.dataset.mode === 'pro' ? '디렉터 PRO 설정을 불러왔어요' : '프리스타일 설정을 불러왔어요');
+  });
+  els.optDb.addEventListener('change', function () {
+    const v = parseFloat(els.optDb.value);
+    state.silenceDb = isFinite(v) ? clamp(Math.round(v), -60, -10) : -35;
+    syncOptInputs(); renderPlan();
+  });
+  els.optSec.addEventListener('change', function () {
+    const v = parseFloat(els.optSec.value);
+    state.silenceSec = isFinite(v) ? clamp(Math.round(v * 10) / 10, 0.1, 5) : 0.7;
+    syncOptInputs(); renderPlan();
+  });
+  els.optLoud.addEventListener('change', function () { state.loudnorm = els.optLoud.checked; syncOptInputs(); renderPlan(); });
+  els.optSpeed.addEventListener('change', function () { state.speed = parseFloat(els.optSpeed.value) || 1; syncOptInputs(); renderPlan(); });
+  els.optRes.addEventListener('change', function () { state.res = els.optRes.value; renderPlan(); });
+  els.optVol.addEventListener('input', function () { state.volDb = parseInt(els.optVol.value, 10) || 0; syncOptInputs(); renderPlan(); });
+
+  els.btnDetect.addEventListener('click', detectSilence);
+  els.btnSilAllCut.addEventListener('click', function () {
+    state.silences.forEach(function (s) { s.cut = true; });
+    renderSilence(); renderPlan();
+  });
+  els.btnSilAllKeep.addEventListener('click', function () {
+    state.silences.forEach(function (s) { s.cut = false; });
+    renderSilence(); renderPlan();
+  });
+  els.silenceList.addEventListener('change', function (e) {
+    const cb = e.target.closest('input[data-sil]');
+    if (!cb) return;
+    const it = state.silences.filter(function (s) { return s.id === cb.dataset.sil; })[0];
+    if (it) { it.cut = cb.checked; renderSilence(); renderPlan(); }
+  });
+  els.silenceList.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-seek-sil]');
+    if (!b) return;
+    seekTo(parseFloat(b.dataset.seekSil));
+    toast('▶ ' + b.dataset.seekSil + '초로 이동했어요');
+  });
+
+  els.tlTrack.addEventListener('click', function (e) {
+    if (!state.file || !state.duration) return;
+    const r = els.tlTrack.getBoundingClientRect();
+    const frac = clamp((e.clientX - r.left) / r.width, 0, 1);
+    seekTo(frac * state.duration);
+  });
+  els.btnSetIn.addEventListener('click', function () {
+    if (!needFile()) return;
+    const t = els.srcVideo.currentTime || 0;
+    state.inPoint = +t.toFixed(2);
+    els.inPoint.value = state.inPoint.toFixed(2);
+    toast('시작 지점: ' + state.inPoint.toFixed(2) + '초');
+  });
+  els.btnSetOut.addEventListener('click', function () {
+    if (!needFile()) return;
+    const t = els.srcVideo.currentTime || 0;
+    state.outPoint = +t.toFixed(2);
+    els.outPoint.value = state.outPoint.toFixed(2);
+    toast('끝 지점: ' + state.outPoint.toFixed(2) + '초');
+  });
+  els.btnAddCut.addEventListener('click', addManualCut);
+  els.manualList.addEventListener('click', function (e) {
+    const d = e.target.closest('[data-man-del]');
+    if (!d) return;
+    state.manual = state.manual.filter(function (m) { return m.id !== d.dataset.manDel; });
+    renderManual(); renderPlan();
+  });
+  els.manualList.addEventListener('change', function (e) {
+    const inp = e.target.closest('input[data-man-start], input[data-man-end]');
+    if (!inp) return;
+    const isStart = 'manStart' in inp.dataset;
+    const id = isStart ? inp.dataset.manStart : inp.dataset.manEnd;
+    const m = state.manual.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    const v = parseFloat(inp.value);
+    const dur = state.duration || v;
+    if (!isFinite(v)) { renderManual(); return; }
+    if (isStart) m.start = clamp(v, 0, Math.max(0, m.end - 0.05));
+    else m.end = clamp(v, m.start + 0.05, Math.max(dur, m.start + 0.05));
+    inp.value = (isStart ? m.start : m.end).toFixed(2);
+    renderPlan();
+  });
+
+  els.btnExport.addEventListener('click', doExport);
+  els.btnShare.addEventListener('click', doShare);
+  els.btnEditAgain.addEventListener('click', function () {
+    $('cardMode').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  els.btnAddSub.addEventListener('click', function () {
+    const last = state.subs[state.subs.length - 1];
+    const start = last ? +(+last.end).toFixed(2) : 0;
+    state.subs.push({ id: 'u' + (++subSeq), start: start, end: +(start + 2.5).toFixed(2), text: '' });
+    renderSubs();
+  });
+  els.subList.addEventListener('input', function (e) {
+    const el = e.target;
+    if (el.dataset.subText !== undefined) {
+      const s = state.subs.filter(function (x) { return x.id === el.dataset.subText; })[0];
+      if (s) s.text = el.value;
+    } else if (el.dataset.subStart !== undefined) {
+      const s = state.subs.filter(function (x) { return x.id === el.dataset.subStart; })[0];
+      if (s) s.start = Math.max(0, parseFloat(el.value) || 0);
+    } else if (el.dataset.subEnd !== undefined) {
+      const s = state.subs.filter(function (x) { return x.id === el.dataset.subEnd; })[0];
+      if (s) s.end = Math.max(0, parseFloat(el.value) || 0);
+    }
+  });
+  els.subList.addEventListener('click', function (e) {
+    const d = e.target.closest('[data-sub-del]');
+    if (!d) return;
+    state.subs = state.subs.filter(function (x) { return x.id !== d.dataset.subDel; });
+    renderSubs();
+  });
+  els.btnDlSrt.addEventListener('click', function () {
+    const srt = buildSrt();
+    if (!srt) { toast('자막 문장을 먼저 입력해 주세요'); return; }
+    const name = (state.file ? baseName() : 'subtitle') + '.srt';
+    downloadBlob(new Blob([srt], { type: 'application/x-subrip;charset=utf-8' }), name);
+    toast('⬇️ ' + name + ' 내려받기 시작');
+  });
+  els.btnCopySh.addEventListener('click', function () {
+    const txt = els.shPre.textContent || '';
+    if (!txt || els.btnCopySh.disabled) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { toast('📋 복사했어요'); }, function () { fallbackCopy(txt); });
+    } else fallbackCopy(txt);
+  });
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('📋 복사했어요'); } catch (e) { toast('복사가 안 됐어요 — 직접 선택해 복사해 주세요'); }
+    ta.remove();
+  }
+  els.btnDlSh.addEventListener('click', function () {
+    const txt = els.shPre.textContent || '';
+    if (!txt || els.btnDlSh.disabled) return;
+    downloadBlob(new Blob([txt], { type: 'text/x-shellscript;charset=utf-8' }), 'cut.sh');
+    toast('⬇️ cut.sh 내려받기 시작');
+  });
+
+  /* theme & text size */
+  function applyPrefs() {
+    let theme = 'dark', large = false;
+    try { theme = localStorage.getItem('hcs_theme') || 'dark'; large = localStorage.getItem('hcs_large') === '1'; } catch (e) {}
+    document.body.classList.toggle('light-theme', theme === 'light');
+    document.body.classList.toggle('large-text', large);
+    els.btnTheme.textContent = theme === 'light' ? '어두운 테마' : '밝은 테마';
+    els.btnLargeText.textContent = large ? '가− 보통' : '가+ 크게';
+  }
+  els.btnTheme.addEventListener('click', function () {
+    const light = !document.body.classList.contains('light-theme');
+    document.body.classList.toggle('light-theme', light);
+    els.btnTheme.textContent = light ? '어두운 테마' : '밝은 테마';
+    try { localStorage.setItem('hcs_theme', light ? 'light' : 'dark'); } catch (e) {}
+  });
+  els.btnLargeText.addEventListener('click', function () {
+    const large = !document.body.classList.contains('large-text');
+    document.body.classList.toggle('large-text', large);
+    els.btnLargeText.textContent = large ? '가− 보통' : '가+ 크게';
+    try { localStorage.setItem('hcs_large', large ? '1' : '0'); } catch (e) {}
+  });
+
+  /* ══════════════ 11. detect silence (manual button) ══════════════ */
+  async function detectSilence() {
+    if (state.detecting || state.exporting || state.sharing) return;
+    if (!state.file) { toast('먼저 영상 파일을 올려 주세요'); els.dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    state.detecting = true;
+    els.btnDetect.disabled = true;
+    const label = els.btnDetect.textContent;
+    els.btnDetect.textContent = '⏳ 무음 찾는 중…';
+    try {
+      await loadEngine();
+      showJob({
+        title: '무음 구간을 찾는 중…', pct: 2,
+        sub: '영상의 소리를 분석하고 있어요.',
+        cancellable: false, error: false
+      });
+      await ensureInputWritten(function () { setJob({ sub: '영상 파일을 편집 공간으로 옮기는 중…' }); });
+      if (!state.probed) await probeInput();
+      if (!state.duration || state.duration <= 0) throw new Error('영상 길이를 읽지 못했어요.');
+      if (!state.hasAudio) {
+        state.silenceTried = true; state.silenceFound = 0;
+        els.silStatus.textContent = '이 영상에는 소리 트랙이 없어서 무음을 찾을 수 없어요. ④에서 직접 자르고 ⑤로 바로 내보내세요.';
+        setSilEmptyDefault(); renderSilence(); renderPlan();
+        hideJob();
+        toast('소리 트랙이 없는 영상이에요');
+        return;
+      }
+      const db = clamp(Number(state.silenceDb) || -35, -60, -10);
+      const d = clamp(Number(state.silenceSec) || 0.7, 0.1, 5);
+      const found = await scanSilences(d, db);
+      state.silenceTried = true; state.silenceFound = found.length;
+      state.silences = found.map(function (f, i) { return { id: 's' + Date.now() + '_' + i, start: f.start, end: f.end, cut: true }; });
+      let total = 0;
+      found.forEach(function (f) { total += f.end - f.start; });
+      els.silStatus.textContent = found.length
+        ? '무음 ' + found.length + '곳 · 합계 ' + total.toFixed(2) + '초 — 모두 잘라내게 체크해 두었어요. 살리고 싶은 곳은 체크를 풀면 돼요.'
+        : '';
+      setSilEmptyDefault();
+      renderSilence(); renderPlan();
+      setJob({
+        title: found.length ? '무음 ' + found.length + '곳을 찾았어요' : '이 기준에서는 무음이 없었어요',
+        pct: 100,
+        sub: found.length ? '합계 ' + total.toFixed(2) + '초 — 아래 목록에서 고를 수 있어요.'
+          : 'dB 기준을 -40처럼 낮추거나 최소 길이를 줄여 다시 찾아보세요.',
+        cancellable: false
+      });
+      toast(found.length ? '🔍 무음 ' + found.length + '곳을 찾았어요' : '무음이 없었어요 — 기준을 바꿔 보세요');
+      setTimeout(function () { if (!state.exporting && !state.sharing && !state.detecting) hideJob(); }, 1300);
+    } catch (err) {
+      console.error('[cut-studio] detect error', err);
+      setJob({
+        title: '무음을 찾지 못했어요', pct: 100,
+        sub: (err && err.message) || String(err),
+        error: true, cancellable: true, cancelLabel: '닫기'
+      });
+    } finally {
+      state.detecting = false;
+      els.btnDetect.disabled = false;
+      els.btnDetect.textContent = label;
+    }
+  }
+
+  /* ══════════════ 12. init ══════════════ */
+  applyPrefs();
+  renderSubs();
+  let savedMode = 'fast';
+  try { savedMode = localStorage.getItem('hcs_mode') || 'fast'; } catch (e) {}
+  setMode(MODES[savedMode] ? savedMode : 'fast');
+  setSilEmptyDefault();
+  renderFileInfo();
+  renderSilence();
+  renderManual();
+  renderPlan();
+
+  /* debug/test hooks (read-only helpers, no secrets) */
+  window.HCS = {
+    summary: function () {
+      const p = planSummary();
+      return {
+        file: state.file ? state.file.name : null,
+        duration: state.duration, width: state.width, height: state.height,
+        hasAudio: state.hasAudio, probed: state.probed, mode: state.mode,
+        silenceTried: state.silenceTried, silences: state.silences.slice(), manual: state.manual.slice(),
+        plan: { cuts: p.cuts, keep: p.keep, kept: p.kept, cut: p.cut, final: p.final },
+        result: state.result ? {
+          name: state.result.name, size: state.result.size, duration: state.result.duration,
+          width: state.result.width, height: state.result.height, elapsedSec: state.result.elapsedSec,
+          cutCount: state.result.cutCount
+        } : null,
+        share: state.share ? { name: state.share.name, size: state.share.size } : null,
+        engineSource: engineCache.source,
+        engineReady: ffmpegReady,
+        graph: state.lastGraph
+      };
+    },
+    /* 브라우저 콘솔에서 엔진을 직접 시험할 때 쓰는 보조 함수 */
+    rawExec: async function (args) {
+      await loadEngine();
+      if (state.file && !inputWritten) await ensureInputWritten();
+      logBuf.length = 0;
+      const code = await ffmpeg.exec(args);
+      return { code: code, log: logBuf.slice(-80).join('\n') };
+    },
+    logTail: function (n) { return logBuf.slice(-(n || 40)).join('\n'); }
+  };
+})();
+</script>
+</body>
+</html>
