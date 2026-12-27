@@ -392,6 +392,10 @@ table.abs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
   margin-top:5px;font-size:13px;color:#33404f;line-height:1.6;white-space:pre-wrap;word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
 }
+.nitem.auto{background:#fffdf5;border-bottom:1px solid #f0e6c8}
+.nitem.auto:active{background:#fbf5e0}
+.nwhen.auto-when{color:#8a6820;font-weight:800;background:#f7ecd0;border-radius:999px;padding:1px 7px}
+.nlink{color:var(--navy-2);font-weight:700}
 .nitem.open .nbody{-webkit-line-clamp:unset;display:block}
 .nmeta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:11px;color:var(--muted-2)}
 .nmeta .xbtn{margin-left:auto}
@@ -539,7 +543,8 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px
   .sch-bar{padding:10px 10px 4px}
   .chips{width:100%;flex:1 1 100%}
   .sch-admin{padding:4px 10px 10px}
-  .sch-tbl .c-date{width:82px}
+  .sch-tbl .c-date{width:82px;white-space:normal}
+  .sch-tbl .c-date em{display:block;width:fit-content;margin:3px 0 0}
   .sch-tbl th,.sch-tbl td{padding:8px 6px}
   .sch-tbl .c-act{width:56px}
   .sk-list{padding:4px 10px 8px}

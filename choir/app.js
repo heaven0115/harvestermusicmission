@@ -634,14 +634,34 @@
   function renderRoom(team) {
     var notices = state.notices.filter(function (n) { return n.team === team.name; });
     var photos = state.photos.filter(function (p) { return p.team === team.name; });
+    var nxPrayer = nextDutyRow(prayerRows(team.name));
+    var totalCount = notices.length + (nxPrayer ? 1 : 0);
+    var todayIso = isoOf(new Date());
     var html = '<div class="room">';
 
     html += '<section class="room-card"><div class="room-head"><div><h3>📢 공지사항</h3>' +
-      '<div class="room-sub">' + (notices.length ? notices.length + '개' : '아직 없음') + '</div></div>' +
+      '<div class="room-sub">' + (totalCount ? totalCount + '개' : '아직 없음') + '</div></div>' +
       (isAdmin() ? '<button class="btn tiny gold" data-act="add-notice">+ 공지 쓰기</button>' : '') + '</div>';
-    if (!notices.length) {
+    if (nxPrayer) {
+      var pr = nxPrayer.row;
+      var prDate = parseISO(pr.duty_date);
+      var prShort = (prDate.getMonth() + 1) + '/' + prDate.getDate();
+      var isToday = pr.duty_date === todayIso;
+      var prLabel = isToday ? '오늘 · ' + prShort : prShort;
+      var prParts = [];
+      if (pr.person_a) prParts.push('시작기도: ' + pr.person_a);
+      if (pr.person_b) prParts.push('마침기도: ' + pr.person_b);
+      var prBody = fmtSunday(pr.duty_date) + (prParts.length ? '\n' + prParts.join(' · ') : '') + (pr.note ? '\n' + pr.note : '');
+      html += '<article class="nitem auto" data-act="go-prayer" data-team="' + esc(team.name) + '">' +
+        '<div class="ntop"><span class="npin">🙏</span>' +
+        '<b class="ntitle">' + (nxPrayer.exact ? '이번 주 기도순서 안내' : '다가오는 주일 기도순서 안내') + '</b>' +
+        '<span class="nwhen auto-when">' + esc(prLabel) + '</span></div>' +
+        '<div class="nbody">' + esc(prBody) + '</div>' +
+        '<div class="nmeta"><span>기도순서표 자동 연동</span><span class="nlink">전체 보기 ›</span></div></article>';
+    }
+    if (!notices.length && !nxPrayer) {
       html += '<div class="room-empty">' + (isAdmin() ? '이 부서에 올릴 첫 공지를 써 보세요.' : '아직 올라온 공지가 없습니다.') + '</div>';
-    } else {
+    } else if (notices.length) {
       notices.forEach(function (n) {
         html += '<article class="nitem" data-act="toggle-notice" data-nid="' + esc(n.id) + '">' +
           '<div class="ntop">' + (n.pinned ? '<span class="npin">📌</span>' : '') +
@@ -2169,6 +2189,14 @@
       else if (act === 'del-notice') deleteNotice(el.dataset.nid);
       else if (act === 'view-photo') openPhotoView(el.dataset.pid);
       else if (act === 'toggle-notice') el.classList.toggle('open');
+      else if (act === 'go-prayer') {
+        if (state.role === 'admin' && el.dataset.team) state.schedTeam = el.dataset.team;
+        state.view = 'prayer';
+        state.q = '';
+        var pSi = $('searchInput'); if (pSi) pSi.value = '';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       else if (act === 'sched-add') openScheduleForm(null);
       else if (act === 'sched-bulk') openBulkModal();
       else if (act === 'sched-edit') {
