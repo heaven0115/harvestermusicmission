@@ -389,6 +389,13 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .rp-line{display:inline-block;min-width:96px;border-bottom:1px solid #9aa4b8;height:12px}
 .rp-raw{margin:0;white-space:pre-wrap;font-size:12.5px;color:#46506b;overflow-wrap:anywhere}
 
+/* ---------- 어르신용 셀프 출석 입력 ---------- */
+.att-self-wrap{margin-top:12px;padding:12px;border-radius:12px;background:#f4f7fc;border:1px solid #d7e1f2}
+.att-self-guide{margin:0 0 8px;font-size:14.5px;line-height:1.45;color:#1c3a6e;font-weight:600;word-break:keep-all}
+.att-self{display:flex;gap:8px;margin-top:0}
+.att-self input{flex:1;min-width:0;min-height:48px;font-size:17px !important;padding:10px 14px !important;border-radius:10px !important}
+.att-self button{min-height:48px;padding:0 18px !important;font-size:16px !important;font-weight:800 !important;white-space:nowrap;border-radius:10px !important}
+
 /* ---------- 인쇄 · PDF 종이: 오리지날 「전도회 정기모임 보고서」 양식 ---------- */
 /* US Letter 세로 816×1056px 한 장 — 원본 PDF와 같은 제목·표·세 칸·서명 배치 */
 #print-root{display:none}

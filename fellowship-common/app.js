@@ -904,10 +904,13 @@
           '<span class="count" data-count>' + names.length + '명</span>' +
           '<button type="button" class="qr-btn" data-act="qr" data-id="' + esc(s.id) + '" title="현장 QR코드 보기">📷 QR코드</button></div>' +
           '<div class="chips" data-chips>' + attChipsHtml(s.id, names) + '</div>' +
-          (isAdmin() ? '<form class="att-form" data-att="' + esc(s.id) + '">' +
-          '<input name="name" type="text" inputmode="text" placeholder="이름 입력" maxlength="20" autocomplete="off" enterkeyhint="done">' +
-          '<button type="submit">출석</button></form>' +
-          '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' : '') +
+          '<div class="att-self-wrap">' +
+          '<p class="att-self-guide">✋ QR이 어려우시면 아래에 내 이름을 적고 <b>출석 올리기</b>를 눌러 주세요</p>' +
+          '<form class="att-form att-self" data-att="' + esc(s.id) + '">' +
+          '<input name="name" type="text" inputmode="text" placeholder="내 이름 입력 (예: 홍길동)" maxlength="20" autocomplete="off" enterkeyhint="done">' +
+          '<button type="submit">출석 올리기</button></form>' +
+          '</div>' +
+          (isAdmin() ? '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' : '') +
           '</article>';
       }).join('');
   }
@@ -3363,16 +3366,20 @@
       var sid = form.getAttribute('data-att');
       if (sid) {
         ev.preventDefault();
-        if (!isAdmin()) return;
         var input = form.querySelector('input[name=name]');
-        var name = (input.value || '').trim();
+        var name = normName((input.value || '').trim());
         if (!name) { input.focus(); return; }
         var btn = form.querySelector('button');
         btn.disabled = true;
+        var alreadyInRoster = rosterFromData().some(function (n) { return nameKey(n) === nameKey(name); });
         rpc('add_attendance', { p_room: ROOM, p_code: state.code, p_session_id: sid, p_name: name }).then(function (r) {
           input.value = '';
           btn.disabled = false;
           updateSession(sid, r.names);
+          toast(name + '님 출석이 등록되었습니다!');
+          if (!alreadyInRoster) {
+            registerMember(name, state.code).then(function () {}, function () {});
+          }
         }, function (e) { btn.disabled = false; handleError(e); });
       }
     });
