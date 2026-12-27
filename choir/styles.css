@@ -394,7 +394,10 @@ table.abs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 }
 .nitem.auto{background:#fffdf5;border-bottom:1px solid #f0e6c8}
 .nitem.auto:active{background:#fbf5e0}
+.nitem.auto.next{background:#f5f8fc;border-bottom:1px solid var(--line-2)}
+.nitem.auto.next:active{background:#eaf0f8}
 .nwhen.auto-when{color:#8a6820;font-weight:800;background:#f7ecd0;border-radius:999px;padding:1px 7px}
+.nwhen.auto-when.next-when{color:var(--navy-2);background:#e3ebf5}
 .nlink{color:var(--navy-2);font-weight:700}
 .nitem.open .nbody{-webkit-line-clamp:unset;display:block}
 .nmeta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:11px;color:var(--muted-2)}

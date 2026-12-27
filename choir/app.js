@@ -631,11 +631,39 @@
       return '<option value="' + esc(t.name) + '"' + (t.name === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>';
     }).join('');
   }
+  function renderPrayerNotice(row, title, label, isNext) {
+    var parts = [];
+    if (row.person_a) parts.push('시작기도: ' + row.person_a);
+    if (row.person_b) parts.push('마침기도: ' + row.person_b);
+    var body = fmtSunday(row.duty_date) + (parts.length ? '\n' + parts.join(' · ') : '') + (row.note ? '\n' + row.note : '');
+    return '<article class="nitem auto' + (isNext ? ' next' : '') + '" data-act="go-prayer" data-team="' + esc(row.team) + '">' +
+      '<div class="ntop"><span class="npin">' + (isNext ? '🗓️' : '🙏') + '</span>' +
+      '<b class="ntitle">' + esc(title) + '</b>' +
+      '<span class="nwhen auto-when' + (isNext ? ' next-when' : '') + '">' + esc(label) + '</span></div>' +
+      '<div class="nbody">' + esc(body) + '</div>' +
+      '<div class="nmeta"><span>기도순서표 자동 연동</span><span class="nlink">전체 보기 ›</span></div></article>';
+  }
   function renderRoom(team) {
-    var notices = state.notices.filter(function (n) { return n.team === team.name; });
+    var pRows = prayerRows(team.name);
+    var nxPrayer = nextDutyRow(pRows);
+    var nextWeekPrayer = null;
+    if (nxPrayer) {
+      var after = pRows.filter(function (r) { return r.duty_date > nxPrayer.row.duty_date; });
+      if (after.length) nextWeekPrayer = after[0];
+    }
+    var notices = state.notices.filter(function (n) {
+      if (n.team !== team.name) return false;
+      /* 자동 연동이 있을 때, 지난 주 이전의 옛 '기도순서' 수동 공지는 숨김 */
+      if (nxPrayer && /기도\s*순서/.test(n.title || '') && n.created_at) {
+        var nd = new Date(n.created_at);
+        var td = parseISO(nxPrayer.row.duty_date);
+        if (!isNaN(nd) && (td - nd) / 86400000 >= 7) return false;
+      }
+      return true;
+    });
     var photos = state.photos.filter(function (p) { return p.team === team.name; });
-    var nxPrayer = nextDutyRow(prayerRows(team.name));
-    var totalCount = notices.length + (nxPrayer ? 1 : 0);
+    var autoCount = (nxPrayer ? 1 : 0) + (nextWeekPrayer ? 1 : 0);
+    var totalCount = notices.length + autoCount;
     var todayIso = isoOf(new Date());
     var html = '<div class="room">';
 
@@ -646,20 +674,15 @@
       var pr = nxPrayer.row;
       var prDate = parseISO(pr.duty_date);
       var prShort = (prDate.getMonth() + 1) + '/' + prDate.getDate();
-      var isToday = pr.duty_date === todayIso;
-      var prLabel = isToday ? '오늘 · ' + prShort : prShort;
-      var prParts = [];
-      if (pr.person_a) prParts.push('시작기도: ' + pr.person_a);
-      if (pr.person_b) prParts.push('마침기도: ' + pr.person_b);
-      var prBody = fmtSunday(pr.duty_date) + (prParts.length ? '\n' + prParts.join(' · ') : '') + (pr.note ? '\n' + pr.note : '');
-      html += '<article class="nitem auto" data-act="go-prayer" data-team="' + esc(team.name) + '">' +
-        '<div class="ntop"><span class="npin">🙏</span>' +
-        '<b class="ntitle">' + (nxPrayer.exact ? '이번 주 기도순서 안내' : '다가오는 주일 기도순서 안내') + '</b>' +
-        '<span class="nwhen auto-when">' + esc(prLabel) + '</span></div>' +
-        '<div class="nbody">' + esc(prBody) + '</div>' +
-        '<div class="nmeta"><span>기도순서표 자동 연동</span><span class="nlink">전체 보기 ›</span></div></article>';
+      var prLabel = pr.duty_date === todayIso ? '오늘 · ' + prShort : prShort;
+      html += renderPrayerNotice(pr, nxPrayer.exact ? '이번 주 기도순서 안내' : '다가오는 주일 기도순서 안내', prLabel, false);
     }
-    if (!notices.length && !nxPrayer) {
+    if (nextWeekPrayer) {
+      var nwDate = parseISO(nextWeekPrayer.duty_date);
+      var nwShort = (nwDate.getMonth() + 1) + '/' + nwDate.getDate();
+      html += renderPrayerNotice(nextWeekPrayer, '다음 주 기도순서 안내', '다음 주 · ' + nwShort, true);
+    }
+    if (!notices.length && !autoCount) {
       html += '<div class="room-empty">' + (isAdmin() ? '이 부서에 올릴 첫 공지를 써 보세요.' : '아직 올라온 공지가 없습니다.') + '</div>';
     } else if (notices.length) {
       notices.forEach(function (n) {
