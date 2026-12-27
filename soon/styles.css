@@ -54,6 +54,7 @@ img{max-width:100%}
 .dept:active{background:rgba(255,255,255,.16)}
 .dept.on{background:var(--gold);border-color:var(--gold);color:#231405;box-shadow:0 6px 16px rgba(192,144,64,.35)}
 .dept.admin{grid-column:1 / -1;font-size:14.5px}
+.dept.wide{grid-column:1 / -1;font-size:14.5px}
 .dept .dsub{display:block;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.62);margin-top:2px}
 .dept.on .dsub{color:rgba(35,20,5,.68)}
 .lock-form{margin-top:16px}
@@ -74,7 +75,7 @@ img{max-width:100%}
 .lock-foot{margin-top:16px;font-size:12px;line-height:1.65;color:rgba(255,255,255,.58)}
 
 /* ---------------- 상단 ---------------- */
-.app{max-width:1080px;margin:0 auto;padding:0 calc(14px + var(--safe-l)) calc(34px + var(--safe-b)) calc(14px + var(--safe-r))}
+.app{max-width:1080px;margin:0 auto;padding:0 calc(14px + var(--safe-l)) calc(110px + env(safe-area-inset-bottom, 0px)) calc(14px + var(--safe-r))}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + var(--safe-t)) 2px 12px}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand-logo{width:42px;height:42px;border-radius:11px;object-fit:cover;flex:none;box-shadow:var(--shadow)}
@@ -215,6 +216,7 @@ img{max-width:100%}
   padding:3px 8px;border-radius:999px;border:1px solid transparent;line-height:1.5;white-space:nowrap;
 }
 .chip.role{background:var(--gold-soft);color:#8a6116;border-color:#eeddbd}
+.chip.role.cg{background:#eef2ff;color:#2f4a9a;border-color:#cfd9fb}
 .chip.dist{background:var(--line-2);color:var(--navy-2)}
 .chip.new{background:#eef4ff;color:#2f5aa8;border-color:#dbe6fb}
 .chip.read{background:#f3f4f6;color:#4b5563;border-color:#e5e7eb}
@@ -276,6 +278,7 @@ img{max-width:100%}
   box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;min-width:0;position:relative;
 }
 .mcard.is-leader{border-color:#e8cf9a;background:linear-gradient(180deg,#fffdf8,#fff)}
+.mcard.is-cg{border-color:#bfcdf7;background:linear-gradient(180deg,#f6f8ff,#fff)}
 .mcard.is-pending{border-color:#e8d5a8}
 .mhead{
   display:flex;gap:11px;align-items:center;min-width:0;background:transparent;border:0;padding:0;
@@ -301,6 +304,16 @@ img{max-width:100%}
 .mactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 .mactions > *{flex:1 1 auto}
 .mactions .btn-sm{padding:8px 6px}
+
+/* 관리자 명단 편집 도구 */
+.admin-roster-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;padding:9px 10px;border:1px solid #e6cf9f;border-radius:12px;background:#fffaf0}
+.admin-roster-bar .btn-sm{flex:0 1 auto;padding:9px 11px;font-weight:800}
+.admin-roster-bar .arhint{flex:1 1 100%;font-size:12px;color:#8a6116;font-weight:700;line-height:1.4}
+.cghead .lt{color:#2f4a9a}
+.cggrid .lcard{border-color:#cfd9fb;background:linear-gradient(180deg,#f7f9ff,#fff)}
+.req{font-size:11px;color:var(--danger);font-weight:800;margin-left:2px}
+.admin-roster-bar .btn-sm.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+.admin-roster-bar .btn-sm.gold{background:var(--gold);color:#231405;border-color:var(--gold)}
 
 /* ---------------- 폼 ---------------- */
 .field{margin-bottom:13px}

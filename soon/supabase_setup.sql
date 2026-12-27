@@ -20,8 +20,9 @@
 --   · 순장 인증 코드는 앱 [관리자 → 순장·코드·승인] 화면에서 직접 정하고 바꿉니다.
 --
 -- ■ 구성
---   테이블 7개 : soon_config, soon_leaders, soon_member_updates, soon_private_messages,
---                soon_visitation_requests, soon_group_reports, soon_resources
+--   테이블 8개 : soon_config, soon_leaders, soon_member_overrides, soon_member_updates,
+--                soon_private_messages, soon_visitation_requests, soon_group_reports, soon_resources
+--   · soon_member_overrides — 관리자 명단 편집(순원 추가·수정·이동·역할·삭제) 덧씌우기
 --   RLS 켬 + anon/authenticated 직접 SELECT·INSERT·UPDATE·DELETE 전부 차단(정책 없음)
 --   접근은 아래 SECURITY DEFINER RPC 로만 하며, 모든 RPC 가 코드 해시를 검증합니다.
 --   · 순원 RPC : soon_member_get / soon_member_submit_update /
@@ -31,7 +32,8 @@
 --                soon_admin_set_leader_code / soon_admin_decide_update /
 --                soon_admin_update_message / soon_admin_update_visitation /
 --                soon_admin_update_report / soon_admin_save_resource /
---                soon_admin_delete_resource
+--                soon_admin_delete_resource /
+--                soon_admin_upsert_member / soon_admin_delete_member
 -- ============================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -56,6 +58,22 @@ create table if not exists public.soon_leaders (
   note       text not null default '',
   updated_at timestamptz not null default now(),
   primary key (community, district, sun)
+);
+
+create table if not exists public.soon_member_overrides (
+  id          text primary key,
+  community   text not null default '',
+  district    text not null default '',
+  sun         text not null default '',
+  name        text not null default '',
+  phone       text not null default '',
+  address     text not null default '',
+  role        text not null default '',
+  jikbun      text not null default '',
+  note        text not null default '',
+  photo_url   text,
+  deleted     boolean not null default false,
+  updated_at  timestamptz not null default now()
 );
 
 create table if not exists public.soon_member_updates (
@@ -150,6 +168,7 @@ alter table public.soon_resources           enable row level security;
 
 revoke all on table public.soon_config              from public, anon, authenticated;
 revoke all on table public.soon_leaders             from public, anon, authenticated;
+revoke all on table public.soon_member_overrides    from public, anon, authenticated;
 revoke all on table public.soon_member_updates      from public, anon, authenticated;
 revoke all on table public.soon_private_messages    from public, anon, authenticated;
 revoke all on table public.soon_visitation_requests from public, anon, authenticated;
@@ -299,6 +318,13 @@ begin
                'phone', phone, 'address', address, 'photo_url', photo_url, 'status', status, 'created_at', created_at
              ) order by id)
         from public.soon_member_updates where status = 'approved'), '[]'::jsonb),
+    'member_overrides', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', id, 'community', community, 'district', district, 'sun', sun, 'name', name,
+               'phone', phone, 'address', address, 'role', role, 'jikbun', jikbun, 'note', note,
+               'photo_url', photo_url, 'deleted', deleted
+             ) order by id)
+        from public.soon_member_overrides), '[]'::jsonb),
     'resources', coalesce((
       select jsonb_agg(to_jsonb(r) order by r.id) from public.soon_resources r), '[]'::jsonb),
     'leader_config', coalesce((
@@ -464,6 +490,13 @@ begin
         from public.soon_leaders), '[]'::jsonb),
     'updates', coalesce((
       select jsonb_agg(to_jsonb(u) order by u.id desc) from public.soon_member_updates u), '[]'::jsonb),
+    'member_overrides', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', id, 'community', community, 'district', district, 'sun', sun, 'name', name,
+               'phone', phone, 'address', address, 'role', role, 'jikbun', jikbun, 'note', note,
+               'photo_url', photo_url, 'deleted', deleted
+             ) order by id)
+        from public.soon_member_overrides), '[]'::jsonb),
     'messages', coalesce((
       select jsonb_agg(to_jsonb(m) order by m.id desc) from public.soon_private_messages m), '[]'::jsonb),
     'visitations', coalesce((
@@ -692,6 +725,67 @@ begin
 end;
 $$;
 
+create or replace function public.soon_admin_upsert_member(
+  p_admin_pin text, p_id text, p_community text, p_district text, p_sun text, p_name text,
+  p_phone text, p_address text, p_role text, p_jikbun text, p_note text, p_photo_url text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id text := left(trim(coalesce(p_id, '')), 60);
+begin
+  perform public._soon_check_admin(p_admin_pin);
+  if v_id = '' then
+    raise exception 'missing_field' using errcode = '22023';
+  end if;
+  if trim(coalesce(p_name, '')) = '' then
+    raise exception 'missing_field' using errcode = '22023';
+  end if;
+  insert into public.soon_member_overrides (id, community, district, sun, name, phone, address, role, jikbun, note, photo_url, deleted, updated_at)
+  values (v_id, left(coalesce(p_community, ''), 20), left(coalesce(p_district, ''), 20), left(coalesce(p_sun, ''), 20),
+          left(coalesce(p_name, ''), 120), left(coalesce(p_phone, ''), 40), left(coalesce(p_address, ''), 200),
+          left(coalesce(p_role, ''), 30), left(coalesce(p_jikbun, ''), 40), left(coalesce(p_note, ''), 300),
+          nullif(p_photo_url, ''), false, now())
+  on conflict (id) do update set
+    community  = excluded.community,
+    district   = excluded.district,
+    sun        = excluded.sun,
+    name       = excluded.name,
+    phone      = excluded.phone,
+    address    = excluded.address,
+    role       = excluded.role,
+    jikbun     = excluded.jikbun,
+    note       = excluded.note,
+    photo_url  = coalesce(excluded.photo_url, public.soon_member_overrides.photo_url),
+    deleted    = false,
+    updated_at = now();
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+create or replace function public.soon_admin_delete_member(
+  p_admin_pin text, p_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id text := left(trim(coalesce(p_id, '')), 60);
+begin
+  perform public._soon_check_admin(p_admin_pin);
+  if v_id = '' then
+    raise exception 'missing_field' using errcode = '22023';
+  end if;
+  insert into public.soon_member_overrides (id, deleted, updated_at)
+  values (v_id, true, now())
+  on conflict (id) do update set deleted = true, updated_at = now();
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 8) 앱(anon)에 열어 줄 RPC 실행 권한
 -- ---------------------------------------------------------------------------
@@ -711,6 +805,8 @@ grant execute on function public.soon_admin_update_visitation(text, bigint, text
 grant execute on function public.soon_admin_update_report(text, bigint, text) to anon, authenticated;
 grant execute on function public.soon_admin_save_resource(text, bigint, text, text, text, text, text, text, date, text) to anon, authenticated;
 grant execute on function public.soon_admin_delete_resource(text, bigint) to anon, authenticated;
+grant execute on function public.soon_admin_upsert_member(text, text, text, text, text, text, text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.soon_admin_delete_member(text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 9) 확인용 (선택): 등록된 키 이름만 보기 — 해시 값은 조회하지 않습니다

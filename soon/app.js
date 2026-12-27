@@ -21,7 +21,7 @@
   var LS_PROBE = 'cpc_soon_probe_v1';
   var ADMIN_SCOPE = '__admin__';
 
-  var ROOMS = ['믿음', '소망', '사랑', '생명'];
+  var ROOMS = ['믿음', '소망', '사랑', '생명', '미배정'];
   var VTYPES = ['가정심방', '환우심방', '이사심방', '감사심방', '기도·상담', '기타'];
   var VTIMES = ['오전 (9시~12시)', '오후 (12시~3시)', '저녁 (3시~7시)', '아무 때나 좋아요'];
   var LINK_SLOTS = [
@@ -42,7 +42,7 @@
     data: null, mode: 'local', probed: false, pinError: false,
     dirPhotos: {}, dirPhotoState: 'idle',
     leaders: {}, updates: [], messages: [], visitations: [], reports: [], resources: [],
-    leaderConfig: {}, myUpdates: [],
+    leaderConfig: {}, myUpdates: [], memberOverrides: {},
     leaderVerified: false, leaderScope: '', leaderCode: '',
     msgFilter: 'all', visFilter: 'all', visCommunity: 'all', repCommunity: 'all', repMonth: 'all',
     vtype: VTYPES[0], lrSlot: null, laSlot: null,
@@ -118,7 +118,7 @@
     if (state.dirPhotoState === 'ready' || state.dirPhotoState === 'loading') return;
     state.dirPhotoState = 'loading';
     try {
-      var res = await fetch(DIR_PHOTOS_URL + '?v=20261226a', { credentials: 'omit' });
+      var res = await fetch(DIR_PHOTOS_URL + '?v=20261226c', { credentials: 'omit' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var obj = await decryptPhotoStore(await res.json(), pass);
       var src = (obj && obj.photos) || {};
@@ -313,6 +313,8 @@
     state.resources = (j.resources || []).map(normResource);
     state.leaderConfig = j.leader_config || {};
     state.messages = []; state.visitations = []; state.reports = [];
+    state.memberOverrides = {};
+    applyMemberOverrides(j.member_overrides || []);
   }
   function applyAdminCloud(j) {
     j = j || {};
@@ -323,6 +325,8 @@
     state.reports = (j.reports || []).map(normReport);
     state.resources = (j.resources || []).map(normResource);
     state.leaderConfig = j.leader_config || {};
+    state.memberOverrides = {};
+    applyMemberOverrides(j.member_overrides || []);
   }
   function applyLocalState() {
     var db = localDB();
@@ -335,6 +339,8 @@
     var lc = {};
     Object.keys(db.leaderCodes || {}).forEach(function (k) { if (db.leaderCodes[k]) lc[k] = true; });
     state.leaderConfig = lc;
+    state.memberOverrides = db.memberOverrides || {};
+    mergeMemberOverrides();
   }
 
   function switchToLocal(msg) {
@@ -702,6 +708,65 @@
       }
       var db = localDB(); db.resources = (db.resources || []).filter(function (r) { return String(r.id) !== String(id); }); localSave(db);
       state.resources = state.resources.filter(function (r) { return String(r.id) !== String(id); });
+    },
+    async adminSaveMember(o) {
+      /* o: { id(없으면 새로), community, district, sun, name, phone, address, role, jikbun, note, photo_url, photo_blob|null } */
+      var rec = {
+        id: o.id || ('mc-' + Date.now().toString(36) + rnd6().slice(0, 2)),
+        community: o.community || ROOMS[0], district: o.district || '', sun: o.sun || '',
+        name: (o.name || '').trim(), phone: (o.phone || '').trim(), address: (o.address || '').trim(),
+        role: o.role || '', jikbun: (o.jikbun || '').trim(), note: (o.note || '').trim(),
+        photo_url: o.photo_url || '', deleted: false
+      };
+      if (o.photo_blob) {
+        if (state.mode === 'cloud') rec.photo_url = await storageUpload('soon/members/' + rec.id + '/' + Date.now() + '-' + rnd6() + '.jpg', o.photo_blob);
+        else rec.photo_url = await blobToDataURL(o.photo_blob);
+      }
+      if (state.mode === 'cloud') {
+        try {
+          await rpc('soon_admin_upsert_member', {
+            p_admin_pin: state.admin, p_id: rec.id, p_community: rec.community, p_district: rec.district, p_sun: rec.sun,
+            p_name: rec.name, p_phone: rec.phone, p_address: rec.address, p_role: rec.role, p_jikbun: rec.jikbun,
+            p_note: rec.note, p_photo_url: rec.photo_url || null
+          });
+          state.memberOverrides[rec.id] = rec;
+          mergeMemberOverrides();
+          return rec;
+        } catch (e) { if (!isMissing(e)) throw e; switchToLocal(); }
+      }
+      var db = localDB(); db.memberOverrides = db.memberOverrides || {};
+      db.memberOverrides[rec.id] = rec; localSave(db);
+      state.memberOverrides[rec.id] = rec;
+      mergeMemberOverrides();
+      return rec;
+    },
+    async adminDeleteMember(id) {
+      id = String(id);
+      /* 이 교인이 지정된 순장 덮어쓰기(state.leaders)도 함께 정리 */
+      var slots = [];
+      Object.keys(state.leaders || {}).forEach(function (sk) {
+        var ld = state.leaders[sk];
+        if (ld && String(ld.member_id) === id) {
+          var p = sk.split('|');
+          slots.push({ community: p[0] || '', district: p[1] || '', sun: p[2] || '' });
+        }
+      });
+      for (var i = 0; i < slots.length; i++) {
+        try { await Api.adminDeleteLeader(slots[i].community, slots[i].district, slots[i].sun); } catch (e) {}
+      }
+      if (state.mode === 'cloud') {
+        try {
+          await rpc('soon_admin_delete_member', { p_admin_pin: state.admin, p_id: id });
+          state.memberOverrides[id] = Object.assign({}, state.memberOverrides[id] || {}, { id: id, deleted: true });
+          mergeMemberOverrides();
+          return;
+        } catch (e) { if (!isMissing(e)) throw e; switchToLocal(); }
+      }
+      var db = localDB(); db.memberOverrides = db.memberOverrides || {};
+      db.memberOverrides[id] = Object.assign({}, state.memberOverrides[id] || {}, { id: id, deleted: true });
+      localSave(db);
+      state.memberOverrides[id] = db.memberOverrides[id];
+      mergeMemberOverrides();
     }
   };
 
@@ -773,7 +838,62 @@
   function photoOf(mid) {
     var u = effUpdateOf(mid);
     if (u && u.photo_url) return u.photo_url;
+    var mm = memberById(mid);
+    if (mm && mm.photo_url) return mm.photo_url;
     return state.dirPhotos[String(mid)] || '';
+  }
+
+  /* ---------------- 관리자 명단 편집 덧씌우기 (추가·수정·이동·삭제) ---------------- */
+  function dsNum(s) { var n = parseInt(String(s || '').replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; }
+  function mergeMemberOverrides() {
+    if (!state.data) return;
+    var byId = {};
+    communities().forEach(function (c) {
+      (c.members || []).forEach(function (m) { byId[String(m.id)] = { c: c, m: m }; });
+    });
+    Object.keys(state.memberOverrides || {}).forEach(function (id) {
+      var o = state.memberOverrides[id];
+      if (!o) return;
+      if (o.deleted) {
+        if (byId[id]) {
+          var arr = byId[id].c.members, ix = arr.indexOf(byId[id].m);
+          if (ix >= 0) arr.splice(ix, 1);
+        }
+        return;
+      }
+      if (byId[id]) {
+        var m = byId[id].m, c = byId[id].c;
+        ['name', 'phone', 'address', 'role', 'jikbun', 'note', 'photo_url'].forEach(function (k) {
+          if (o[k] != null) m[k] = o[k];
+        });
+        if (o.district != null) m.district = o.district;
+        if (o.sun != null) m.sun = o.sun;
+        var tc = communityByKey(o.community || c.key) || c;
+        if (tc !== c) {
+          var ix2 = c.members.indexOf(m);
+          if (ix2 >= 0) c.members.splice(ix2, 1);
+          tc.members.push(m);
+        }
+      } else {
+        var nc = communityByKey(o.community) || communityByKey(ROOMS[0]);
+        nc.members.push({
+          id: id, name: o.name || '', phone: o.phone || '', district: o.district || '', sun: o.sun || '',
+          role: o.role || '', jikbun: o.jikbun || '', address: o.address || '', note: o.note || '', photo_url: o.photo_url || ''
+        });
+      }
+    });
+    communities().forEach(function (c) {
+      var ds = {}, ss = {};
+      (c.members || []).forEach(function (m) { if (m.district) ds[m.district] = 1; if (m.sun) ss[m.sun] = 1; });
+      c.districts = Object.keys(ds).sort(function (a, b) { return dsNum(a) - dsNum(b); });
+      c.suns = Object.keys(ss).sort(function (a, b) { return dsNum(a) - dsNum(b); });
+    });
+  }
+  function applyMemberOverrides(list) {
+    var ov = {};
+    (list || []).forEach(function (r) { if (r && r.id != null) ov[String(r.id)] = r; });
+    state.memberOverrides = ov;
+    mergeMemberOverrides();
   }
   function pendingUpdates() {
     return (state.updates || []).filter(function (u) { return u.status === 'pending'; }).sort(function (a, b) { return Number(b.id || 0) - Number(a.id || 0); });
@@ -870,7 +990,7 @@
     if (!box) return;
     var html = '';
     ROOMS.forEach(function (k) {
-      html += '<button type="button" class="dept" data-scope="' + esc(k) + '" role="radio" aria-checked="false">' + esc(k) + ' 공동체</button>';
+      html += '<button type="button" class="dept' + (k === '미배정' ? ' wide' : '') + '" data-scope="' + esc(k) + '" role="radio" aria-checked="false"' + (k === '미배정' ? ' aria-label="미배정 공동체"' : '') + '>' + esc(k) + (k === '미배정' ? ' 공동체<span class="dsub">교구·순이 아직 정해지지 않은 가정</span>' : ' 공동체') + '</button>';
     });
     html += '<button type="button" class="dept admin" data-scope="' + ADMIN_SCOPE + '" role="radio" aria-checked="false">🔐 담당목사(관리자)<span class="dsub">비공개 메시지 · 심방 신청 · 순모임 보고서 · 순장 지정</span></button>';
     box.innerHTML = html;
@@ -1066,21 +1186,31 @@
     var e = effMember(m);
     var photo = photoOf(m.id);
     var tel = telHref(e.phone), sms = smsHref(e.phone, smsBodyForMember(e, key));
-    var isLeader = /순장/.test(m.role || '');
-    return '<article class="mcard' + (isLeader ? ' is-leader' : '') + (e._pending ? ' is-pending' : '') + '" data-mid="' + esc(m.id) + '">' +
-      '<button type="button" class="mhead" data-act="edit-me" data-mid="' + esc(m.id) + '" aria-label="' + esc(m.name) + ' 내 정보 수정">' +
+    var admin = state.role === 'admin';
+    var role = m.role || '';
+    var isLeader = /순장/.test(role);
+    var isCg = /교구장/.test(role);
+    var roleChip = role ? '<span class="chip role' + (isCg ? ' cg' : '') + '">' + (isCg ? '👑 ' : '') + esc(role) + '</span>' : '';
+    var headAct = admin ? 'adm-edit' : 'edit-me';
+    var headLabel = admin ? ' 수정·이동' : ' 내 정보 수정';
+    return '<article class="mcard' + (isLeader ? ' is-leader' : '') + (isCg ? ' is-cg' : '') + (e._pending ? ' is-pending' : '') + '" data-mid="' + esc(m.id) + '">' +
+      '<button type="button" class="mhead" data-act="' + headAct + '" data-mid="' + esc(m.id) + '" aria-label="' + esc(m.name) + headLabel + '">' +
         avatarHTML(photo, m.name) +
         '<span class="mhbody">' +
-          '<span class="mname">' + esc(m.name) + (isLeader ? '<span class="chip role">' + esc(m.role) + '</span>' : '') + (e._pending ? '<span class="chip pending">승인 대기</span>' : '') + '</span>' +
+          '<span class="mname">' + esc(m.name) + roleChip + (e._pending ? '<span class="chip pending">승인 대기</span>' : '') + '</span>' +
           '<span class="meta">' + (m.district || m.sun ? '<span class="chip dist">' + esc([m.district, m.sun].filter(Boolean).join(' ')) + '</span>' : '') + (m.jikbun ? '<span>' + esc(m.jikbun) + '</span>' : '') + '</span>' +
           (e.phone ? '<span class="mphone">📞 ' + esc(e.phone) + '</span>' : '<span class="mphone none">연락처가 없습니다</span>') +
           (e.address ? '<span class="maddr">🏠 ' + esc(e.address) + '</span>' : '') +
+          (m.note ? '<span class="maddr">📝 ' + esc(m.note) + '</span>' : '') +
         '</span>' +
       '</button>' +
       '<div class="mactions">' +
         (tel ? '<a class="btn-sm tel" href="' + esc(tel) + '">📞 전화</a>' : '') +
         (sms ? '<a class="btn-sm sms" href="' + esc(sms) + '">💬 문자</a>' : '') +
-        '<button class="btn-sm" data-act="edit-me" data-mid="' + esc(m.id) + '">✏️ 내 정보 수정</button>' +
+        (admin
+          ? '<button class="btn-sm" data-act="adm-edit" data-mid="' + esc(m.id) + '">✏️ 수정·이동</button>' +
+            '<button class="btn-sm danger" data-act="adm-del" data-mid="' + esc(m.id) + '">🗑 삭제</button>'
+          : '<button class="btn-sm" data-act="edit-me" data-mid="' + esc(m.id) + '">✏️ 내 정보 수정</button>') +
       '</div>' +
     '</article>';
   }
@@ -1096,9 +1226,18 @@
     if (state.sun !== 'all' && sunsFor(key, state.district).indexOf(state.sun) < 0) state.sun = 'all';
     var district = state.district, sun = state.sun;
     var q = String(state.q || '').trim().toLowerCase();
+    var admin = state.role === 'admin';
 
     /* 칩 */
     var html = '';
+    if (admin) {
+      html += '<div class="admin-roster-bar" role="group" aria-label="관리자 명단 편집">' +
+        '<button type="button" class="btn-sm primary" data-act="adm-add">➕ 순원 추가</button>' +
+        '<button type="button" class="btn-sm" data-act="adm-add-role" data-role="순장">⭐ 순장 추가·지정</button>' +
+        '<button type="button" class="btn-sm gold" data-act="adm-add-role" data-role="교구장">👑 교구장 추가·지정</button>' +
+        '<span class="arhint">관리자 모드 — 카드를 눌러 수정·이동·역할 변경, 🗑 삭제</span>' +
+      '</div>';
+    }
     html += '<div class="fchips" role="group" aria-label="교구 선택"><span class="lbl">교구</span>';
     html += '<button type="button" class="fchip' + (district === 'all' ? ' on' : '') + '" data-f="district" data-v="all">전체<span class="c">' + members.length + '</span></button>';
     districtsOf(key).forEach(function (d) {
@@ -1116,9 +1255,40 @@
     });
     html += '</div>';
 
+    /* 교구장 카드 */
+    var cgs = members.filter(function (m) {
+      if (!/교구장/.test(m.role || '')) return false;
+      if (district !== 'all' && (m.district || '') !== district) return false;
+      if (sun !== 'all' && (m.sun || '') !== sun) return false;
+      return true;
+    });
+    if (cgs.length) {
+      var cgt = district === 'all' ? key + ' 공동체 교구장' : (sun === 'all' ? district + ' 교구장' : '교구장');
+      html += '<div class="leaders-head cghead"><span class="lt">👑 ' + esc(cgt) + ' 카드</span><span class="lc">' + cgs.length + '명 · 교구장</span></div>';
+      html += '<div class="lgrid cggrid">' + cgs.map(function (m) {
+        var em = effMember(m);
+        return leaderCardHTML({
+          memberId: m.id, name: m.name, phone: em.phone, role: m.role || '교구장', jikbun: m.jikbun || '',
+          photo: photoOf(m.id), photo_url: '', note: m.note || '', community: key, district: m.district || '', sun: m.sun || ''
+        }, false);
+      }).join('') + '</div>';
+    }
+
     /* 순장 카드 */
     var lds = leadersInView(key, district, sun);
-    if (lds.length === 1) {
+    if (key === '미배정' && !lds.length) {
+      var usj = members.filter(function (m) { return /순장/.test(m.role || ''); });
+      if (usj.length) {
+        html += '<div class="leaders-head"><span class="lt">⭐ 미배정 순장 카드</span><span class="lc">' + usj.length + '명 · 교구·순 미정</span></div>';
+        html += '<div class="lgrid">' + usj.map(function (m) {
+          var em = effMember(m);
+          return leaderCardHTML({
+            memberId: m.id, name: m.name, phone: em.phone, role: m.role || '순장', jikbun: m.jikbun || '',
+            photo: photoOf(m.id), photo_url: '', note: m.note || '', community: key, district: '', sun: ''
+          }, false);
+        }).join('') + '</div>';
+      }
+    } else if (lds.length === 1) {
       html += leaderCardHTML(lds[0], true);
     } else if (lds.length > 1) {
       var lt = district === 'all' ? key + ' 공동체 순장' : (sun === 'all' ? district + ' 순장' : '순장');
@@ -1230,6 +1400,133 @@
       if (err) err.textContent = errText(e);
       btn.disabled = false; btn.textContent = '제출하기';
     }
+  }
+
+  /* ---------------- 관리자: 순원 추가 · 수정/이동 · 역할(교구장·순장) · 삭제 ---------------- */
+  var ROLE_OPTIONS = ['', '순장', '교구장', '교구장·순장'];
+  function allDatalist(kind) {
+    var vals = [];
+    if (kind === 'district') {
+      ['1교구', '2교구', '3교구', '4교구'].forEach(function (d) { vals.push(d); });
+      communities().forEach(function (c) { (c.districts || []).forEach(function (d) { if (vals.indexOf(d) < 0) vals.push(d); }); });
+    } else {
+      ['1순', '2순', '3순', '4순', '5순', '6순'].forEach(function (d) { vals.push(d); });
+      communities().forEach(function (c) { (c.suns || []).forEach(function (d) { if (vals.indexOf(d) < 0) vals.push(d); }); });
+    }
+    return '<datalist id="am-' + kind + 'list">' + vals.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('') + '</datalist>';
+  }
+  function openAdminMemberModal(opts) {
+    opts = opts || {};
+    var existing = opts.id ? memberById(opts.id) : null;
+    var commKey = existing ? communityOfMember(opts.id) : (opts.community || state.community || ROOMS[0]);
+    if (ROOMS.indexOf(commKey) < 0) commKey = ROOMS[0];
+    var dist = existing ? (existing.district || '') : (opts.district != null ? opts.district : (state.district !== 'all' ? state.district : ''));
+    var sunv = existing ? (existing.sun || '') : (opts.sun != null ? opts.sun : (state.sun !== 'all' ? state.sun : ''));
+    var role = existing ? (existing.role || '') : (opts.role || '');
+    var photo = existing ? photoOf(existing.id) : '';
+    var nm = existing ? existing.name : '';
+    state.amCtx = { id: existing ? String(existing.id) : '', blob: null, origPhotoUrl: existing ? (existing.photo_url || '') : '' };
+    var title = existing ? '✏️ 순원 수정 · 이동' : (opts.role ? '➕ ' + opts.role + ' 추가' : '➕ 순원 추가');
+    var html = '<div class="modal-head"><h2>' + esc(title) + '</h2><button type="button" class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="banner small">' + (existing ? '이 순원의 정보·소속 공동체·교구·순·역할을 바꿉니다.' : '새 순원(가정)을 명단에 추가합니다. 역할에서 교구장·순장을 바로 지정할 수 있습니다.') + '</div>' +
+      '<div class="pframe" id="amFrame">' + (photo ? '<img src="' + esc(photo) + '" alt="사진">' : '<span class="pini big" aria-hidden="true">' + esc(initialOf(nm)) + '</span>') + '</div>' +
+      '<p class="psrc" id="amPhotoState">' + (photo ? '지금 사진' : '사진 없음 (이니셜로 표시됩니다)') + '</p>' +
+      '<div style="display:flex;justify-content:center;margin-bottom:8px"><button type="button" class="btn-sm" id="amPick">📷 사진 올리기 / 바꾸기</button></div>' +
+      '<input type="file" id="amFile" accept="image/*" hidden>' +
+      '<div class="row2">' +
+        '<div class="field"><label for="amComm">공동체</label><select id="amComm">' +
+          ROOMS.map(function (k) { return '<option value="' + esc(k) + '"' + (k === commKey ? ' selected' : '') + '>' + esc(k === '미배정' ? '미배정' : k + ' 공동체') + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="amRole">역할</label><select id="amRole">' +
+          ROLE_OPTIONS.map(function (r) { return '<option value="' + esc(r) + '"' + (r === role ? ' selected' : '') + '>' + esc(r || '일반 순원') + '</option>'; }).join('') + '</select></div>' +
+      '</div>' +
+      '<div class="row2">' +
+        '<div class="field"><label for="amDist">교구</label><input id="amDist" type="text" list="am-districtlist" autocomplete="off" value="' + esc(dist) + '" placeholder="예: 1교구 (미배정은 비워 둠)"></div>' +
+        '<div class="field"><label for="amSun">순</label><input id="amSun" type="text" list="am-sunlist" autocomplete="off" value="' + esc(sunv) + '" placeholder="예: 1순 (미배정은 비워 둠)"></div>' +
+      '</div>' + allDatalist('district') + allDatalist('sun') +
+      '<div class="field"><label for="amName">이름 (가정) <span class="req">필수</span></label><input id="amName" type="text" autocomplete="off" value="' + esc(nm) + '" placeholder="예: 홍길동 / 홍김순"></div>' +
+      '<div class="row2">' +
+        '<div class="field"><label for="amPhone">연락처</label><input id="amPhone" type="text" inputmode="text" autocomplete="off" value="' + esc(existing ? (existing.phone || '') : '') + '" placeholder="예: 지역번호-국번-번호"></div>' +
+        '<div class="field"><label for="amJikbun">직분</label><input id="amJikbun" type="text" autocomplete="off" value="' + esc(existing ? (existing.jikbun || '') : '') + '" placeholder="예: 장로 · 권사 · 집사"></div>' +
+      '</div>' +
+      '<div class="field"><label for="amAddr">주소</label><input id="amAddr" type="text" autocomplete="off" value="' + esc(existing ? (existing.address || '') : '') + '" placeholder="주소 (선택)"></div>' +
+      '<div class="field"><label for="amNote">메모 (선택)</label><input id="amNote" type="text" autocomplete="off" value="' + esc(existing ? (existing.note || '') : '') + '" placeholder="예: 둘째 연락처 · 환우 · 양로병원"></div>' +
+      '<p class="hint">공동체를 ‘미배정’으로 고르면 교구·순은 자동으로 비워집니다. 미배정에서 믿음·소망·사랑·생명으로 옮길 때는 교구·순을 적어 주세요.</p>' +
+      '<p class="err" id="amErr"></p></div>' +
+      '<div class="modal-foot"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+      '<button type="button" class="btn primary grow" id="amSave">' + (existing ? '저장하기' : '추가하기') + '</button></div>';
+    openModal(html);
+    $('amPick').addEventListener('click', function () { var f = $('amFile'); try { f.value = ''; } catch (e) {} f.click(); });
+    $('amFile').addEventListener('change', function () {
+      var file = this.files && this.files[0]; if (!file) return;
+      var ctx = state.amCtx;
+      (async function () {
+        var st = $('amPhotoState'), err = $('amErr');
+        try {
+          st.textContent = '사진을 줄이는 중…';
+          var blob = await resizeToJpegUnder(file, 300 * 1024);
+          ctx.blob = blob;
+          var url = URL.createObjectURL(blob);
+          $('amFrame').innerHTML = '<img src="' + url + '" alt="새 사진 미리보기">';
+          st.textContent = '새 사진 선택됨 · ' + Math.max(1, Math.round(blob.size / 1024)) + 'KB';
+        } catch (e) { st.textContent = ''; if (err) err.textContent = errText(e); }
+      })();
+    });
+    $('amComm').addEventListener('change', function () {
+      if (this.value === '미배정') { $('amDist').value = ''; $('amSun').value = ''; }
+    });
+    $('amSave').addEventListener('click', saveAdminMemberModal);
+  }
+  async function saveAdminMemberModal() {
+    var ctx = state.amCtx; if (!ctx) return;
+    var err = $('amErr'), btn = $('amSave');
+    var name = ($('amName').value || '').trim();
+    var comm = $('amComm').value;
+    var role = $('amRole').value;
+    var dist = ($('amDist').value || '').trim();
+    var sunv = ($('amSun').value || '').trim();
+    if (!name) { err.textContent = '이름(가정)을 적어 주세요.'; return; }
+    if (comm === '미배정') { dist = ''; sunv = ''; }
+    err.textContent = ''; btn.disabled = true; btn.textContent = '저장 중…';
+    var o = {
+      id: ctx.id || null, community: comm, district: dist, sun: sunv, name: name,
+      phone: ($('amPhone').value || '').trim(), address: ($('amAddr').value || '').trim(),
+      role: role, jikbun: ($('amJikbun').value || '').trim(), note: ($('amNote').value || '').trim(),
+      photo_url: ctx.origPhotoUrl || '', photo_blob: ctx.blob
+    };
+    try {
+      await Api.adminSaveMember(o);
+      closeModal();
+      if (ROOMS.indexOf(comm) >= 0 && comm !== '미배정') state.community = comm;
+      render();
+      toast(ctx.id ? '순원 정보를 저장했습니다.' : '순원을 추가했습니다.');
+    } catch (e) {
+      err.textContent = errText(e);
+      btn.disabled = false; btn.textContent = ctx.id ? '저장하기' : '추가하기';
+    }
+  }
+  function openConfirmModal(title, message, okLabel, onOk) {
+    var html = '<div class="modal-head"><h2>' + esc(title) + '</h2><button type="button" class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body"><div class="banner warn">' + message + '</div></div>' +
+      '<div class="modal-foot"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+      '<button type="button" class="btn danger grow" id="cfOk">' + esc(okLabel || '삭제') + '</button></div>';
+    openModal(html);
+    $('cfOk').addEventListener('click', async function () {
+      var b = this; b.disabled = true; b.textContent = '처리 중…';
+      try { await onOk(); } catch (e) { b.disabled = false; b.textContent = okLabel || '삭제'; toast(errText(e), true); }
+    });
+  }
+  function openDeleteMemberModal(mid) {
+    var m = memberById(mid); if (!m) return;
+    var key = communityOfMember(mid);
+    var nm = esc(m.name);
+    var where = esc([key === '미배정' ? '미배정' : key + ' 공동체', m.district, m.sun].filter(Boolean).join(' · '));
+    openConfirmModal('🗑 순원 삭제', '<b>' + nm + '</b> 님(' + where + ')을 명단에서 삭제할까요?<br><span class="tiny">삭제하면 이 공동체의 순원 목록과 순장·교구장 카드에서 바로 사라집니다. 실수로 지웠다면 SQL/기기 저장을 되돌려야 합니다.</span>', '삭제', async function () {
+      await Api.adminDeleteMember(mid);
+      closeModal();
+      render();
+      toast('순원을 삭제했습니다.');
+    });
   }
 
   /* ---------------- 목사님께 (비공개 메시지) ---------------- */
@@ -2223,6 +2520,10 @@
       if (!el) return;
       var act = el.dataset.act, id = el.dataset.id, mid = el.dataset.mid;
       if (act === 'edit-me') { openInfoModal(mid); return; }
+      if (act === 'adm-add') { openAdminMemberModal({}); return; }
+      if (act === 'adm-add-role') { openAdminMemberModal({ role: el.dataset.role, community: state.community, district: state.district !== 'all' ? state.district : '', sun: state.sun !== 'all' ? state.sun : '' }); return; }
+      if (act === 'adm-edit') { openAdminMemberModal({ id: mid }); return; }
+      if (act === 'adm-del') { openDeleteMemberModal(mid); return; }
       if (act === 'leader-logout') { state.leaderVerified = false; state.leaderScope = ''; state.leaderCode = ''; render(); return; }
       if (act === 'lr-all') {
         var on = el.dataset.v === 'all';
