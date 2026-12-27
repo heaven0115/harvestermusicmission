@@ -1179,7 +1179,7 @@
       '<div style="display:flex;justify-content:center;margin-bottom:8px"><button type="button" class="btn-sm" id="miPick">📷 사진 올리기 / 바꾸기</button></div>' +
       '<input type="file" id="miFile" accept="image/*" hidden>' +
       '<div class="field" style="margin-top:6px"><label for="miPhone">연락처 (전화번호)</label>' +
-        '<input id="miPhone" type="text" inputmode="text" autocomplete="off" value="' + esc(e.phone || '') + '" placeholder="예: 000-000-0000"></div>' +
+        '<input id="miPhone" type="text" inputmode="text" autocomplete="off" value="' + esc(e.phone || '') + '" placeholder="전화번호를 적어 주세요"></div>' +
       '<div class="field"><label for="miAddr">주소</label>' +
         '<input id="miAddr" type="text" inputmode="text" autocomplete="off" value="' + esc(e.address || '') + '" placeholder="예: 12345 Example St. Cerritos CA"></div>' +
       '<p class="hint">사진은 자동으로 줄여 JPEG 300KB 이하로 저장합니다. 이름·교구·순 변경은 담당 목사님께 알려 주세요.</p>' +
@@ -2006,7 +2006,7 @@
       '<div style="display:flex;justify-content:center;margin-bottom:8px"><button type="button" class="btn-sm" id="ldPick">📷 순장 사진 올리기 / 바꾸기</button></div>' +
       '<input type="file" id="ldFile" accept="image/*" hidden>' +
       '<div class="field"><label for="ldName">순장 이름</label><input id="ldName" type="text" autocomplete="off" value="' + esc(name) + '"></div>' +
-      '<div class="field"><label for="ldPhone">연락처</label><input id="ldPhone" type="text" inputmode="text" autocomplete="off" value="' + esc(phone) + '" placeholder="예: 000-000-0000"></div>' +
+      '<div class="field"><label for="ldPhone">연락처</label><input id="ldPhone" type="text" inputmode="text" autocomplete="off" value="' + esc(phone) + '" placeholder="전화번호를 적어 주세요"></div>' +
       '<div class="field"><label for="ldNote">순장 카드에 보일 한 줄 안내 (선택)</label><input id="ldNote" type="text" autocomplete="off" value="' + esc(note) + '" placeholder="예: 이번 주 화요일 오전 10시 모임"></div>' +
       '<p class="err" id="ldErr"></p></div>' +
       '<div class="modal-foot"><button type="button" class="btn ghost" data-close="1">취소</button>' +
