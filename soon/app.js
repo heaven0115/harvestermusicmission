@@ -1050,7 +1050,7 @@
         (ld.photo ? '<img src="' + esc(ld.photo) + '" alt="' + esc(ld.name) + ' 순장 사진" loading="lazy">' : '<span class="pini" aria-hidden="true">' + esc(initialOf(ld.name)) + '</span>') +
       '</div>' +
       '<div class="linfo">' +
-        '<div class="lrole">' + (big ? '⭐ 순장 카드 · ' : '') + esc(ld.role || '순장') + '</div>' +
+        '<div class="lrole">' + (big ? '⭐ 순장 카드' + (ld.role && ld.role !== '순장' ? ' · ' + esc(ld.role) : '') : esc(ld.role || '순장')) + '</div>' +
         '<div class="lname">' + esc(ld.name) + '</div>' +
         '<div class="lmeta">' + esc(meta) + (ld.jikbun ? ' · ' + esc(ld.jikbun) : '') + '</div>' +
         (ld.phone ? '<div class="lphone">📞 ' + esc(ld.phone) + '</div>' : '<div class="lphone none">연락처가 아직 없습니다</div>') +
