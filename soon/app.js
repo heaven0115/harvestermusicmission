@@ -1155,11 +1155,15 @@
     if (url) return '<span class="' + c + '"><img src="' + esc(url) + '" alt="" loading="lazy"></span>';
     return '<span class="' + c + '"><span class="pini" aria-hidden="true">' + esc(initialOf(name)) + '</span></span>';
   }
+  function pastorSmsBody(comm) {
+    var pastor = (comm === '믿음' || comm === '소망') ? '최용진' : '유효석';
+    return '안녕하세요 ' + pastor + ' 목사입니다!\n주일날 못뵌거 같아 메시지 드립니다!\n메시지 확인하시면 연락부탁드려요';
+  }
   function smsBodyForLeader(ld) {
-    return '안녕하세요, ' + ld.name + ' 순장님. ' + ld.community + ' 공동체 ' + [ld.district, ld.sun].filter(Boolean).join(' ') + ' 순원입니다.';
+    return pastorSmsBody(ld && ld.community);
   }
   function smsBodyForMember(m, key) {
-    return '안녕하세요, ' + m.name + '님. ' + key + ' 공동체 ' + [m.district, m.sun].filter(Boolean).join(' ') + ' 순원입니다.';
+    return pastorSmsBody(key || (m && m.community));
   }
   function leaderCardHTML(ld, big) {
     var tel = telHref(ld.phone), sms = smsHref(ld.phone, smsBodyForLeader(ld));
@@ -1977,7 +1981,7 @@
           '</div>' +
           (m.phone ? '<div class="akv"><span class="lab">연락처</span><b>' + esc(m.phone) + '</b>' +
             (tel ? '<a class="btn-sm tel" href="' + esc(tel) + '">📞 전화</a>' : '') +
-            (tel ? '<a class="btn-sm sms" href="' + esc(smsHref(m.phone, '안녕하세요. 담당 목사님입니다.')) + '">💬 문자</a>' : '') + '</div>' : '') +
+            (tel ? '<a class="btn-sm sms" href="' + esc(smsHref(m.phone, pastorSmsBody(m.community))) + '">💬 문자</a>' : '') + '</div>' : '') +
           '<div class="abody">' + esc(m.body) + '</div>' +
           '<div class="note-box"><label for="msgNote-' + esc(m.id) + '">답장·메모 (담당 목사님만 봄)</label>' +
             '<textarea id="msgNote-' + esc(m.id) + '" data-note-for="' + esc(m.id) + '">' + esc(m.reply_note || '') + '</textarea></div>' +
@@ -2033,7 +2037,7 @@
           '<div class="akv"><span class="lab">희망 일시</span><b>' + esc([v.preferred_date ? fmtDate(v.preferred_date) : '날짜 미정', v.preferred_time || ''].filter(Boolean).join(' · ')) + '</b></div>' +
           (v.phone ? '<div class="akv"><span class="lab">연락처</span><b>' + esc(v.phone) + '</b>' +
             (tel ? '<a class="btn-sm tel" href="' + esc(tel) + '">📞 전화</a>' : '') +
-            (tel ? '<a class="btn-sm sms" href="' + esc(smsHref(v.phone, '안녕하세요. 담당 목사님입니다.')) + '">💬 문자</a>' : '') + '</div>' : '') +
+            (tel ? '<a class="btn-sm sms" href="' + esc(smsHref(v.phone, pastorSmsBody(v.community))) + '">💬 문자</a>' : '') + '</div>' : '') +
           (v.address ? '<div class="akv"><span class="lab">주소</span><b>' + esc(v.address) + '</b></div>' : '') +
           (v.note ? '<div class="abody">' + esc(v.note) + '</div>' : '') +
           '<div class="note-box"><label for="visMemo-' + esc(v.id) + '">목사님 메모 (일정·방문 결과)</label>' +

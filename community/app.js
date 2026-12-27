@@ -15,7 +15,7 @@
   var SS_SESSION = 'cpc_community_session_v1';
   var SS_SUNDAY = 'cpc_community_sunday_v1';
   var LS_LOCAL = 'cpc_community_local_v1';
-  var LS_SMS = 'cpc_community_sms_v1';
+  var LS_SMS = 'cpc_community_sms_v2_';
   var ADMIN_SCOPE = '__admin__';
 
   /* 방(공동체) — data.enc.json 의 community.key 와 같은 값 */
@@ -24,7 +24,11 @@
   var ROLES = ['', '순장', '부순장', '교구장', '교구장·순장'];
   var TITLES = ['명예권사', '은퇴장로', '협동안수집사', '안수집사', '전도사', '목사', '장로', '권사', '집사', '사모', '성도'];
 
-  var DEFAULT_SMS = '[세리토스장로교회 {공동체}]\n{날짜} 주일 예배에 함께하지 못하신 {이름} 가정에 안부를 여쭙습니다.\n혹시 몸이 불편하시거나 어려움이 있으시면 언제든 알려 주세요. 가정에 주님의 평강이 가득하기를 기도합니다.\n- 유효석 목사';
+  function defaultSmsFor(key) {
+    var pastor = (key === '믿음' || key === '소망') ? '최용진' : '유효석';
+    return '안녕하세요 ' + pastor + ' 목사입니다!\n주일날 못뵌거 같아 메시지 드립니다!\n메시지 확인하시면 연락부탁드려요';
+  }
+  var DEFAULT_SMS = defaultSmsFor('생명');
 
   var state = {
     pass: '',
@@ -1224,11 +1228,12 @@
   }
 
   /* ---------------- 문자 문구 ---------------- */
-  function smsTemplate() {
-    try { return localStorage.getItem(LS_SMS) || DEFAULT_SMS; } catch (e) { return DEFAULT_SMS; }
+  function smsTemplate(key) {
+    var k = key || state.community;
+    try { return localStorage.getItem(LS_SMS + k) || defaultSmsFor(k); } catch (e) { return defaultSmsFor(k); }
   }
   function buildSms(m) {
-    return smsTemplate()
+    return smsTemplate(state.community)
       .replace(/\{이름\}/g, m.name)
       .replace(/\{공동체\}/g, commName(state.community))
       .replace(/\{날짜\}/g, fmtDateShort(state.sunday))
@@ -1258,7 +1263,7 @@
     preview();
     $('tplText').addEventListener('input', preview);
     $('tplSave').addEventListener('click', function () {
-      try { localStorage.setItem(LS_SMS, $('tplText').value); } catch (e) {}
+      try { localStorage.setItem(LS_SMS + state.community, $('tplText').value); } catch (e) {}
       closeModal();
       renderPanel();
       toast('문자 문구를 저장했습니다.');
@@ -1883,7 +1888,7 @@
       var el = e.target.closest('[data-act]');
       if (!el) return;
       if (el.dataset.act === 'reset-sms') {
-        $('tplText').value = DEFAULT_SMS;
+        $('tplText').value = defaultSmsFor(state.community);
         $('tplText').dispatchEvent(new Event('input'));
       } else if (el.dataset.act === 'restore') {
         restoreMember(el.dataset.mid);
