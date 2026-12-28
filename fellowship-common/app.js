@@ -319,24 +319,68 @@
   // 가장 최근 사진이 보이고, 관리자가 삭제하면 그 이름의 줄을 모두 지워 예전 사진이 되살아나지 않게 합니다.
   function profileMap() {
     var map = {};
+    var latestT = {};
     ((state.data && state.data.notices) || []).forEach(function (n) {
       if (!n || n.title !== PROFILE_NOTICE_TAG || !n.body) return;
       var o = null;
       try { o = JSON.parse(n.body); } catch (e) { return; }
-      if (!o || !o.path) return;
+      if (!o) return;
       var nm = normName(o.name);
       if (!nm) return;
       var k = nameKey(nm);
       var t = new Date(o.at || n.created_at || 0).getTime();
       if (isNaN(t)) t = 0;
-      if (!map[k] || t > map[k].t) {
-        map[k] = {
-          name: nm, path: String(o.path), by: normName(o.by || ''),
-          at: o.at || n.created_at || '', noticeId: n.id, t: t
-        };
+      if (latestT[k] == null || t >= latestT[k]) {
+        latestT[k] = t;
+        if (o.removed || !o.path) {
+          delete map[k];
+        } else {
+          map[k] = {
+            name: nm, path: String(o.path), by: normName(o.by || ''),
+            at: o.at || n.created_at || '', noticeId: n.id, t: t
+          };
+        }
       }
     });
     return map;
+  }
+  function profileHistory(name) {
+    var key = nameKey(name);
+    if (!key) return [];
+    var items = [];
+    ((state.data && state.data.notices) || []).forEach(function (n) {
+      if (!n || n.title !== PROFILE_NOTICE_TAG || !n.body) return;
+      var o = null;
+      try { o = JSON.parse(n.body); } catch (e) { return; }
+      if (!o) return;
+      var nm = normName(o.name);
+      if (!nm || nameKey(nm) !== key) return;
+      var t = new Date(o.at || n.created_at || 0).getTime();
+      if (isNaN(t)) t = 0;
+      items.push({
+        name: nm,
+        path: o.removed ? '' : String(o.path || ''),
+        removed: !!o.removed || !o.path,
+        by: normName(o.by || ''),
+        at: o.at || n.created_at || '',
+        noticeId: n.id,
+        t: t
+      });
+    });
+    items.sort(function (a, b) { return a.t - b.t; });
+    return items;
+  }
+  function prevProfilePhoto(name) {
+    var cur = profileOf(name);
+    if (!cur) return null;
+    var hist = profileHistory(name);
+    for (var i = hist.length - 1; i >= 0; i--) {
+      var h = hist[i];
+      if (!h.removed && h.path && h.path !== cur.path) {
+        return h;
+      }
+    }
+    return null;
   }
   function profileOf(name) {
     if (!normName(name)) return null;
@@ -910,6 +954,7 @@
       '<button type="button" class="link-btn" data-act="roster-reload">새로고침</button></div>' +
       '<p class="hint">QR·출석 올리기로 등록된 분과 연락처가 모입니다. 사진 <b>' + photoCount + '명</b> · 연락처 <b>' + contactCount + '명</b></p>' +
       '<div class="roster-tools">' +
+      '<button type="button" class="roster-photo-btn is-admin-add" data-act="admin-add-members">➕ 회원 추가</button>' +
       '<button type="button" class="roster-photo-btn is-contact" data-act="my-contact">✏️ 내 연락처 입력</button>' +
       '<button type="button" class="roster-photo-btn" data-act="my-photo">📷 내 사진 올리기</button>' +
       '</div>' +
@@ -1119,6 +1164,98 @@
   }
 
   // 새 이름을 이 방의 회원 명부에 한 줄 덧붙입니다(이미 있는 이름은 부르는 쪽에서 걸러 냅니다).
+  function openAdminAddMembersForm() {
+    if (!isAdmin()) {
+      openAdminLogin('회원을 직접 추가·업로드하려면 관리자 PIN을 입력해 주세요.');
+      return;
+    }
+    openSheet('➕ 회원 추가 · 일괄 업로드',
+      '<form id="admin-members-form">' +
+      '<p class="hint" style="margin:0 0 10px">한 명씩 입력하거나, 여러 명을 한 줄에 한 분씩 붙여 넣어 한꺼번에 등록할 수 있습니다.<br>전화번호·주소는 쉼표(<code>,</code>)로 구분해 선택 입력할 수 있어요.</p>' +
+      '<div class="field"><label class="field-label" for="admin-members-text">회원 명단 입력</label>' +
+      '<textarea id="admin-members-text" name="bulk" rows="6" placeholder="예시)&#10;홍길동 집사&#10;김영희 권사, 714-123-4567&#10;이철수 장로, 714-987-6543, 12345 Main St, Cerritos" style="width:100%;box-sizing:border-box;border:1px solid #d5dbe7;border-radius:12px;padding:12px;font-size:15px;line-height:1.5;font-family:inherit;resize:vertical"></textarea></div>' +
+      '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary">명부에 추가</button></div>' +
+      '</form>', true);
+
+    var form = $('#admin-members-form');
+    if (!form) return;
+    setTimeout(function () { var ta = $('#admin-members-text'); if (ta) ta.focus(); }, 60);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var raw = String((form.bulk && form.bulk.value) || '');
+      var lines = raw.split(/\r?\n/);
+      var existing = {};
+      rosterFromData().forEach(function (n) { existing[nameKey(n)] = true; });
+      var newNames = [];
+      var seenInBatch = {};
+      var contacts = [];
+
+      lines.forEach(function (line) {
+        var trimmed = line.trim();
+        if (!trimmed) return;
+        var parts = trimmed.split(/[\t,]+/).map(function (s) { return s.trim(); });
+        var nm = normName(parts[0] || '');
+        if (!nm) return;
+        var k = nameKey(nm);
+        if (!existing[k] && !seenInBatch[k]) {
+          seenInBatch[k] = true;
+          newNames.push(nm);
+        }
+        var ph = normName(parts[1] || '');
+        var addr = normName(parts.slice(2).join(', ') || '');
+        if (ph || addr) {
+          contacts.push({ name: nm, phone: ph, address: addr });
+        }
+      });
+
+      if (!newNames.length && !contacts.length) {
+        toast('추가할 새 이름을 입력해 주세요. (이미 등록된 이름은 자동 제외됩니다)', true);
+        return;
+      }
+
+      var btn = form.querySelector('button[type=submit]');
+      if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+
+      var chain = Promise.resolve();
+      if (newNames.length) {
+        chain = chain.then(function () {
+          var payload = { add: newNames, src: 'admin', at: new Date().toISOString() };
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: MEMBER_NOTICE_TAG,
+            p_body: JSON.stringify(payload), p_author: '관리자', p_pinned: false
+          }).then(function () {
+            if (!state.data) state.data = {};
+            if (!Array.isArray(state.data.notices)) state.data.notices = [];
+            state.data.notices.unshift({
+              id: 'local-' + Date.now(), title: MEMBER_NOTICE_TAG,
+              body: JSON.stringify(payload), author: '관리자',
+              created_at: payload.at, pinned: false
+            });
+          });
+        });
+      }
+      contacts.forEach(function (c) {
+        chain = chain.then(function () {
+          return saveContactRecord(c.name, c.phone, c.address, '관리자');
+        });
+      });
+
+      chain.then(function () {
+        closeSheet();
+        var msg = [];
+        if (newNames.length) msg.push('회원 ' + newNames.length + '명 추가');
+        if (contacts.length) msg.push('연락처 ' + contacts.length + '건 저장');
+        toast(msg.join(' · ') + '했습니다.');
+        render();
+        loadData(false);
+      }, function (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '명부에 추가'; }
+        handleError(e, '회원을 추가하지 못했습니다.');
+      });
+    });
+  }
+
   function registerMember(name, code) {
     return rpc('add_notice', {
       p_room: ROOM,
@@ -3086,15 +3223,24 @@
     }
     var curName = fixed ? normName(name) : saved;
     var cur = curName ? profileOf(curName) : null;
+    var prev = cur ? prevProfilePhoto(curName) : null;
     var namesList = roster.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
 
     var whoHtml = fixed
       ? '<div class="profile-who">' +
-        '<div><strong>' + esc(normName(name)) + '</strong><span>' + (cur ? '지금 사진이 있어요. 새 사진으로 바꿀 수 있습니다.' : '아직 사진이 없습니다. 사진을 올려 주세요.') + '</span></div></div>'
+        '<div><strong>' + esc(normName(name)) + '</strong><span>' + (cur ? '지금 사진이 있어요. 새 사진으로 바꾸거나 되돌릴 수 있습니다.' : '아직 사진이 없습니다. 사진을 올려 주세요.') + '</span></div></div>'
       : '<div class="field"><label class="field-label" for="profile-person">내 이름</label>' +
         '<input id="profile-person" name="person" list="profile-names" value="' + esc(saved) + '" placeholder="회원 명부에 있는 내 이름 (예: 홍길동 권사)" maxlength="30" autocomplete="name" required>' +
         '<datalist id="profile-names">' + namesList + '</datalist>' +
         '<p class="hint" style="margin:6px 0 0">회원 명부에 보이는 이름을 그대로 적어 주세요. 예: 홍길동 권사</p></div>';
+
+    var undoBtns = '';
+    if (cur && curName) {
+      if (prev) {
+        undoBtns += '<button type="button" class="profile-undo" id="profile-revert-prev">↩️ 이전 사진으로 되돌리기</button>';
+      }
+      undoBtns += '<button type="button" class="profile-undo is-remove" id="profile-revert-remove">↩️ 올린 사진 빼기 (되돌리기)</button>';
+    }
 
     openSheet(fixed ? normName(name) + ' 사진' : '📷 내 사진 올리기',
       '<form id="profile-form">' + whoHtml +
@@ -3104,7 +3250,8 @@
       '<p class="hint" style="margin:0 0 10px">얼굴이 잘 나온 사진을 골라 주세요. 올리면 보기 좋게 동그랗게 자동으로 줄여 저장합니다.</p>' +
       '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>취소</button>' +
       '<button type="submit" class="btn btn-primary">' + (cur ? '사진 바꾸기' : '사진 올리기') + '</button></div>' +
-      (fixed && cur && isAdmin() ? '<button type="button" class="profile-del" id="profile-del">🗑️ 이 회원의 사진 삭제</button>' : '') +
+      undoBtns +
+      (fixed && cur && isAdmin() ? '<button type="button" class="profile-del" id="profile-del">🗑️ 이 회원의 사진 완전 삭제 (관리자)</button>' : '') +
       '</form>', true);
 
     var pick = $('#profile-pick');
@@ -3133,6 +3280,22 @@
         var target = normName(name);
         closeSheet();
         askDeleteProfilePhoto(target);
+      });
+    }
+    var revertPrevBtn = $('#profile-revert-prev');
+    if (revertPrevBtn && prev) {
+      revertPrevBtn.addEventListener('click', function () {
+        var target = normName(curName);
+        closeSheet();
+        askRevertProfilePhoto(target, prev);
+      });
+    }
+    var revertRemBtn = $('#profile-revert-remove');
+    if (revertRemBtn) {
+      revertRemBtn.addEventListener('click', function () {
+        var target = normName(curName);
+        closeSheet();
+        askRevertProfilePhoto(target, null);
       });
     }
 
@@ -3170,6 +3333,46 @@
       } else {
         run();
       }
+    });
+  }
+
+  function saveProfileRecord(rec) {
+    return rpc('add_notice', {
+      p_room: ROOM, p_code: state.code, p_title: PROFILE_NOTICE_TAG,
+      p_body: JSON.stringify(rec), p_author: rec.by || ROOM_NAME, p_pinned: false
+    }).then(function () {
+      if (!state.data) state.data = {};
+      if (!Array.isArray(state.data.notices)) state.data.notices = [];
+      state.data.notices.unshift({
+        id: 'local-' + Date.now(), title: PROFILE_NOTICE_TAG, body: JSON.stringify(rec),
+        author: rec.by || ROOM_NAME, created_at: rec.at, pinned: false
+      });
+      return rec;
+    });
+  }
+
+  function askRevertProfilePhoto(name, prevRec) {
+    var title = prevRec ? '이전 사진으로 되돌리기' : '올린 사진 빼기 (되돌리기)';
+    var desc = prevRec
+      ? '「' + name + '」 님의 사진을 바로 이전 사진으로 되돌릴까요?'
+      : '「' + name + '」 님의 올린 사진을 내려서 사진 없음 상태로 되돌릴까요?\n언제든 다시 사진을 올리실 수 있습니다.';
+    uiConfirm({
+      icon: '↩️', title: title, desc: desc,
+      okText: prevRec ? '되돌리기' : '사진 빼기', cancelText: '취소'
+    }).then(function (ok) {
+      if (!ok) return;
+      var by = isAdmin() ? '관리자' : normName(name);
+      var rec = prevRec
+        ? { name: normName(name), path: prevRec.path, by: by, at: new Date().toISOString() }
+        : { name: normName(name), path: '', removed: true, by: by, at: new Date().toISOString() };
+      saveProfileRecord(rec).then(function () {
+        closeSheet(); closeLightbox();
+        toast(prevRec ? '「' + name + '」 이전 사진으로 되돌렸습니다.' : '「' + name + '」 올린 사진을 되돌렸습니다.');
+        render();
+        loadData(false);
+      }, function (e) {
+        handleError(e, '사진을 되돌리지 못했습니다.');
+      });
     });
   }
 
@@ -3219,6 +3422,7 @@
       '<div class="lightbox-bar"><div class="cap">' + esc(p.name) +
       '<small>' + (p.by ? esc(p.by) + ' · ' : '') + (p.at ? fmtFull(p.at) : '') + '</small></div>' +
       '<button data-close>닫기</button>' +
+      '<button data-revert-profile="' + esc(p.name) + '">되돌리기</button>' +
       (isAdmin() ? '<button data-del-profile="' + esc(p.name) + '">사진 삭제</button>' : '') + '</div>' +
       '<img src="' + photoUrl(p.path) + '" alt="' + esc(p.name) + ' 사진">';
     el.lightbox.hidden = false;
@@ -3336,6 +3540,7 @@
         return;
       }
       if (act === 'open-photo') { openPhoto(id); return; }
+      if (act === 'admin-add-members') { openAdminAddMembersForm(); return; }
       if (act === 'my-contact') { openContactForm(''); return; }
       if (act === 'member-contact') { openContactForm(t.getAttribute('data-name') || ''); return; }
       if (act === 'my-photo') { openProfileForm(''); return; }
@@ -3782,6 +3987,13 @@
     });
     el.lightbox.addEventListener('click', function (ev) {
       if (ev.target === el.lightbox || ev.target.closest('[data-close]')) { closeLightbox(); return; }
+      var revp = ev.target.closest('[data-revert-profile]');
+      if (revp) {
+        var rname = revp.getAttribute('data-revert-profile') || '';
+        closeLightbox();
+        openProfileForm(rname);
+        return;
+      }
       var delp = ev.target.closest('[data-del-profile]');
       if (delp) { askDeleteProfilePhoto(delp.getAttribute('data-del-profile') || ''); return; }
       var del = ev.target.closest('[data-del-photo]');

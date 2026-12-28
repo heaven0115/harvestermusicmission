@@ -727,6 +727,8 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 
 .roster-tools{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .roster-photo-btn{border:0;border-radius:999px;background:#eef3fd;color:var(--brand);font-weight:800;font-size:13px;padding:8px 14px;font-family:inherit;cursor:pointer}
+.roster-photo-btn.is-admin-add{background:#e9f7ef;color:#146c43;border:1px solid #b7e4c7}
+.roster-photo-btn.is-admin-add:active{background:#d4f0e0}
 .roster-photo-btn.is-contact{background:#1c3a6e;color:#fff}
 .roster-photo-btn.is-contact:active{background:#162d57}
 .roster-photo-btn:active{background:#dfe8fb}
@@ -770,6 +772,10 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .profile-who span:not(.avatar){display:block;margin-top:3px;font-size:12.5px;color:var(--muted);line-height:1.5}
 .profile-preview{display:flex;justify-content:center;margin:0 0 12px}
 .profile-preview .avatar{width:104px;height:104px;font-size:40px;box-shadow:0 6px 18px rgba(20,32,64,.12)}
+.profile-undo{width:100%;margin-top:8px;border:1px solid #cddaf4;border-radius:12px;background:#eef3fd;color:#1c3a6e;font-weight:800;font-size:14px;padding:11px 12px;font-family:inherit;cursor:pointer}
+.profile-undo:active{background:#dfe8fb}
+.profile-undo.is-remove{border-color:#ead9b8;background:#fff8eb;color:#8a5600}
+.profile-undo.is-remove:active{background:#fcefd6}
 .profile-del{width:100%;margin-top:8px;border:0;border-radius:12px;background:#fdeceb;color:var(--danger);font-weight:700;font-size:14px;padding:11px 12px;font-family:inherit}
 .profile-del:active{background:#fbdcd9}
 
