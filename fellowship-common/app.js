@@ -656,8 +656,11 @@
     var out = '<div class="org-summary">' +
       '<span class="muted">반장 <b>' + leaderCount + '/' + groups.length + '</b>반 · 등록 반원 <b>' + totalMembers + '</b>명</span>' +
       '<div class="org-summary-btns">' +
+      '<button type="button" class="org-mini-btn org-photo-top-btn" data-act="my-photo">📷 내 사진 올리기</button>' +
       '<button type="button" class="org-mini-btn" data-act="org-copy">명단 복사</button>' +
       '</div></div>';
+
+    out += '<div class="org-self-guide">아래 반 카드에 <b>본인 이름을 직접 추가</b>하고, <b>이름이나 📷 내 사진 올리기</b>를 눌러 얼굴 사진을 올려 주세요! (이름과 얼굴이 자동으로 함께 표시됩니다)</div>';
 
     out += '<section class="card">' +
       '<div class="org-card-head"><h2>임원 · 부장 · 차장</h2>' +
@@ -695,12 +698,12 @@
         '<div class="chips">' + (members.length ? members.map(function (m, idx) {
           return isAdmin()
             ? '<button type="button" class="chip with-face" data-act="org-rm-member" data-gid="' + esc(g.id) + '" data-idx="' + idx + '" title="눌러서 삭제">' + avatarHtml(m, 'avatar-xs') + esc(m) + ' ✕</button>'
-            : '<span class="chip is-static with-face">' + avatarHtml(m, 'avatar-xs') + esc(m) + '</span>';
-        }).join('') : '<span class="muted" style="font-size:13.5px">아직 등록된 반원이 없습니다.' + (isAdmin() ? ' 아래에서 추가해 주세요.' : '') + '</span>') + '</div>' +
-        (isAdmin() ? '<form class="att-form" data-org-add="' + esc(g.id) + '">' +
-          '<input name="name" placeholder="' + esc(g.name) + ' 반원 이름 입력 (예: 홍길동 집사)" maxlength="30" autocomplete="off" enterkeyhint="done">' +
-          '<button type="submit">+ 추가</button>' +
-        '</form>' : '') +
+            : '<button type="button" class="chip with-face is-photo-btn" data-act="profile-photo" data-name="' + esc(m) + '" title="눌러서 내 얼굴 사진 올리기 · 보기">' + avatarHtml(m, 'avatar-xs') + esc(m) + '</button>';
+        }).join('') : '<span class="muted" style="font-size:13.5px">아직 등록된 반원이 없습니다. 아래에서 이름을 추가해 주세요.</span>') + '</div>' +
+        '<form class="att-form att-self org-self-add" data-org-add="' + esc(g.id) + '">' +
+          '<input name="name" placeholder="' + esc(g.name) + ' 내 이름 입력 (예: 홍길동 집사)" maxlength="30" autocomplete="off" enterkeyhint="done">' +
+          '<button type="submit">+ 이름 추가</button>' +
+        '</form>' +
         '</article>';
     }).join('');
 
@@ -3345,9 +3348,8 @@
       var ogid = form.getAttribute('data-org-add');
       if (ogid) {
         ev.preventDefault();
-        if (!isAdmin()) return;
         var oInput = form.querySelector('input[name=name]');
-        var mName = (oInput.value || '').trim();
+        var mName = normName((oInput.value || '').trim());
         if (!mName) { oInput.focus(); return; }
         var oBtn = form.querySelector('button[type=submit]');
         oBtn.disabled = true;
@@ -3355,8 +3357,13 @@
         var grp = (nextOrg.groups || []).filter(function (g) { return String(g.id) === String(ogid); })[0];
         if (!grp) { oBtn.disabled = false; return; }
         if (!Array.isArray(grp.members)) grp.members = [];
+        if (grp.members.some(function (n) { return nameKey(n) === nameKey(mName); })) {
+          oBtn.disabled = false;
+          toast(mName + ' 님은 이미 ' + grp.name + '에 등록돼 있습니다. 이름을 눌러 사진을 올려 주세요.');
+          return;
+        }
         grp.members.push(mName);
-        saveOrgData(nextOrg, grp.name + '에 추가했습니다.').then(function () {
+        saveOrgData(nextOrg, grp.name + '에 추가했습니다. 이름을 눌러 얼굴 사진을 올려 주세요!').then(function () {
           oBtn.disabled = false;
         }, function () {
           oBtn.disabled = false;

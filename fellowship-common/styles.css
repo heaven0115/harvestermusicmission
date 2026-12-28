@@ -395,6 +395,11 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .att-self{display:flex;gap:8px;margin-top:0}
 .att-self input{flex:1;min-width:0;min-height:48px;font-size:17px !important;padding:10px 14px !important;border-radius:10px !important}
 .att-self button{min-height:48px;padding:0 18px !important;font-size:16px !important;font-weight:800 !important;white-space:nowrap;border-radius:10px !important}
+.org-self-guide{margin:0 0 12px;padding:11px 13px;border-radius:12px;background:#f4f7fc;border:1px solid #d7e1f2;font-size:14px;line-height:1.5;color:#1c3a6e;word-break:keep-all}
+.org-photo-top-btn{background:#1c3a6e !important;color:#fff !important;border-color:#1c3a6e !important;font-weight:700 !important}
+.org-self-add{margin-top:12px}
+.chip.is-photo-btn{cursor:pointer;border:1px solid #c9d8f0;background:#fff;transition:transform .12s,box-shadow .12s}
+.chip.is-photo-btn:active{transform:scale(.97);background:#eef4ff}
 
 /* ---------- 인쇄 · PDF 종이: 오리지날 「전도회 정기모임 보고서」 양식 ---------- */
 /* US Letter 세로 816×1056px 한 장 — 원본 PDF와 같은 제목·표·세 칸·서명 배치 */
