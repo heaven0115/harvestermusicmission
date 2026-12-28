@@ -393,16 +393,50 @@
     });
     return out;
   }
-  /* 임원 카드도 같은 수정 내역을 반영 (원본 이름·팀으로 대원과 연결) */
+  /* 임원 카드도 같은 수정 내역을 반영 (전용 키 officer:<team>:<role> 우선, 없으면 원본 이름·팀으로 대원과 연결) */
+  function officerEditKey(team, role) {
+    return 'officer:' + (team.id || team.name) + ':' + role;
+  }
   function teamOfficers(team) {
     var eff = effectiveBase();
     return (team.officers || []).map(function (o) {
+      var offKey = officerEditKey(team, o.role);
       var hit = null;
       eff.forEach(function (m) {
         if (!hit && m.orig.name === o.name && m.orig.team === team.name) hit = m;
       });
-      if (!hit || hit.teamName !== team.name) return o;
-      return { role: o.role, name: hit.name, jikbun: hit.jikbun, phone: hit.phone };
+      var ov = state.edits[offKey];
+      if (ov) {
+        return {
+          role: ov.role || o.role,
+          origRole: o.role,
+          editKey: offKey,
+          memberId: hit && hit.teamName === team.name ? hit.id : null,
+          name: ov.name || o.name,
+          jikbun: ov.position != null ? ov.position : (o.jikbun || ''),
+          phone: ov.phone != null ? ov.phone : (o.phone || '')
+        };
+      }
+      if (!hit || hit.teamName !== team.name) {
+        return {
+          role: o.role,
+          origRole: o.role,
+          editKey: offKey,
+          memberId: null,
+          name: o.name,
+          jikbun: o.jikbun || '',
+          phone: o.phone || ''
+        };
+      }
+      return {
+        role: o.role,
+        origRole: o.role,
+        editKey: offKey,
+        memberId: hit.id,
+        name: hit.name,
+        jikbun: hit.jikbun,
+        phone: hit.phone
+      };
     });
   }
   function allMemberList() {
@@ -528,7 +562,9 @@
       html += '<div class="officers">';
       offs.forEach(function (o) {
         var href = telHref(o.phone);
-        html += '<div class="off"><div class="off-role">' + esc(o.role) + '</div>' +
+        html += '<div class="off"><div class="off-head"><div class="off-role">' + esc(o.role) + '</div>' +
+          (isAdmin() ? '<button class="off-edit" data-act="edit-officer" data-team="' + esc(team.id) + '" data-role="' + esc(o.origRole || o.role) + '">✏️ 수정</button>' : '') +
+          '</div>' +
           '<div class="off-name">' + esc(o.name) + '</div>' +
           (o.jikbun ? '<div class="off-meta">' + esc(o.jikbun) + '</div>' : '') +
           (href ? '<a class="off-tel" href="' + href + '">' + esc(o.phone) + '</a>' : '<div class="off-tel" style="color:#8c96a3">연락처 없음</div>') +
@@ -1892,6 +1928,90 @@
     openMemberForm(found.member);
   }
 
+  /* --- 임원(지휘·반주·대장·총무) 카드 수정 --- */
+  function openOfficerForm(teamId, origRole) {
+    var team = teamById(teamId) || teamById(state.team);
+    if (!team) return;
+    if (!isAdmin()) {
+      openAdminModal(function () { openOfficerForm(teamId, origRole); }, '담당자 번호를 입력하면 지휘·반주·대장·총무 정보를 수정할 수 있습니다.');
+      return;
+    }
+    var off = teamOfficers(team).filter(function (o) { return (o.origRole || o.role) === origRole; })[0];
+    if (!off) return;
+    var linkedMember = off.memberId ? memberById(off.memberId) : null;
+    var html = '<div class="modal-head"><h2>✏️ ' + esc(off.role) + ' 정보 수정</h2><button class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="nm">' + esc(team.name) + ' · ' + esc(off.role) + '</div>' +
+      '<div class="mt">저장하면 모든 기기의 임원 카드에 바로 반영됩니다.</div></div>' +
+      '<div class="field"><label for="ofName">이름</label><input id="ofName" type="text" placeholder="예: 홍길동" autocomplete="off"></div>' +
+      '<div class="field"><label for="ofPos">직분 (선택)</label><input id="ofPos" type="text" placeholder="예: 집사, 권사, 안수집사" autocomplete="off"></div>' +
+      '<div class="field"><label for="ofPhone">연락처 (선택)</label><input id="ofPhone" type="text" inputmode="text" placeholder="예: (714) 555-1234" autocomplete="off"></div>' +
+      (linkedMember ? '<label class="of-sync"><input id="ofSync" type="checkbox"> <span>대원 명단의 <b>' + esc(linkedMember.name) + '</b> 카드도 함께 수정 <small>(다른 분으로 바꿀 때는 체크하지 마세요)</small></span></label>' : '') +
+      '<p class="err" id="ofErr"></p></div>' +
+      '<div class="modal-foot"><button class="btn grow" data-close="1">취소</button>' +
+      '<button class="btn primary grow" id="ofSave">저장</button></div>';
+    openModal(html);
+    $('ofName').value = off.name || '';
+    $('ofPos').value = off.jikbun || '';
+    $('ofPhone').value = off.phone || '';
+    $('ofSave').addEventListener('click', async function () {
+      var btn = this;
+      var name = $('ofName').value.trim();
+      var pos = $('ofPos').value.trim();
+      var phone = $('ofPhone').value.trim();
+      if (!name) { $('ofErr').textContent = '이름을 입력해 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '저장 중…'; $('ofErr').textContent = '';
+      try {
+        await rpc('upsert_choir_member_edit', {
+          p_admin_pin: state.admin,
+          p_member_id: off.editKey,
+          p_team: team.name,
+          p_part: '__officer__',
+          p_name: name,
+          p_position: pos,
+          p_role: off.role,
+          p_phone: phone
+        });
+        if (linkedMember && $('ofSync') && $('ofSync').checked) {
+          if (linkedMember.custom) {
+            await rpc('update_choir_custom_member', {
+              p_admin_pin: state.admin,
+              p_id: Number(String(linkedMember.id).slice(1)),
+              p_team: linkedMember.teamName,
+              p_part: linkedMember.part,
+              p_name: name,
+              p_position: pos,
+              p_role: (linkedMember.roles && linkedMember.roles[0]) || off.role,
+              p_phone: phone
+            });
+            var clist = await rpc('get_choir_custom_members', { p_entry_pin: state.pass });
+            state.custom = clist || [];
+          } else {
+            await rpc('upsert_choir_member_edit', {
+              p_admin_pin: state.admin,
+              p_member_id: linkedMember.id,
+              p_team: linkedMember.teamName,
+              p_part: linkedMember.part,
+              p_name: name,
+              p_position: pos,
+              p_role: (linkedMember.roles && linkedMember.roles[0]) || off.role,
+              p_phone: phone
+            });
+          }
+        }
+        var rows = await rpc('get_choir_member_edits', { p_entry_pin: state.pass });
+        state.edits = {};
+        (rows || []).forEach(function (r) { state.edits[r.member_id] = r; });
+        closeModal();
+        render();
+        toast(off.role + ' 정보를 ‘' + name + '’ 님으로 저장했습니다.');
+      } catch (e) {
+        $('ofErr').textContent = errText(e);
+        btn.disabled = false; btn.textContent = '저장';
+      }
+    });
+  }
+
   /* --- 대원 이름 수정 (한 대 명단을 표처럼 한 번에) --- */
   function openNamesModal(teamName) {
     if (!isAdmin()) {
@@ -2202,6 +2322,7 @@
       else if (act === 'del-member') deleteMember(el.dataset.mid);
       else if (act === 'add-member') openAddMemberModal();
       else if (act === 'edit-member') openEditMemberModal(el.dataset.mid);
+      else if (act === 'edit-officer') openOfficerForm(el.dataset.team, el.dataset.role);
       else if (act === 'add-link') openAddLinkModal();
       else if (act === 'del-link') deleteLink(el.dataset.pid);
       else if (act === 'play') togglePlay(el.dataset.pid);
