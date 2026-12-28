@@ -73,32 +73,33 @@
   var DEFAULT_CPC9_ORG = {
     officers: [
       { role: '회장', name: '홍광성 집사' },
-      { role: '부회장', name: '김동규 장로' },
-      { role: '부회장', name: '유계환 권사' },
-      { role: '총무', name: '홍원표 장로' },
+      { role: '부회장 (남)', name: '김동규 장로' },
+      { role: '부회장 (여)', name: '유계환 권사' },
+      { role: '총무', name: '박금승 장로' },
       { role: '회계', name: '고헬렌 권사' },
       { role: '부회계', name: '이종순 권사' },
-      { role: '서기', name: '임재영 장로' },
+      { role: '서기', name: '김동규 장로 (남부회장 겸직)' },
       { role: '회계감사', name: '이남재 집사' },
       { role: '선교전도부장', name: '김본옥 집사' },
       { role: '영성부장', name: '임재영 장로' },
-      { role: '영성부차장', name: '유계환 권사' },
+      { role: '영성부차장', name: '유계환 권사 (여부회장 겸직)' },
+      { role: '친교봉사부장', name: '박대니엘 장로' },
+      { role: '친교봉사부차장', name: '최주억 집사 (겸직)' },
       { role: '심방부장 (남)', name: '홍원표 장로' },
       { role: '심방부장 (여)', name: '김장강 권사' },
-      { role: '친교봉사부장', name: '박대니엘 장로' },
-      { role: '체육부장', name: '최주억 집사' }
+      { role: '체육부장', name: '최주억 집사 (겸직)' }
     ],
     groups: [
-      { id: 1, name: '1반', leader: '유계환 권사', members: [] },
-      { id: 2, name: '2반', leader: '박영자 권사', members: [] },
-      { id: 3, name: '3반', leader: '', members: [] },
-      { id: 4, name: '4반', leader: '정윤희 권사', members: [] },
-      { id: 5, name: '5반', leader: '고헬렌 권사', members: [] },
-      { id: 6, name: '6반', leader: '최주자 권사', members: [] },
-      { id: 7, name: '7반', leader: '황진자 권사', members: [] },
-      { id: 8, name: '8반', leader: '차옥희 권사', members: [] },
+      { id: 1, name: '1반', leader: '유계환 권사 (겸직)', members: [] },
+      { id: 2, name: '2반', leader: '유계환 권사 (겸직)', members: [] },
+      { id: 3, name: '3반', leader: '최주자 권사', members: [] },
+      { id: 4, name: '4반', leader: '최주자 권사', members: [] },
+      { id: 5, name: '5반', leader: '고헬렌 권사 (겸직)', members: [] },
+      { id: 6, name: '6반', leader: '고헬렌 권사 (겸직)', members: [] },
+      { id: 7, name: '7반', leader: '정에스더 권사', members: [] },
+      { id: 8, name: '8반', leader: '정에스더 권사', members: [] },
       { id: 9, name: '9반', leader: '전경자 권사', members: [] },
-      { id: 10, name: '10반', leader: '', members: [] }
+      { id: 10, name: '10반', leader: '전경자 권사', members: [] }
     ]
   };
 
