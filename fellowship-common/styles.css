@@ -392,7 +392,10 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 /* ---------- 어르신용 셀프 출석 입력 ---------- */
 .att-self-wrap{margin-top:12px;padding:12px;border-radius:12px;background:#f4f7fc;border:1px solid #d7e1f2}
 .att-self-guide{margin:0 0 8px;font-size:14.5px;line-height:1.45;color:#1c3a6e;font-weight:600;word-break:keep-all}
+.att-self-sub{font-size:12.5px;font-weight:500;color:#5a6c8a}
 .att-self{display:flex;gap:8px;margin-top:0}
+.att-self.att-self-stack{flex-direction:column}
+.att-self.att-self-stack button{width:100%}
 .att-self input{flex:1;min-width:0;min-height:48px;font-size:17px !important;padding:10px 14px !important;border-radius:10px !important}
 .att-self button{min-height:48px;padding:0 18px !important;font-size:16px !important;font-weight:800 !important;white-space:nowrap;border-radius:10px !important}
 .org-self-guide{margin:0 0 12px;padding:11px 13px;border-radius:12px;background:#f4f7fc;border:1px solid #d7e1f2;font-size:14px;line-height:1.5;color:#1c3a6e;word-break:keep-all}
@@ -721,17 +724,27 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .avatar-md{width:54px;height:54px;font-size:21px}
 .avatar-lg{width:88px;height:88px;font-size:34px;border-width:2px}
 
-.roster-tools{display:flex;justify-content:flex-end;margin:0 0 10px}
-.roster-photo-btn{border:0;border-radius:999px;background:#eef3fd;color:var(--brand);font-weight:800;font-size:13px;padding:8px 14px;font-family:inherit}
+.roster-tools{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.roster-photo-btn{border:0;border-radius:999px;background:#eef3fd;color:var(--brand);font-weight:800;font-size:13px;padding:8px 14px;font-family:inherit;cursor:pointer}
+.roster-photo-btn.is-contact{background:#1c3a6e;color:#fff}
+.roster-photo-btn.is-contact:active{background:#162d57}
 .roster-photo-btn:active{background:#dfe8fb}
-.member-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-@media (min-width:560px){.member-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.member-grid{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:560px){.member-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .member-card{
-  display:flex;align-items:center;gap:9px;width:100%;min-width:0;border:1px solid #e5e8f0;background:#fff;
-  border-radius:13px;padding:8px 10px;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer;
+  display:flex;align-items:center;gap:10px;width:100%;min-width:0;border:1px solid #e5e8f0;background:#fff;
+  border-radius:13px;padding:10px 12px;text-align:left;font-family:inherit;color:var(--ink);
 }
-.member-card:active{background:#eef3fd}
 .member-card.has-photo{border-color:#cfdcf5;background:#fbfdff}
+.member-avatar-btn{border:0;background:transparent;padding:0;cursor:pointer;flex:none;border-radius:50%}
+.member-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.member-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.member-name-btn{border:0;background:transparent;padding:0;font-size:15.5px;font-weight:700;color:var(--ink);font-family:inherit;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.member-contact-btn{border:1px solid #d7e1f2;background:#f4f7fc;border-radius:8px;padding:3px 7px;font-size:13px;cursor:pointer;flex:none}
+.member-contacts{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35}
+.member-phone{color:#1c3a6e;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.member-addr{color:#4d5870;overflow-wrap:anywhere}
+.member-contact-empty{align-self:flex-start;border:0;background:transparent;padding:0;font-size:12.5px;color:#5a6c8a;font-family:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .member-name{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 .member-edit{flex:none;font-size:13px;opacity:.75}
 

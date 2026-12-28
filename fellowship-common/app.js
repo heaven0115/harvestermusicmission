@@ -23,6 +23,7 @@
   // 👤 회원 프로필 사진 — 공지 한 줄(태그)에 {name, path, by, at}을 덧붙이는 방식(같은 이름은 최신 사진이 보입니다).
   // 사진 파일은 기존 사진 버킷(fellowship-photos)의 ROOM/profile-… 파일로 올립니다. 새 테이블·RPC 없음.
   var PROFILE_NOTICE_TAG = '[CPC_PROFILE_PHOTOS_V1]';
+  var CONTACT_NOTICE_TAG = '[CPC_MEMBER_CONTACTS_V1]';
   var PROFILE_NAME_KEY = 'cpc_fellowship_my_name_' + ROOM;
   var PROFILE_MAX_SIDE = 480;
   // 🔐 관리자 모드 — PIN 확인 후 세션(탭) 동안만 유지
@@ -855,7 +856,12 @@
   function rosterCardHtml() {
     var roster = rosterFromData();
     var pmap = profileMap();
+    var cmap = contactMap();
     var photoCount = roster.filter(function (n) { return !!pmap[nameKey(n)]; }).length;
+    var contactCount = roster.filter(function (n) {
+      var c = cmap[nameKey(n)];
+      return !!(c && (c.phone || c.address));
+    }).length;
     var regs = isAdmin() ? qrRegistrations() : [];
     var regBox = '';
     if (isAdmin()) {
@@ -874,19 +880,39 @@
     }
     var rosterHtml = roster.length
       ? '<div class="member-grid">' + roster.map(function (n) {
-        var has = !!pmap[nameKey(n)];
-        return '<button type="button" class="member-card' + (has ? ' has-photo' : '') + '" data-act="profile-photo" data-name="' + esc(n) + '" title="사진 올리기 · 보기">' +
-          avatarHtml(n, 'avatar-md') +
-          '<span class="member-name">' + esc(n) + '</span>' +
-          (isAdmin() ? '<span class="member-edit" aria-hidden="true">📷</span>' : '') +
-          '</button>';
+        var k = nameKey(n);
+        var has = !!pmap[k];
+        var c = cmap[k] || {};
+        var phoneHtml = c.phone
+          ? '<a class="member-phone" href="tel:' + esc(String(c.phone).replace(/[^0-9+]/g, '')) + '">📞 ' + esc(c.phone) + '</a>'
+          : '';
+        var addrHtml = c.address
+          ? '<span class="member-addr">🏠 ' + esc(c.address) + '</span>'
+          : '';
+        return '<div class="member-card' + (has ? ' has-photo' : '') + '">' +
+          '<button type="button" class="member-avatar-btn" data-act="profile-photo" data-name="' + esc(n) + '" title="사진 올리기 · 보기">' +
+            avatarHtml(n, 'avatar-md') +
+          '</button>' +
+          '<div class="member-info">' +
+            '<div class="member-top">' +
+              '<button type="button" class="member-name-btn" data-act="profile-photo" data-name="' + esc(n) + '">' + esc(n) + '</button>' +
+              '<button type="button" class="member-contact-btn" data-act="member-contact" data-name="' + esc(n) + '" title="전화번호·주소 입력·수정">✏️</button>' +
+            '</div>' +
+            (phoneHtml || addrHtml
+              ? '<div class="member-contacts">' + phoneHtml + addrHtml + '</div>'
+              : '<button type="button" class="member-contact-empty" data-act="member-contact" data-name="' + esc(n) + '">+ 전화·주소 입력</button>') +
+          '</div>' +
+          '</div>';
       }).join('') + '</div>'
-      : '<p class="muted" style="font-size:13.5px;margin:0">아직 등록된 이름이 없습니다. 월례회 QR로 첫 이름이 등록됩니다.</p>';
+      : '<p class="muted" style="font-size:13.5px;margin:0">아직 등록된 이름이 없습니다. 아래 출석 올리기나 QR로 첫 이름이 등록됩니다.</p>';
     return '<section class="card roster-card">' +
       '<div class="roster-head"><h2>👥 회원 명부 <b>' + roster.length + '명</b></h2>' +
       '<button type="button" class="link-btn" data-act="roster-reload">새로고침</button></div>' +
-      '<p class="hint">QR로 출석한 새 이름은 이 명부에 자동으로 등록됩니다. 사진을 올린 분 <b>' + photoCount + '명</b> · 사진을 누르면 올리기·보기 창이 열립니다.</p>' +
-      '<div class="roster-tools"><button type="button" class="roster-photo-btn" data-act="my-photo">📷 내 사진 올리기</button></div>' +
+      '<p class="hint">QR·출석 올리기로 등록된 분과 연락처가 모입니다. 사진 <b>' + photoCount + '명</b> · 연락처 <b>' + contactCount + '명</b></p>' +
+      '<div class="roster-tools">' +
+      '<button type="button" class="roster-photo-btn is-contact" data-act="my-contact">✏️ 내 연락처 입력</button>' +
+      '<button type="button" class="roster-photo-btn" data-act="my-photo">📷 내 사진 올리기</button>' +
+      '</div>' +
       regBox + rosterHtml +
       '</section>';
   }
@@ -911,9 +937,11 @@
           '<button type="button" class="qr-btn" data-act="qr" data-id="' + esc(s.id) + '" title="현장 QR코드 보기">📷 QR코드</button></div>' +
           '<div class="chips" data-chips>' + attChipsHtml(s.id, names) + '</div>' +
           '<div class="att-self-wrap">' +
-          '<p class="att-self-guide">✋ QR이 어려우시면 아래에 내 이름을 적고 <b>출석 올리기</b>를 눌러 주세요</p>' +
-          '<form class="att-form att-self" data-att="' + esc(s.id) + '">' +
-          '<input name="name" type="text" inputmode="text" placeholder="내 이름 입력 (예: 홍길동)" maxlength="20" autocomplete="off" enterkeyhint="done">' +
+          '<p class="att-self-guide">✋ QR이 어려우시면 아래에 입력하고 <b>출석 올리기</b>를 눌러 주세요<br><span class="att-self-sub">전화번호·주소는 선택입니다 (적으시면 회원 명부에도 함께 저장됩니다)</span></p>' +
+          '<form class="att-form att-self att-self-stack" data-att="' + esc(s.id) + '">' +
+          '<input name="name" type="text" inputmode="text" placeholder="내 이름 입력 (필수, 예: 홍길동)" maxlength="20" autocomplete="off" enterkeyhint="next">' +
+          '<input name="phone" type="tel" inputmode="tel" placeholder="전화번호 (선택, 예: 714-123-4567)" maxlength="30" autocomplete="tel" enterkeyhint="next">' +
+          '<input name="address" type="text" inputmode="text" placeholder="주소 (선택, 예: 12345 Main St, Cerritos)" maxlength="120" autocomplete="street-address" enterkeyhint="done">' +
           '<button type="submit">출석 올리기</button></form>' +
           '</div>' +
           (isAdmin() ? '<div class="card-meta" style="margin-top:10px"><span></span><button class="link-btn" data-act="del-session" data-id="' + esc(s.id) + '">삭제</button></div>' : '') +
@@ -923,7 +951,125 @@
 
   /* ---------- 📷 월례회 QR 출석 ---------- */
   function isSystemNotice(n) {
-    return !!n && (n.title === ORG_NOTICE_TAG || n.title === MEMBER_NOTICE_TAG || n.title === PROFILE_NOTICE_TAG);
+    return !!n && (n.title === ORG_NOTICE_TAG || n.title === MEMBER_NOTICE_TAG || n.title === PROFILE_NOTICE_TAG || n.title === CONTACT_NOTICE_TAG);
+  }
+
+  function contactMap() {
+    var map = {};
+    var notices = ((state.data && state.data.notices) || []).filter(function (n) {
+      return n.title === CONTACT_NOTICE_TAG && n.body;
+    });
+    notices.sort(function (a, b) {
+      return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+    });
+    notices.forEach(function (n) {
+      var o = null;
+      try { o = JSON.parse(n.body); } catch (e) { o = null; }
+      if (!o || !o.name) return;
+      var k = nameKey(o.name);
+      if (!k) return;
+      map[k] = {
+        name: normName(o.name),
+        phone: String(o.phone || '').trim(),
+        address: String(o.address || '').trim(),
+        at: o.at || n.created_at || ''
+      };
+    });
+    return map;
+  }
+
+  function saveMemberContact(name, phone, address, code) {
+    var nm = normName(name);
+    var rec = {
+      name: nm,
+      phone: String(phone || '').trim(),
+      address: String(address || '').trim(),
+      at: new Date().toISOString()
+    };
+    return rpc('add_notice', {
+      p_room: ROOM,
+      p_code: code || state.code,
+      p_title: CONTACT_NOTICE_TAG,
+      p_body: JSON.stringify(rec),
+      p_author: nm || ROOM_NAME,
+      p_pinned: false
+    }).then(function () {
+      if (!state.data) state.data = {};
+      if (!Array.isArray(state.data.notices)) state.data.notices = [];
+      state.data.notices.unshift({
+        id: 'local-c-' + Date.now(),
+        title: CONTACT_NOTICE_TAG,
+        body: JSON.stringify(rec),
+        author: nm || ROOM_NAME,
+        created_at: rec.at,
+        pinned: false
+      });
+      return rec;
+    });
+  }
+
+  function openContactForm(name) {
+    var roster = rosterFromData();
+    var cmap = contactMap();
+    var fixed = !!normName(name);
+    var saved = storeGet(PROFILE_NAME_KEY) || state.author || '';
+    var curName = fixed ? normName(name) : normName(saved);
+    var cur = curName ? (cmap[nameKey(curName)] || {}) : {};
+    var namesList = roster.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+
+    openSheet(fixed ? (esc(curName) + ' 연락처') : '내 연락처 입력',
+      '<form id="member-contact-form" autocomplete="off">' +
+      '<label class="field-label" for="mc-name">이름 (필수)</label>' +
+      '<input id="mc-name" name="name" type="text" list="mc-roster-list" value="' + esc(curName) + '" placeholder="예: 홍길동 집사" maxlength="30" required' + (fixed ? ' readonly' : '') + '>' +
+      '<datalist id="mc-roster-list">' + namesList + '</datalist>' +
+      '<label class="field-label" for="mc-phone" style="margin-top:12px">전화번호</label>' +
+      '<input id="mc-phone" name="phone" type="tel" inputmode="tel" value="' + esc(cur.phone || '') + '" placeholder="예: 714-123-4567" maxlength="30">' +
+      '<label class="field-label" for="mc-addr" style="margin-top:12px">주소</label>' +
+      '<input id="mc-addr" name="address" type="text" inputmode="text" value="' + esc(cur.address || '') + '" placeholder="예: 12345 Main St, Cerritos" maxlength="120">' +
+      '<p class="hint" style="margin:10px 0 0">같은 이름으로 다시 저장하시면 최신 정보로 업데이트됩니다.</p>' +
+      '<div class="sheet-actions" style="margin-top:16px">' +
+      '<button type="button" class="btn btn-ghost" data-close>취소</button>' +
+      '<button type="submit" class="btn btn-primary" id="mc-save-btn">저장</button>' +
+      '</div></form>');
+
+    var form = document.getElementById('member-contact-form');
+    if (!form) return;
+    if (!fixed) {
+      var nmInp = document.getElementById('mc-name');
+      if (nmInp) {
+        nmInp.addEventListener('change', function () {
+          var hit = cmap[nameKey(nmInp.value)];
+          if (hit) {
+            var ph = document.getElementById('mc-phone');
+            var ad = document.getElementById('mc-addr');
+            if (ph && !ph.value) ph.value = hit.phone || '';
+            if (ad && !ad.value) ad.value = hit.address || '';
+          }
+        });
+      }
+    }
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var nm = normName((form.name.value || '').trim());
+      var ph = String(form.phone.value || '').trim();
+      var ad = String(form.address.value || '').trim();
+      if (!nm) { form.name.focus(); return; }
+      var btn = document.getElementById('mc-save-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+      var already = rosterFromData().some(function (n) { return nameKey(n) === nameKey(nm); });
+      var regP = already ? Promise.resolve() : registerMember(nm, state.code).then(function () {}, function () {});
+      regP.then(function () {
+        return saveMemberContact(nm, ph, ad, state.code);
+      }).then(function () {
+        try { storeSet(PROFILE_NAME_KEY, nm); } catch (e) {}
+        closeSheet();
+        render();
+        toast(nm + '님 연락처를 저장했습니다.');
+      }, function (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '저장'; }
+        handleError(e, '연락처를 저장하지 못했습니다.');
+      });
+    });
   }
 
   function nameKey(v) { return normName(v).replace(/\s+/g, ''); }
@@ -3190,6 +3336,8 @@
         return;
       }
       if (act === 'open-photo') { openPhoto(id); return; }
+      if (act === 'my-contact') { openContactForm(''); return; }
+      if (act === 'member-contact') { openContactForm(t.getAttribute('data-name') || ''); return; }
       if (act === 'my-photo') { openProfileForm(''); return; }
       if (act === 'profile-photo') { openProfileForm(t.getAttribute('data-name') || ''); return; }
       if (act === 'open-profile') { openProfilePhoto(t.getAttribute('data-name') || ''); return; }
@@ -3380,19 +3528,29 @@
       if (sid) {
         ev.preventDefault();
         var input = form.querySelector('input[name=name]');
+        var phoneInput = form.querySelector('input[name=phone]');
+        var addrInput = form.querySelector('input[name=address]');
         var name = normName((input.value || '').trim());
+        var phone = phoneInput ? String(phoneInput.value || '').trim() : '';
+        var address = addrInput ? String(addrInput.value || '').trim() : '';
         if (!name) { input.focus(); return; }
         var btn = form.querySelector('button');
         btn.disabled = true;
         var alreadyInRoster = rosterFromData().some(function (n) { return nameKey(n) === nameKey(name); });
         rpc('add_attendance', { p_room: ROOM, p_code: state.code, p_session_id: sid, p_name: name }).then(function (r) {
           input.value = '';
+          if (phoneInput) phoneInput.value = '';
+          if (addrInput) addrInput.value = '';
           btn.disabled = false;
           updateSession(sid, r.names);
-          toast(name + '님 출석이 등록되었습니다!');
-          if (!alreadyInRoster) {
-            registerMember(name, state.code).then(function () {}, function () {});
+          var regP = alreadyInRoster ? Promise.resolve() : registerMember(name, state.code).then(function () {}, function () {});
+          var cntP = (phone || address) ? saveMemberContact(name, phone, address, state.code).then(function () { render(); }, function () {}) : Promise.resolve();
+          if (phone || address) {
+            toast(name + '님 출석과 연락처가 등록되었습니다!');
+          } else {
+            toast(name + '님 출석이 등록되었습니다!');
           }
+          Promise.all([regP, cntP]);
         }, function (e) { btn.disabled = false; handleError(e); });
       }
     });
