@@ -71,6 +71,9 @@
   var ORG_NOTICE_TAG = '[CPC_ORG_DATA_V1]';
   var DEFAULT_CPC9_ORG = {
     officers: [
+      { role: '회장', name: '홍광성 집사' },
+      { role: '부회장', name: '김동규 장로' },
+      { role: '부회장', name: '유계환 권사' },
       { role: '총무', name: '홍원표 장로' },
       { role: '회계', name: '고헬렌 권사' },
       { role: '부회계', name: '이종순 권사' },
@@ -664,7 +667,7 @@
 
     out += '<section class="card">' +
       '<div class="org-card-head"><h2>임원 · 부장 · 차장</h2>' +
-      (isAdmin() ? '<button type="button" class="org-mini-btn" data-act="org-edit-officers">수정</button>' : '') + '</div>' +
+      '<button type="button" class="org-mini-btn" data-act="org-edit-officers">수정 · 추가</button></div>' +
       '<div class="org-grid">' + officers.map(function (o) {
         return '<div class="org-item"><span class="org-role">' + esc(o.role) + '</span>' +
           '<span class="org-name">' + (o.name ? avatarHtml(o.name, 'avatar-xs') : '') + esc(o.name || '미정') + '</span></div>';
@@ -3200,7 +3203,10 @@
         return;
       }
       if (act === 'org-edit-officers') {
-        if (!isAdmin()) return;
+        if (!isAdmin()) {
+          openAdminLogin('임원 명단을 수정·추가하려면 관리자 PIN을 입력해 주세요.');
+          return;
+        }
         openOrgOfficersForm();
         return;
       }
