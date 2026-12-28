@@ -13,13 +13,16 @@
   var SB_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
   var DATA_URL = 'data.enc.json';
   var DIR_PHOTOS_URL = 'dirphotos.enc.json';
+  var ABSENCE_URL = 'absence-data.enc.json';
   var SB_STORAGE = SB_URL + '/storage/v1/object/community-photos';
   var SB_PUBLIC = SB_URL + '/storage/v1/object/public/community-photos';
   var SS_SESSION = 'cpc_soon_session_v1';
   var LS_LOCAL = 'cpc_soon_local_v1';
   var LS_MINE = 'cpc_soon_mine_v1';
   var LS_PROBE = 'cpc_soon_probe_v1';
+  var LS_ABS_CONTACT = 'cpc_soon_abs_contact_v1';
   var ADMIN_SCOPE = '__admin__';
+  var ABS_COMMS = ['믿음', '소망', '사랑', '생명'];
 
   var ROOMS = ['믿음', '소망', '사랑', '생명', '미배정'];
   var VTYPES = ['가정심방', '환우심방', '이사심방', '감사심방', '기도·상담', '기타'];
@@ -41,6 +44,7 @@
     tab: 'community', district: 'all', sun: 'all', q: '',
     data: null, mode: 'local', probed: false, pinError: false,
     dirPhotos: {}, dirPhotoState: 'idle',
+    absence: null, absenceState: 'idle', absDate: '', absComm: 'all', absStatus: 'all', absContact: {},
     leaders: {}, updates: [], messages: [], visitations: [], reports: [], resources: [],
     leaderConfig: {}, myUpdates: [], memberOverrides: {},
     leaderVerified: false, leaderScope: '', leaderCode: '',
@@ -133,6 +137,192 @@
       state.dirPhotoState = 'fail';
     }
     if (!$('app').hidden) renderPanel();
+  }
+
+  /* ---------------- 결석자 · 문자 (주일별 결석 자료 · absence-data.enc.json) ---------------- */
+  async function loadAbsence(pass) {
+    if (state.absenceState === 'ready' || state.absenceState === 'loading') return;
+    state.absenceState = 'loading';
+    try {
+      var res = await fetch(ABSENCE_URL + '?v=20261227a', { credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var payload = await res.json();
+      var out = await decryptAny(payload, pass);
+      var obj = out.data;
+      if (!obj || !obj.weeks || !obj.weeks.length) throw new Error('bad_absence_data');
+      obj.weeks.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      state.absence = obj;
+      state.absenceState = 'ready';
+      if (!state.absDate || !obj.weeks.some(function (w) { return w.date === state.absDate; })) state.absDate = obj.weeks[0].date;
+    } catch (e) {
+      state.absence = null;
+      state.absenceState = 'fail';
+    }
+    if (!$('app').hidden) {
+      buildFnTabs();
+      if (state.tab === 'absent') renderPanel();
+    }
+  }
+  function absPass() { return state.role === 'admin' ? (state.admin || state.pass) : state.pass; }
+  function absWeeks() { return (state.absence && state.absence.weeks) || []; }
+  function absWeek(date) {
+    var ws = absWeeks(), want = date || state.absDate, i;
+    for (i = 0; i < ws.length; i++) if (ws[i].date === want) return ws[i];
+    return ws[0] || null;
+  }
+  function absBadge() {
+    var ws = absWeeks(), s = ws[0] && ws[0].summary;
+    return s ? (Number(s.absent) || 0) : 0;
+  }
+  function loadAbsContact() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_ABS_CONTACT) || '{}');
+      state.absContact = (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) { state.absContact = {}; }
+  }
+  function saveAbsContact() {
+    try { localStorage.setItem(LS_ABS_CONTACT, JSON.stringify(state.absContact)); } catch (e) {}
+  }
+  function absRec(date, id) {
+    var d = state.absContact[date];
+    return (d && d[id]) || null;
+  }
+  function setAbsDone(date, id, done) {
+    var d = state.absContact[date] || (state.absContact[date] = {});
+    var r = d[id] || (d[id] = {});
+    r.done = !!done;
+    if (!r.done && !r.memo) delete d[id];
+    saveAbsContact();
+  }
+  function setAbsMemo(date, id, memo) {
+    var d = state.absContact[date] || (state.absContact[date] = {});
+    var r = d[id] || (d[id] = {});
+    r.memo = memo || '';
+    if (!r.done && !r.memo) delete d[id];
+    saveAbsContact();
+  }
+  function absBadgeText(it) {
+    if (it.st === 'reason') return '사유 · ' + (it.reason || '');
+    if (it.st === 'sick') return (it.reason === '양로' ? '양로' : '환우');
+    if (it.st === 'sep') return '별도(장결)';
+    return '미체크';
+  }
+  function absCardHTML(it, date) {
+    var rec = absRec(date, it.id) || {};
+    var tel = telHref(it.phone), sms = smsHref(it.phone, pastorSmsBody(it.comm));
+    var cls = 'abscard st-' + it.st + (rec.done ? ' is-done' : '');
+    var meta = [it.comm, it.dist, it.sun, it.role].filter(Boolean).join(' · ');
+    var badgeCls = it.st === 'reason' ? ' reason' : it.st === 'sick' ? ' sick' : it.st === 'sep' ? ' sep' : '';
+    var alt = it.phone2 ? '<span class="alt">☎ ' + esc(it.phone2) + '</span>' : '';
+    return '<article class="' + cls + '" data-abs-id="' + esc(it.id) + '">' +
+      '<div class="abs-card-top"><span class="ab-name">' + esc(it.name) + '</span>' +
+        '<span class="abs-badge' + badgeCls + '">' + esc(absBadgeText(it)) + '</span>' +
+        (rec.done ? '<span class="abs-badge done">연락 완료</span>' : '') +
+      '</div>' +
+      '<div class="abs-meta">' + esc(meta) + '</div>' +
+      (it.memo ? '<div class="abs-note">' + esc(it.memo) + '</div>' : '') +
+      (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + alt + '</div>'
+                : '<div class="abs-phone none">연락처가 없습니다</div>') +
+      '<div class="abs-btns">' +
+        (tel ? '<a class="tel" href="' + esc(tel) + '" aria-label="' + esc(it.name) + ' 전화">📞 전화</a>'
+             : '<a class="tel off" aria-disabled="true">📞 전화</a>') +
+        (sms ? '<a class="sms" href="' + esc(sms) + '" aria-label="' + esc(it.name) + '에게 문자">💬 문자</a>'
+             : '<a class="sms off" aria-disabled="true">💬 문자</a>') +
+      '</div>' +
+      '<div class="abs-contact">' +
+        '<label class="abs-done"><input type="checkbox" data-act="abs-done" data-id="' + esc(it.id) + '"' + (rec.done ? ' checked' : '') + '> 연락 완료</label>' +
+        '<input class="abs-memo" type="text" data-act="abs-memo" data-id="' + esc(it.id) + '" maxlength="120" placeholder="메모 (예: 부재중 · 저녁 연락)" value="' + esc(rec.memo || '') + '">' +
+      '</div>' +
+    '</article>';
+  }
+  function updateAbsProgress() {
+    var el = $('absProgress'); if (!el) return;
+    var cards = document.querySelectorAll('#panel .abscard'), done = 0, i;
+    for (i = 0; i < cards.length; i++) if (cards[i].classList.contains('is-done')) done++;
+    el.textContent = '연락 완료 ' + done + ' / ' + cards.length + '곳 · 남은 곳 ' + (cards.length - done) + '곳';
+  }
+  function renderAbsent() {
+    var p = $('panel');
+    if (state.absenceState === 'idle' || state.absenceState === 'loading') {
+      p.innerHTML = '<div class="empty">결석자 자료를 불러오는 중입니다…</div>';
+      return;
+    }
+    if (state.absenceState === 'fail' || !state.absence) {
+      p.innerHTML = '<div class="abs-head"><div class="abs-title">📋 결석자 · 문자</div>' +
+        '<div class="abs-sub">주일 결석자에게 전화·문자로 연락하는 화면입니다.</div></div>' +
+        '<div class="empty">결석자 자료를 불러오지 못했습니다.<br>인터넷 연결을 확인하고 다시 시도해 주세요.<br>' +
+        '<button type="button" class="btn tiny" data-act="abs-retry" style="margin-top:10px">다시 불러오기</button></div>';
+      return;
+    }
+    var ws = absWeeks(), w = absWeek();
+    if (!w) { p.innerHTML = '<div class="empty">등록된 결석 자료가 없습니다.</div>'; return; }
+    var items = w.items || [], sm = w.summary || {};
+    var html = '<div class="abs-head"><div class="abs-title">📋 결석자 · 문자</div>' +
+      '<div class="abs-sub">' + esc(w.label || fmtDate(w.date)) + ' · 결석자에게 전화·문자로 연락하고 연락 여부를 기록합니다.</div></div>';
+
+    html += '<div class="abs-datebar"><label for="absDate">주일</label><select id="absDate" aria-label="주일 선택">';
+    ws.forEach(function (x) {
+      html += '<option value="' + esc(x.date) + '"' + (x.date === w.date ? ' selected' : '') + '>' + esc(fmtDate(x.date)) + '</option>';
+    });
+    html += '</select></div>';
+
+    html += '<div class="abs-sum">' +
+      '<div class="abs-stat"><b>' + (sm.total || 0) + '</b><span>전체 가정</span></div>' +
+      '<div class="abs-stat att"><b>' + (sm.attended || 0) + '</b><span>출석 (1부 ' + (sm.s1 || 0) + '·2부 ' + (sm.s2 || 0) + '·3부 ' + (sm.s3 || 0) + ')</span></div>' +
+      '<div class="abs-stat ab"><b>' + (sm.absent || 0) + '</b><span>결석 (연락 대상)</span></div>' +
+      '<div class="abs-stat sep"><b>' + (sm.sep || 0) + '</b><span>별도(장결)</span></div>' +
+      '</div>';
+    html += '<div class="abs-subline">결석 내역: 미체크 ' + (sm.blank || 0) + ' · 사유 ' + (sm.reason || 0) + ' · 환우·양로 ' + (sm.sick || 0) + ' · 별도 ' + (sm.sep || 0) + '</div>';
+
+    var commList = ABS_COMMS.filter(function (c) { return items.some(function (it) { return it.comm === c; }); });
+    function cntComm(comm) {
+      return items.filter(function (it) { return (comm === 'all' || it.comm === comm) && it.st !== 'sep'; }).length;
+    }
+    html += '<div class="fchips" role="group" aria-label="공동체 선택"><span class="lbl">공동체</span>';
+    html += '<button type="button" class="fchip' + (state.absComm === 'all' ? ' on' : '') + '" data-act="abs-comm" data-v="all">전체<span class="c">' + cntComm('all') + '</span></button>';
+    commList.forEach(function (c) {
+      html += '<button type="button" class="fchip' + (state.absComm === c ? ' on' : '') + '" data-act="abs-comm" data-v="' + esc(c) + '">' + esc(c) + '<span class="c">' + cntComm(c) + '</span></button>';
+    });
+    html += '</div>';
+
+    var inComm = items.filter(function (it) { return state.absComm === 'all' || it.comm === state.absComm; });
+    var stDefs = [['all', '결석 전체'], ['blank', '미체크'], ['reason', '사유'], ['sick', '환우·양로'], ['sep', '별도']];
+    function cntSt(v) {
+      if (v === 'all') return inComm.filter(function (it) { return it.st !== 'sep'; }).length;
+      return inComm.filter(function (it) { return it.st === v; }).length;
+    }
+    html += '<div class="fchips" role="group" aria-label="결석 상태 선택"><span class="lbl">상태</span>';
+    stDefs.forEach(function (d) {
+      html += '<button type="button" class="fchip' + (state.absStatus === d[0] ? ' on' : '') + '" data-act="abs-status" data-v="' + d[0] + '">' + d[1] + '<span class="c">' + cntSt(d[0]) + '</span></button>';
+    });
+    html += '</div>';
+
+    var list = inComm.filter(function (it) {
+      if (state.absStatus === 'all') return it.st !== 'sep';
+      return it.st === state.absStatus;
+    });
+    var done = list.filter(function (it) { var r = absRec(w.date, it.id); return r && r.done; }).length;
+    html += '<div class="abs-progress" id="absProgress">연락 완료 ' + done + ' / ' + list.length + '곳 · 남은 곳 ' + (list.length - done) + '곳</div>';
+
+    if (!list.length) {
+      html += '<div class="abs-empty">이 조건에 맞는 결석자가 없습니다.</div>';
+    } else {
+      var groups = [], map = {};
+      list.forEach(function (it) {
+        var key = (state.absComm === 'all' ? it.comm + ' ' : '') + it.dist + ' ' + it.sun;
+        if (!map[key]) { map[key] = { key: key, comm: it.comm, list: [] }; groups.push(map[key]); }
+        map[key].list.push(it);
+      });
+      groups.forEach(function (g) {
+        var sub = (state.absComm === 'all') ? g.comm + ' 공동체' : '';
+        html += '<div class="ghead"><span class="gt">' + esc(g.key) + '</span>' + (sub ? '<span class="gs">' + esc(sub) + '</span>' : '') +
+          '<span class="line"></span><span class="gc">' + g.list.length + '가정</span></div>';
+        html += '<div class="abs-grid">';
+        g.list.forEach(function (it) { html += absCardHTML(it, w.date); });
+        html += '</div>';
+      });
+    }
+    p.innerHTML = html;
   }
 
   function initialOf(name) {
@@ -1040,11 +1230,14 @@
     state.district = 'all'; state.sun = 'all'; state.q = '';
     state.leaderVerified = false; state.leaderScope = ''; state.leaderCode = '';
     state.myUpdates = []; state.dirPhotos = {}; state.dirPhotoState = 'idle';
+    state.absence = null; state.absenceState = 'idle'; state.absDate = ''; state.absComm = 'all'; state.absStatus = 'all';
+    loadAbsContact();
     state.lrSlot = null; state.laSlot = null;
     try { sessionStorage.setItem(SS_SESSION, JSON.stringify({ pass: pass, scope: opts.scope || '' })); } catch (e) {}
     await loadState(false);
     enterApp();
     loadDirPhotos(pass);
+    loadAbsence(pass);
     if (state.role === 'admin' && opts.scope && opts.scope !== ADMIN_SCOPE) {
       toast('관리자 번호로 열었습니다. 담당목사(관리자) 화면입니다.');
     }
@@ -1060,14 +1253,16 @@
     state.pass = ''; state.data = null; state.admin = ''; state.role = 'member'; state.scope = '';
     state.leaders = {}; state.updates = []; state.messages = []; state.visitations = []; state.reports = []; state.resources = [];
     state.mode = 'local'; state.probed = false; state.dirPhotos = {}; state.dirPhotoState = 'idle';
+    state.absence = null; state.absenceState = 'idle'; state.absDate = ''; state.absComm = 'all'; state.absStatus = 'all';
     location.reload();
   }
   async function reloadAll(probe) {
     if (!state.data) return;
     await loadState(!!probe);
-    if (state.role === 'admin' && ['roster', 'msg-inbox', 'visit-inbox', 'report-inbox', 'leader-admin', 'word-admin'].indexOf(state.tab) < 0) state.tab = 'msg-inbox';
-    if (state.role !== 'admin' && ['community', 'message', 'visit', 'word', 'leader'].indexOf(state.tab) < 0) state.tab = 'community';
+    if (state.role === 'admin' && ['roster', 'absent', 'msg-inbox', 'visit-inbox', 'report-inbox', 'leader-admin', 'word-admin'].indexOf(state.tab) < 0) state.tab = 'msg-inbox';
+    if (state.role !== 'admin' && ['community', 'absent', 'message', 'visit', 'word', 'leader'].indexOf(state.tab) < 0) state.tab = 'community';
     render();
+    if (state.absenceState === 'fail' || state.absenceState === 'idle') loadAbsence(absPass());
   }
 
   /* ---------------- 렌더 ---------------- */
@@ -1080,7 +1275,7 @@
     nav.innerHTML = html;
   }
   function buildFnTabs() {
-    var nav = $('fnTabs'), admin = state.role === 'admin', tabs;
+    var nav = $('fnTabs'), admin = state.role === 'admin', tabs, absN = absBadge();
     if (admin) {
       nav.className = 'ftabs cols3';
       var newMsg = state.messages.filter(function (m) { return m.status === 'new'; }).length;
@@ -1088,6 +1283,7 @@
       var pend = pendingUpdates().length;
       tabs = [
         { k: 'roster', b: '🏘️', n: '명단', c: 0 },
+        { k: 'absent', b: '📋', n: '결석자·문자', c: absN },
         { k: 'msg-inbox', b: '💌', n: '비공개 메시지', c: newMsg },
         { k: 'visit-inbox', b: '🙏', n: '심방 신청', c: openVis },
         { k: 'report-inbox', b: '📝', n: '순모임 보고서', c: state.reports.length },
@@ -1095,9 +1291,10 @@
         { k: 'word-admin', b: '📖', n: '주보·말씀 관리', c: 0 }
       ];
     } else {
-      nav.className = 'ftabs';
+      nav.className = 'ftabs cols3';
       tabs = [
         { k: 'community', b: '🏘️', n: '공동체', c: 0 },
+        { k: 'absent', b: '📋', n: '결석자·문자', c: absN },
         { k: 'message', b: '💌', n: '목사님께', c: 0 },
         { k: 'visit', b: '🙏', n: '심방 신청', c: 0 },
         { k: 'word', b: '📖', n: '말씀·주보', c: 0 },
@@ -1140,6 +1337,7 @@
       case 'visit': renderVisitTab(); break;
       case 'word': renderWordTab(); break;
       case 'leader': renderLeaderTab(); break;
+      case 'absent': renderAbsent(); break;
       case 'msg-inbox': renderMsgInbox(); break;
       case 'visit-inbox': renderVisitInbox(); break;
       case 'report-inbox': renderReportInbox(); break;
@@ -2498,6 +2696,7 @@
       var b = e.target.closest('.ftab'); if (!b) return;
       state.tab = b.dataset.ftab;
       state.q = '';
+      if (state.tab === 'absent' && state.absenceState === 'idle') loadAbsence(absPass());
       render();
     });
 
@@ -2529,6 +2728,9 @@
       if (act === 'adm-edit') { openAdminMemberModal({ id: mid }); return; }
       if (act === 'adm-del') { openDeleteMemberModal(mid); return; }
       if (act === 'leader-logout') { state.leaderVerified = false; state.leaderScope = ''; state.leaderCode = ''; render(); return; }
+      if (act === 'abs-comm') { state.absComm = el.dataset.v; renderAbsent(); return; }
+      if (act === 'abs-status') { state.absStatus = el.dataset.v; renderAbsent(); return; }
+      if (act === 'abs-retry') { state.absenceState = 'idle'; loadAbsence(absPass()); renderAbsent(); return; }
       if (act === 'lr-all') {
         var on = el.dataset.v === 'all';
         document.querySelectorAll('#lrAtt .lr-chk').forEach(function (cb) { cb.checked = on; var l = cb.closest('.chk-item'); if (l) l.classList.toggle('on', on); });
@@ -2586,6 +2788,36 @@
         Api.adminDeleteResource(el.dataset.id).then(function () { render(); toast('삭제했습니다.'); }).catch(function (err) { toast(errText(err), true); });
         return;
       }
+    });
+
+    /* 결석자·문자 — 날짜·연락 완료·메모 (위임) */
+    $('panel').addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.dataset) return;
+      if (t.id === 'absDate') { state.absDate = t.value; renderAbsent(); return; }
+      var w = absWeek();
+      if (!w) return;
+      if (t.dataset.act === 'abs-done') {
+        setAbsDone(w.date, t.dataset.id, t.checked);
+        var card = t.closest ? t.closest('.abscard') : null;
+        if (card) {
+          card.classList.toggle('is-done', t.checked);
+          var badge = card.querySelector('.abs-badge.done');
+          if (t.checked && !badge) {
+            var top = card.querySelector('.abs-card-top');
+            if (top) { badge = document.createElement('span'); badge.className = 'abs-badge done'; badge.textContent = '연락 완료'; top.appendChild(badge); }
+          } else if (!t.checked && badge) badge.remove();
+        }
+        updateAbsProgress();
+        return;
+      }
+      if (t.dataset.act === 'abs-memo') setAbsMemo(w.date, t.dataset.id, t.value);
+    });
+    $('panel').addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.dataset || t.dataset.act !== 'abs-memo') return;
+      var w = absWeek(); if (!w) return;
+      setAbsMemo(w.date, t.dataset.id, t.value);
     });
 
     /* 패널 submit (위임) */
