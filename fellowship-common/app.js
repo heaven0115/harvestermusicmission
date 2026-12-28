@@ -112,7 +112,7 @@
     { id: 'bible', label: '매일성경', icon: '📖' },
     { id: 'prayer', label: '기도' },
     { id: 'event', label: '일정' },
-    { id: 'attend', label: '출석' },
+    { id: 'attend', label: '회원 명부 및 출석' },
     { id: 'photo', label: '사진' },
     { id: 'report', label: '모임보고서' },
     { id: 'minutes', label: '회의록', icon: '🎙️' },

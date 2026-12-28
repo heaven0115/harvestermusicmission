@@ -655,6 +655,7 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 @media (max-width:767px){
   .tabs{gap:3px;padding:7px 8px}
   .tab{flex:1 1 calc(20% - 3px);font-size:12px;padding:8px 1px}
+  .tab[data-tab="attend"]{flex:1 1 auto;padding:8px 10px;white-space:nowrap}
 }
 @media (max-width:359px){
   .tab{font-size:11px}
