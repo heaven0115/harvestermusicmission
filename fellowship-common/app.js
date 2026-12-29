@@ -1100,6 +1100,8 @@
       var ph = String(form.phone.value || '').trim();
       var ad = String(form.address.value || '').trim();
       if (!nm) { form.name.focus(); return; }
+      var dupName = findPhoneDuplicate(ph, nm);
+      if (dupName && !confirm(phoneDupMessage(nm, dupName))) return;
       var btn = document.getElementById('mc-save-btn');
       if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
       var already = rosterFromData().some(function (n) { return nameKey(n) === nameKey(nm); });
@@ -1119,6 +1121,36 @@
   }
 
   function nameKey(v) { return normName(v).replace(/\s+/g, ''); }
+
+  // 전화번호 비교용 — 숫자만 남기고, 미국 국가번호(1)로 시작하는 11자리는 1을 떼고, 7자리 미만은 빈 값(비교 안 함).
+  function phoneKey(p) {
+    var d = String(p == null ? '' : p).replace(/\D+/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    return d.length >= 7 ? d : '';
+  }
+
+  // 같은 전화번호로 다른 이름이 이미 등록되어 있으면 그 이름을 돌려줍니다(같은 이름·빈 번호는 제외).
+  function findPhoneDuplicate(phone, currentName) {
+    var key = phoneKey(phone);
+    if (!key) return '';
+    var cmap = contactMap();
+    var curKey = nameKey(currentName);
+    var dup = '';
+    Object.keys(cmap).forEach(function (k) {
+      if (dup) return;
+      var c = cmap[k];
+      if (!c || !c.phone) return;
+      if (phoneKey(c.phone) !== key) return;
+      var existingName = normName(c.name || k);
+      if (!existingName || nameKey(existingName) === curKey) return;
+      dup = existingName;
+    });
+    return dup;
+  }
+
+  function phoneDupMessage(name, dupName) {
+    return '입력하신 전화번호는 이미 \'' + dupName + '\'님으로 등록되어 있습니다.\n\n오타나 영문/한글 이름 차이로 두 번 등록되지 않도록 확인해 주세요.\n\n그래도 \'' + name + '\'님으로 따로 등록하시겠습니까?';
+  }
 
   function attendSession(sid) {
     return ((state.data && state.data.sessions) || []).filter(function (s) {
@@ -1215,6 +1247,11 @@
         return;
       }
 
+      for (var ci = 0; ci < contacts.length; ci++) {
+        var dupName = findPhoneDuplicate(contacts[ci].phone, contacts[ci].name);
+        if (dupName && !confirm(phoneDupMessage(contacts[ci].name, dupName))) return;
+      }
+
       var btn = form.querySelector('button[type=submit]');
       if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
 
@@ -1238,7 +1275,7 @@
       }
       contacts.forEach(function (c) {
         chain = chain.then(function () {
-          return saveContactRecord(c.name, c.phone, c.address, '관리자');
+          return saveMemberContact(c.name, c.phone, c.address, '관리자');
         });
       });
 
@@ -3740,6 +3777,8 @@
         var phone = phoneInput ? String(phoneInput.value || '').trim() : '';
         var address = addrInput ? String(addrInput.value || '').trim() : '';
         if (!name) { input.focus(); return; }
+        var dupName = findPhoneDuplicate(phone, name);
+        if (dupName && !confirm(phoneDupMessage(name, dupName))) return;
         var btn = form.querySelector('button');
         btn.disabled = true;
         var alreadyInRoster = rosterFromData().some(function (n) { return nameKey(n) === nameKey(name); });
