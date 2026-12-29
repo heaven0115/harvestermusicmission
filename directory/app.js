@@ -283,7 +283,8 @@
     r._cho = chosung(r.n);
     r._num = [r.p1, r.p2, r.mn, r.ad, r.b].map(digits).filter(Boolean).join('|');
     r._phones = [digits(r.p1), digits(r.p2)].filter(Boolean);
-    r._hay = [r.n, r.ad, r.sp, r.ld, r.c, r.d, r.g, r.rs, r.rc, r.em, r.mn, r.hr, r.inv, r.rt]
+    r._hay = [r.n, r.ad, r.sp, r.ld, r.c, r.d, r.g, r.rs, r.rc, r.em, r.mn, r.hr, r.inv, r.rt, r.nt || '']
+      .concat((r.dv || []).map(function (v) { return [v.d, v.t, v.p, v.s, v.w].filter(Boolean).join(' '); }))
       .map(nospace).filter(Boolean).join('\u0001');
     r._age = ageOf(r);
     r._jd = jdOf(r, JD_YEAR);
@@ -646,6 +647,8 @@
     if (x._aid) chips += '<span class="chip added">직접 추가</span>';
     if (fam > 1) chips += '<span class="chip fam">가족 ' + fam + '명</span>';
     if (memo) chips += '<span class="chip memo">메모</span>';
+    if (x.dv && x.dv.length) chips += '<span class="chip dv">디모데 심방 ' + x.dv.length + '</span>';
+    if (x.nt) chips += '<span class="chip nt">특이사항</span>';
     if (x.b && +x.b.slice(5, 7) === TODAY.getMonth() + 1) {
       chips += '<span class="chip bday">' + (+x.b.slice(5, 7)) + '월 생일</span>';
     }
@@ -1044,6 +1047,8 @@
         (x._age !== '' ? '만 ' + x._age + '세 · ' : '') +
         (x.c ? esc(x.c) : '공동체 미지정') +
         (x.d ? ' · ' + esc(x.d) : '') + (x.g ? ' · ' + esc(x.g) : '') +
+        (x.dv && x.dv.length ? '<span class="chip dv">디모데 심방 ' + x.dv.length + '</span>' : '') +
+        (x.nt ? '<span class="chip nt">특이사항</span>' : '') +
       '</div>' +
       '<div class="pacts"><button class="plink" data-act="pickPhoto">' + icon('camera') + (PHOTO[x.i] ? '사진 변경' : '사진 올리기') + '</button>' +
         (PHOTO[x.i] ? '<button class="plink del" data-act="delPhoto">' + icon('trash') + '사진 삭제</button>' : '') +
@@ -1069,7 +1074,8 @@
         '<div class="memofoot"><span class="saved" id="memoSaved">' + '저장되었습니다' + '</span>' +
         '<span class="hint">자동 저장 · 이 기기 브라우저에만</span></div>' +
       '</div></div>' +
-      '<div class="kvsec"><h3>심방 기록</h3><div id="visitSec">' + visitSecHTML(x) + '</div></div>';
+      '<div class="kvsec"><h3>심방 기록</h3><div id="visitSec">' + visitSecHTML(x) + '</div></div>' +
+      (x.dp && x.dp.length ? '<div class="kvsec"><h3>기도제목(디모데)</h3>' + praySecHTML(x) + '</div>' : '');
 
     mFoot.innerHTML =
       '<button class="fbtn print" data-act="vcOpen" data-mid="' + x.i + '">' + icon('print') + '심방교적부</button>' +
@@ -2753,10 +2759,39 @@
   }
 
   /* ---- 심방 기록 입력 · 저장 ---- */
+  /* 디모데 교적부에서 함께 불러온 심방 기록(읽기 전용) · 기도제목 */
+  function dimodeVisitHTML(x) {
+    var recs = (x.dv || []).slice(0).sort(function (a, c) { return String(c.d).localeCompare(String(a.d)); });
+    if (!recs.length) return '';
+    return '<div class="dvhead"><span class="dvbadge">디모데 이력</span><span class="dvsub">' + recs.length + '건 · 불러온 기록(읽기 전용)</span></div>' +
+      '<div class="vlist dvlist">' + recs.map(function (r, k) {
+        var p = String(r.d || '').split('-');
+        var dtx = p.length >= 3 ? (p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일') : (r.d || '날짜 없음');
+        var who = r.p ? ('심방인 ' + esc(r.p) + (r.c ? ' · 동행 ' + esc(r.c) : '')) : (r.c ? ('동행 ' + esc(r.c)) : '');
+        return '<div class="vrow"><span class="vno dv">' + (k + 1) + '</span><span class="vmain">' +
+          '<span class="vtop">' + esc(dtx) +
+            (r.t ? '<span class="tag">' + esc(r.t) + '</span>' : '') +
+            (r.m ? '<span class="tag song">' + esc(r.m) + '</span>' : '') + '</span>' +
+          (who ? '<span class="vwho">' + who + '</span>' : '') +
+          (r.s ? '<span class="vwho">장소 ' + esc(r.s) + '</span>' : '') +
+          (r.w ? '<span class="vnote">' + esc(r.w) + '</span>' : '') +
+          '</span></div>';
+      }).join('') + '</div>';
+  }
+  function praySecHTML(x) {
+    var recs = (x.dp || []).slice(0).sort(function (a, c) { return String(c.d).localeCompare(String(a.d)); });
+    return '<div class="dplist">' + recs.map(function (r) {
+      return '<div class="dprow"><div class="dptop">' + esc(r.d || '') +
+        (r.p ? '<span class="vwho">' + esc(r.p) + '</span>' : '') + '</div>' +
+        '<div class="dpnote">' + esc(r.w || '') + '</div></div>';
+    }).join('') + '</div>';
+  }
   function visitSecHTML(x) {
     var recs = (VISIT[x.i] || []).slice(0).sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
-    var h = '';
+    var dv = dimodeVisitHTML(x);
+    var h = dv;
     if (recs.length) {
+      if (dv) h += '<div class="dvsep">이 기기에 저장한 기록</div>';
       h += '<div class="vlist">' + recs.map(function (r, k) {
         var p = String(r.d || '').split('-');
         var dtx = p.length >= 3 ? (p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일') : (r.d || '날짜 없음');
@@ -2769,7 +2804,7 @@
           '<span class="vbtns"><button data-act="visitEdit" data-k="' + k + '">수정</button>' +
           '<button class="del" data-act="visitDel" data-k="' + k + '">삭제</button></span></div>';
       }).join('') + '</div>';
-    } else {
+    } else if (!dv) {
       h += '<p class="vempty">아직 저장된 심방 기록이 없습니다. 기록을 넣으면 뒷면 「심 방 기 록」 표에 인쇄되고, 나머지 칸은 손으로 쓰도록 빈 줄로 나갑니다.</p>';
     }
     h += '<div class="vacts">' +
