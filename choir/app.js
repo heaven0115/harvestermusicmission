@@ -553,6 +553,9 @@
       (isAdmin() ? '<button class="btn tiny gold" data-act="add-member">+ 인원 추가</button>' : '') +
       '</div></div>';
 
+    /* 이 주일 결석자 체크리스트 (한눈에 보기) */
+    html += renderAbsentChecklist(team, members);
+
     /* 이 방의 공지사항 · 사진첩 */
     html += renderRoom(team);
 
@@ -649,6 +652,87 @@
     }
     html += '</div></article>';
     return html;
+  }
+
+  /* --- 이 주일 결석자 체크리스트 (대 화면 상단 한눈에 보기) --- */
+  function renderAbsentChecklist(team, members) {
+    var absList = members.filter(function (m) { return !!state.status[m.id]; });
+    var count = absList.length;
+    var label = fmtSunday(state.sunday);
+    var head = '<section class="abs-board" aria-label="이 주일 결석자 체크리스트">' +
+      '<div class="abs-board-head">' +
+      '<div class="abs-board-title">📋 결석자 체크리스트 <span class="abs-badge' + (count ? ' has' : '') + '">' + count + '명</span>' +
+      '<span class="abs-date">' + esc(label) + '</span></div>' +
+      '<div class="abs-board-tools">' +
+      (count ? '<button class="btn tiny" data-act="copy-abs">📄 복사</button>' : '') +
+      '<button class="btn tiny" data-act="abs-team">표로 보기</button>' +
+      '</div></div>';
+
+    if (!count) {
+      return head + '<div class="abs-board-empty">체크된 결석자가 없습니다. 아래 명단에서 <b>주일 결석 체크</b>를 누르면 이곳에 바로 모입니다.</div></section>';
+    }
+
+    var partMap = {};
+    var order = [];
+    absList.forEach(function (m) {
+      var p = m.partLabel || '기타';
+      if (!partMap[p]) { partMap[p] = []; order.push(p); }
+      partMap[p].push(m);
+    });
+
+    var body = '<div class="abs-board-list">';
+    order.forEach(function (p) {
+      body += '<div class="abs-part-row"><span class="abs-part-lbl">' + esc(p) + ' (' + partMap[p].length + ')</span>' +
+        '<div class="abs-chips">' +
+        partMap[p].map(function (m) {
+          var st = state.status[m.id] || {};
+          var meta = m.jikbun ? ' ' + m.jikbun : '';
+          var rsn = (isAdmin() && st.reason_category) ? ' · ' + st.reason_category : '';
+          return '<button type="button" class="abs-chip" data-act="absence" data-mid="' + esc(m.id) + '">' +
+            '<b>' + esc(m.name) + '</b>' + esc(meta) + (rsn ? '<span class="abs-rsn">' + esc(rsn) + '</span>' : '') +
+            '</button>';
+        }).join('') +
+        '</div></div>';
+    });
+    body += '</div>';
+    if (!isAdmin()) {
+      body += '<div class="abs-board-hint">※ 이름을 누르면 체크를 수정할 수 있습니다. (사유는 담당자 모드에서 표시)</div>';
+    }
+    return head + body + '</section>';
+  }
+
+  function copyTeamAbsences() {
+    var team = teamById(state.team);
+    if (!team) return;
+    var members = teamMembers(team);
+    var absList = members.filter(function (m) { return !!state.status[m.id]; });
+    if (!absList.length) { toast('복사할 결석자가 없습니다.'); return; }
+    var partMap = {};
+    var order = [];
+    absList.forEach(function (m) {
+      var p = m.partLabel || '기타';
+      if (!partMap[p]) { partMap[p] = []; order.push(p); }
+      partMap[p].push(m);
+    });
+    var lines = ['[' + fmtSunday(state.sunday) + ' ' + team.name + ' 결석자 ' + absList.length + '명]'];
+    order.forEach(function (p) {
+      var names = partMap[p].map(function (m) {
+        var st = state.status[m.id] || {};
+        var nm = m.name + (m.jikbun ? ' ' + m.jikbun : '');
+        return (isAdmin() && st.reason_category) ? nm + '(' + st.reason_category + ')' : nm;
+      }).join(', ');
+      lines.push('· ' + p + ' (' + partMap[p].length + '): ' + names);
+    });
+    var txt = lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        toast('결석자 체크리스트를 복사했습니다.');
+      }).catch(function () {
+        prompt('아래 내용을 복사해 주세요:', txt);
+      });
+    } else {
+      prompt('아래 내용을 복사해 주세요:', txt);
+    }
   }
 
   /* ---------------- 방 공지사항 · 사진첩 ---------------- */
@@ -1590,7 +1674,7 @@
           await refreshStatus();
         }
         closeModal();
-        toast(m.name + ' 대원의 결석 체크를 저장했습니다.');
+        toast(m.name + ' 결석 저장 (현재 이 주일 결석 ' + absenceCount(team.name) + '명)');
       } catch (e) {
         $('abErr').textContent = errText(e);
         btn.disabled = false; btn.textContent = '체크 저장';
@@ -2327,6 +2411,7 @@
       else if (act === 'del-link') deleteLink(el.dataset.pid);
       else if (act === 'play') togglePlay(el.dataset.pid);
       else if (act === 'abs-team') { var ct = teamById(state.team); openAbsenceTable(ct ? ct.name : 'all'); }
+      else if (act === 'copy-abs') copyTeamAbsences();
       else if (act === 'names') { var nt = teamById(state.team); openNamesModal(nt ? nt.name : ''); }
       else if (act === 'add-notice') openNoticeModal();
       else if (act === 'add-photo') openPhotoModal();

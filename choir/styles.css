@@ -563,3 +563,23 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px
   .sk-btns{align-self:flex-end}
   textarea.mono{font-size:12px}
 }
+
+/* 이 주일 결석자 체크리스트 (한눈에 보기) */
+.abs-board{margin:12px 0 14px;background:#fff;border:1.5px solid #e2d5b5;border-radius:14px;padding:12px 14px;box-shadow:0 2px 8px rgba(21,42,68,.06)}
+.abs-board-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.abs-board-title{font-size:15px;font-weight:800;color:#152a44;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.abs-badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef1f5;color:#5a6573}
+.abs-badge.has{background:#c53b3b;color:#fff}
+.abs-date{font-size:12px;font-weight:600;color:#7a8694}
+.abs-board-tools{display:flex;gap:6px;align-items:center}
+.abs-board-empty{font-size:13px;color:#6c7785;padding:4px 2px 2px;line-height:1.45}
+.abs-board-list{display:flex;flex-direction:column;gap:7px}
+.abs-part-row{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;padding:6px 8px;border-radius:10px;background:#f8f6f0}
+.abs-part-lbl{font-size:12px;font-weight:800;color:#8a6a1e;min-width:74px;padding-top:4px}
+.abs-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.abs-chip{border:1px solid #d9cbb0;background:#fff;color:#152a44;border-radius:9px;padding:5px 10px;font-size:13px;font-family:inherit;cursor:pointer;line-height:1.25;text-align:left}
+.abs-chip:active{background:#f3ebd9}
+.abs-chip b{font-weight:800}
+.abs-rsn{color:#b03a2e;font-weight:600;font-size:12px}
+.abs-board-hint{font-size:11.5px;color:#808b97;margin-top:8px}
+
