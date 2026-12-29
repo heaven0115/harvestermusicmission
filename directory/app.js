@@ -647,7 +647,7 @@
     if (x._aid) chips += '<span class="chip added">직접 추가</span>';
     if (fam > 1) chips += '<span class="chip fam">가족 ' + fam + '명</span>';
     if (memo) chips += '<span class="chip memo">메모</span>';
-    if (x.dv && x.dv.length) chips += '<span class="chip dv">디모데 심방 ' + x.dv.length + '</span>';
+    if (x.dv && x.dv.length) chips += '<button type="button" class="chip dv dvchip" data-dvchip="1" aria-label="디모데 심방 기록 보기">디모데 심방 ' + x.dv.length + '</button>';
     if (x.nt) chips += '<span class="chip nt">특이사항</span>';
     if (x.b && +x.b.slice(5, 7) === TODAY.getMonth() + 1) {
       chips += '<span class="chip bday">' + (+x.b.slice(5, 7)) + '월 생일</span>';
@@ -988,7 +988,7 @@
     toast('명단에 다시 넣었습니다');
   }
 
-  function openMember(id) {
+  function openMember(id, scrollVisit) {
     var x = ROWS[id];
     if (!x) return;
     S.modal = id;
@@ -1047,7 +1047,7 @@
         (x._age !== '' ? '만 ' + x._age + '세 · ' : '') +
         (x.c ? esc(x.c) : '공동체 미지정') +
         (x.d ? ' · ' + esc(x.d) : '') + (x.g ? ' · ' + esc(x.g) : '') +
-        (x.dv && x.dv.length ? '<span class="chip dv">디모데 심방 ' + x.dv.length + '</span>' : '') +
+        (x.dv && x.dv.length ? '<button type="button" class="chip dv" data-act="scrollVisit" aria-label="심방 기록으로 이동">디모데 심방 ' + x.dv.length + '</button>' : '') +
         (x.nt ? '<span class="chip nt">특이사항</span>' : '') +
       '</div>' +
       '<div class="pacts"><button class="plink" data-act="pickPhoto">' + icon('camera') + (PHOTO[x.i] ? '사진 변경' : '사진 올리기') + '</button>' +
@@ -1100,7 +1100,21 @@
     document.body.style.overflow = 'hidden';
     pushModalState();
     var body = document.querySelector('.sheet-body');
-    if (body) body.scrollTop = 0;
+    if (body) {
+      body.scrollTop = 0;
+      if (scrollVisit) setTimeout(function () { scrollToVisitSec(false); }, 60);
+    }
+  }
+  /* 상세 창 안에서 「심방 기록」 칸으로 곧바로 내려간다 (카드의 디모데 심방 칩에서 들어올 때) */
+  function scrollToVisitSec(smooth) {
+    var body = document.querySelector('.sheet-body');
+    var sec = document.getElementById('visitSec');
+    if (!body || !sec) return;
+    var host = sec.closest('.kvsec') || sec;
+    var top = host.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 6;
+    if (top < 0) top = 0;
+    try { body.scrollTo({ top: top, behavior: smooth === false ? 'auto' : 'smooth' }); }
+    catch (e) { body.scrollTop = top; }
   }
   var modalPushed = false;
   function pushModalState() {
@@ -2760,23 +2774,77 @@
 
   /* ---- 심방 기록 입력 · 저장 ---- */
   /* 디모데 교적부에서 함께 불러온 심방 기록(읽기 전용) · 기도제목 */
+  /* 디모데 기록(dv) 한 건을 이 기기 심방 기록(VISIT)과 같은 모양으로 바꾼다
+     dv: d 일자 · m 성경 · p 심방인 · c 동행 · s 장소 · w 메모 → VISIT: d · b 성경 · h 찬송 · w 심방인 · t 기도제목 및 기타 */
+  function dvToVisitRec(r) {
+    r = r || {};
+    var p = String(r.p || '').trim(), c = String(r.c || '').trim();
+    var who = p ? (c ? p + ', ' + c : p) : c;
+    var note = String(r.w || '').trim();
+    if (r.s) note = (note ? note + ' ' : '') + '[장소: ' + r.s + ']';
+    return { d: String(r.d || '').trim(), b: String(r.m || '').trim(), h: '', w: who, t: note };
+  }
+  function visitHasContent(r) {
+    return !!(String((r && r.b) || '').trim() || String((r && r.h) || '').trim() ||
+      String((r && r.w) || '').trim() || String((r && r.t) || '').trim());
+  }
+  function sameVisitRec(a, b) {
+    return String((a && a.d) || '').slice(0, 10) === String((b && b.d) || '').slice(0, 10) &&
+      String((a && a.b) || '').trim() === String((b && b.b) || '').trim() &&
+      String((a && a.t) || '').trim() === String((b && b.t) || '').trim();
+  }
+  function dvMoved(x, r) {
+    var rec = dvToVisitRec(r);
+    var arr = VISIT[x.i] || [];
+    for (var i = 0; i < arr.length; i++) { if (sameVisitRec(arr[i], rec)) return true; }
+    return false;
+  }
+  /* 디모데 기록 하나를 VISIT[x.i]에 넣는다. 이미 있으면 중복으로 넣지 않고,
+     같은 날짜의 빈 기록(날짜만 있던 줄)이 있으면 그 칸을 알맞게 채운다. */
+  function dvMoveOne(x, r) {
+    var rec = dvToVisitRec(r);
+    if (!visitHasContent(rec)) return 'empty';
+    var arr = VISIT[x.i] || (VISIT[x.i] = []);
+    var i;
+    for (i = 0; i < arr.length; i++) { if (sameVisitRec(arr[i], rec)) return 'dup'; }
+    for (i = 0; i < arr.length; i++) {
+      if (String(arr[i].d || '').slice(0, 10) === rec.d && !visitHasContent(arr[i])) {
+        arr[i] = rec;
+        arr.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+        return 'filled';
+      }
+    }
+    arr.push(rec);
+    arr.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
+    return 'added';
+  }
   function dimodeVisitHTML(x) {
-    var recs = (x.dv || []).slice(0).sort(function (a, c) { return String(c.d).localeCompare(String(a.d)); });
-    if (!recs.length) return '';
-    return '<div class="dvhead"><span class="dvbadge">디모데 이력</span><span class="dvsub">' + recs.length + '건 · 불러온 기록(읽기 전용)</span></div>' +
-      '<div class="vlist dvlist">' + recs.map(function (r, k) {
-        var p = String(r.d || '').split('-');
-        var dtx = p.length >= 3 ? (p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일') : (r.d || '날짜 없음');
-        var who = r.p ? ('심방인 ' + esc(r.p) + (r.c ? ' · 동행 ' + esc(r.c) : '')) : (r.c ? ('동행 ' + esc(r.c)) : '');
-        return '<div class="vrow"><span class="vno dv">' + (k + 1) + '</span><span class="vmain">' +
-          '<span class="vtop">' + esc(dtx) +
-            (r.t ? '<span class="tag">' + esc(r.t) + '</span>' : '') +
-            (r.m ? '<span class="tag song">' + esc(r.m) + '</span>' : '') + '</span>' +
-          (who ? '<span class="vwho">' + who + '</span>' : '') +
-          (r.s ? '<span class="vwho">장소 ' + esc(r.s) + '</span>' : '') +
-          (r.w ? '<span class="vnote">' + esc(r.w) + '</span>' : '') +
-          '</span></div>';
-      }).join('') + '</div>';
+    var src = (x.dv || []).map(function (r, i) { return { r: r, i: i }; });
+    if (!src.length) return '';
+    src.sort(function (a, c) { return String(c.r.d).localeCompare(String(a.r.d)); });
+    var movedN = 0;
+    var rows = src.map(function (o, k) {
+      var r = o.r;
+      var moved = dvMoved(x, r);
+      if (moved) movedN++;
+      var p = String(r.d || '').split('-');
+      var dtx = p.length >= 3 ? (p[0] + '년 ' + (+p[1]) + '월 ' + (+p[2]) + '일') : (r.d || '날짜 없음');
+      var who = r.p ? ('심방인 ' + esc(r.p) + (r.c ? ' · 동행 ' + esc(r.c) : '')) : (r.c ? ('동행 ' + esc(r.c)) : '');
+      return '<div class="vrow dvrow' + (moved ? ' moved' : '') + '"><span class="vno dv">' + (k + 1) + '</span><span class="vmain">' +
+        '<span class="vtop">' + esc(dtx) +
+          (r.t ? '<span class="tag">' + esc(r.t) + '</span>' : '') +
+          (r.m ? '<span class="tag song">' + esc(r.m) + '</span>' : '') + '</span>' +
+        (who ? '<span class="vwho">' + who + '</span>' : '') +
+        (r.s ? '<span class="vwho">장소 ' + esc(r.s) + '</span>' : '') +
+        (r.w ? '<span class="vnote">' + esc(r.w) + '</span>' : '') +
+        '<span class="dvbtnrow"><button type="button" class="dvbtn' + (moved ? ' on' : '') + '" data-act="dvToVisit" data-k="' + o.i + '">' +
+          (moved ? '✓ 심방기록에 있음' : '심방기록으로 옮기기') + '</button></span>' +
+        '</span></div>';
+    }).join('');
+    var allMoved = movedN === src.length;
+    return '<div class="dvhead"><span class="dvbadge">디모데 이력</span><span class="dvsub">' + src.length + '건 · 디모데 교적부에서 불러옴</span>' +
+      '<button type="button" class="dvall' + (allMoved ? ' on' : '') + '" data-act="dvToVisitAll">' + (allMoved ? '✓ 모두 옮겼습니다' : '전체 옮기기') + '</button></div>' +
+      '<div class="vlist dvlist">' + rows + '</div>';
   }
   function praySecHTML(x) {
     var recs = (x.dp || []).slice(0).sort(function (a, c) { return String(c.d).localeCompare(String(a.d)); });
@@ -2817,6 +2885,30 @@
     var el = $('visitSec');
     if (el && S.modal != null && ROWS[S.modal]) el.innerHTML = visitSecHTML(ROWS[S.modal]);
   }
+  /* 「심방기록으로 옮기기」 · 「전체 옮기기」 — 디모데 이력을 이 기기 심방 기록(VISIT)으로 옮긴다 */
+  function dvToVisit(k, all) {
+    var x = ROWS[S.modal];
+    if (!x || !x.dv || !x.dv.length) return;
+    var idxs = all ? x.dv.map(function (_, i) { return i; }) : [k];
+    var added = 0, filled = 0, dup = 0, empty = 0;
+    idxs.forEach(function (i) {
+      var r = x.dv[i];
+      if (!r) return;
+      var st = dvMoveOne(x, r);
+      if (st === 'added') added++; else if (st === 'filled') filled++; else if (st === 'dup') dup++; else empty++;
+    });
+    var moved = added + filled;
+    if (moved) {
+      persist();
+      refreshVisitSec();
+      if (all) toast('디모데 이력 ' + moved + '건을 심방 기록으로 옮겼습니다');
+      else toast('심방 기록으로 옮겼습니다');
+    } else if (dup) {
+      toast('이미 심방 기록에 옮겨져 있습니다');
+    } else if (empty) {
+      toast('옮길 심방 내용이 없습니다');
+    }
+  }
   function visitForm(k) {
     var x = ROWS[S.modal];
     if (!x) return;
@@ -2843,6 +2935,9 @@
     var g = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; };
     var rec = { d: g('vDate'), b: g('vBible'), h: g('vHymn'), w: g('vWho'), t: g('vNote') };
     if (!rec.d && !rec.b && !rec.h && !rec.w && !rec.t) { toast('내용을 넣어 주세요'); return; }
+    if ((k == null || isNaN(k) || !(VISIT[x.i] || [])[k]) && !rec.b && !rec.h && !rec.w && !rec.t) {
+      toast('날짜만으로는 저장되지 않습니다 — 성경·심방인·기도제목 중 하나를 넣어 주세요'); return;
+    }
     var arr = VISIT[x.i] || (VISIT[x.i] = []);
     if (k != null && !isNaN(k) && arr[k]) arr[k] = rec; else arr.push(rec);
     arr.sort(function (a, c) { return String(a.d).localeCompare(String(c.d)); });
@@ -3201,6 +3296,8 @@
       if (opnb) { e.preventDefault(); openMember(+opnb.dataset.open); return; }
       var rstb = t.closest('[data-restore]');
       if (rstb) { e.preventDefault(); restorePerson(rstb.dataset.restore); return; }
+      var dvchip = t.closest('[data-dvchip]');
+      if (dvchip) { e.preventDefault(); var dvcard = dvchip.closest('.card'); if (dvcard && dvcard.dataset.id !== undefined) openMember(+dvcard.dataset.id, true); return; }
       var trow = t.closest('tr[data-id]');
       if (trow && !t.closest('button')) { openMember(+trow.dataset.id); return; }
       var card = t.closest('.card, .memo-card, .bday-row');
@@ -3274,6 +3371,9 @@
         if (a === 'visitAdd') { visitForm(null); return; }
         if (a === 'visitEdit') { visitForm(+act.dataset.k); return; }
         if (a === 'visitDel') { visitAskDelete(+act.dataset.k); return; }
+        if (a === 'dvToVisit') { dvToVisit(+act.dataset.k, false); return; }
+        if (a === 'dvToVisitAll') { dvToVisit(null, true); return; }
+        if (a === 'scrollVisit') { scrollToVisitSec(); return; }
         if (a === 'visitPrint') { visitPrint(S.modal); return; }
         if (a === 'vcOpen') { openVcard(+act.dataset.mid); return; }
         if (a === 'vcTab') { VC_TAB = act.dataset.k === 'card' ? 'card' : 'status'; renderVisit(); return; }

@@ -275,16 +275,62 @@ window.HarvesterVcard = (function () {
     while (out.length < 6) out.push(emptyRow());
     return out.slice(0, 10);
   }
+  /* 심방 기록은 두 곳을 합쳐 만든다 — 이 기기에 저장한 기록(VISIT) + 디모데 교적부에서 불러온 심방 이력(m.dv)
+     dv: d 일자 · m 성경 · p 심방인 · c 동행 · s 장소 · w 메모 → 표: d 일자 · h 찬송 · b 성경 · w 심방인 · t 기도제목 및 기타 */
+  function visitHasContent(r) {
+    return !!(String((r && r.b) || '').trim() || String((r && r.h) || '').trim() ||
+      String((r && r.w) || '').trim() || String((r && r.t) || '').trim());
+  }
+  function dvToRaw(r) {
+    r = r || {};
+    var p = String(r.p || '').trim(), c = String(r.c || '').trim();
+    var who = p ? (c ? p + ', ' + c : p) : c;
+    var note = String(r.w || '').trim();
+    if (r.s) note = (note ? note + ' ' : '') + '[장소: ' + r.s + ']';
+    return { d: String(r.d || '').trim(), b: String(r.m || '').trim(), h: '', w: who, t: note };
+  }
+  function mergedRecs(m) {
+    if (!m) return [];
+    var list = [];
+    var vis = (m.i != null && m.i >= 0) ? visitOf(m.i) : [];
+    (vis || []).forEach(function (r) {
+      if (!r) return;
+      var x = { d: String(r.d || '').trim(), b: String(r.b || '').trim(), h: String(r.h || '').trim(), w: String(r.w || '').trim(), t: String(r.t || '').trim() };
+      if (!visitHasContent(x)) return;   /* 날짜만 있는 빈 줄은 인쇄표에 넣지 않는다 */
+      list.push(x);
+    });
+    (m.dv || []).forEach(function (r) {
+      if (!r) return;
+      var x = dvToRaw(r);
+      if (!visitHasContent(x)) return;
+      list.push(x);
+    });
+    var seen = {}, out = [];
+    list.forEach(function (x) {
+      var k = x.d.slice(0, 10) + '\u0001' + norm(x.b) + '\u0001' + norm(x.t);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(x);
+    });
+    out.sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); });
+    return out.slice(0, LOG_ROWS);
+  }
   function recsFromVisit(m) {
-    if (!m || m.i == null || m.i < 0) return [];
-    var all = visitOf(m.i).slice(0).sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); });
-    return all.slice(0, LOG_ROWS).map(function (r) {
-      var p = String(r.d || '').split('-');
+    return mergedRecs(m).map(function (x) {
+      var p = String(x.d || '').split('-');
       return {
-        d: p.length >= 3 ? ((+p[1]) + '/' + (+p[2])) : String(r.d || ''),
-        h: r.h || '', b: r.b || '', w: r.w || '', t: r.t || ''
+        d: p.length >= 3 ? ((+p[1]) + '/' + (+p[2])) : String(x.d || ''),
+        h: x.h, b: x.b, w: x.w, t: x.t
       };
     });
+  }
+  /* 모든 줄이 날짜만 있고 내용이 비어 있는지 (예전에 생긴 빈 자리표시 줄 등) */
+  function recsAllBlank(recs) {
+    if (!Array.isArray(recs) || !recs.length) return true;
+    for (var i = 0; i < recs.length; i++) {
+      if (recs[i] && visitHasContent(recs[i])) return false;
+    }
+    return true;
   }
   function famCount(fam) {
     var n = 0;
@@ -521,6 +567,12 @@ window.HarvesterVcard = (function () {
     if (!Array.isArray(v.famL) || !v.famL.length) v.famL = emptyFam();
     if (!Array.isArray(v.famR) || !v.famR.length) v.famR = emptyFam();
     if (!Array.isArray(v.recs)) v.recs = [];
+    /* 저장해 둔 심방 기록 칸이 비어 있거나 날짜만 있는 빈 줄뿐이면 최신 기록(이 기기 + 디모데)으로 채운다 */
+    var pm0 = findPerson(v.pid, v.archName, v.mn);
+    if (pm0 && recsAllBlank(v.recs)) {
+      var fill0 = recsFromVisit(pm0);
+      if (fill0.length) { v.recs = fill0; archSave(false); }
+    }
     DELARM = '';
     lsWrite();
     paintEditor(); paintPreview(); paintArchive();
@@ -600,7 +652,7 @@ window.HarvesterVcard = (function () {
     }).join('');
   }
   function recRowsHTML(recs) {
-    if (!recs.length) return '<p class="vc-empty">아직 줄이 없습니다. 「＋ 줄 추가」로 손으로 적을 줄을 만들거나, 「명부 심방기록 불러오기」로 이 기기에 저장된 심방 기록을 채우세요.</p>';
+    if (!recs.length) return '<p class="vc-empty">아직 줄이 없습니다. 「＋ 줄 추가」로 손으로 적을 줄을 만들거나, 「명부 심방기록 불러오기」로 이 기기 기록과 디모데 심방 이력을 채우세요.</p>';
     return recs.map(function (r, i) {
       var p = 'recs.' + i + '.';
       return '<div class="vc-rec-row">' +
@@ -791,6 +843,10 @@ window.HarvesterVcard = (function () {
     var nk = keyOf(m);
     /* 이미 그 교인의 교적부를 쓰고 있으면 고친 내용을 덮어쓰지 않는다 */
     if (v.key === nk && v.pid === m.i && v.L && (v.L.name || v.L.mn)) {
+      if (recsAllBlank(v.recs)) {
+        var fillCur = recsFromVisit(m);
+        if (fillCur.length) { v.recs = fillCur; lsWrite(); archSave(false); }
+      }
       paintEditor(); paintPreview();
       toast((m.n || '교적부') + ' — 작성 중인 교적부를 그대로 엽니다');
       return;
@@ -817,7 +873,9 @@ window.HarvesterVcard = (function () {
       v.famR = emptyFam();
     }
     v.recs = recsFromVisit(m);
-    if (!v.recs.length) v.recs = [{ d: todayMD(), h: '', b: '', w: '', t: '' }];
+    /* 보관함에 저장해 둔 교적부에 손으로 고친 심방 기록이 있으면 덮어쓰지 않는다 */
+    var savedE = (ARCH[nk] && ARCH[nk].data) ? ARCH[nk].data : null;
+    if (savedE && Array.isArray(savedE.recs) && !recsAllBlank(savedE.recs)) v.recs = clone(savedE.recs);
     archSave(false);
     paintEditor();
     paintPreview();
@@ -1462,10 +1520,10 @@ window.HarvesterVcard = (function () {
       var pm2 = findPerson(v.pid, v.archName, v.mn);
       if (!pm2) { toast('명부에서 교인을 먼저 찾아 주세요'); return; }
       var recs = recsFromVisit(pm2);
-      if (!recs.length) { toast(pm2.n + ' 님은 이 기기에 저장된 심방 기록이 없습니다'); return; }
+      if (!recs.length) { toast(pm2.n + ' 님은 불러올 심방 기록(이 기기 기록 · 디모데 이력)이 없습니다'); return; }
       v.recs = recs;
       lsWrite(); paintEditor(); paintPreview(); touch();
-      toast('명부 심방기록 ' + recs.length + '건을 불러왔습니다');
+      toast('심방 기록 ' + recs.length + '건을 불러왔습니다 (이 기기 기록 + 디모데 이력)');
       return;
     }
     if (a === 'save') { archSave(true); return; }

@@ -542,6 +542,14 @@ table.vt-t.t-many td{height:23px;font-size:10px}
 #visitSec .vno.dv{background:var(--forest-deep)}
 #visitSec .vtop .tag.song{background:#EEF4EF;color:var(--forest-deep)}
 #visitSec .dvsep{font-size:12px;font-weight:800;color:var(--faint);margin:0 0 6px}
+button.chip{font-family:inherit;line-height:1.45;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chip.dv.dvchip{border:1px solid var(--sage-mid)}
+#visitSec .dvall{margin-left:auto;font-size:12px;font-weight:800;color:#fff;background:var(--forest);border:0;border-radius:8px;padding:5px 10px;min-height:30px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+#visitSec .dvall.on{background:var(--sage);color:var(--forest-deep)}
+#visitSec .dvlist .vrow.moved{background:var(--sage-soft)}
+#visitSec .dvrow .dvbtnrow{display:flex;margin-top:4px}
+#visitSec .dvbtn{font-size:12.5px;font-weight:800;color:#fff;background:var(--forest);border:1px solid var(--forest);border-radius:8px;padding:5px 10px;min-height:32px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+#visitSec .dvbtn.on{background:#fff;color:var(--forest-deep);border-color:var(--line)}
 .dplist{display:flex;flex-direction:column;gap:7px}
 .dprow{background:var(--sage-soft);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
 .dptop{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:var(--ink)}
