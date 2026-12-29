@@ -941,7 +941,7 @@
           '<div class="member-info">' +
             '<div class="member-top">' +
               '<button type="button" class="member-name-btn" data-act="profile-photo" data-name="' + esc(n) + '">' + esc(n) + '</button>' +
-              '<button type="button" class="member-contact-btn" data-act="member-contact" data-name="' + esc(n) + '" title="전화번호·주소 입력·수정">✏️</button>' +
+              '<button type="button" class="member-contact-btn' + (isAdmin() ? ' is-admin-edit' : '') + '" data-act="member-contact" data-name="' + esc(n) + '" title="' + (isAdmin() ? '관리자: 회원 정보 수정·삭제' : '전화번호·주소 입력·수정') + '" aria-label="' + esc(n) + (isAdmin() ? ' 회원 정보 수정·삭제' : ' 전화번호·주소 입력·수정') + '">✏️</button>' +
             '</div>' +
             (phoneHtml || addrHtml
               ? '<div class="member-contacts">' + phoneHtml + addrHtml + '</div>'
@@ -1058,28 +1058,44 @@
     var roster = rosterFromData();
     var cmap = contactMap();
     var fixed = !!normName(name);
+    // 관리자 모드에서 회원 카드의 ✏️를 누르면 이름·전화·주소 수정과 삭제가 열립니다. (일반 회원은 이름을 바꿀 수 없음)
+    var adminEdit = fixed && isAdmin();
     var saved = storeGet(PROFILE_NAME_KEY) || state.author || '';
     var curName = fixed ? normName(name) : normName(saved);
     var cur = curName ? (cmap[nameKey(curName)] || {}) : {};
     var namesList = roster.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
 
-    openSheet(fixed ? (esc(curName) + ' 연락처') : '내 연락처 입력',
+    openSheet(fixed ? (curName + (adminEdit ? ' 회원 수정 (관리자)' : ' 연락처')) : '내 연락처 입력',
       '<form id="member-contact-form" autocomplete="off">' +
       '<label class="field-label" for="mc-name">이름 (필수)</label>' +
-      '<input id="mc-name" name="name" type="text" list="mc-roster-list" value="' + esc(curName) + '" placeholder="예: 홍길동 집사" maxlength="30" required' + (fixed ? ' readonly' : '') + '>' +
+      '<input id="mc-name" name="name" type="text" list="mc-roster-list" value="' + esc(curName) + '" placeholder="예: 홍길동 집사" maxlength="30" required' + (fixed && !adminEdit ? ' readonly' : '') + '>' +
       '<datalist id="mc-roster-list">' + namesList + '</datalist>' +
+      (adminEdit
+        ? '<p class="hint" style="margin:6px 0 0">✏️ 관리자 모드 — 이름을 바꾸면 출석 기록·연락처·프로필 사진도 새 이름으로 함께 옮겨집니다.</p>'
+        : '') +
       '<label class="field-label" for="mc-phone" style="margin-top:12px">전화번호</label>' +
       '<input id="mc-phone" name="phone" type="tel" inputmode="tel" value="' + esc(cur.phone || '') + '" placeholder="예: 714-123-4567" maxlength="30">' +
       '<label class="field-label" for="mc-addr" style="margin-top:12px">주소</label>' +
       '<input id="mc-addr" name="address" type="text" inputmode="text" value="' + esc(cur.address || '') + '" placeholder="예: 12345 Main St, Cerritos" maxlength="120">' +
-      '<p class="hint" style="margin:10px 0 0">같은 이름으로 다시 저장하시면 최신 정보로 업데이트됩니다.</p>' +
+      '<p class="hint" style="margin:10px 0 0">' + (adminEdit ? '이름을 그대로 두고 저장하면 전화번호·주소만 바뀝니다.' : '같은 이름으로 다시 저장하시면 최신 정보로 업데이트됩니다.') + '</p>' +
       '<div class="sheet-actions" style="margin-top:16px">' +
       '<button type="button" class="btn btn-ghost" data-close>취소</button>' +
       '<button type="submit" class="btn btn-primary" id="mc-save-btn">저장</button>' +
-      '</div></form>');
+      '</div></form>' +
+      (adminEdit
+        ? '<button type="button" class="member-del-btn" id="mc-delete-btn">🗑️ 이 회원 삭제</button>' +
+          '<p class="member-del-hint">명부·연락처·프로필 사진·출석 기록에서 모두 삭제합니다. 되돌릴 수 없습니다.</p>'
+        : ''));
 
     var form = document.getElementById('member-contact-form');
     if (!form) return;
+    if (adminEdit) {
+      var delBtn = document.getElementById('mc-delete-btn');
+      if (delBtn) delBtn.addEventListener('click', function () {
+        closeSheet();
+        askDeleteMember(curName);
+      });
+    }
     if (!fixed) {
       var nmInp = document.getElementById('mc-name');
       if (nmInp) {
@@ -1100,6 +1116,10 @@
       var ph = String(form.phone.value || '').trim();
       var ad = String(form.address.value || '').trim();
       if (!nm) { form.name.focus(); return; }
+      if (adminEdit && nameKey(nm) !== nameKey(curName)) {
+        renameOrUpdateMember(curName, nm, ph, ad);
+        return;
+      }
       var dupName = findPhoneDuplicate(ph, nm);
       if (dupName && !confirm(phoneDupMessage(nm, dupName))) return;
       var btn = document.getElementById('mc-save-btn');
@@ -1150,6 +1170,320 @@
 
   function phoneDupMessage(name, dupName) {
     return '입력하신 전화번호는 이미 \'' + dupName + '\'님으로 등록되어 있습니다.\n\n오타나 영문/한글 이름 차이로 두 번 등록되지 않도록 확인해 주세요.\n\n그래도 \'' + name + '\'님으로 따로 등록하시겠습니까?';
+  }
+
+  /* ---------- 👤 관리자: 회원 이름 수정 · 완전 삭제 ---------- */
+  // 새 테이블·RPC 없이 기존 공지 방식 명부([CPC_MEMBERS_V1]·연락처·프로필 사진)와
+  // 월례회 출석(sessions[].names)을 같은 RPC(delete_notice·add_notice·remove_attendance·add_attendance)로 정리합니다.
+  function parseNoticeBody(n) {
+    if (!n || !n.body) return null;
+    try { return JSON.parse(n.body); } catch (e) { return null; }
+  }
+  function memberNoticesWithName(key) {
+    return ((state.data && state.data.notices) || []).filter(function (n) {
+      if (!n || n.title !== MEMBER_NOTICE_TAG || !n.body) return false;
+      var o = parseNoticeBody(n);
+      return !!(o && Array.isArray(o.add) && o.add.some(function (x) { return nameKey(x) === key; }));
+    });
+  }
+  function taggedNameNotices(tag, key) {
+    return ((state.data && state.data.notices) || []).filter(function (n) {
+      if (!n || n.title !== tag || !n.body) return false;
+      var o = parseNoticeBody(n);
+      return !!(o && o.name && nameKey(o.name) === key);
+    });
+  }
+  function sessionsWithName(key) {
+    return ((state.data && state.data.sessions) || []).filter(function (s) {
+      return (s.names || []).some(function (n) { return nameKey(n) === key; });
+    });
+  }
+
+  function askDeleteMember(name) {
+    if (!isAdmin()) return;
+    var target = normName(name);
+    if (!target) return;
+    uiConfirm({
+      icon: '🗑️', title: '회원 삭제',
+      desc: "'" + target + "'님을 명부·연락처·프로필 사진·출석 기록에서 모두 삭제할까요?\n(삭제 후 되돌릴 수 없습니다)",
+      okText: '삭제', cancelText: '취소', danger: true
+    }).then(function (ok) { if (ok) deleteMemberCompletely(target); });
+  }
+
+  function deleteMemberCompletely(name) {
+    if (!isAdmin()) return;
+    var pass = state.secretPass;
+    if (!pass) { toast('관리자 PIN을 다시 확인해 주세요.', true); return; }
+    var target = normName(name);
+    var key = nameKey(target);
+    if (!key) return;
+
+    var memberNotices = memberNoticesWithName(key);
+    var contactNotices = taggedNameNotices(CONTACT_NOTICE_TAG, key);
+    var photoNotices = taggedNameNotices(PROFILE_NOTICE_TAG, key);
+    var sessions = sessionsWithName(key);
+    var orgChanged = null;
+    if (ROOM === 'cpc9') {
+      var org = getOrgData();
+      var changed = false;
+      (org.groups || []).forEach(function (g) {
+        if (!Array.isArray(g.members)) return;
+        var rest = g.members.filter(function (m) { return nameKey(m) !== key; });
+        if (rest.length !== g.members.length) { g.members = rest; changed = true; }
+      });
+      if (changed) orgChanged = org;
+    }
+
+    toast(target + ' 님을 삭제하는 중…');
+    var fails = 0;
+    var chain = Promise.resolve();
+
+    // ① 명부([CPC_MEMBERS_V1]) 공지 — 다른 이름이 남아 있으면 남은 이름으로 다시 기록
+    memberNotices.forEach(function (n) {
+      chain = chain.then(function () {
+        var o = parseNoticeBody(n) || {};
+        var all = Array.isArray(o.add) ? o.add : [target];
+        var rest = all.filter(function (x) { return nameKey(x) !== key; });
+        return rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: n.id, p_pass: pass }).then(function () {
+          if (!rest.length) return null;
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: MEMBER_NOTICE_TAG,
+            p_body: JSON.stringify({ add: rest, src: o.src || 'qr', at: new Date().toISOString() }),
+            p_author: ROOM_NAME, p_pinned: false
+          });
+        });
+      });
+    });
+    // ② 연락처 \n ③ 프로필 사진 공지
+    contactNotices.concat(photoNotices).forEach(function (n) {
+      chain = chain.then(function () {
+        return rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: n.id, p_pass: pass });
+      });
+    });
+    // ④ 월례회 출석 명단
+    sessions.forEach(function (s) {
+      var stored = (s.names || []).filter(function (n) { return nameKey(n) === key; })[0] || target;
+      chain = chain.then(function () {
+        return rpc('remove_attendance', { p_room: ROOM, p_code: state.code, p_session_id: s.id, p_name: stored })
+          .catch(function () { fails++; });
+      });
+    });
+    // ⑤ 매일성경 청취 명단 (같은 이름이 있으면 그 기록도 삭제)
+    var bibleList = state.rosterBible;
+    if (bibleList === null) {
+      chain = chain.then(function () {
+        return rpc('get_fellowship_bible_board', { p_room: BIBLE_ROOM, p_since_date: null }).then(function (rows) {
+          var hit = (rows || []).filter(function (r) { return nameKey(r.member_name) === key; })[0];
+          if (!hit) return null;
+          return rpc('delete_fellowship_bible_member_admin', {
+            p_room: BIBLE_ROOM, p_member_name: hit.member_name, p_listen_date: null, p_admin_pin: pass
+          }).catch(function () { fails++; });
+        }, function () {});
+      });
+    } else {
+      var bibleName = (bibleList || []).filter(function (n) { return nameKey(n) === key; })[0];
+      if (bibleName) {
+        chain = chain.then(function () {
+          return rpc('delete_fellowship_bible_member_admin', {
+            p_room: BIBLE_ROOM, p_member_name: bibleName, p_listen_date: null, p_admin_pin: pass
+          }).catch(function () { fails++; });
+        });
+      }
+    }
+    // ⑥ 9전도회 반별 명단에 있으면 함께 뺍니다.
+    if (orgChanged) {
+      chain = chain.then(function () {
+        return rpc('add_notice', {
+          p_room: ROOM, p_code: state.code, p_title: ORG_NOTICE_TAG,
+          p_body: JSON.stringify(orgChanged), p_author: '관리자', p_pinned: false
+        });
+      });
+    }
+
+    chain.then(function () {
+      state.rosterBible = null;
+      closeSheet();
+      loadData(false).then(function () {
+        if (state.tab === 'attend') loadRosterBible();
+      });
+      if (fails) toast("'" + target + "'님을 삭제했습니다. (일부 기록 " + fails + "건은 지우지 못했습니다)", true);
+      else toast("'" + target + "'님을 삭제했습니다.");
+    }, function (e) {
+      if (isBadPassword(e)) toast('관리자 PIN이 맞지 않습니다.', true);
+      else handleError(e, '회원을 삭제하지 못했습니다.');
+    });
+  }
+
+  function renameOrUpdateMember(oldName, newName, phone, address) {
+    if (!isAdmin()) return;
+    var oldN = normName(oldName);
+    var newN = normName(newName);
+    if (!oldN || !newN) return;
+    var oldKey = nameKey(oldN);
+    var newKey = nameKey(newN);
+    var ph = String(phone || '').trim();
+    var ad = String(address || '').trim();
+
+    // 이름이 그대로면 전화번호·주소만 저장합니다.
+    if (oldKey === newKey) {
+      var dupSame = findPhoneDuplicate(ph, newN);
+      if (dupSame && !confirm(phoneDupMessage(newN, dupSame))) return;
+      saveMemberContact(oldN, ph, ad, state.code).then(function () {
+        closeSheet();
+        render();
+        toast(newN + '님 연락처를 저장했습니다.');
+      }, function (e) { handleError(e, '연락처를 저장하지 못했습니다.'); });
+      return;
+    }
+
+    var pass = state.secretPass;
+    if (!pass) { toast('관리자 PIN을 다시 확인해 주세요.', true); return; }
+
+    uiConfirm({
+      icon: '✏️', title: '회원 이름 수정',
+      desc: "'" + oldN + "'님을 '" + newN + "'님으로 변경할까요?\n(출석 기록·연락처·프로필 사진도 함께 옮겨집니다)",
+      okText: '변경', cancelText: '취소'
+    }).then(function (ok) {
+      if (!ok) return;
+      var exists = rosterFromData().some(function (n) { return nameKey(n) === newKey; });
+      if (!exists) { runRename(); return; }
+      uiConfirm({
+        icon: '🔀', title: '이미 명부에 있는 이름',
+        desc: "'" + newN + "'님이 이미 명부에 있습니다. 기록을 하나로 합칠까요?",
+        okText: '합치기', cancelText: '취소', danger: true
+      }).then(function (okMerge) { if (okMerge) runRename(); });
+    });
+
+    function runRename() {
+      var btn = document.getElementById('mc-save-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '수정 중…'; }
+      var memberNotices = memberNoticesWithName(oldKey);
+      var contactNotices = taggedNameNotices(CONTACT_NOTICE_TAG, oldKey);
+      var photoNotices = taggedNameNotices(PROFILE_NOTICE_TAG, oldKey);
+      var sessions = sessionsWithName(oldKey);
+      var wasQrMember = memberNotices.length > 0;
+      var newInMembers = memberNoticesWithName(newKey).length > 0;
+      var oldContact = contactMap()[oldKey] || null;
+      var oldPhoto = profileOf(oldN);
+      var newPhoto = profileOf(newN);
+      var shouldSaveContact = !!(ph || ad || (oldContact && (oldContact.phone || oldContact.address)));
+      var orgChanged = null;
+      if (ROOM === 'cpc9') {
+        var org = getOrgData();
+        var changed = false;
+        (org.groups || []).forEach(function (g) {
+          if (!Array.isArray(g.members)) return;
+          var hasOld = g.members.some(function (m) { return nameKey(m) === oldKey; });
+          if (!hasOld) return;
+          var alreadyNew = g.members.some(function (m) { return nameKey(m) === newKey; });
+          var next = [];
+          g.members.forEach(function (m) {
+            if (nameKey(m) !== oldKey) { next.push(m); return; }
+            if (!alreadyNew) { next.push(newN); alreadyNew = true; }
+          });
+          g.members = next;
+          changed = true;
+        });
+        if (changed) orgChanged = org;
+      }
+
+      toast(newN + '님으로 수정하는 중…');
+      var fails = 0;
+      var chain = Promise.resolve();
+
+      // ① 새 이름을 회원 명부([CPC_MEMBERS_V1])에 추가 (원래 QR·관리자 등록 회원이었고 새 이름이 아직 없을 때)
+      if (wasQrMember && !newInMembers) {
+        chain = chain.then(function () {
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: MEMBER_NOTICE_TAG,
+            p_body: JSON.stringify({ add: [newN], src: 'admin', at: new Date().toISOString() }),
+            p_author: '관리자', p_pinned: false
+          });
+        });
+      }
+      // ② 새 이름으로 연락처 저장
+      if (shouldSaveContact) {
+        chain = chain.then(function () { return saveMemberContact(newN, ph, ad, state.code); });
+      }
+      // ③ 프로필 사진 — 옮길 사람에게 사진이 있고 새 이름에는 아직 사진이 없을 때만 복사
+      if (oldPhoto && !newPhoto) {
+        chain = chain.then(function () {
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: PROFILE_NOTICE_TAG,
+            p_body: JSON.stringify({ name: newN, path: oldPhoto.path, by: '관리자', at: new Date().toISOString() }),
+            p_author: '관리자', p_pinned: false
+          });
+        });
+      }
+      // ④ 월례회 출석 명단 — 옛 이름을 빼고 새 이름을 넣습니다(이미 새 이름이 있으면 빼기만)
+      sessions.forEach(function (s) {
+        var storedOld = (s.names || []).filter(function (n) { return nameKey(n) === oldKey; })[0] || oldN;
+        var hasNew = (s.names || []).some(function (n) { return nameKey(n) === newKey; });
+        chain = chain.then(function () {
+          return rpc('remove_attendance', { p_room: ROOM, p_code: state.code, p_session_id: s.id, p_name: storedOld })
+            .catch(function () { fails++; });
+        });
+        if (!hasNew) {
+          chain = chain.then(function () {
+            return rpc('add_attendance', { p_room: ROOM, p_code: state.code, p_session_id: s.id, p_name: newN })
+              .catch(function () { fails++; });
+          });
+        }
+      });
+      // ⑤ 옛 이름의 공지(명부·연락처·프로필 사진) 삭제 — 명부 공지에 다른 이름이 남으면 남은 이름으로 다시 기록
+      memberNotices.forEach(function (n) {
+        chain = chain.then(function () {
+          var o = parseNoticeBody(n) || {};
+          var all = Array.isArray(o.add) ? o.add : [oldN];
+          var rest = all.filter(function (x) { return nameKey(x) !== oldKey; });
+          return rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: n.id, p_pass: pass }).then(function () {
+            if (!rest.length) return null;
+            return rpc('add_notice', {
+              p_room: ROOM, p_code: state.code, p_title: MEMBER_NOTICE_TAG,
+              p_body: JSON.stringify({ add: rest, src: o.src || 'qr', at: new Date().toISOString() }),
+              p_author: ROOM_NAME, p_pinned: false
+            });
+          });
+        });
+      });
+      contactNotices.concat(photoNotices).forEach(function (n) {
+        chain = chain.then(function () {
+          return rpc('delete_notice', { p_room: ROOM, p_code: state.code, p_id: n.id, p_pass: pass });
+        });
+      });
+      // ⑥ 매일성경 청취 명단에 옛 이름이 있으면 그 기록 삭제 (이름 변경 RPC가 없어 새 이름으로 옮기지 못합니다)
+      var bibleName = (state.rosterBible || []).filter(function (n) { return nameKey(n) === oldKey; })[0];
+      if (bibleName) {
+        chain = chain.then(function () {
+          return rpc('delete_fellowship_bible_member_admin', {
+            p_room: BIBLE_ROOM, p_member_name: bibleName, p_listen_date: null, p_admin_pin: pass
+          }).catch(function () { fails++; });
+        });
+      }
+      // ⑦ 9전도회 반별 명단
+      if (orgChanged) {
+        chain = chain.then(function () {
+          return rpc('add_notice', {
+            p_room: ROOM, p_code: state.code, p_title: ORG_NOTICE_TAG,
+            p_body: JSON.stringify(orgChanged), p_author: '관리자', p_pinned: false
+          });
+        });
+      }
+
+      chain.then(function () {
+        state.rosterBible = null;
+        closeSheet();
+        loadData(false).then(function () {
+          if (state.tab === 'attend') loadRosterBible();
+        });
+        if (fails) toast("'" + oldN + "'님을 '" + newN + "'님으로 수정했습니다. (일부 기록 " + fails + "건은 옮기지 못했습니다)", true);
+        else toast("'" + oldN + "'님을 '" + newN + "'님으로 수정했습니다.");
+      }, function (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '저장'; }
+        if (isBadPassword(e)) toast('관리자 PIN이 맞지 않습니다.', true);
+        else handleError(e, '회원 정보를 수정하지 못했습니다.');
+      });
+    }
   }
 
   function attendSession(sid) {

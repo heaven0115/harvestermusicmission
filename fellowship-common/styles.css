@@ -744,6 +744,10 @@ body.is-qr-checkin #screen-lock,body.is-qr-checkin #screen-app{display:none !imp
 .member-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
 .member-name-btn{border:0;background:transparent;padding:0;font-size:15.5px;font-weight:700;color:var(--ink);font-family:inherit;cursor:pointer;text-align:left;overflow-wrap:anywhere}
 .member-contact-btn{border:1px solid #d7e1f2;background:#f4f7fc;border-radius:8px;padding:3px 7px;font-size:13px;cursor:pointer;flex:none}
+.member-contact-btn.is-admin-edit{border-color:#f0d9a8;background:#fff8ea}
+.member-del-btn{width:100%;min-height:44px;margin-top:12px;border:0;border-radius:12px;background:#fdeceb;color:var(--danger);font-weight:700;font-size:14px;padding:11px 12px;font-family:inherit;cursor:pointer}
+.member-del-btn:active{background:#fbdcd9}
+.member-del-hint{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--muted);text-align:center}
 .member-contacts{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35}
 .member-phone{color:#1c3a6e;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .member-addr{color:#4d5870;overflow-wrap:anywhere}
