@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 38개 ───────────────────────────────────── */
+  /* ── 사역 도구 39개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -156,6 +156,7 @@
     { name: '2027 올인원 플래너', href: './planner-2027/', ico: '🗓️', cat: 'admin', desc: '2027년 사역 계획과 일정' },
     { name: 'CPC 공동체 앱', href: './community/', ico: '👥', cat: 'community', desc: '교인 공동체 소식과 사진 나눔' },
     { name: 'CPC 공동체 (순·결석자·문자)', href: './soon/', ico: '🏘️', cat: 'community', desc: '교구·순별 명부 · 결석자 한눈에 표 · 연락/문자 · 교적부 사진 매칭' },
+    { name: '요셉의 창고', href: './joseph/', ico: '🌾', cat: 'admin', desc: '교회 재정·행정·물품 통합 관리 — 헌금·지출 장부 · 제직회 보고서 · 영문 기부금 영수증 · 수표 인쇄 · 은행 대조 · 세금 일정 · 교인·출석·심방 · 물품 대여·QR 라벨 (체험 모드)', lock: true },
     { name: 'CPC 찬양대', href: './choir/', ico: '🎼', cat: 'community', desc: '찬양대 일정 · 곡 · 결석 확인' },
     { name: 'CPC 전체 전도회', href: './cpc-jeondo/', ico: '🤝', cat: 'community', desc: '전체 전도회 현황과 명단' },
     { name: 'CPC 전도회', href: './jeondo/', ico: '📇', cat: 'community', desc: '전도회별 모임과 교인 관리' },

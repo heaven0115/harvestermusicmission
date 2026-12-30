@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="요셉의 창고">
+<meta name="theme-color" content="#1B365D">
+<meta name="description" content="요셉의 창고 — 교회 재정·행정·물품을 한곳에서 관리하는 올인원 웹앱. 헌금·지출 장부, 제직회 보고서, 영문 기부금 영수증, 수표 인쇄, 은행 대조, 세금 일정, 교인 명부·출석·심방, 물품 대여·QR 라벨. 데이터는 이 브라우저(localStorage)에만 저장됩니다.">
+<title>요셉의 창고 · Joseph's Storehouse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231B365D'/%3E%3Cpath d='M16 6v20' stroke='%23D9C48F' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M16 10c3-3 7-2 8-1-2 3-5 4-8 3zM16 16c-3-3-7-2-8-1 2 3 5 4 8 3zM16 22c3-3 7-2 8-1-2 3-5 4-8 3z' fill='%23D9C48F'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="styles.css?v=20261230a">
+<script src="vendor/qrcode.min.js?v=20261230a" defer></script>
+<script src="js/core.js?v=20261230a" defer></script>
+<script src="js/views.js?v=20261230a" defer></script>
+<script src="js/events.js?v=20261230a" defer></script>
+</head>
+<body class="locked">
+
+<div id="lockScreen" class="lock"></div>
+
+<header id="topbar" class="topbar" hidden></header>
+<nav id="tabbar" class="tabbar" hidden></nav>
+<main id="main" class="wrap" hidden></main>
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="printRoot"></div>
+
+<input type="file" id="fileFinCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileMemCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileInvCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileBankCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileRestore" accept=".json,application/json" hidden>
+<input type="file" id="filePhoto" accept="image/*" hidden>
+
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>
