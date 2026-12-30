@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 37개 ───────────────────────────────────── */
+  /* ── 사역 도구 38개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -155,6 +155,7 @@
     { name: '담당사역 인수인계 · 2027', href: './handover/', ico: '🔁', cat: 'admin', desc: '맡은 사역의 인수인계 문서 정리' },
     { name: '2027 올인원 플래너', href: './planner-2027/', ico: '🗓️', cat: 'admin', desc: '2027년 사역 계획과 일정' },
     { name: 'CPC 공동체 앱', href: './community/', ico: '👥', cat: 'community', desc: '교인 공동체 소식과 사진 나눔' },
+    { name: 'CPC 공동체 (순·결석자·문자)', href: './soon/', ico: '🏘️', cat: 'community', desc: '교구·순별 명부 · 결석자 한눈에 표 · 연락/문자 · 교적부 사진 매칭' },
     { name: 'CPC 찬양대', href: './choir/', ico: '🎼', cat: 'community', desc: '찬양대 일정 · 곡 · 결석 확인' },
     { name: 'CPC 전체 전도회', href: './cpc-jeondo/', ico: '🤝', cat: 'community', desc: '전체 전도회 현황과 명단' },
     { name: 'CPC 전도회', href: './jeondo/', ico: '📇', cat: 'community', desc: '전도회별 모임과 교인 관리' },
@@ -426,7 +427,7 @@
   }
 
   /* ── 앱별 오늘·누적 방문자 수 (Supabase) ─────────────────
-     36개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
+     38개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
      전체 합계를 한 줄로 보여 줍니다.
      RPC가 아직 없거나 실패하면 조용히 '–' 로 둔 상태로 둡니다. */
   var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
