@@ -3490,11 +3490,12 @@
       var author = f.author.value.trim();
       var idx = 0;
       var failed = 0;
+      var lastErr = '';
 
       function next() {
         if (idx >= files.length) {
           closeSheet();
-          if (failed) toast(failed + '장은 올리지 못했습니다.', true);
+          if (failed) toast(failed + '장은 올리지 못했습니다.' + (lastErr ? ' ' + lastErr : ''), true);
           else toast(files.length + '장의 사진을 올렸습니다.');
           loadData(false);
           return;
@@ -3503,6 +3504,7 @@
         btn.textContent = '올리는 중… (' + (i + 1) + '/' + files.length + ')';
         uploadPhoto(files[i], caption, author).then(next, function (e) {
           failed++;
+          lastErr = (e && e.message) ? e.message : '';
           next();
         });
       }
@@ -3510,40 +3512,121 @@
     });
   }
 
-  function compressImage(file, maxSide, quality) {
-    return new Promise(function (resolve) {
-      var done = false;
-      function fallback() {
-        if (done) return; done = true;
-        var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase();
-        resolve({ blob: file, type: file.type || 'image/jpeg', ext: ext === 'jpeg' ? 'jpg' : ext });
-      }
-      try {
-        var url = URL.createObjectURL(file);
-        var img = new Image();
-        img.onload = function () {
-          try {
-            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-            if (!w || !h) { URL.revokeObjectURL(url); return fallback(); }
-            var scale = Math.min(1, maxSide / Math.max(w, h));
-            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-            var cv = document.createElement('canvas');
-            cv.width = cw; cv.height = ch;
-            var ctx = cv.getContext('2d');
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
-            ctx.drawImage(img, 0, 0, cw, ch);
-            cv.toBlob(function (blob) {
-              URL.revokeObjectURL(url);
-              if (!blob) return fallback();
-              if (blob.size >= file.size && file.type && /^image\//.test(file.type)) return fallback();
-              done = true;
-              resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
-            }, 'image/jpeg', quality);
-          } catch (e) { URL.revokeObjectURL(url); fallback(); }
+  /* ---------- 사진 변환 공통: 브라우저가 못 읽는 HEIC/HEIF는 heic2any로 JPEG 변환 ---------- */
+  // 아이폰 원본 .heic는 Chrome·Edge·Firefox가 <img>로 읽지 못합니다. 예전처럼 원본 .heic를 그대로 올리면
+  // 다른 사람 화면에서 사진이 사라지므로, 브라우저가 바로 못 읽으면 heic2any(CDN, 필요할 때만 로드)로
+  // JPEG 변환을 시도하고, 그것도 안 되면 원본을 올리지 않고 업로드를 멈추며 안내합니다.
+  var HEIC2ANY_URLS = [
+    'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+    'https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js'
+  ];
+  var HEIC2ANY_TIMEOUT_MS = 20000;
+  var heic2anyLoader = null;
+  var UNSUPPORTED_PHOTO_MSG = '이 사진은 열 수 없어요. JPG/PNG 사진으로 올려 주세요.';
+  var HEIC_FAIL_MSG = 'HEIC 사진은 이 브라우저에서 자동으로 바꾸지 못했어요. JPG/PNG로 바꾼 뒤 올려 주세요.';
+
+  function isHeicLike(file) {
+    if (!file) return false;
+    var n = String(file.name || '').toLowerCase();
+    var t = String(file.type || '').toLowerCase();
+    return /\.(heic|heif)$/.test(n) || t === 'image/heic' || t === 'image/heif' ||
+      t === 'image/heic-sequence' || t === 'image/heif-sequence';
+  }
+
+  function loadHeic2Any() {
+    if (window.heic2any) return Promise.resolve(window.heic2any);
+    if (heic2anyLoader) return heic2anyLoader;
+    heic2anyLoader = new Promise(function (resolve, reject) {
+      var idx = 0;
+      function tryNext() {
+        if (window.heic2any) { resolve(window.heic2any); return; }
+        if (idx >= HEIC2ANY_URLS.length) { heic2anyLoader = null; reject(new Error('heic2any_load_failed')); return; }
+        var s = document.createElement('script');
+        s.src = HEIC2ANY_URLS[idx++];
+        s.async = true;
+        s.onload = function () {
+          if (window.heic2any) resolve(window.heic2any); else tryNext();
         };
-        img.onerror = function () { URL.revokeObjectURL(url); fallback(); };
+        s.onerror = function () { if (s.parentNode) s.parentNode.removeChild(s); tryNext(); };
+        document.head.appendChild(s);
+      }
+      tryNext();
+    });
+    return heic2anyLoader;
+  }
+
+  function convertHeicToJpeg(file) {
+    return loadHeic2Any().then(function (heic2any) {
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject(new Error('heic_convert_timeout')); }, HEIC2ANY_TIMEOUT_MS);
+        Promise.resolve().then(function () {
+          return heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+        }).then(function (out) {
+          clearTimeout(timer);
+          var blob = Array.isArray(out) ? out[0] : out;
+          if (!blob || !blob.size) { reject(new Error('heic_convert_failed')); return; }
+          resolve(blob);
+        }, function (e) { clearTimeout(timer); reject(e); });
+      });
+    });
+  }
+
+  // file을 <img>로 엽니다. 브라우저가 바로 못 읽으면 heic2any로 JPEG로 바꿔 다시 엽니다.
+  // 끝내 못 읽으면 원본(.heic)을 그대로 올리지 않도록 오류로 끝냅니다.
+  function loadPhotoImage(file) {
+    return new Promise(function (resolve, reject) {
+      function attempt(blob, converted) {
+        var url;
+        try { url = URL.createObjectURL(blob); } catch (e) { reject(new Error(UNSUPPORTED_PHOTO_MSG)); return; }
+        var img = new Image();
+        img.onload = function () { resolve({ img: img, blob: blob, url: url, converted: converted }); };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          if (converted) { reject(new Error(HEIC_FAIL_MSG)); return; }
+          convertHeicToJpeg(file).then(function (jpg) {
+            attempt(jpg, true);
+          }, function () {
+            reject(new Error(isHeicLike(file) || String(file.type || '').toLowerCase().indexOf('hei') >= 0 ? HEIC_FAIL_MSG : UNSUPPORTED_PHOTO_MSG));
+          });
+        };
         img.src = url;
-      } catch (e) { fallback(); }
+      }
+      attempt(file, false);
+    });
+  }
+
+  function compressImage(file, maxSide, quality) {
+    return loadPhotoImage(file).then(function (loaded) {
+      var img = loaded.img, url = loaded.url;
+      return new Promise(function (resolve, reject) {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { URL.revokeObjectURL(url); reject(new Error(UNSUPPORTED_PHOTO_MSG)); return; }
+          var scale = Math.min(1, maxSide / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          cv.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            if (!blob) { reject(new Error('사진을 JPG로 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.')); return; }
+            if (!loaded.converted && blob.size >= file.size && file.type && /^image\//.test(file.type)) {
+              // 브라우저가 원본을 그대로 읽은 보통 사진(JPG·PNG 등)이고 JPEG로 바꾼 것이 더 크면 원본 그대로
+              var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase();
+              if (ext === 'jpeg') ext = 'jpg';
+              if (!ext || ext.length > 5) ext = 'jpg';
+              resolve({ blob: file, type: file.type, ext: ext });
+              return;
+            }
+            resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
+          }, 'image/jpeg', quality);
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          reject(new Error('사진을 JPG로 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.'));
+        }
+      });
     });
   }
 
@@ -3568,44 +3651,34 @@
   }
 
   /* ---------- 👤 회원 프로필 사진 올리기 · 바꾸기 · 삭제 ---------- */
-  // 얼굴 사진은 가운데를 정사각형으로 잘라 480px JPEG로 줄여서 올립니다(아이폰 HEIC도 브라우저가 읽어 변환).
+  // 얼굴 사진은 가운데를 정사각형으로 잘라 480px JPEG로 줄여서 올립니다.
+  // 아이폰 HEIC는 브라우저가 못 읽으면 heic2any로 JPEG로 바꾼 뒤 줄이고, 바꾸지 못하면 원본 .heic를 올리지 않고 멈춥니다.
   function compressAvatar(file) {
-    return new Promise(function (resolve) {
-      var done = false;
-      function fallback() {
-        if (done) return; done = true;
-        var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase();
-        if (ext === 'jpeg') ext = 'jpg';
-        if (!ext || ext.length > 5) ext = 'jpg';
-        resolve({ blob: file, type: file.type || 'image/jpeg', ext: ext });
-      }
-      try {
-        var url = URL.createObjectURL(file);
-        var img = new Image();
-        img.onload = function () {
-          try {
-            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-            if (!w || !h) { URL.revokeObjectURL(url); return fallback(); }
-            var side = Math.min(w, h);
-            var size = Math.min(PROFILE_MAX_SIDE, side);
-            var cv = document.createElement('canvas');
-            cv.width = size; cv.height = size;
-            var ctx = cv.getContext('2d');
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
-            ctx.imageSmoothingEnabled = true;
-            if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
-            cv.toBlob(function (blob) {
-              URL.revokeObjectURL(url);
-              if (!blob) return fallback();
-              done = true;
-              resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
-            }, 'image/jpeg', 0.86);
-          } catch (e) { URL.revokeObjectURL(url); fallback(); }
-        };
-        img.onerror = function () { URL.revokeObjectURL(url); fallback(); };
-        img.src = url;
-      } catch (e) { fallback(); }
+    return loadPhotoImage(file).then(function (loaded) {
+      var img = loaded.img, url = loaded.url;
+      return new Promise(function (resolve, reject) {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { URL.revokeObjectURL(url); reject(new Error(UNSUPPORTED_PHOTO_MSG)); return; }
+          var side = Math.min(w, h);
+          var size = Math.min(PROFILE_MAX_SIDE, side);
+          var cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+          ctx.imageSmoothingEnabled = true;
+          if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+          cv.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            if (!blob) { reject(new Error('사진을 JPG로 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.')); return; }
+            resolve({ blob: blob, type: 'image/jpeg', ext: 'jpg' });
+          }, 'image/jpeg', 0.86);
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          reject(new Error('사진을 JPG로 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.'));
+        }
+      });
     });
   }
 
@@ -3697,7 +3770,7 @@
         if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = ''; }
         pick.classList.toggle('has-file', !!chosen);
         var t = $('#profile-pick-title');
-        if (t) t.textContent = chosen ? '사진 선택됨 ✓ (다른 사진 고르기)' : '사진 선택';
+        if (t) t.textContent = chosen ? (isHeicLike(chosen) ? '사진 선택됨 ✓ (HEIC → JPG로 바꿔 올립니다)' : '사진 선택됨 ✓ (다른 사진 고르기)') : '사진 선택';
         if (chosen && preview) {
           previewUrl = URL.createObjectURL(chosen);
           preview.innerHTML = '<span class="avatar avatar-lg"><img src="' + esc(previewUrl) + '" alt="선택한 사진 미리보기" onerror="this.remove()"></span>';
