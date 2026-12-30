@@ -9,7 +9,8 @@ var LS_DEMO = 'joseph_demo_v1';
 var LS_PREFS = 'joseph_prefs_v1';
 var SS_SESSION = 'joseph_session_v1';
 var APP_ID = 'joseph-storehouse';
-var APP_VERSION = '1.0 · 2026-12-30';
+var APP_VERSION = '1.1 · 2026-12-30';
+var US_ONLY_FIN_TABS = ['statements', 'check', 'reconcile', 'tax'];
 
 /* 입장 코드는 평문 없이 SHA-256 다이제스트만 보관합니다. */
 var HASH_ROLE_ADMIN = '5335c1c78b99ea77b73cc03f735adc472835dc47c10e553d20f6e7ba338c0da3';
@@ -237,7 +238,48 @@ var I18N = {
     'toast.roleDenied': '현재 역할에서는 이 메뉴를 볼 수 없습니다.',
     'toast.imported': '{n}건을 추가했습니다.',
     'toast.importedErr': '{n}건 추가 · 오류 {m}건',
-    'confirm.no': '취소'
+    'confirm.no': '취소',
+
+    'cur.label': '통화 표시', 'cur.usd': '미국 달러 ($)', 'cur.krw': '한국 원 (₩)',
+    'cur.note': '₩ 표시는 저장된 금액을 환율로 바꾸지 않고 정수로만 보여 줍니다.',
+    'cur.usHidden': '미국 전용 메뉴(영문 영수증 · 수표 인쇄 · 은행 대조 · 세금 일정)는 $ 모드에서 표시됩니다.',
+    'cur.switchedUsd': '$ 달러 표시로 전환했습니다.', 'cur.switchedKrw': '₩ 원화 표시로 전환했습니다. 저장 금액은 환산되지 않습니다.',
+    'cur.krwBanner': '₩ 표시 모드 — 저장된 금액을 환산하지 않고 정수(₩)로만 표기합니다. 미국 전용 메뉴는 $ 모드에서 표시됩니다.',
+
+    'fin.batchBtn': '＋ 헌금 일괄 입력',
+    'batch.title': '헌금 일괄 입력', 'batch.hint': '한 사람의 여러 헌금 항목을 한 번에 입력합니다. 0보다 큰 항목만 각각 거래로 저장됩니다.',
+    'batch.date': '날짜', 'batch.giver': '헌금자 (선택 · 직접 입력)', 'batch.other': '기타 (항목 선택)',
+    'batch.total': '일괄 합계', 'batch.count': '{n}건', 'batch.save': '일괄 저장', 'batch.saved': '헌금 {n}건을 한 번에 저장했습니다.',
+    'batch.required': '날짜를 확인하고 0보다 큰 금액을 1개 이상 입력해 주세요.', 'batch.badAmount': '금액이 올바르지 않은 칸이 있습니다.',
+    'batch.auditReason': '헌금 일괄 입력 (배치 {id})', 'batch.auditBy': '일괄 입력', 'batch.badge': '일괄', 'batch.itemLine': '{cat} {amt}',
+    'audit.actionBatch': '일괄 입력',
+
+    'rc.label': '영수증', 'rc.attach': '📎 영수증 첨부 (사진 · PDF)', 'rc.remove': '영수증 삭제',
+    'rc.hint': '사진은 최대 900px JPEG로 줄여 저장하고, PDF는 작은 파일(약 350KB 이하)만 저장합니다.',
+    'rc.badge': '영수증', 'rc.none': '영수증 없음', 'rc.missingShort': '영수증 미첨부 지출',
+    'rc.filter': '영수증', 'rc.filterAll': '전체', 'rc.filterMissing': '미첨부', 'rc.filterHas': '첨부됨',
+    'rc.viewTitle': '영수증 보기', 'rc.download': '⬇ 다운로드', 'rc.pdfHint': 'PDF는 브라우저에 따라 미리보기가 제한될 수 있습니다. 필요하면 아래 다운로드로 확인하세요.',
+    'rc.pdfTooBig': 'PDF가 너무 큽니다({kb}KB). 약 350KB 이하로 줄여 주세요.', 'rc.badType': '사진(jpg · png 등) 또는 PDF만 첨부할 수 있습니다.',
+    'rc.attached': '영수증을 첨부했습니다.', 'rc.removed': '영수증을 삭제했습니다.', 'rc.fail': '영수증을 처리하지 못했습니다.',
+    'rc.saveFailed': '저장 공간이 부족해 거래를 저장하지 못했습니다. 영수증을 삭제하거나 더 작은 파일로 다시 시도해 주세요.',
+    'rc.present': '있음', 'rc.absent': '없음',
+
+    'att.careTitle': '돌아온 교인 · 결석자 3종 돌봄', 'att.careBasis': '기준 {d}',
+    'att.careStreak': '연속 결석', 'att.careStreakSub': '2주 이상 연속 미출석', 'att.careFirst': '첫 결석', 'att.careFirstSub': '계속 출석하다 이번 모임 처음 결석',
+    'att.careReturned': '돌아온 교인', 'att.careReturnedSub': '2주 이상 결석 후 이번에 다시 출석',
+    'att.careWeeks': '{n}주째', 'att.careLast': '마지막 출석 {d}', 'att.carePrev': '직전 출석 {d}', 'att.careBackWeeks': '{n}주 결석 후 복귀',
+    'att.careNone': '해당 없음', 'att.careCount': '최근 {n}회 기록',
+
+    'bday.cardTitle': '다가오는 생일 (향후 30일)', 'bday.none': '향후 30일 안에 생일인 교인이 없습니다.',
+    'bday.dday': 'D-{n}', 'bday.today': '오늘 D-DAY', 'bday.solar': '양력', 'bday.lunar': '음력', 'bday.birthCal': '생일 구분',
+    'bday.lunarText': '음력 {v}', 'bday.toSolar': '음력 {l} → 양력 {s}', 'bday.solarText': '양력 {s}',
+    'bday.hint': '음력 생일은 1930–2030년 지원 범위에서 양력으로 자동 변환됩니다.',
+    'bday.limit': '음력 {v} · 양력 변환 한계(1930–2030년 범위 밖)', 'bday.invalid': '음력 {v} · 양력 변환 불가',
+    'bday.badDate': '생일은 1980-05-12 형식으로 입력해 주세요.', 'bday.memberLink': '교인 명부 →', 'bday.ageYear': '{y}년생',
+
+    'dash.todoTitle': '확인할 일 (To Do)', 'dash.todoReceipt': '영수증 미첨부 지출', 'dash.todoCare': '결석 돌봄', 'dash.todoOverdue': '연체된 물품 대여',
+    'dash.todoOpen': '확인 →', 'dash.todoNone': '없음', 'dash.todoClear': '지금 확인할 일이 없습니다.',
+    'dash.todoCareLine': '연속 결석 {a} · 첫 결석 {b} · 돌아온 교인 {c}'
   },
   en: {
     'app.name': "Joseph's Storehouse",
@@ -443,7 +485,48 @@ var I18N = {
     'toast.roleDenied': 'Your current role cannot access that menu.',
     'toast.imported': '{n} rows added.',
     'toast.importedErr': '{n} added · {m} errors',
-    'confirm.no': 'Cancel'
+    'confirm.no': 'Cancel',
+
+    'cur.label': 'Currency', 'cur.usd': 'US Dollar ($)', 'cur.krw': 'Korean Won (₩)',
+    'cur.note': '₩ mode shows saved amounts as whole numbers without currency conversion.',
+    'cur.usHidden': 'US-only menus (Statements · Check Print · Reconciliation · Tax Calendar) appear in $ mode.',
+    'cur.switchedUsd': 'Switched to USD ($).', 'cur.switchedKrw': 'Switched to KRW (₩). Saved amounts are not converted.',
+    'cur.krwBanner': '₩ display mode — saved amounts are shown as whole won without conversion. US-only menus appear in $ mode.',
+
+    'fin.batchBtn': '+ Batch giving',
+    'batch.title': 'Batch Giving Entry', 'batch.hint': 'Enter several offering categories for one giver at once. Only amounts above 0 are saved, each as its own transaction.',
+    'batch.date': 'Date', 'batch.giver': 'Giver (optional, type or pick)', 'batch.other': 'Other (choose category)',
+    'batch.total': 'Batch total', 'batch.count': '{n} entries', 'batch.save': 'Save all', 'batch.saved': 'Saved {n} offerings at once.',
+    'batch.required': 'Check the date and enter at least one amount above 0.', 'batch.badAmount': 'Some amounts are invalid.',
+    'batch.auditReason': 'Batch giving entry (batch {id})', 'batch.auditBy': 'Batch entry', 'batch.badge': 'Batch', 'batch.itemLine': '{cat} {amt}',
+    'audit.actionBatch': 'Batch',
+
+    'rc.label': 'Receipt', 'rc.attach': '📎 Attach receipt (image · PDF)', 'rc.remove': 'Remove receipt',
+    'rc.hint': 'Images are resized (max 900px JPEG); only small PDFs (~350KB or less) are stored.',
+    'rc.badge': 'Receipt', 'rc.none': 'No receipt', 'rc.missingShort': 'Expenses without receipt',
+    'rc.filter': 'Receipt', 'rc.filterAll': 'All', 'rc.filterMissing': 'Missing', 'rc.filterHas': 'Attached',
+    'rc.viewTitle': 'Receipt', 'rc.download': '⬇ Download', 'rc.pdfHint': 'PDF preview may be limited in some browsers. Use Download below if needed.',
+    'rc.pdfTooBig': 'PDF is too large ({kb}KB). Please keep it around 350KB or less.', 'rc.badType': 'Only images (jpg, png…) or PDF can be attached.',
+    'rc.attached': 'Receipt attached.', 'rc.removed': 'Receipt removed.', 'rc.fail': 'Could not process the receipt.',
+    'rc.saveFailed': 'Not enough storage to save the transaction. Remove the receipt or try a smaller file.',
+    'rc.present': 'Attached', 'rc.absent': 'None',
+
+    'att.careTitle': 'Care: 3 absence groups', 'att.careBasis': 'As of {d}',
+    'att.careStreak': 'Absent 2+ weeks', 'att.careStreakSub': '2 or more weeks in a row', 'att.careFirst': 'First absence', 'att.careFirstSub': 'Was attending — absent this week for the first time',
+    'att.careReturned': 'Returned', 'att.careReturnedSub': 'Back this week after 2+ weeks away',
+    'att.careWeeks': 'Week {n}', 'att.careLast': 'Last present {d}', 'att.carePrev': 'Previously present {d}', 'att.careBackWeeks': 'Back after {n} weeks',
+    'att.careNone': 'None', 'att.careCount': '{n} records',
+
+    'bday.cardTitle': 'Upcoming birthdays (next 30 days)', 'bday.none': 'No birthdays in the next 30 days.',
+    'bday.dday': 'D-{n}', 'bday.today': 'Today', 'bday.solar': 'Solar', 'bday.lunar': 'Lunar', 'bday.birthCal': 'Calendar',
+    'bday.lunarText': 'Lunar {v}', 'bday.toSolar': 'Lunar {l} → Solar {s}', 'bday.solarText': 'Solar {s}',
+    'bday.hint': 'Lunar birthdays are auto-converted to solar (supported for 1930–2030).',
+    'bday.limit': 'Lunar {v} · conversion limited (outside 1930–2030)', 'bday.invalid': 'Lunar {v} · cannot convert',
+    'bday.badDate': 'Enter the birthday as 1980-05-12.', 'bday.memberLink': 'Members →', 'bday.ageYear': 'born {y}',
+
+    'dash.todoTitle': 'To Do', 'dash.todoReceipt': 'Expenses without receipt', 'dash.todoCare': 'Absence care', 'dash.todoOverdue': 'Overdue item loans',
+    'dash.todoOpen': 'Review →', 'dash.todoNone': 'None', 'dash.todoClear': 'Nothing needs attention right now.',
+    'dash.todoCareLine': 'Absent {a} · first absence {b} · returned {c}'
   }
 };
 
@@ -485,11 +568,12 @@ var DEADLINES = [
 ];
 
 /* ===================== 상태 & UI ===================== */
-var prefs = { lang: 'ko', fs: 'md' };
+var prefs = { lang: 'ko', fs: 'md', cur: 'USD' };
 try {
   var _p = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
   if (_p && (_p.lang === 'ko' || _p.lang === 'en')) prefs.lang = _p.lang;
   if (_p && (_p.fs === 'md' || _p.fs === 'lg' || _p.fs === 'xl')) prefs.fs = _p.fs;
+  if (_p && (_p.cur === 'USD' || _p.cur === 'KRW')) prefs.cur = _p.cur;
 } catch (e) { /* ignore */ }
 
 function recentSunday() {
@@ -502,9 +586,10 @@ function currentYear() { return new Date().getFullYear(); }
 function currentMonth() { var d = new Date(); return currentYear() + '-' + pad2(d.getMonth() + 1); }
 
 var ui = {
-  lang: prefs.lang, fs: prefs.fs, role: 'admin', demo: false, unlocked: false,
+  lang: prefs.lang, fs: prefs.fs, cur: prefs.cur, role: 'admin', demo: false, unlocked: false,
   tab: 'dashboard', fin: 'ledger', adm: 'members', inv: 'items',
-  finQ: '', finType: '', finCat: '', finMonth: '',
+  finQ: '', finType: '', finCat: '', finMonth: '', finReceipt: '',
+  receiptDraft: '', receiptName: '', receiptType: '',
   memQ: '', memView: 'table', invQ: '', invCat: '',
   attDate: recentSunday(),
   repMode: 'month', repYear: currentYear(), repMonth: currentMonth(),
@@ -595,6 +680,11 @@ function money(n) {
   var v = Number(n || 0);
   if (!isFinite(v)) v = 0;
   var neg = v < 0; v = Math.abs(v);
+  if (ui.cur === 'KRW') {
+    /* 저장된 숫자는 환산하지 않고 정수 원화 표기만 바꿉니다. */
+    var w = Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + '₩' + w;
+  }
   var s = v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return (neg ? '-' : '') + '$' + s;
 }
@@ -845,7 +935,7 @@ function matchPosition(val) {
 /* ===================== 상태 기본값 · 샘플 ===================== */
 function emptyState(isSample) {
   return {
-    version: 1, isSample: !!isSample,
+    version: 2, isSample: !!isSample,
     settings: {
       churchKo: '세리토스장로교회', churchEn: '', address: '', ein: '', signer: '', signerTitle: 'Senior Pastor'
     },
@@ -867,6 +957,14 @@ function normalizeState(raw) {
   }
   ['transactions', 'members', 'visitations', 'items', 'loans', 'maintenance', 'audit'].forEach(function (f) {
     if (Array.isArray(raw[f])) s[f] = raw[f];
+  });
+  /* 2차 기능 마이그레이션: 생일 구분(기본 양력), 영수증 필드 기본값 */
+  s.members.forEach(function (m) { if (m && typeof m === 'object' && m.birthCal !== 'lunar') m.birthCal = 'solar'; });
+  s.transactions.forEach(function (x) {
+    if (!x || typeof x !== 'object') return;
+    if (x.receipt == null) x.receipt = '';
+    if (x.receiptName == null) x.receiptName = '';
+    if (x.receiptType == null) x.receiptType = '';
   });
   if (raw.attendance && typeof raw.attendance === 'object') s.attendance = raw.attendance;
   if (raw.taxDone && typeof raw.taxDone === 'object') s.taxDone = raw.taxDone;
@@ -953,22 +1051,45 @@ function sampleData() {
   tx('2026-12-18', 'expense', 'missions', 500, 'Global Mission Fund', 'Zelle', '', '');
 
   var mems = [
-    ['m_s01', '김가상', 'Kim Gasang', '김가상 가정', 'elder', '1목장', '555-0101', '1975-03-12', 'gasang.kim@example.com', '101 Demo St, Cerritos, CA 90703', '샘플 데이터'],
-    ['m_s02', '이예시', 'Lee Yesi', '이예시 가정', 'kwon', '1목장', '555-0102', '1978-08-21', 'yesi.lee@example.com', '102 Demo St, Cerritos, CA 90703', ''],
-    ['m_s03', '박샘플', 'Park Sample', '박샘플 가정', 'member', '2목장', '555-0103', '1985-01-30', '', '103 Demo St, Cerritos, CA 90703', ''],
-    ['m_s04', '최데모', 'Choi Demo', '최데모 가정', 'deacon', '2목장', '555-0104', '1982-11-05', '', '104 Demo St, Cerritos, CA 90703', ''],
-    ['m_s05', '정모형', 'Jung Mohyeong', '정모형 가정', 'member', '3목장', '555-0105', '1990-06-17', '', '105 Demo St, Cerritos, CA 90703', ''],
-    ['m_s06', '한가온', 'Han Gaon', '한가온 가정', 'kwon', '3목장', '555-0106', '1972-09-09', '', '106 Demo St, Cerritos, CA 90703', ''],
-    ['m_s07', 'John Sample', 'John Sample', 'Sample Family', 'member', '1목장', '555-0107', '1988-04-02', 'john.sample@example.com', '107 Demo St, Cerritos, CA 90703', ''],
-    ['m_s08', 'Grace Demo', 'Grace Demo', 'Demo Family', 'member', '2목장', '555-0108', '1992-12-25', '', '108 Demo St, Cerritos, CA 90703', ''],
-    ['m_s09', '오가족', 'Oh Gajok', '오가족 가정', 'elder', '3목장', '555-0109', '1968-02-14', '', '109 Demo St, Cerritos, CA 90703', ''],
-    ['m_s10', '서나눔', 'Seo Nanum', '서나눔 가정', 'member', '1목장', '555-0110', '1995-07-07', '', '110 Demo St, Cerritos, CA 90703', '']
+    ['m_s01', '김가상', 'Kim Gasang', '김가상 가정', 'elder', '1목장', '555-0101', '1975-03-12', 'gasang.kim@example.com', '101 Demo St, Cerritos, CA 90703', '샘플 데이터', 'solar'],
+    ['m_s02', '이예시', 'Lee Yesi', '이예시 가정', 'kwon', '1목장', '555-0102', '1978-12-08', 'yesi.lee@example.com', '102 Demo St, Cerritos, CA 90703', '음력 12월 8일 생일 (샘플)', 'lunar'],
+    ['m_s03', '박샘플', 'Park Sample', '박샘플 가정', 'member', '2목장', '555-0103', '1985-01-06', '', '103 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s04', '최데모', 'Choi Demo', '최데모 가정', 'deacon', '2목장', '555-0104', '1982-01-12', '', '104 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s05', '정모형', 'Jung Mohyeong', '정모형 가정', 'member', '3목장', '555-0105', '1990-06-17', '', '105 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s06', '한가온', 'Han Gaon', '한가온 가정', 'kwon', '3목장', '555-0106', '1972-09-09', '', '106 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s07', 'John Sample', 'John Sample', 'Sample Family', 'member', '1목장', '555-0107', '1988-04-02', 'john.sample@example.com', '107 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s08', 'Grace Demo', 'Grace Demo', 'Demo Family', 'member', '2목장', '555-0108', '1992-12-25', '', '108 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s09', '오가족', 'Oh Gajok', '오가족 가정', 'elder', '3목장', '555-0109', '1968-01-22', '', '109 Demo St, Cerritos, CA 90703', '', 'solar'],
+    ['m_s10', '서나눔', 'Seo Nanum', '서나눔 가정', 'member', '1목장', '555-0110', '1995-07-07', '', '110 Demo St, Cerritos, CA 90703', '', 'solar']
   ];
   mems.forEach(function (r) {
-    s.members.push({ id: r[0], name: r[1], nameEn: r[2], family: r[3], position: r[4], community: r[5], phone: r[6], birthday: r[7], email: r[8], address: r[9], memo: r[10] });
+    s.members.push({ id: r[0], name: r[1], nameEn: r[2], family: r[3], position: r[4], community: r[5], phone: r[6], birthday: r[7], email: r[8], address: r[9], memo: r[10], birthCal: r[11] || 'solar' });
   });
-  s.attendance['2026-12-27'] = { m_s01: 'present', m_s02: 'present', m_s03: 'absent', m_s04: 'present', m_s05: 'present', m_s06: 'absent', m_s07: 'present', m_s08: 'present', m_s09: 'present' };
-  s.attendance['2026-12-20'] = { m_s01: 'present', m_s02: 'present', m_s03: 'present', m_s04: 'absent', m_s05: 'present', m_s06: 'present', m_s07: 'present', m_s08: 'absent', m_s09: 'present', m_s10: 'present' };
+  /* 최근 6주 주일 출석 (가상 샘플) — 연속 결석·첫 결석·돌아온 교인이 모두 보이도록 구성 */
+  [
+    ['2026-11-22', { m_s01: 'present', m_s02: 'present', m_s03: 'present', m_s04: 'present', m_s05: 'present', m_s06: 'present', m_s07: 'present', m_s08: 'present', m_s09: 'present', m_s10: 'present' }],
+    ['2026-11-29', { m_s01: 'present', m_s02: 'present', m_s03: 'present', m_s04: 'present', m_s05: 'present', m_s06: 'present', m_s07: 'present', m_s08: 'present', m_s09: 'present', m_s10: 'present' }],
+    ['2026-12-06', { m_s01: 'present', m_s02: 'present', m_s03: 'present', m_s04: 'present', m_s05: 'present', m_s06: 'present', m_s07: 'present', m_s08: 'present', m_s09: 'present', m_s10: 'present' }],
+    ['2026-12-13', { m_s01: 'present', m_s02: 'present', m_s03: 'absent', m_s04: 'absent', m_s05: 'present', m_s06: 'present', m_s07: 'present', m_s08: 'absent', m_s09: 'present', m_s10: 'present' }],
+    ['2026-12-20', { m_s01: 'present', m_s02: 'present', m_s03: 'absent', m_s04: 'absent', m_s05: 'present', m_s06: 'absent', m_s07: 'present', m_s08: 'absent', m_s09: 'present', m_s10: 'present' }],
+    ['2026-12-27', { m_s01: 'present', m_s02: 'present', m_s03: 'absent', m_s04: 'present', m_s05: 'present', m_s06: 'absent', m_s07: 'present', m_s08: 'present', m_s09: 'present', m_s10: 'absent' }]
+  ].forEach(function (r) { s.attendance[r[0]] = r[1]; });
+
+  /* 영수증 샘플 2건 (가상) — 나머지 지출은 '영수증 없음'으로 표시됨 */
+  function sampleReceiptSvg(title, sub) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480">' +
+      '<rect width="360" height="480" fill="#ffffff"/>' +
+      '<rect x="14" y="14" width="332" height="452" rx="10" fill="none" stroke="#1B365D" stroke-width="2" stroke-dasharray="8 6"/>' +
+      '<text x="170" y="72" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle" fill="#1B365D">' + title + '</text>' +
+      '<text x="170" y="104" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#8E6F27">SAMPLE RECEIPT - DEMO DATA</text>' +
+      '<line x1="40" y1="126" x2="300" y2="126" stroke="#B08D3B" stroke-width="2"/>' +
+      '<text x="170" y="250" font-family="Arial, sans-serif" font-size="18" text-anchor="middle" fill="#333333">' + sub + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  s.transactions.forEach(function (x) {
+    if (x.id === 'tx_sample_46') { x.receipt = sampleReceiptSvg('UTILITY BILL', 'Demo Utilities / Dec 2026'); x.receiptName = 'sample-utility-receipt.svg'; x.receiptType = 'image'; }
+    if (x.id === 'tx_sample_47') { x.receipt = sampleReceiptSvg('OFFICE SUPPLY', 'Demo Office Supply / Dec 2026'); x.receiptName = 'sample-office-receipt.svg'; x.receiptType = 'image'; }
+  });
 
   s.visitations.push(
     { id: 'v_s01', date: '2026-12-18', member: '박샘플', vtype: 'hospital', content: '병원 심방 — 수술 후 회복 중, 가족과 함께 기도함. (가상 샘플)', prayer: '빠른 회복과 통증 완화를 위해 기도합니다.', isPrivate: false, author: 'Demo Pastor' },
@@ -1024,11 +1145,17 @@ function loadStateFrom(key) {
   try {
     var raw = localStorage.getItem(key);
     if (!raw) return null;
-    return normalizeState(JSON.parse(raw));
+    var st = normalizeState(JSON.parse(raw));
+    /* 이전 버전 가상 샘플은 새 샘플(6주 출석·영수증·음력 생일)로 한 번만 갱신 */
+    if (st.isSample && (st.version || 1) < 2) {
+      st = sampleData();
+      try { localStorage.setItem(key, JSON.stringify(st)); } catch (e) { /* ignore */ }
+    }
+    return st;
   } catch (e) { return null; }
 }
 function savePrefs() {
-  try { localStorage.setItem(LS_PREFS, JSON.stringify({ lang: ui.lang, fs: ui.fs })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(LS_PREFS, JSON.stringify({ lang: ui.lang, fs: ui.fs, cur: ui.cur })); } catch (e) { /* ignore */ }
 }
 function getSession() {
   try {
@@ -1113,4 +1240,235 @@ function upcomingDeadlines(limit) {
   var list = DEADLINES.filter(function (d) { return !taxDoneMap()[d.id] && d.date >= today; })
     .sort(function (a, b) { return a.date.localeCompare(b.date); });
   return limit ? list.slice(0, limit) : list;
+}
+
+
+/* ===================== 2차 기능: 영수증 · 출석 돌봄 · 음력 생일 ===================== */
+function receiptMissingCount() {
+  return (state.transactions || []).filter(function (x) { return x.type === 'expense' && !x.receipt; }).length;
+}
+
+function attDatesSorted() {
+  var att = state.attendance || {};
+  return Object.keys(att).filter(function (d) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && att[d] && typeof att[d] === 'object';
+  }).sort();
+}
+
+/* 최근 모임 기준 결석자 3종 분류: 연속 결석(2주+) · 첫 결석 · 돌아온 교인(2주+ 결석 후 복귀) */
+function attendanceCare() {
+  var dates = attDatesSorted();
+  var out = { latest: dates.length ? dates[dates.length - 1] : '', dates: dates.length, streak: [], first: [], returned: [] };
+  if (!dates.length) return out;
+  var latest = out.latest;
+  (state.members || []).forEach(function (m) {
+    var seq = [];
+    dates.forEach(function (d) {
+      var v = state.attendance[d][m.id];
+      if (v === 'present' || v === 'absent') seq.push({ date: d, v: v });
+    });
+    if (!seq.length) return;
+    var last = seq[seq.length - 1];
+    if (last.date !== latest) return;
+    var i;
+    if (last.v === 'absent') {
+      var n = 0;
+      for (i = seq.length - 1; i >= 0 && seq[i].v === 'absent'; i--) n++;
+      var lastPresent = '';
+      for (i = seq.length - 1 - n; i >= 0; i--) { if (seq[i].v === 'present') { lastPresent = seq[i].date; break; } }
+      if (n >= 2) out.streak.push({ id: m.id, name: m.name, weeks: n, lastPresent: lastPresent });
+      else if (n === 1 && seq.length >= 2 && seq[seq.length - 2].v === 'present') {
+        out.first.push({ id: m.id, name: m.name, prevDate: seq[seq.length - 2].date });
+      }
+    } else {
+      var back = 0;
+      for (i = seq.length - 2; i >= 0 && seq[i].v === 'absent'; i--) back++;
+      if (back >= 2) out.returned.push({ id: m.id, name: m.name, weeks: back });
+    }
+  });
+  out.streak.sort(function (a, b) { return b.weeks - a.weeks; });
+  return out;
+}
+
+/* 음력 → 양력 (한국 음력, 1930–2030 지원). 각 연도: [음력 1/1 양력일, 윤달(0=없음), 달 길이 코드(3=30일, 2=29일, 윤달은 해당 달 다음)] */
+var LUNAR_INFO = {
+  1929: ['1929-02-10', 0, '232232232333'],
+  1930: ['1930-01-30', 6, '2332232232332'],
+  1931: ['1931-02-17', 0, '333223223232'],
+  1932: ['1932-02-06', 0, '333232322323'],
+  1933: ['1933-01-26', 5, '2332332323223'],
+  1934: ['1934-02-14', 0, '232332332323'],
+  1935: ['1935-02-04', 0, '223232332332'],
+  1936: ['1936-01-24', 3, '3223232323332'],
+  1937: ['1937-02-11', 0, '322322323332'],
+  1938: ['1938-01-31', 7, '3322322323323'],
+  1939: ['1939-02-19', 0, '332232232323'],
+  1940: ['1940-02-08', 0, '332323223232'],
+  1941: ['1941-01-27', 6, '3323323223232'],
+  1942: ['1942-02-15', 0, '323323323223'],
+  1943: ['1943-02-05', 0, '232323323323'],
+  1944: ['1944-01-26', 4, '2232323233233'],
+  1945: ['1945-02-13', 0, '223223233323'],
+  1946: ['1946-02-02', 0, '322322323323'],
+  1947: ['1947-01-22', 2, '3322322323233'],
+  1948: ['1948-02-10', 0, '323232232323'],
+  1949: ['1949-01-29', 7, '3323232232323'],
+  1950: ['1950-02-17', 0, '323323223232'],
+  1951: ['1951-02-06', 0, '323323232323'],
+  1952: ['1952-01-27', 5, '2323233232323'],
+  1953: ['1953-02-14', 0, '232233233233'],
+  1954: ['1954-02-04', 0, '223223233233'],
+  1955: ['1955-01-24', 3, '3223223232333'],
+  1956: ['1956-02-12', 0, '232322323233'],
+  1957: ['1957-01-31', 8, '3232322323233'],
+  1958: ['1958-02-19', 0, '233232232323'],
+  1959: ['1959-02-08', 0, '233232323232'],
+  1960: ['1960-01-28', 6, '3232332323232'],
+  1961: ['1961-02-15', 0, '323232332323'],
+  1962: ['1962-02-05', 0, '232232332332'],
+  1963: ['1963-01-25', 4, '3232232323332'],
+  1964: ['1964-02-13', 0, '323223232333'],
+  1965: ['1965-02-02', 0, '232322322333'],
+  1966: ['1966-01-22', 3, '2332322322332'],
+  1967: ['1967-02-09', 0, '332332232323'],
+  1968: ['1968-01-30', 7, '2332323232323'],
+  1969: ['1969-02-17', 0, '232323323232'],
+  1970: ['1970-02-06', 0, '322332323323'],
+  1971: ['1971-01-27', 5, '2322323233323'],
+  1972: ['1972-02-15', 0, '232232323332'],
+  1973: ['1973-02-03', 0, '323223223332'],
+  1974: ['1974-01-23', 4, '3323223223323'],
+  1975: ['1975-02-11', 0, '332322322323'],
+  1976: ['1976-01-31', 8, '3323232323223'],
+  1977: ['1977-02-18', 0, '323323232322'],
+  1978: ['1978-02-07', 0, '332323323232'],
+  1979: ['1979-01-28', 6, '3223233233232'],
+  1980: ['1980-02-16', 0, '322323233233'],
+  1981: ['1981-02-05', 0, '232232233233'],
+  1982: ['1982-01-25', 4, '3232232233233'],
+  1983: ['1983-02-13', 0, '323223223233'],
+  1984: ['1984-02-02', 10, '3233223223233'],
+  1985: ['1985-02-20', 0, '233232322323'],
+  1986: ['1986-02-09', 0, '233233232322'],
+  1987: ['1987-01-29', 6, '3233232332323'],
+  1988: ['1988-02-18', 0, '223232332332'],
+  1989: ['1989-02-06', 0, '322323233233'],
+  1990: ['1990-01-27', 5, '2322322332333'],
+  1991: ['1991-02-15', 0, '232232232333'],
+  1992: ['1992-02-04', 0, '233223223233'],
+  1993: ['1993-01-23', 3, '2332323223232'],
+  1994: ['1994-02-10', 0, '333232322323'],
+  1995: ['1995-01-31', 8, '2332332323223'],
+  1996: ['1996-02-19', 0, '232332323323'],
+  1997: ['1997-02-08', 0, '223232332332'],
+  1998: ['1998-01-28', 5, '3223223323332'],
+  1999: ['1999-02-16', 0, '322322323332'],
+  2000: ['2000-02-05', 0, '332232232332'],
+  2001: ['2001-01-24', 4, '3332232232323'],
+  2002: ['2002-02-12', 0, '332323223232'],
+  2003: ['2003-02-01', 0, '332332322323'],
+  2004: ['2004-01-22', 2, '2323323232323'],
+  2005: ['2005-02-09', 0, '232323323322'],
+  2006: ['2006-01-29', 7, '3232323233233'],
+  2007: ['2007-02-18', 0, '223223233323'],
+  2008: ['2008-02-07', 0, '322322323323'],
+  2009: ['2009-01-26', 5, '3322322323233'],
+  2010: ['2010-02-14', 0, '323232232323'],
+  2011: ['2011-02-03', 0, '323323223232'],
+  2012: ['2012-01-23', 3, '3233323223232'],
+  2013: ['2013-02-10', 0, '323323232323'],
+  2014: ['2014-01-31', 9, '2323232332323'],
+  2015: ['2015-02-19', 0, '232232333232'],
+  2016: ['2016-02-08', 0, '323223233233'],
+  2017: ['2017-01-28', 5, '2323223232333'],
+  2018: ['2018-02-16', 0, '232322323233'],
+  2019: ['2019-02-05', 0, '323232232323'],
+  2020: ['2020-01-25', 4, '3233232232323'],
+  2021: ['2021-02-12', 0, '233232323232'],
+  2022: ['2022-02-01', 0, '323233232323'],
+  2023: ['2023-01-22', 2, '2323232332323'],
+  2024: ['2024-02-10', 0, '232232332332'],
+  2025: ['2025-01-29', 6, '3232232323332'],
+  2026: ['2026-02-17', 0, '323223232333'],
+  2027: ['2027-02-07', 0, '232322322333'],
+  2028: ['2028-01-27', 5, '2332322322332'],
+  2029: ['2029-02-13', 0, '332332232233'],
+  2030: ['2030-02-03', 0, '232332323232'],
+  2031: ['2031-01-23', 3, '3232323323232'],
+};
+
+function lunarToSolar(ly, lm, ld) {
+  var e = LUNAR_INFO[ly];
+  if (!e) return '';
+  var ny = e[0], leap = e[1], code = e[2];
+  if (!(lm >= 1 && lm <= 12) || !(ld >= 1 && ld <= 30)) return '';
+  var lens = [], i;
+  for (i = 0; i < code.length; i++) lens.push(code.charAt(i) === '3' ? 30 : 29);
+  /* 음력 달 순서: 1..12월, 윤달은 그 달 다음에 하나 더 (예: 윤6월 → 6월 뒤) */
+  var pos = (lm - 1) + ((leap && lm > leap) ? 1 : 0);
+  if (pos < 0 || pos >= lens.length || ld > lens[pos]) return '';
+  var off = ld - 1;
+  for (i = 0; i < pos; i++) off += lens[i];
+  var d = parseYMD(ny);
+  if (!d) return '';
+  d.setUTCDate(d.getUTCDate() + off);
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+
+function parseBirthdayParts(str) {
+  var ymd = parseDateStr(str);
+  if (!ymd) return null;
+  return { y: +ymd.slice(0, 4), m: +ymd.slice(5, 7), d: +ymd.slice(8, 10) };
+}
+
+/* 올해·내년 기준 가장 가까운 다가오는 양력 생일 계산 */
+function birthdayNext(m, today) {
+  today = today || todayStr();
+  var b = parseBirthdayParts(m && m.birthday);
+  if (!b) return null;
+  var ty = +today.slice(0, 4);
+  var lunar = m.birthCal === 'lunar';
+  var out = { lunar: lunar, birth: b, solar: '', days: null, limit: false, invalid: false };
+  if (!lunar) {
+    for (var k = 0; k < 5; k++) {
+      var cand = validYMD(ty + k, b.m, b.d);
+      if (cand && cand >= today) { out.solar = cand; break; }
+    }
+  } else {
+    if (b.y < 1930 || b.y > 2030) { out.limit = true; return out; }
+    var best = '';
+    for (var ly = ty - 1; ly <= ty + 1; ly++) {
+      var s = lunarToSolar(ly, b.m, b.d);
+      if (!s) continue;
+      if (s >= today && (!best || s < best)) best = s;
+    }
+    if (!best) { out.invalid = true; return out; }
+    out.solar = best;
+  }
+  if (!out.solar) return out;
+  out.days = dayDiff(today, out.solar);
+  return out;
+}
+
+function upcomingBirthdays(withinDays, today) {
+  today = today || todayStr();
+  var limit = withinDays == null ? 30 : withinDays;
+  var list = [];
+  (state.members || []).forEach(function (m) {
+    if (!m || !m.birthday) return;
+    var info = birthdayNext(m, today);
+    if (!info || !info.solar || info.days == null) return;
+    if (info.days < 0 || info.days > limit) return;
+    list.push({ member: m, info: info });
+  });
+  list.sort(function (a, b) { return a.info.days - b.info.days || String(a.member.name).localeCompare(String(b.member.name)); });
+  return list;
+}
+
+function memberBirthdayText(m) {
+  if (!m || !m.birthday) return '';
+  if (m.birthCal !== 'lunar') return m.birthday;
+  var b = parseBirthdayParts(m.birthday);
+  if (!b || b.y < 1930 || b.y > 2030) return t('bday.limit', { v: m.birthday });
+  return t('bday.lunarText', { v: m.birthday });
 }

@@ -22,6 +22,7 @@ function focusFirstInModal() {
 function closeModal() {
   var wasDetail = ui.modal && ui.modal.type === 'itemdetail';
   ui.modal = null;
+  resetReceiptDraft();
   if (wasDetail) clearHashItem();
   renderModal();
   if (ui.unlocked) render();
@@ -67,8 +68,9 @@ function enterApp(mode, role) {
   ui.role = role || (mode === 'demo' ? 'admin' : 'pastor');
   state = loadStateFrom(storageKey());
   if (!state) { state = sampleData(); state.isSample = true; saveState(); }
-  ui.unlocked = true; ui.modal = null; ui.photoDraft = null;
+  ui.unlocked = true; ui.modal = null; ui.photoDraft = null; ui.receiptDraft = ''; ui.receiptName = ''; ui.receiptType = '';
   ui.tab = 'dashboard'; ui.fin = 'ledger'; ui.adm = 'members'; ui.inv = 'items';
+  ui.finQ = ''; ui.finType = ''; ui.finCat = ''; ui.finMonth = ''; ui.finReceipt = '';
   ui.attDate = recentSunday();
   ui.repYear = currentYear(); ui.repMonth = currentMonth(); ui.stmYear = currentYear(); ui.stmDonor = '';
   ui.check = { date: todayStr(), payee: '', amount: '', memo: '', no: '', sign: (state.settings && state.settings.signer) || '' };
@@ -79,6 +81,7 @@ function enterApp(mode, role) {
 function lockApp() {
   clearSession();
   ui.unlocked = false; ui.modal = null; state = null; ui.pendingHashItem = null; ui.photoDraft = null;
+  resetReceiptDraft();
   renderAll();
   var lc = $('lockCode');
   if (lc) setTimeout(function () { try { lc.focus(); } catch (e) {} }, 80);
@@ -165,6 +168,27 @@ function captureTxDraft() {
     name: fv('txName'), method: fv('txMethod'), checkNo: fv('txCheckNo'), memo: fv('txMemo')
   };
 }
+function resetReceiptDraft() {
+  ui.receiptDraft = ''; ui.receiptName = ''; ui.receiptType = '';
+}
+function setReceiptDraftFromTx(tx) {
+  ui.receiptDraft = tx && tx.receipt ? tx.receipt : '';
+  ui.receiptName = tx && tx.receiptName ? tx.receiptName : '';
+  ui.receiptType = tx && tx.receiptType ? tx.receiptType : (ui.receiptDraft ? (/^data:application\/pdf/.test(ui.receiptDraft) ? 'pdf' : 'image') : '');
+}
+function updateBatchTotal() {
+  var total = 0, count = 0;
+  var inputs = document.querySelectorAll('[data-batch-amt]');
+  for (var i = 0; i < inputs.length; i++) {
+    var raw = String(inputs[i].value || '').trim();
+    if (!raw) continue;
+    var amt = parseAmount(raw);
+    if (!isNaN(amt) && amt > 0) { total += amt; count++; }
+  }
+  total = Math.round(total * 100) / 100;
+  var tEl = $('btTotal'); if (tEl) tEl.textContent = money(total);
+  var cEl = $('btCount'); if (cEl) cEl.textContent = t('batch.count', { n: count });
+}
 
 /* ===================== 클릭 ===================== */
 function onClick(e) {
@@ -176,6 +200,16 @@ function onClick(e) {
 
   switch (act) {
     case 'lang': setLang(el.getAttribute('data-lang')); break;
+    case 'cur':
+      (function () {
+        var c = el.getAttribute('data-cur') === 'KRW' ? 'KRW' : 'USD';
+        if (ui.cur === c) return;
+        ui.cur = c;
+        savePrefs();
+        renderAll();
+        toast(t(ui.cur === 'KRW' ? 'cur.switchedKrw' : 'cur.switchedUsd'));
+      })();
+      break;
     case 'fs-cycle': cycleFs(); break;
     case 'demo-enter': enterApp('demo', 'admin'); break;
     case 'lock': case 'demo-exit': lockApp(); break;
@@ -209,8 +243,30 @@ function onClick(e) {
       break;
 
     /* 재정 */
-    case 'open-tx': openModal({ type: 'tx', id: '', defaultType: el.getAttribute('data-type') || 'income' }); break;
-    case 'edit-tx': openModal({ type: 'tx', id: el.getAttribute('data-id') }); break;
+    case 'open-tx':
+      resetReceiptDraft();
+      openModal({ type: 'tx', id: '', defaultType: el.getAttribute('data-type') || 'income' });
+      break;
+    case 'edit-tx':
+      (function () {
+        var etx = findTx(el.getAttribute('data-id'));
+        setReceiptDraftFromTx(etx);
+        openModal({ type: 'tx', id: el.getAttribute('data-id') });
+      })();
+      break;
+    case 'open-batch': openModal({ type: 'batch' }); break;
+    case 'view-receipt': openModal({ type: 'receipt', id: el.getAttribute('data-id') }); break;
+    case 'receipt-remove':
+      (function () {
+        resetReceiptDraft();
+        paintReceiptPreview();
+      })();
+      break;
+    case 'go-fin-receipt':
+      if ((ROLE_TABS[ui.role] || []).indexOf('finance') < 0) { toast(t('toast.roleDenied')); break; }
+      ui.tab = 'finance'; ui.fin = 'ledger'; ui.finType = 'expense'; ui.finCat = ''; ui.finMonth = ''; ui.finQ = ''; ui.finReceipt = 'missing';
+      ui.modal = null; clearHashItem(); renderAll(); try { window.scrollTo(0, 0); } catch (er) {}
+      break;
     case 'del-tx': openModal({ type: 'reason', action: 'delete', id: el.getAttribute('data-id') }); break;
     case 'print-report': doPrint(buildReportPrint()); break;
     case 'csv-report': downloadReportCsv(); break;
@@ -389,7 +445,9 @@ function onInput(e) {
   if (el.id === 'chkDate' || el.id === 'chkPayee' || el.id === 'chkAmount' || el.id === 'chkMemo' || el.id === 'chkNo' || el.id === 'chkSign') {
     collectCheck();
     updateCheckPreview();
+    return;
   }
+  if (el.hasAttribute && el.hasAttribute('data-batch-amt')) { updateBatchTotal(); return; }
 }
 
 /* ===================== 변경 ===================== */
@@ -411,6 +469,7 @@ function onChange(e) {
   if (el.id === 'fileBankCsv') { importBankCsv(el.files && el.files[0]); el.value = ''; return; }
   if (el.id === 'fileRestore') { restoreBackup(el.files && el.files[0]); el.value = ''; return; }
   if (el.id === 'filePhoto') { processPhoto(el.files && el.files[0]); el.value = ''; return; }
+  if (el.id === 'txReceiptFile') { processReceiptFile(el.files && el.files[0]); el.value = ''; return; }
 
   if (el.hasAttribute && el.hasAttribute('data-setting')) {
     if (state && state.settings) {
@@ -423,9 +482,10 @@ function onChange(e) {
   var ch = el.getAttribute && el.getAttribute('data-change');
   if (!ch) return;
   switch (ch) {
-    case 'fin-type': ui.finType = el.value; ui.finCat = ''; render(); break;
+    case 'fin-type': ui.finType = el.value; ui.finCat = ''; if (ui.finType === 'income') ui.finReceipt = ''; render(); break;
     case 'fin-cat': ui.finCat = el.value; updateFin(); break;
     case 'fin-month': ui.finMonth = el.value; updateFin(); break;
+    case 'fin-receipt': ui.finReceipt = el.value; updateFin(); break;
     case 'rep-mode': ui.repMode = el.value; render(); break;
     case 'rep-year': ui.repYear = +el.value; render(); break;
     case 'rep-month': ui.repMonth = el.value; render(); break;
@@ -496,7 +556,10 @@ function onSubmit(e) {
       toast(t('tx.required')); return;
     }
     var catT = catTypeOf(category);
-    var newVals = { date: date, type: catT, category: category, amount: amount, name: name, method: method, checkNo: checkNo, memo: memo };
+    var rcpt = catT === 'expense' && ui.receiptDraft
+      ? { receipt: ui.receiptDraft, receiptName: ui.receiptName || '', receiptType: ui.receiptType || 'image' }
+      : { receipt: '', receiptName: '', receiptType: '' };
+    var newVals = { date: date, type: catT, category: category, amount: amount, name: name, method: method, checkNo: checkNo, memo: memo, receipt: rcpt.receipt, receiptName: rcpt.receiptName, receiptType: rcpt.receiptType };
     if (id) {
       var old = findTx(id);
       if (!old) { closeModal(); return; }
@@ -505,30 +568,94 @@ function onSubmit(e) {
       var disp = {
         date: function (v) { return fmtDate(v); }, category: function (v) { return catLabel(v); },
         amount: function (v) { return money(v); }, method: function (v) { return pmLabel(v); },
-        type: function (v) { return v === 'income' ? t('fin.income') : t('fin.expense'); }
+        type: function (v) { return v === 'income' ? t('fin.income') : t('fin.expense'); },
+        receipt: function (v) { return v ? t('rc.present') : t('rc.absent'); }
       };
       var changes = [];
-      ['date', 'type', 'category', 'amount', 'name', 'method', 'checkNo', 'memo'].forEach(function (k) {
+      ['date', 'type', 'category', 'amount', 'name', 'method', 'checkNo', 'memo', 'receipt'].forEach(function (k) {
         var a = old[k], b = newVals[k];
         var same = (k === 'amount') ? (Math.abs(Number(a) - Number(b)) < 0.005) : (String(a == null ? '' : a) === String(b == null ? '' : b));
         if (!same) changes.push({ f: k, a: disp[k] ? disp[k](a) : String(a == null ? '' : a), b: disp[k] ? disp[k](b) : String(b == null ? '' : b) });
       });
-      if (!changes.length) { closeModal(); return; }
+      if (!changes.length) { resetReceiptDraft(); closeModal(); return; }
       if (!by || !reason) { toast(t('audit.required')); return; }
+      var snap = {};
+      Object.keys(newVals).forEach(function (k) { snap[k] = old[k]; });
       state.audit.push({ id: uid('au_'), at: new Date().toISOString(), action: 'edit', txId: id, summary: txSummary(old), by: by, reason: reason, changes: changes });
       try { localStorage.setItem('joseph_last_modifier', by); } catch (er) {}
       Object.keys(newVals).forEach(function (k) { old[k] = newVals[k]; });
       old.updatedAt = new Date().toISOString();
-      saveState(); closeModal(); toast(t('audit.updated'));
+      if (!saveState()) {
+        Object.keys(snap).forEach(function (k) { old[k] = snap[k]; });
+        state.audit.pop();
+        toast(t('rc.saveFailed'));
+        return;
+      }
+      resetReceiptDraft(); closeModal(); toast(t('audit.updated'));
     } else {
       var rec = {
         id: uid('tx_'), date: date, type: catT, category: category, amount: amount, name: name,
         method: method, checkNo: checkNo, memo: memo, reconciled: false,
+        receipt: rcpt.receipt, receiptName: rcpt.receiptName, receiptType: rcpt.receiptType,
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
       };
       state.transactions.push(rec);
-      saveState(); closeModal(); toast(t('tx.saved'));
+      if (!saveState()) { state.transactions.pop(); toast(t('rc.saveFailed')); return; }
+      resetReceiptDraft(); closeModal(); toast(t('tx.saved'));
     }
+    return;
+  }
+
+  if (kind === 'batch') {
+    var bDate = fv('btDate');
+    if (!bDate || !/^\d{4}-\d{2}-\d{2}$/.test(bDate)) { toast(t('batch.required')); return; }
+    var bName = fv('btName').trim();
+    var bMethod = fv('btMethod') || 'Cash';
+    var bCheckNo = fv('btCheckNo').trim();
+    var bMemo = fv('btMemo').trim();
+    var bInputs = f.querySelectorAll('[data-batch-amt]');
+    var amounts = {}, bad = false;
+    for (var bi = 0; bi < bInputs.length; bi++) {
+      var binp = bInputs[bi];
+      var braw = String(binp.value || '').trim();
+      if (!braw) continue;
+      var bamt = parseAmount(braw);
+      if (isNaN(bamt) || bamt < 0) { bad = true; break; }
+      if (bamt <= 0) continue;
+      var bcat = binp.getAttribute('data-batch-amt');
+      if (bcat === 'other') bcat = fv('btCatOther') || 'other_in';
+      if (INCOME_CATS.indexOf(bcat) < 0) bcat = 'other_in';
+      amounts[bcat] = Math.round(((amounts[bcat] || 0) + bamt) * 100) / 100;
+    }
+    if (bad) { toast(t('batch.badAmount')); return; }
+    var bCats = Object.keys(amounts);
+    if (!bCats.length) { toast(t('batch.required')); return; }
+    var batchId = uid('bt_');
+    var bNow = new Date().toISOString();
+    var bItems = [];
+    bCats.forEach(function (c) {
+      var brec = {
+        id: uid('tx_'), date: bDate, type: 'income', category: c, amount: amounts[c], name: bName,
+        method: bMethod, checkNo: bCheckNo, memo: bMemo, reconciled: false, batchId: batchId,
+        receipt: '', receiptName: '', receiptType: '', createdAt: bNow, updatedAt: bNow
+      };
+      state.transactions.push(brec);
+      bItems.push({ category: c, amount: amounts[c], txId: brec.id });
+    });
+    var bTotal = Math.round(bItems.reduce(function (a, it) { return a + it.amount; }, 0) * 100) / 100;
+    state.audit.push({
+      id: uid('au_'), at: bNow, action: 'batch', batchId: batchId,
+      txIds: bItems.map(function (it) { return it.txId; }),
+      summary: (bName ? bName + ' · ' : '') + t('batch.count', { n: bItems.length }) + ' · ' + money(bTotal) + ' · ' + bDate,
+      by: bName || t('batch.auditBy'), reason: t('batch.auditReason', { id: batchId }), changes: [], items: bItems
+    });
+    if (!saveState()) {
+      state.transactions = state.transactions.filter(function (x) { return x.batchId !== batchId; });
+      state.audit.pop();
+      toast(t('rc.saveFailed'));
+      return;
+    }
+    closeModal(); toast(t('batch.saved', { n: bItems.length }));
     return;
   }
 
@@ -550,9 +677,16 @@ function onSubmit(e) {
     var mid = f.getAttribute('data-id');
     var mname = fv('mmName').trim();
     if (!mname) { toast(L('이름을 입력해 주세요.', 'Please enter a name.')); return; }
+    var mbdayRaw = fv('mmBirthday').trim();
+    var mbday = '';
+    if (mbdayRaw) {
+      mbday = parseDateStr(mbdayRaw);
+      if (!mbday) { toast(t('bday.badDate')); return; }
+    }
+    var mbcal = fv('mmBirthCal') === 'lunar' ? 'lunar' : 'solar';
     var mrec = {
       name: mname, nameEn: fv('mmNameEn').trim(), family: fv('mmFamily').trim(), position: fv('mmPosition') || 'member',
-      community: fv('mmCommunity').trim(), phone: fv('mmPhone').trim(), birthday: fv('mmBirthday').trim(),
+      community: fv('mmCommunity').trim(), phone: fv('mmPhone').trim(), birthday: mbday, birthCal: mbcal,
       email: fv('mmEmail').trim(), address: fv('mmAddress').trim(), memo: fv('mmMemo').trim()
     };
     if (mid) {
@@ -756,7 +890,7 @@ function importMembersCsv(file) {
       if (!pos) { result.errors.push({ row: sheetRow, msg: L('알 수 없는 직분: ', 'Unknown position: ') + "'" + posRaw + "'" }); continue; }
       added.push({
         id: uid('m_'), name: name, nameEn: get(ci.nameEn), family: get(ci.family), position: pos,
-        community: get(ci.community), phone: get(ci.phone), birthday: get(ci.birthday),
+        community: get(ci.community), phone: get(ci.phone), birthday: get(ci.birthday), birthCal: 'solar',
         email: get(ci.email), address: get(ci.address), memo: get(ci.memo)
       });
     }
@@ -882,6 +1016,60 @@ function processPhoto(file) {
     fr.onerror = function () { toast(t('toast.photoFail')); };
     fr.readAsDataURL(file);
   } catch (e) { toast(t('toast.photoFail')); }
+}
+
+/* --- 영수증 (사진 Canvas 리사이즈 900px JPEG 0.78 / 작은 PDF만 base64) --- */
+var RECEIPT_PDF_MAX = 350 * 1024;
+function processReceiptFile(file) {
+  if (!file) return;
+  var name = file.name || '';
+  var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(name);
+  var isImg = /^image\//.test(file.type || '') || /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(name);
+  if (isPdf) {
+    if (file.size > RECEIPT_PDF_MAX) { toast(t('rc.pdfTooBig', { kb: Math.round(file.size / 1024) })); return; }
+    try {
+      var frp = new FileReader();
+      frp.onload = function () {
+        ui.receiptDraft = String(frp.result || '');
+        ui.receiptName = name || 'receipt.pdf';
+        ui.receiptType = 'pdf';
+        paintReceiptPreview();
+        toast(t('rc.attached'));
+      };
+      frp.onerror = function () { toast(t('rc.fail')); };
+      frp.readAsDataURL(file);
+    } catch (e) { toast(t('rc.fail')); }
+    return;
+  }
+  if (!isImg) { toast(t('rc.badType')); return; }
+  try {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var MAX = 900;
+          var w = img.naturalWidth || img.width || 900, h = img.naturalHeight || img.height || 600;
+          var sc = Math.min(1, MAX / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+          var cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          ui.receiptDraft = cv.toDataURL('image/jpeg', 0.78);
+          ui.receiptName = name || 'receipt.jpg';
+          ui.receiptType = 'image';
+          paintReceiptPreview();
+          toast(t('rc.attached'));
+        } catch (err) { toast(t('rc.fail')); }
+      };
+      img.onerror = function () { toast(t('rc.fail')); };
+      img.src = String(fr.result || '');
+    };
+    fr.onerror = function () { toast(t('rc.fail')); };
+    fr.readAsDataURL(file);
+  } catch (e) { toast(t('rc.fail')); }
 }
 
 /* ===================== 백업 · 복원 · 샘플 ===================== */

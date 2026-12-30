@@ -107,6 +107,10 @@ function renderTopbar() {
         '<div class="brand-text"><h1>' + esc(t('app.name')) + '</h1><p>' + esc(t('app.tag')) + '</p></div>' +
       '</div>' +
       '<div class="utils">' +
+        '<div class="seg cur-seg" id="curSeg" role="group" aria-label="' + esc(t('cur.label')) + '" title="' + esc(t('cur.label')) + '">' +
+          '<button type="button" data-act="cur" data-cur="USD" class="' + (ui.cur === 'USD' ? 'on' : '') + '" aria-pressed="' + (ui.cur === 'USD') + '" title="' + esc(t('cur.usd')) + '">$</button>' +
+          '<button type="button" data-act="cur" data-cur="KRW" class="' + (ui.cur === 'KRW' ? 'on' : '') + '" aria-pressed="' + (ui.cur === 'KRW') + '" title="' + esc(t('cur.krw')) + '">₩</button>' +
+        '</div>' +
         '<div class="seg" role="group" aria-label="Language">' +
           '<button type="button" data-act="lang" data-lang="ko" class="' + (ui.lang === 'ko' ? 'on' : '') + '" aria-pressed="' + (ui.lang === 'ko') + '">한</button>' +
           '<button type="button" data-act="lang" data-lang="en" class="' + (ui.lang === 'en' ? 'on' : '') + '" aria-pressed="' + (ui.lang === 'en') + '">EN</button>' +
@@ -185,8 +189,9 @@ function quickActionHtml() {
     '<div class="card-h"><h3>' + esc(t('dash.quick')) + '</h3></div>' +
     '<div class="qa-grid">' +
       '<button type="button" class="qa" data-act="open-tx" data-type="income"><span class="qi">💰</span>' + esc(t('qa.addIncome')) + '</button>' +
+      '<button type="button" class="qa" data-act="open-batch"><span class="qi">📋</span>' + esc(t('fin.batchBtn')) + '</button>' +
       '<button type="button" class="qa" data-act="open-item"><span class="qi">📦</span>' + esc(t('qa.addItem')) + '</button>' +
-      '<button type="button" class="qa" data-act="go-fin" data-sub="statements"><span class="qi">📄</span>' + esc(t('qa.statements')) + '</button>' +
+      (ui.cur !== 'KRW' ? '<button type="button" class="qa" data-act="go-fin" data-sub="statements"><span class="qi">📄</span>' + esc(t('qa.statements')) + '</button>' : '') +
       '<button type="button" class="qa" data-act="go-inv" data-sub="labels"><span class="qi">🔳</span>' + esc(t('qa.qr')) + '</button>' +
     '</div></div>';
 }
@@ -203,6 +208,59 @@ function deadlineRowHtml(d) {
   return '<div class="mini-item" data-deadline="' + esc(d.id) + '">' +
     '<div class="mi-top"><span>' + esc(fmtDate(d.date, true)) + ' · ' + esc(title) + '</span>' + due + '</div>' +
     '<div class="tiny muted mt6">' + esc(desc) + '</div></div>';
+}
+
+function fmtShortMD(ymd) {
+  var d = parseYMD(ymd);
+  if (!d) return String(ymd || '');
+  if (ui.lang === 'en') return MON_EN[d.getUTCMonth()] + ' ' + d.getUTCDate();
+  return pad2(d.getUTCMonth() + 1) + '.' + pad2(d.getUTCDate());
+}
+function todoCardHtml() {
+  var missing = receiptMissingCount();
+  var care = attendanceCare();
+  var openLoans = (state.loans || []).filter(function (l) { return !l.returnDate; });
+  var overdue = openLoans.filter(loanOverdue).length;
+  var items = [];
+  items.push('<button type="button" class="todo-item ' + (missing ? 'warn' : 'ok') + '" id="todoReceipt" data-act="go-fin-receipt">' +
+    '<span class="ti-ico" aria-hidden="true">📎</span>' +
+    '<span class="ti-main"><b>' + esc(t('rc.missingShort')) + ' <span class="ti-num">' + missing + '</span></b></span>' +
+    '<span class="ti-go">' + esc(t('dash.todoOpen')) + '</span></button>');
+  items.push('<button type="button" class="todo-item ' + ((care.streak.length + care.first.length) ? 'warn' : 'ok') + '" id="todoCare" data-act="go-adm" data-sub="attendance">' +
+    '<span class="ti-ico" aria-hidden="true">🫂</span>' +
+    '<span class="ti-main"><b>' + esc(t('dash.todoCare')) + ' <span class="ti-num">' + (care.streak.length + care.first.length) + '</span></b>' +
+      '<span class="ti-sub">' + esc(t('dash.todoCareLine', { a: care.streak.length, b: care.first.length, c: care.returned.length })) + '</span></span>' +
+    '<span class="ti-go">' + esc(t('dash.todoOpen')) + '</span></button>');
+  if (overdue > 0) {
+    items.push('<button type="button" class="todo-item warn" id="todoOverdue" data-act="go-inv" data-sub="loans">' +
+      '<span class="ti-ico" aria-hidden="true">📦</span>' +
+      '<span class="ti-main"><b>' + esc(t('dash.todoOverdue')) + ' <span class="ti-num">' + overdue + '</span></b></span>' +
+      '<span class="ti-go">' + esc(t('dash.todoOpen')) + '</span></button>');
+  }
+  return '<div class="card" id="todoCard"><div class="card-h"><h3>✅ ' + esc(t('dash.todoTitle')) + '</h3></div>' +
+    '<div class="todo-list">' + items.join('') + '</div></div>';
+}
+function upcomingBirthdayCardHtml() {
+  var up = upcomingBirthdays(30);
+  var html = '<div class="card" id="bdayCard"><div class="card-h"><h3>🎂 ' + esc(t('bday.cardTitle')) + '</h3>' +
+    '<button type="button" class="btn sm ghost" data-act="go-adm" data-sub="members">' + esc(t('bday.memberLink')) + '</button></div>';
+  if (!up.length) return html + '<div class="empty">' + esc(t('bday.none')) + '</div></div>';
+  html += '<div class="bday-list">' + up.map(function (u) {
+    var m = u.member, info = u.info;
+    var dLabel = fmtDate(info.solar, true);
+    var sub = info.lunar
+      ? t('bday.toSolar', { l: m.birthday, s: dLabel })
+      : t('bday.solarText', { s: dLabel }) + ' · ' + t('bday.ageYear', { y: info.birth.y });
+    var dday = info.days === 0 ? t('bday.today') : t('bday.dday', { n: info.days });
+    return '<div class="bday-item" data-bday="' + esc(m.id) + '" data-days="' + info.days + '">' +
+      '<div class="bday-mark" aria-hidden="true">' + (info.lunar ? '🌙' : '🎂') + '</div>' +
+      '<div class="bday-main"><div class="bday-name"><b>' + esc(m.name) + '</b> <span class="badge gold">' + esc(posLabel(m.position)) + '</span>' +
+        (info.lunar ? ' <span class="badge navy">' + esc(t('bday.lunar')) + '</span>' : '') + '</div>' +
+        '<div class="bday-sub">' + esc(sub) + '</div></div>' +
+      '<span class="badge ' + (info.days <= 7 ? 'gold' : 'navy') + ' bday-dday">' + esc(dday) + '</span>' +
+    '</div>';
+  }).join('') + '</div></div>';
+  return html;
 }
 
 function dashboardView() {
@@ -230,6 +288,9 @@ function dashboardView() {
     '</div>';
 
   html += quickActionHtml();
+  if (ui.cur === 'KRW') html += '<div class="banner cur-banner" id="krwBanner">🇰🇷 ' + esc(t('cur.krwBanner')) + '</div>';
+  html += todoCardHtml();
+  html += upcomingBirthdayCardHtml();
 
   var recent = txListSorted(all).slice(0, 5);
   html += '<div class="card"><div class="card-h"><h3>🧾 ' + esc(t('dash.recent')) + '</h3>' +
@@ -240,12 +301,14 @@ function dashboardView() {
   }
   html += '</div>';
 
-  var up = upcomingDeadlines(4);
-  html += '<div class="card"><div class="card-h"><h3>📅 ' + esc(t('dash.taxUpcoming')) + '</h3>' +
-    '<button type="button" class="btn sm ghost" data-act="go-fin" data-sub="tax">' + esc(t('dash.viewTax')) + '</button></div>';
-  if (!up.length) html += '<div class="empty">' + esc(t('dash.taxNone')) + '</div>';
-  else html += '<div class="mini-list">' + up.map(deadlineRowHtml).join('') + '</div>';
-  html += '</div>';
+  if (ui.cur !== 'KRW') {
+    var up = upcomingDeadlines(4);
+    html += '<div class="card"><div class="card-h"><h3>📅 ' + esc(t('dash.taxUpcoming')) + '</h3>' +
+      '<button type="button" class="btn sm ghost" data-act="go-fin" data-sub="tax">' + esc(t('dash.viewTax')) + '</button></div>';
+    if (!up.length) html += '<div class="empty">' + esc(t('dash.taxNone')) + '</div>';
+    else html += '<div class="mini-list">' + up.map(deadlineRowHtml).join('') + '</div>';
+    html += '</div>';
+  }
 
   /* 물품 현황 */
   var items = state.items || [];
@@ -273,11 +336,17 @@ function dashboardView() {
 
 /* ===================== 재정 (Finance) ===================== */
 var FIN_TABS = ['ledger', 'report', 'statements', 'check', 'reconcile', 'tax', 'audit'];
+function visibleFinTabs() {
+  if (ui.cur === 'KRW') return FIN_TABS.filter(function (k) { return US_ONLY_FIN_TABS.indexOf(k) < 0; });
+  return FIN_TABS.slice();
+}
 function financeView() {
-  if (FIN_TABS.indexOf(ui.fin) < 0) ui.fin = 'ledger';
-  var html = '<div class="subnav" role="tablist">' + FIN_TABS.map(function (k) {
+  var tabs = visibleFinTabs();
+  if (tabs.indexOf(ui.fin) < 0) ui.fin = 'ledger';
+  var html = '<div class="subnav" role="tablist" id="finSubnav">' + tabs.map(function (k) {
     return '<button type="button" class="chip' + (ui.fin === k ? ' on' : '') + '" data-act="fin-sub" data-key="' + k + '">' + esc(t('fin.tab.' + k)) + '</button>';
   }).join('') + '</div>';
+  if (ui.cur === 'KRW') html += '<p class="tiny muted us-note" id="usHiddenNote">🇺🇸 ' + esc(t('cur.usHidden')) + '</p>';
   if (ui.fin === 'ledger') html += finLedgerView();
   else if (ui.fin === 'report') html += finReportView();
   else if (ui.fin === 'statements') html += finStatementsView();
@@ -295,6 +364,8 @@ function filteredTx() {
     if (ui.finType && x.type !== ui.finType) return false;
     if (ui.finCat && x.category !== ui.finCat) return false;
     if (ui.finMonth && monthOf(x.date) !== ui.finMonth) return false;
+    if (ui.finReceipt === 'missing' && !(x.type === 'expense' && !x.receipt)) return false;
+    if (ui.finReceipt === 'has' && !x.receipt) return false;
     if (!q) return true;
     var hay = [x.date, monthOf(x.date), catLabel(x.category), x.name, x.memo, x.checkNo, pmLabel(x.method), x.method, String(x.amount), money(x.amount), moneyPlain(x.amount)].join(' ').toLowerCase();
     return hay.indexOf(q) >= 0;
@@ -333,7 +404,13 @@ function finLedgerView() {
       '</select>' +
       '<select id="finCat" class="input" data-change="fin-cat" aria-label="' + esc(t('tx.category')) + '">' + catOpts + '</select>' +
       '<select id="finMonth" class="input" data-change="fin-month" aria-label="' + esc(t('rep.month')) + '">' + monthOpts + '</select>' +
+      '<select id="finReceipt" class="input" data-change="fin-receipt" aria-label="' + esc(t('rc.filter')) + '">' +
+        '<option value=""' + (ui.finReceipt === '' ? ' selected' : '') + '>' + esc(t('rc.filter')) + ': ' + esc(t('rc.filterAll')) + '</option>' +
+        '<option value="missing"' + (ui.finReceipt === 'missing' ? ' selected' : '') + '>' + esc(t('rc.filter')) + ': ' + esc(t('rc.filterMissing')) + '</option>' +
+        '<option value="has"' + (ui.finReceipt === 'has' ? ' selected' : '') + '>' + esc(t('rc.filter')) + ': ' + esc(t('rc.filterHas')) + '</option>' +
+      '</select>' +
       '<button type="button" class="btn primary" data-act="open-tx" data-type="income">' + esc(t('fin.addTx')) + '</button>' +
+      '<button type="button" class="btn gold" id="btnBatch" data-act="open-batch">' + esc(t('fin.batchBtn')) + '</button>' +
       '<button type="button" class="btn" data-act="tpl-fin">' + esc(t('fin.tpl')) + '</button>' +
       '<button type="button" class="btn" data-act="pick" data-target="fileFinCsv">' + esc(t('fin.import')) + '</button>' +
     '</div>' +
@@ -351,11 +428,17 @@ function txRowHtml(x, compact) {
   var recBadge = x.reconciled
     ? '<span class="badge ok">✓ ' + esc(t('fin.reconciled')) + '</span>'
     : '<span class="badge">' + esc(t('fin.unreconciled')) + '</span>';
+  var rcBadge = '';
+  if (!inc) {
+    if (x.receipt) rcBadge = ' <button type="button" class="badge ok rc-badge" data-act="view-receipt" data-id="' + esc(x.id) + '" title="' + esc(t('rc.viewTitle')) + '">📎 ' + esc(t('rc.badge')) + '</button>';
+    else rcBadge = ' <button type="button" class="badge warn rc-badge" data-act="edit-tx" data-id="' + esc(x.id) + '" title="' + esc(t('rc.attach')) + '">' + esc(t('rc.none')) + '</button>';
+  }
+  var batchBadge = x.batchId ? ' <span class="badge navy">' + esc(t('batch.badge')) + '</span>' : '';
   return '<div class="tx-row' + (compact ? ' small-row' : '') + '" data-tx="' + esc(x.id) + '" data-amount="' + esc(moneyPlain(x.amount)) + '">' +
     '<div class="tx-date">' + esc(fmtDate(x.date)) + '</div>' +
     '<div class="tx-main">' +
       '<div class="tx-title"><span class="badge ' + (inc ? 'ok' : 'danger') + '">' + esc(catLabel(x.category)) + '</span>' +
-        '<span>' + esc(x.name || '—') + '</span>' + recBadge + '</div>' +
+        '<span>' + esc(x.name || '—') + '</span>' + recBadge + rcBadge + batchBadge + '</div>' +
       (meta ? '<div class="tx-memo">' + esc(meta) + '</div>' : '') +
     '</div>' +
     '<div class="tx-amt ' + (inc ? 'inc' : 'exp') + '">' + (inc ? '+' : '−') + money(x.amount) + '</div>' +
@@ -699,7 +782,8 @@ function finTaxView() {
 function auditFieldLabel(f) {
   var map = {
     amount: t('rep.amount'), date: t('tx.date'), category: t('tx.category'), name: t('tx.name'),
-    method: t('tx.method'), checkNo: t('tx.checkNo'), memo: t('tx.memo'), type: t('tx.type'), reconciled: t('fin.reconciled')
+    method: t('tx.method'), checkNo: t('tx.checkNo'), memo: t('tx.memo'), type: t('tx.type'), reconciled: t('fin.reconciled'),
+    receipt: t('rc.label')
   };
   return map[f] || f;
 }
@@ -712,11 +796,17 @@ function finAuditView() {
   html += '<div class="card"><div class="vis-list">';
   list.forEach(function (a) {
     var isDel = a.action === 'delete';
-    html += '<div class="vis-card" data-audit="' + esc(a.id) + '">' +
-      '<div class="vis-head"><span class="badge ' + (isDel ? 'danger' : 'gold') + '">' + esc(isDel ? t('audit.actionDelete') : t('audit.actionEdit')) + '</span>' +
+    var isBatch = a.action === 'batch';
+    var actionLabel = isDel ? t('audit.actionDelete') : isBatch ? t('audit.actionBatch') : t('audit.actionEdit');
+    var badgeCls = isDel ? 'danger' : isBatch ? 'navy' : 'gold';
+    html += '<div class="vis-card" data-audit="' + esc(a.id) + '"' + (a.batchId ? ' data-batch="' + esc(a.batchId) + '"' : '') + '>' +
+      '<div class="vis-head"><span class="badge ' + badgeCls + '">' + esc(actionLabel) + '</span>' +
         '<span>' + esc(a.summary || '') + '</span></div>' +
       '<div class="tiny muted mt6">' + esc(fmtDateTime(a.at)) + ' · ' + esc(t('audit.modifier')) + ': <b>' + esc(a.by || '') + '</b></div>' +
       '<div class="vis-body">' + esc(t('audit.reason')) + ': ' + esc(a.reason || '') + '</div>' +
+      ((a.items && a.items.length) ? '<div class="vis-prayer">' + a.items.map(function (it) {
+        return '<div>' + esc(catLabel(it.category)) + ' · <b>' + esc(money(it.amount)) + '</b></div>';
+      }).join('') + '</div>' : '') +
       ((a.changes && a.changes.length) ? '<div class="vis-prayer">' + a.changes.map(function (c) {
         return '<div>' + esc(auditFieldLabel(c.f)) + ': <b>' + esc(c.a) + '</b> → <b>' + esc(c.b) + '</b></div>';
       }).join('') + '</div>' : '') +
@@ -763,7 +853,7 @@ function memCardHtml(m) {
       (m.nameEn ? '<div class="m-en">' + esc(m.nameEn) + '</div>' : '') +
       (meta ? '<div class="m-meta">' + esc(meta) + '</div>' : '') +
       (m.phone ? '<div class="m-meta">📞 ' + esc(m.phone) + '</div>' : '') +
-      (m.birthday ? '<div class="m-meta">🎂 ' + esc(m.birthday) + '</div>' : '') +
+      (m.birthday ? '<div class="m-meta">🎂 ' + esc(memberBirthdayText(m)) + '</div>' : '') +
       (m.email ? '<div class="m-meta">✉️ ' + esc(m.email) + '</div>' : '') +
       '<div class="m-acts">' +
         '<button type="button" class="btn sm" data-act="edit-member" data-id="' + esc(m.id) + '">' + esc(t('btn.edit')) + '</button>' +
@@ -790,7 +880,7 @@ function memListHtml() {
         '<td><span class="badge gold">' + esc(posLabel(m.position)) + '</span></td>' +
         '<td>' + esc(m.community || '') + '</td>' +
         '<td style="white-space:nowrap">' + esc(m.phone || '') + '</td>' +
-        '<td style="white-space:nowrap">' + esc(m.birthday || '') + '</td>' +
+        '<td style="white-space:nowrap">' + esc(memberBirthdayText(m)) + '</td>' +
         '<td style="white-space:nowrap"><button type="button" class="btn sm" data-act="edit-member" data-id="' + esc(m.id) + '">' + esc(t('btn.edit')) + '</button> ' +
           '<button type="button" class="btn sm danger" data-act="del-member" data-id="' + esc(m.id) + '">' + esc(t('btn.delete')) + '</button></td>' +
       '</tr>';
@@ -831,6 +921,43 @@ function attStats(date) {
   var rate = (p + a) ? Math.round((p / (p + a)) * 100) : 0;
   return { p: p, a: a, un: total - p - a, total: total, rate: rate };
 }
+function attendanceCareCardHtml() {
+  var care = attendanceCare();
+  if (!care.latest) return '';
+  function listHtml(list, inner) {
+    if (!list.length) return '<div class="care-empty tiny muted">' + esc(t('att.careNone')) + '</div>';
+    return list.map(inner).join('');
+  }
+  return '<div class="card care-card" id="attCare">' +
+    '<div class="card-h"><h3>🫂 ' + esc(t('att.careTitle')) + '</h3>' +
+      '<span class="badge navy" id="careBasis">' + esc(t('att.careBasis', { d: fmtDate(care.latest, true) })) + ' · ' + esc(t('att.careCount', { n: care.dates })) + '</span></div>' +
+    '<div class="care-grid">' +
+      '<div class="care-col streak" id="careStreak" data-count="' + care.streak.length + '">' +
+        '<div class="care-head"><span>🔴 ' + esc(t('att.careStreak')) + '</span><span class="badge danger">' + care.streak.length + '</span></div>' +
+        '<div class="care-sub tiny muted">' + esc(t('att.careStreakSub')) + '</div>' +
+        '<div class="care-list">' + listHtml(care.streak, function (s) {
+          return '<div class="care-chip" data-member="' + esc(s.id) + '"><b>' + esc(s.name) + '</b>' +
+            '<span>' + esc(t('att.careWeeks', { n: s.weeks })) + (s.lastPresent ? ' · ' + esc(t('att.careLast', { d: fmtShortMD(s.lastPresent) })) : '') + '</span></div>';
+        }) + '</div>' +
+      '</div>' +
+      '<div class="care-col first" id="careFirst" data-count="' + care.first.length + '">' +
+        '<div class="care-head"><span>🟡 ' + esc(t('att.careFirst')) + '</span><span class="badge warn">' + care.first.length + '</span></div>' +
+        '<div class="care-sub tiny muted">' + esc(t('att.careFirstSub')) + '</div>' +
+        '<div class="care-list">' + listHtml(care.first, function (s) {
+          return '<div class="care-chip" data-member="' + esc(s.id) + '"><b>' + esc(s.name) + '</b>' +
+            '<span>' + (s.prevDate ? esc(t('att.carePrev', { d: fmtShortMD(s.prevDate) })) : '') + '</span></div>';
+        }) + '</div>' +
+      '</div>' +
+      '<div class="care-col returned" id="careReturned" data-count="' + care.returned.length + '">' +
+        '<div class="care-head"><span>🟢 ' + esc(t('att.careReturned')) + '</span><span class="badge ok">' + care.returned.length + '</span></div>' +
+        '<div class="care-sub tiny muted">' + esc(t('att.careReturnedSub')) + '</div>' +
+        '<div class="care-list">' + listHtml(care.returned, function (s) {
+          return '<div class="care-chip" data-member="' + esc(s.id) + '"><b>' + esc(s.name) + '</b>' +
+            '<span>' + esc(t('att.careBackWeeks', { n: s.weeks })) + '</span></div>';
+        }) + '</div>' +
+      '</div>' +
+    '</div></div>';
+}
 function admAttendanceView() {
   var date = ui.attDate || todayStr();
   var rec = attRecord(date);
@@ -849,6 +976,7 @@ function admAttendanceView() {
       '<div class="att-stat"><b id="attUnset">' + st.un + '</b><span>' + esc(t('att.unset')) + '</span></div>' +
       '<div class="att-stat"><b id="attRate">' + st.rate + '%</b><span>' + esc(t('att.rate')) + '</span></div>' +
     '</div>';
+  html += attendanceCareCardHtml();
   if (!members.length) html += '<div class="empty">' + esc(t('att.none')) + '</div>';
   else {
     html += '<div class="att-grid">' + members.map(function (m) {
@@ -1108,6 +1236,18 @@ function modalTx(m) {
         '<div class="field"><label for="txMethod">' + esc(t('tx.method')) + '</label><select class="input" id="txMethod">' + optList(METHODS, v('method', 'Cash'), pmLabel) + '</select></div>' +
         '<div class="field"><label for="txCheckNo">' + esc(t('tx.checkNo')) + '</label><input class="input" id="txCheckNo" type="text" inputmode="numeric" value="' + esc(v('checkNo', '')) + '" placeholder="1001"></div>' +
         '<div class="field full"><label for="txMemo">' + esc(t('tx.memo')) + '</label><input class="input" id="txMemo" type="text" inputmode="text" value="' + esc(v('memo', '')) + '"></div>' +
+        (type === 'expense' ?
+          '<div class="field full" id="txReceiptField"><label>' + esc(t('rc.label')) + '</label>' +
+            '<div class="row" style="align-items:flex-start">' +
+              '<div id="txReceiptPreview" class="receipt-pv">' + receiptPreviewInner() + '</div>' +
+              '<div class="row" style="flex:1;min-width:10rem">' +
+                '<button type="button" class="btn sm" data-act="pick" data-target="txReceiptFile">' + esc(t('rc.attach')) + '</button>' +
+                '<button type="button" class="btn sm danger" id="btnReceiptRemove" data-act="receipt-remove"' + (ui.receiptDraft ? '' : ' hidden') + '>' + esc(t('rc.remove')) + '</button>' +
+                '<span class="tiny muted" style="flex-basis:100%">' + esc(t('rc.hint')) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<input type="file" id="txReceiptFile" accept="image/*,application/pdf" hidden>' +
+          '</div>' : '') +
       '</div>' +
       (isEdit ?
         '<div class="set-block mt10" style="background:var(--gold-soft);border-color:var(--gold-line)">' +
@@ -1120,6 +1260,85 @@ function modalTx(m) {
     '</div>' +
     modalFoot() +
   '</form>';
+}
+
+function receiptPreviewInner() {
+  if (!ui.receiptDraft) return '<span class="rp-empty" aria-hidden="true">🧾</span>';
+  if (ui.receiptType === 'pdf') return '<span class="rp-pdf" aria-hidden="true">📄</span>';
+  return '<img src="' + esc(ui.receiptDraft) + '" alt="">';
+}
+function paintReceiptPreview() {
+  var pv = $('txReceiptPreview');
+  if (pv) pv.innerHTML = receiptPreviewInner();
+  var rb = $('btnReceiptRemove');
+  if (rb) rb.hidden = !ui.receiptDraft;
+}
+
+var BATCH_MAIN_CATS = ['tithe', 'sunday', 'thanks', 'mission', 'building'];
+function batchNames() {
+  var seen = {}, out = [];
+  (state.transactions || []).forEach(function (x) {
+    if (x.type === 'income') { var n = String(x.name || '').trim(); if (n && !seen[n]) { seen[n] = 1; out.push(n); } }
+  });
+  (state.members || []).forEach(function (m) {
+    var n = String(m.name || '').trim(); if (n && !seen[n]) { seen[n] = 1; out.push(n); }
+  });
+  return out;
+}
+function modalBatch() {
+  var names = batchNames().map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+  var rows = BATCH_MAIN_CATS.map(function (c) {
+    return '<div class="batch-row"><label for="btAmt_' + c + '">' + esc(catLabel(c)) + '</label>' +
+      '<input class="input" id="btAmt_' + c + '" data-batch-amt="' + c + '" type="text" inputmode="decimal" value="" placeholder="0.00" autocomplete="off"></div>';
+  }).join('');
+  rows += '<div class="batch-row other"><label for="btAmt_other">' + esc(t('batch.other')) + '</label>' +
+    '<div class="batch-other-wrap">' +
+      '<select class="input" id="btCatOther" aria-label="' + esc(t('batch.other')) + '">' + optList(INCOME_CATS, 'other_in', catLabel) + '</select>' +
+      '<input class="input" id="btAmt_other" data-batch-amt="other" type="text" inputmode="decimal" value="" placeholder="0.00" autocomplete="off">' +
+    '</div></div>';
+  return '<form data-form="batch" novalidate>' +
+    modalHead(t('batch.title')) +
+    '<div class="modal-b">' +
+      '<p class="small muted mb10">' + esc(t('batch.hint')) + '</p>' +
+      '<div class="form-grid">' +
+        '<div class="field"><label for="btDate">' + esc(t('batch.date')) + '</label><input class="input" id="btDate" type="date" value="' + esc(todayStr()) + '"></div>' +
+        '<div class="field"><label for="btName">' + esc(t('batch.giver')) + '</label><input class="input" id="btName" type="text" inputmode="text" list="btNameL" value="" autocomplete="off"><datalist id="btNameL">' + names + '</datalist></div>' +
+        '<div class="field"><label for="btMethod">' + esc(t('tx.method')) + '</label><select class="input" id="btMethod">' + optList(METHODS, 'Cash', pmLabel) + '</select></div>' +
+        '<div class="field"><label for="btCheckNo">' + esc(t('tx.checkNo')) + '</label><input class="input" id="btCheckNo" type="text" inputmode="numeric" value="" placeholder="1001"></div>' +
+        '<div class="field full"><label for="btMemo">' + esc(t('tx.memo')) + '</label><input class="input" id="btMemo" type="text" inputmode="text" value=""></div>' +
+      '</div>' +
+      '<div class="batch-box mt10" id="batchBox">' +
+        '<div class="batch-rows">' + rows + '</div>' +
+        '<div class="batch-total" id="btTotalRow"><span>' + esc(t('batch.total')) + '</span>' +
+          '<span><span class="tiny muted" id="btCount">' + esc(t('batch.count', { n: 0 })) + '</span> <b id="btTotal">' + money(0) + '</b></span></div>' +
+      '</div>' +
+    '</div>' +
+    modalFoot(t('batch.save')) +
+  '</form>';
+}
+function modalReceipt(m) {
+  var tx = findTx(m.id);
+  if (!tx || !tx.receipt) return '';
+  var isPdf = tx.receiptType === 'pdf' || /^data:application\/pdf/.test(tx.receipt);
+  var name = tx.receiptName || (isPdf ? 'receipt.pdf' : 'receipt.jpg');
+  var body;
+  if (isPdf) {
+    body = '<div class="receipt-pdf-box">' +
+      '<iframe class="receipt-frame" src="' + esc(tx.receipt) + '" title="' + esc(name) + '"></iframe>' +
+      '<p class="tiny muted mt6">' + esc(t('rc.pdfHint')) + '</p></div>';
+  } else {
+    body = '<img class="receipt-full" src="' + esc(tx.receipt) + '" alt="' + esc(t('rc.label')) + '">';
+  }
+  return modalHead('📎 ' + t('rc.viewTitle') + ' — ' + txSummary(tx)) +
+    '<div class="modal-b">' +
+      '<div class="row between mb10"><span class="badge ' + (isPdf ? 'navy' : 'gold') + '">' + (isPdf ? '📄 PDF' : '🖼 사진') + '</span>' +
+        '<span class="tiny muted" style="word-break:break-all">' + esc(name) + '</span></div>' +
+      body +
+    '</div>' +
+    '<div class="modal-f">' +
+      '<a class="btn primary" href="' + esc(tx.receipt) + '" download="' + esc(name) + '">' + esc(t('rc.download')) + '</a>' +
+      '<button type="button" class="btn" data-act="modal-close">' + esc(t('btn.close')) + '</button>' +
+    '</div>';
 }
 
 function modalReason(m) {
@@ -1159,7 +1378,15 @@ function modalMember(m) {
       '<div class="field"><label for="mmCommunity">' + esc(t('mem.community')) + '</label><input class="input" id="mmCommunity" type="text" inputmode="text" list="mmCommL" value="' + esc(val('community')) + '">' +
         '<datalist id="mmCommL">' + comms.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist></div>' +
       '<div class="field"><label for="mmPhone">' + esc(t('mem.phone')) + '</label><input class="input" id="mmPhone" type="text" inputmode="text" value="' + esc(val('phone')) + '" placeholder="555-0101"></div>' +
-      '<div class="field"><label for="mmBirthday">' + esc(t('mem.birthday')) + '</label><input class="input" id="mmBirthday" type="text" inputmode="text" value="' + esc(val('birthday')) + '" placeholder="1980-05-12"></div>' +
+      '<div class="field"><label for="mmBirthday">' + esc(t('mem.birthday')) + '</label>' +
+        '<div class="bday-row">' +
+          '<select class="input" id="mmBirthCal" aria-label="' + esc(t('bday.birthCal')) + '">' +
+            '<option value="solar"' + ((mb ? mb.birthCal : 'solar') !== 'lunar' ? ' selected' : '') + '>' + esc(t('bday.solar')) + '</option>' +
+            '<option value="lunar"' + ((mb && mb.birthCal === 'lunar') ? ' selected' : '') + '>' + esc(t('bday.lunar')) + '</option>' +
+          '</select>' +
+          '<input class="input grow" id="mmBirthday" type="text" inputmode="text" value="' + esc(val('birthday')) + '" placeholder="1980-05-12">' +
+        '</div>' +
+        '<span class="hint">' + esc(t('bday.hint')) + '</span></div>' +
       '<div class="field"><label for="mmEmail">' + esc(t('mem.email')) + '</label><input class="input" id="mmEmail" type="text" inputmode="text" value="' + esc(val('email')) + '"></div>' +
       '<div class="field full"><label for="mmAddress">' + esc(t('mem.address')) + '</label><input class="input" id="mmAddress" type="text" inputmode="text" value="' + esc(val('address')) + '"></div>' +
       '<div class="field full"><label for="mmMemo">' + esc(t('mem.memo')) + '</label><input class="input" id="mmMemo" type="text" inputmode="text" value="' + esc(val('memo')) + '"></div>' +
@@ -1348,6 +1575,14 @@ function modalSettings() {
           '<span class="badge">' + esc(t('set.version')) + ': ' + esc(APP_VERSION) + '</span>' +
         '</div>' +
       '</div>' +
+      '<div class="set-block" id="setCurrency">' +
+        '<h4>💱 ' + esc(t('cur.label')) + '</h4>' +
+        '<div class="row">' +
+          '<button type="button" class="btn sm' + (ui.cur === 'USD' ? ' primary' : '') + '" data-act="cur" data-cur="USD">$ USD</button>' +
+          '<button type="button" class="btn sm' + (ui.cur === 'KRW' ? ' primary' : '') + '" data-act="cur" data-cur="KRW">₩ KRW</button>' +
+        '</div>' +
+        '<p class="tiny muted mt6">' + esc(t('cur.note')) + '<br>' + esc(t('cur.usHidden')) + '</p>' +
+      '</div>' +
       '<div class="set-block">' +
         '<h4>⛪ ' + esc(t('set.churchTitle')) + '</h4>' +
         '<div class="form-grid">' +
@@ -1391,6 +1626,8 @@ function renderModal() {
   if (!ui.modal || !ui.unlocked) { root.innerHTML = ''; return; }
   var m = ui.modal, inner = '', wide = false;
   if (m.type === 'tx') inner = modalTx(m);
+  else if (m.type === 'batch') inner = modalBatch();
+  else if (m.type === 'receipt') { inner = modalReceipt(m); wide = true; }
   else if (m.type === 'reason') inner = modalReason(m);
   else if (m.type === 'member') inner = modalMember(m);
   else if (m.type === 'visit') inner = modalVisit(m);
@@ -1495,7 +1732,7 @@ function buildRosterPrint() {
         (m.nameEn ? '<div class="pm-en">' + esc(m.nameEn) + '</div>' : '') +
         '<div class="pm-line">' + esc([m.community, m.family].filter(Boolean).join(' · ')) + '</div>' +
         (m.phone ? '<div class="pm-line">☎ ' + esc(m.phone) + '</div>' : '') +
-        (m.birthday ? '<div class="pm-line">🎂 ' + esc(m.birthday) + '</div>' : '') +
+        (m.birthday ? '<div class="pm-line">🎂 ' + esc(memberBirthdayText(m)) + '</div>' : '') +
         (m.email ? '<div class="pm-line">✉ ' + esc(m.email) + '</div>' : '') +
         (m.address ? '<div class="pm-line">' + esc(m.address) + '</div>' : '') +
       '</div>';
