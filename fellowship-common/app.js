@@ -873,12 +873,12 @@
   /* 출석 */
   // QR로 등록된 회원 기록 — [CPC_MEMBERS_V1] 공지에 이름이 덧붙여진 것입니다.
   // 관리자 모드에서만 보이고, 이름 옆 「삭제」로 DB에서 지웁니다.
-  function qrRegistrations() {
+  // 원본 기록(공지에 담긴 이름 한 줄씩).
+  function qrRegistrationRows() {
     var out = [];
     ((state.data && state.data.notices) || []).forEach(function (n) {
-      if (n.title !== MEMBER_NOTICE_TAG || !n.body) return;
-      var o = null;
-      try { o = JSON.parse(n.body); } catch (e) { o = null; }
+      if (!n || n.title !== MEMBER_NOTICE_TAG || !n.body) return;
+      var o = parseNoticeBody(n);
       var names = (o && Array.isArray(o.add)) ? o.add : [];
       names.forEach(function (nm) {
         var v = normName(nm);
@@ -887,6 +887,29 @@
       });
     });
     return out;
+  }
+
+  // 화면 표시용 — 같은 이름(공백·영문 대소문자만 다른 경우 포함)은 가장 먼저 등록된 한 사람으로 묶습니다.
+  // 그래서 「QR로 등록된 사람 (N명)」의 숫자도 실제 사람 수가 됩니다. 최근 등록한 사람이 위로 옵니다.
+  function qrRegistrations() {
+    var rows = qrRegistrationRows();
+    rows.sort(function (a, b) { return new Date(a.at || 0).getTime() - new Date(b.at || 0).getTime(); });
+    var seen = {}, out = [];
+    rows.forEach(function (r) {
+      var k = nameKey(r.name);
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push(r);
+    });
+    out.sort(function (a, b) { return new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime(); });
+    return out;
+  }
+
+  // 이미 QR 등록 명부에 있는 이름인지 빠르게 확인하기 위한 표.
+  function qrRegisteredKeys() {
+    var map = {};
+    qrRegistrationRows().forEach(function (r) { map[nameKey(r.name)] = true; });
+    return map;
   }
 
   function attChipsHtml(sid, names) {
@@ -1182,6 +1205,7 @@
   function memberNoticesWithName(key) {
     return ((state.data && state.data.notices) || []).filter(function (n) {
       if (!n || n.title !== MEMBER_NOTICE_TAG || !n.body) return false;
+      if (String(n.id || '').indexOf('local-') === 0) return false;
       var o = parseNoticeBody(n);
       return !!(o && Array.isArray(o.add) && o.add.some(function (x) { return nameKey(x) === key; }));
     });
@@ -1628,15 +1652,48 @@
     });
   }
 
+  // 새 이름을 이 방의 회원 명부에 한 번만 덧붙입니다.
+  // ① 이미 등록된 이름(공백·영문 대소문자 차이 포함)이면 다시 넣지 않고 false를 돌려줍니다.
+  // ② 같은 이름으로 요청이 겹쳐도(두 번 누르기·연달아 저장) 한 번만 보냅니다.
+  // ③ 성공하면 이 화면의 자료(state.data.notices)에도 바로 넣어, 이어서 연락처를 다시 저장하거나
+  //    출석을 또 올려도 같은 이름이 중복 등록되지 않게 합니다.
+  var regPending = {};
   function registerMember(name, code) {
-    return rpc('add_notice', {
+    var nm = normName(name);
+    var key = nameKey(nm);
+    if (!key) return Promise.resolve(false);
+    if (regPending[key]) return regPending[key];
+    if (qrRegisteredKeys()[key]) return Promise.resolve(false);
+    var rec = { add: [nm], src: 'qr', at: new Date().toISOString() };
+    var body = JSON.stringify(rec);
+    var p = rpc('add_notice', {
       p_room: ROOM,
       p_code: code || state.code,
       p_title: MEMBER_NOTICE_TAG,
-      p_body: JSON.stringify({ add: [name], src: 'qr', at: new Date().toISOString() }),
+      p_body: body,
       p_author: ROOM_NAME,
       p_pinned: false
+    }).then(function (res) {
+      delete regPending[key];
+      if (!state.data) state.data = {};
+      if (!Array.isArray(state.data.notices)) state.data.notices = [];
+      var rid = '';
+      if (res && typeof res === 'object') {
+        if (res.id) rid = String(res.id);
+        else if (Array.isArray(res) && res[0] && res[0].id) rid = String(res[0].id);
+      }
+      state.data.notices.unshift({
+        id: rid || ('local-' + Date.now()),
+        title: MEMBER_NOTICE_TAG, body: body, author: ROOM_NAME,
+        created_at: rec.at, pinned: false
+      });
+      return true;
+    }, function (e) {
+      delete regPending[key];
+      throw e;
     });
+    regPending[key] = p;
+    return p;
   }
 
   /* ---------- 🗑 QR로 등록된 회원 삭제 (관리자 모드) ---------- */
@@ -1661,6 +1718,7 @@
       return n.title === MEMBER_NOTICE_TAG && n.body;
     });
     var targets = notices.filter(function (n) {
+      if (String(n.id || '').indexOf('local-') === 0) return false;
       if (String(n.id) === String(noticeId)) return true;
       try { return (JSON.parse(n.body).add || []).some(function (x) { return nameKey(x) === key; }); } catch (e) { return false; }
     });
@@ -2074,9 +2132,9 @@
         showQrDone(ctx, name, names, false, registered);
       };
       if (!isNew) { finish(false); return; }
-      registerMember(name, ctx.code).then(function () {
-        ctx.roster.push(name);
-        finish(true);
+      registerMember(name, ctx.code).then(function (registered) {
+        if (registered) { ctx.roster.push(name); finish(true); }
+        else finish(false);
       }, function () { finish(false); });
     }, function (e) {
       ctx.busy = false;
