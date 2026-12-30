@@ -241,11 +241,13 @@
     var badgeCls = it.st === 'reason' ? ' reason' : it.st === 'sick' ? ' sick' : it.st === 'sep' ? ' sep' : '';
     var alt = it.phone2 ? '<span class="alt">☎ ' + esc(it.phone2) + '</span>' : '';
     return '<article class="' + cls + '" data-abs-id="' + esc(it.id) + '">' +
-      '<div class="abs-card-top"><span class="ab-name">' + esc(it.name) + '</span>' +
-        '<span class="abs-badge' + badgeCls + '">' + esc(absBadgeText(it)) + '</span>' +
-        (rec.done ? '<span class="abs-badge done">연락 완료</span>' : '') +
+      '<div class="abs-card-top">' + absPhotoHTML(it.id, it.name, 'c') +
+        '<div class="abs-ch"><div class="ab-name-row"><span class="ab-name">' + esc(it.name) + '</span>' +
+          '<span class="abs-badge' + badgeCls + '">' + esc(absBadgeText(it)) + '</span>' +
+          (rec.done ? '<span class="abs-badge done">연락 완료</span>' : '') +
+        '</div>' +
+        '<div class="abs-meta">' + esc(meta) + '</div></div>' +
       '</div>' +
-      '<div class="abs-meta">' + esc(meta) + '</div>' +
       (it.memo ? '<div class="abs-note">' + esc(it.memo) + '</div>' : '') +
       (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + alt + '</div>'
                 : '<div class="abs-phone none">연락처가 없습니다</div>') +
@@ -317,9 +319,11 @@
     var meta = [it.comm, it.dist, it.sun, it.role].filter(Boolean).join(' · ');
     var alt = it.phone2 ? '<span class="alt">☎ ' + esc(it.phone2) + '</span>' : '';
     return '<article class="abscard st-att" data-abs-id="' + esc(it.id) + '">' +
-      '<div class="abs-card-top"><span class="ab-name">' + esc(it.name) + '</span>' +
-        '<span class="abs-badge att">' + esc(svcLabel(it.svc)) + '</span></div>' +
-      '<div class="abs-meta">' + esc(meta) + '</div>' +
+      '<div class="abs-card-top">' + absPhotoHTML(it.id, it.name, 'c') +
+        '<div class="abs-ch"><div class="ab-name-row"><span class="ab-name">' + esc(it.name) + '</span>' +
+          '<span class="abs-badge att">' + esc(svcLabel(it.svc)) + '</span></div>' +
+        '<div class="abs-meta">' + esc(meta) + '</div></div>' +
+      '</div>' +
       (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + alt + '</div>' : '<div class="abs-phone none">연락처가 없습니다</div>') +
       (tel ? '<div class="abs-btns"><a class="tel" href="' + esc(tel) + '" aria-label="' + esc(it.name) + ' 전화">📞 전화</a></div>' : '') +
     '</article>';
@@ -340,7 +344,8 @@
       if (it.phone2) ph += '<span class="abs-tsmall">☎ ' + esc(it.phone2) + '</span>';
       rows += '<tr>' +
         '<td><span class="tcomm">' + esc(it.comm) + '</span><span class="tdist">' + esc(it.dist + ' ' + it.sun) + '</span></td>' +
-        '<td class="c-name"><b>' + esc(it.name) + '</b>' + (it.role ? '<span class="trole">' + esc(it.role) + '</span>' : '') + '</td>' +
+        '<td class="c-name"><div class="abs-namecell">' + absPhotoHTML(it.id, it.name, 't') +
+          '<div class="nmwrap"><b>' + esc(it.name) + '</b>' + (it.role ? '<span class="trole">' + esc(it.role) + '</span>' : '') + '</div></div></td>' +
         '<td><span class="abs-badge' + absBadgeCls(it) + '">' + esc(absBadgeTextFor(it)) + '</span>' + extra + '</td>' +
         '<td>' + ph + '</td></tr>';
     });
@@ -510,6 +515,121 @@
       if (head && head.scrollIntoView) {
         try { head.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { head.scrollIntoView(); }
       }
+    }
+  }
+  /* ---------------- 결석자·문자 — 이름 옆 사진 보기 · (관리자) 사진 올리기/바꾸기/되돌리기 ---------------- */
+  function absPhotoHTML(mid, name, cls) {
+    var photo = photoOf(mid);
+    var admin = state.role === 'admin';
+    var inner = photo
+      ? '<img src="' + esc(photo) + '" alt="' + esc(name) + ' 사진" loading="lazy">'
+      : '<span class="pini" aria-hidden="true">' + esc(initialOf(name)) + '</span>';
+    return '<button type="button" class="abs-pbtn' + (cls ? ' ' + cls : '') + '" data-act="abs-photo" data-id="' + esc(mid) + '" aria-label="' + esc(name + (admin ? ' 사진 크게 보기·바꾸기' : ' 사진 크게 보기')) + '">' + inner + '</button>';
+  }
+  function absItemFor(id) {
+    var w = absWeek(), aW = attWeek(w && w.date), pool = [];
+    if (aW && aW.items) pool = pool.concat(aW.items);
+    if (w && w.items) pool = pool.concat(w.items);
+    var hit = null;
+    pool.forEach(function (x) { if (!hit && String(x.id) === String(id)) hit = x; });
+    if (hit) return hit;
+    var m = memberById(id);
+    return m ? { id: m.id, name: m.name, comm: communityOfMember(id), dist: m.district || '', sun: m.sun || '', role: m.role || '', phone: m.phone || '' } : null;
+  }
+  function absPhotoOverride(id) {
+    var ov = state.memberOverrides && state.memberOverrides[String(id)];
+    return (ov && ov.photo_url) ? ov.photo_url : '';
+  }
+  function photoSaveHint() {
+    if (state.mode === 'cloud') return '☁️ Supabase 공유 저장소에 저장됩니다 — 모든 기기와 이 앱의 ‘명단’ 탭에 함께 보입니다.';
+    return '📱 기기 임시 저장 모드(Supabase SQL 미적용) — 이 기기(브라우저)에만 저장되며, 이 기기의 ‘명단’ 탭과 결석자 화면에 함께 보입니다.';
+  }
+  function openAbsPhotoModal(id) {
+    var it = absItemFor(id);
+    if (!it) return;
+    var admin = state.role === 'admin';
+    var photo = photoOf(it.id);
+    var custom = !!absPhotoOverride(it.id);
+    var meta = [it.comm, it.dist, it.sun].filter(Boolean).join(' · ');
+    var frame = photo
+      ? '<img src="' + esc(photo) + '" alt="' + esc(it.name) + ' 사진">'
+      : '<span class="pini big" aria-hidden="true">' + esc(initialOf(it.name)) + '</span>';
+    var controls = '';
+    if (admin) {
+      controls += custom ? '<button type="button" class="btn-sm primary" id="apPick">📷 사진 바꾸기</button>'
+                         : '<button type="button" class="btn-sm primary" id="apPick">📷 사진 올리기</button>';
+      if (custom) controls += '<button type="button" class="btn-sm danger" id="apRevert">↩️ 원래 사진으로</button>';
+    }
+    var html = '<div class="modal-head"><h2>📷 ' + esc(it.name) + ' 사진</h2><button type="button" class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="tb"><div class="nm">' + esc(it.name) + '</div><div class="mt">' + esc(meta) + (it.role ? ' · ' + esc(it.role) : '') + '</div></div></div>' +
+      '<div class="pframe" id="apFrame">' + frame + '</div>' +
+      '<p class="psrc" id="apPhotoState">' + (photo ? (custom ? '올린 사진 · 원래 사진으로 되돌릴 수 있습니다' : '교적부 원본 사진') : '아직 사진이 없습니다 (이름 첫 글자로 표시)') + '</p>' +
+      (admin
+        ? '<div class="abs-photo-btns" id="apBtns">' + controls + '</div>' +
+          '<input type="file" id="apFile" accept="image/*" hidden>' +
+          '<p class="hint" id="apHint">' + esc(photoSaveHint()) + ' 올리는 사진은 자동으로 줄여(최대 512px · JPEG) 저장합니다.</p>'
+        : '<p class="hint">사진 크게 보기입니다. 사진 올리기·바꾸기는 담당 목사님(관리자)만 할 수 있습니다.</p>') +
+      '<p class="err" id="apErr"></p></div>' +
+      '<div class="modal-foot"><button type="button" class="btn ghost grow" data-close="1">닫기</button></div>';
+    openModal(html);
+    state.absPhotoCtx = { id: String(it.id) };
+    if (admin) {
+      var pick = $('apPick');
+      if (pick) pick.addEventListener('click', function () { var f = $('apFile'); try { f.value = ''; } catch (e) {} f.click(); });
+      var fi = $('apFile');
+      if (fi) fi.addEventListener('change', function () { var file = this.files && this.files[0]; if (file) onAbsPhotoPicked(file); });
+      var rv = $('apRevert');
+      if (rv) rv.addEventListener('click', function () { revertAbsPhoto(it.id); });
+    }
+  }
+  async function resizeForPhoto(file) {
+    var b = await resizeToBlob(file, 512, 0.82);
+    if (b.size <= 300 * 1024) return b;
+    return resizeToJpegUnder(file, 300 * 1024);
+  }
+  function setAbsPhotoBusy(busy, text) {
+    ['apPick', 'apRevert'].forEach(function (k) { var el = $(k); if (el) el.disabled = !!busy; });
+    var st = $('apPhotoState'); if (st && text) st.textContent = text;
+  }
+  function absMemberSaveObj(id, blob, revert) {
+    var m = memberById(id) || {};
+    return {
+      id: String(id), community: communityOfMember(id) || '', district: m.district || '', sun: m.sun || '',
+      name: m.name || '', phone: m.phone || '', address: m.address || '', role: m.role || '',
+      jikbun: m.jikbun || '', note: m.note || '',
+      photo_url: revert ? '' : (m.photo_url || ''), photo_clear: !!revert, photo_blob: blob || null
+    };
+  }
+  async function onAbsPhotoPicked(file) {
+    var ctx = state.absPhotoCtx; if (!ctx) return;
+    var err = $('apErr'); if (err) err.textContent = '';
+    setAbsPhotoBusy(true, '사진을 줄이는 중…');
+    try {
+      var blob = await resizeForPhoto(file);
+      var url = URL.createObjectURL(blob);
+      var fr = $('apFrame'); if (fr) fr.innerHTML = '<img src="' + url + '" alt="새 사진 미리보기">';
+      setAbsPhotoBusy(true, '저장하는 중… (' + Math.max(1, Math.round(blob.size / 1024)) + 'KB)');
+      await Api.adminSaveMember(absMemberSaveObj(ctx.id, blob, false));
+      renderAbsent();
+      openAbsPhotoModal(ctx.id);
+      toast('사진을 저장했습니다. 명단 탭과 결석자 화면에 바로 보입니다.');
+    } catch (e) {
+      setAbsPhotoBusy(false, '');
+      if (err) err.textContent = errText(e);
+    }
+  }
+  async function revertAbsPhoto(id) {
+    var err = $('apErr'); if (err) err.textContent = '';
+    setAbsPhotoBusy(true, '원래 사진으로 되돌리는 중…');
+    try {
+      await Api.adminSaveMember(absMemberSaveObj(id, null, true));
+      renderAbsent();
+      openAbsPhotoModal(id);
+      toast('원래 사진으로 되돌렸습니다.');
+    } catch (e) {
+      setAbsPhotoBusy(false, '');
+      if (err) err.textContent = errText(e);
     }
   }
   function initialOf(name) {
@@ -1104,7 +1224,7 @@
           await rpc('soon_admin_upsert_member', {
             p_admin_pin: state.admin, p_id: rec.id, p_community: rec.community, p_district: rec.district, p_sun: rec.sun,
             p_name: rec.name, p_phone: rec.phone, p_address: rec.address, p_role: rec.role, p_jikbun: rec.jikbun,
-            p_note: rec.note, p_photo_url: rec.photo_url || null
+            p_note: rec.note, p_photo_url: o.photo_clear ? '' : (rec.photo_url || null)
           });
           state.memberOverrides[rec.id] = rec;
           mergeMemberOverrides();
@@ -2931,6 +3051,7 @@
         state.absScroll = true;
         renderAbsent(); return;
       }
+      if (act === 'abs-photo') { openAbsPhotoModal(el.dataset.id); return; }
       if (act === 'abs-view') { state.absView = state.absView === 'table' ? 'cards' : 'table'; renderAbsent(); return; }
       if (act === 'abs-copy') {
         var am = absModel(); if (!am) return;
@@ -3013,7 +3134,7 @@
           card.classList.toggle('is-done', t.checked);
           var badge = card.querySelector('.abs-badge.done');
           if (t.checked && !badge) {
-            var top = card.querySelector('.abs-card-top');
+            var top = card.querySelector('.ab-name-row') || card.querySelector('.abs-card-top');
             if (top) { badge = document.createElement('span'); badge.className = 'abs-badge done'; badge.textContent = '연락 완료'; top.appendChild(badge); }
           } else if (!t.checked && badge) badge.remove();
         }

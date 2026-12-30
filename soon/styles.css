@@ -472,7 +472,9 @@ img{max-width:100%}
 .abscard.st-sep{border-left-color:#8a6116;background:#fffbf2}
 .abscard.is-done{background:#f2faf6;border-color:#cfe9dd;border-left-color:var(--ok)}
 .abscard.is-done .ab-name{color:var(--muted)}
-.abs-card-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.abs-card-top{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.abs-ch{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
+.ab-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .ab-name{font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.32;color:var(--text)}
 .abs-badge{display:inline-flex;align-items:center;font-size:13px;font-weight:800;padding:4px 9px;border-radius:999px;background:#eef2f7;color:var(--navy-2);border:1px solid #dbe3ee;white-space:nowrap;line-height:1.4}
 .abs-badge.reason{background:#fff3d9;color:#8a6116;border-color:#f0dfba}
@@ -539,7 +541,23 @@ img{max-width:100%}
 .abs-table th{background:#eef2f8;color:var(--navy-2);font-weight:800;font-size:11.5px;text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);letter-spacing:-.03em}
 .abs-table td{padding:7px 5px;border-bottom:1px solid var(--line-2);vertical-align:top;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35}
 .abs-table tr:last-child td{border-bottom:0}
-.abs-table col.c1{width:19%}.abs-table col.c2{width:30%}.abs-table col.c3{width:24%}.abs-table col.c4{width:27%}
+.abs-table col.c1{width:17%}.abs-table col.c2{width:35%}.abs-table col.c3{width:22%}.abs-table col.c4{width:26%}
+/* 결석자·문자 — 이름 옆 사진 썸네일(명단 탭과 같은 photoOf) */
+.abs-pbtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0;overflow:hidden;
+  -webkit-appearance:none;appearance:none;border-radius:12px;border:1px solid #c9d5e3;background:#eaf0f7;
+  box-shadow:0 1px 2px rgba(21,42,68,.10);cursor:pointer;position:relative}
+.abs-pbtn img{width:100%;height:100%;object-fit:cover;display:block}
+.abs-pbtn .pini{font-weight:800;color:#5d7591;line-height:1}
+.abs-pbtn.c{width:52px;height:52px;border-radius:14px}
+.abs-pbtn.c .pini{font-size:20px}
+.abs-pbtn.t{width:36px;height:36px;border-radius:10px}
+.abs-pbtn.t .pini{font-size:14px}
+.abs-pbtn:active{transform:translateY(1px);background:#dfe8f3}
+.abs-pbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.abs-namecell{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.abs-namecell .nmwrap{min-width:0;flex:1 1 auto}
+.abs-photo-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:2px 0 10px}
+.abs-photo-btns .btn-sm{min-height:46px;padding:0 14px;font-size:15px}
 .abs-table .tcomm{display:block;font-weight:800;color:var(--navy)}
 .abs-table .tdist{display:block;font-size:11px;color:var(--muted);font-weight:700;line-height:1.3}
 .abs-table .c-name b{display:block;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.3}
@@ -552,9 +570,11 @@ img{max-width:100%}
 @media(max-width:420px){
   .abs-table{font-size:12px}
   .abs-table th,.abs-table td{padding:6px 4px}
-  .abs-table col.c1{width:18%}.abs-table col.c2{width:31%}.abs-table col.c3{width:24%}.abs-table col.c4{width:27%}
+  .abs-table col.c1{width:16%}.abs-table col.c2{width:36%}.abs-table col.c3{width:22%}.abs-table col.c4{width:26%}
   .abs-table .c-name b{font-size:13px}
-  .abs-tel{font-size:11px}
+  .abs-pbtn.t{width:34px;height:34px;border-radius:9px}
+  .abs-namecell{gap:5px}
+  .abs-tel{font-size:10.5px}
 }
 
 /* ---------------- 모달 ---------------- */
