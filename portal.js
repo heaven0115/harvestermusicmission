@@ -1,127 +1,554 @@
 /* =========================================================
    Harvester Ministry · 사역 통합 포털
-   portal.js  ·  v20261207b
+   portal.js  ·  v20261230d
+   결과물 체험(카드뉴스·주해·강단 요약·미디어·소그룹)과 「이번 주 본문 흐름」은
+   portal-latest.json · daily-word/data.json 을 불러와 최신 날짜로 다시 그립니다.
+   불러오지 못하면 아래 기본값(배포 시점의 최신)으로 그대로 그립니다.
    ========================================================= */
 (function () {
   'use strict';
 
-  /* ── 카드뉴스 (2026-12-08 이사야 47:1–15 실제 제작본) ──── */
+  /* ── 기본값: 2026-12-31 (목) 이사야 66:1–24 새벽예배 ───── */
+  var DEFAULT_SHOWCASE = {
+    date: '2026-12-31',
+    service: '새벽예배',
+    passage: '이사야 66:1–24',
+    title: '하늘은 나의 보좌요 땅은 나의 발판이니',
+    subtitle: '마음이 가난하고 말씀 앞에 떠는 자를 돌보시는 하나님',
+    shortsId: '3-JH0qkyTdg',
+    videoId: 'Cs_gdvhn8V4',
+    blog: 'https://blog.naver.com/heaven0115/224537516447',
+    blogCardnews: 'https://blog.naver.com/heaven0115/224537517501',
+    exegesis: {
+      label: '본문 주해',
+      ref: '이사야 66:1–24 · 2026.12.31 새벽예배',
+      title: '하늘은 나의 보좌요 땅은 나의 발판이니',
+      thesis: '하늘의 보좌와 땅의 발판을 가지신 하나님은 사람이 지어 드리는 집에 계시지 않습니다. 그분이 돌보시는 자는 “마음이 가난하고 심령에 통회하며 내 말을 듣고 떠는 자”입니다. 하나님은 우리가 지어 드리는 집이 아니라 우리의 가난한 마음을 처소로 삼으십니다.',
+      why: '이사야서는 “하늘이여 들으라 땅이여 귀를 기울이라”(1:2)로 시작해 “하늘은 나의 보좌요 땅은 나의 발판이니”(66:1)로 닫힙니다. 큰 하나님(하늘의 보좌, 땅의 발판)이시면서 가까운 하나님(어머니의 위로)이신 분이 바로 우리를 새 하늘과 새 땅으로 초대하십니다.',
+      structure: [
+        { key: 'A', title: '1–2절 · “너희가 나를 위하여 무슨 집을 지으랴”', text: '하늘은 보좌요 땅은 발판 — 하나님이 찾으시는 처소는 건물이 아니라 마음이 가난하고 통회하며 말씀 앞에 떠는 자입니다.' },
+        { key: 'B', title: '3–6절 · 외식적 예배와 떠는 자들', text: '“여호와의 말씀으로 말미암아 떠는 자들아 그의 말씀을 들을지어다” — 마음이 빠진 제사는 살인함과 다름없습니다.' },
+        { key: 'C', title: '7–14절 · 시온의 순산과 어머니의 위로', text: '“어머니가 자식을 위로함 같이 내가 너희를 위로할 것인즉” — 평강을 강 같이, 뭇 나라의 영광을 넘치는 시내 같이 주십니다.', center: true },
+        { key: 'A′', title: '15–21절 · 불에 둘러싸인 강림과 열방의 예배', text: '열방 가운데 징조를 세우시고, “그들이 너희 모든 형제를 뭇 나라에서 나의 성산 예루살렘으로” 데려오게 하십니다.' },
+        { key: 'B′', title: '22–24절 · 새 하늘과 새 땅, 꺼지지 않는 불', text: '“내가 지을 새 하늘과 새 땅이 내 앞에 항상 있는 것 같이 너희 자손과 너희 이름이 항상 있으리라.”' }
+      ],
+      words: [
+        { heb: 'חָרֵד', name: '하레드', read: 'chared', gloss: '떠는 자 · 2·5절', note: '66장의 열쇠 단어. 하나님의 말씀 앞에서 떨 줄 아는 사람, 말씀을 가볍게 여기지 않는 사람을 가리킵니다.' },
+        { heb: 'עָנִי', name: '아니', read: 'ani', gloss: '가난한 자 · 2절', note: '“마음이 가난하고” — 하나님께서 자기 처소로 삼으시는 마음, 사람의 능력이 꺾이고 주님께만 기대는 자리입니다.' },
+        { heb: 'נַחַל', name: '나할', read: 'nachal', gloss: '시내, 골짜기 물줄기 · 12절', note: '“내가 그에게 평강을 강 같이, 그에게 뭇 나라의 영광을 넘치는 시내 같이 주리니” — 마르지 않는 평강의 풍성함입니다.' }
+      ],
+      context: '이사야서의 대단원입니다. 65장 17–25절의 “보라 내가 새 하늘과 새 땅을 창조하나니”에서 이어져, 66장 1절은 “하늘은 나의 보좌요 땅은 나의 발판이니”로 이사야서를 하나의 문장으로 닫습니다. 포로에서 돌아와 성전을 재건한 공동체에게 하나님은 “무슨 집을 지으랴” 하고 물으십니다.'
+    },
+    pulpit: {
+      kicker: '강단 요약 · 18pt',
+      title: '하늘은 나의 보좌요 땅은 나의 발판이니',
+      ref: '이사야 66:1–24 · 2026. 12. 31 (목) 새벽예배',
+      tag: 'A4 1장',
+      verseLabel: '중심 구절 · 66:2',
+      verse: '무릇 마음이 가난하고 심령에 통회하며 내 말을 듣고 떠는 자 그 사람은 내가 돌보려니와',
+      points: [
+        { t: '하늘은 나의 보좌요 땅은 나의 발판이니', r: '66:1–6', d: '“너희가 나를 위하여 무슨 집을 지으랴” 묻는 하나님. 그분이 돌보시는 자는 마음이 가난하고 심령에 통회하며 말씀 앞에 떠는 자입니다.' },
+        { t: '어머니가 자식을 위로함 같이', r: '66:7–14', d: '시온은 진통하기 전에 해산합니다. “내가 아이를 갖도록 하였은즉 해산하게 하지 아니하겠느냐” — 평강을 강 같이 주시고 어머니의 품으로 안으시는 하나님입니다.' },
+        { t: '보라 여호와께서 불에 둘러싸여 강림하시리니', r: '66:15–24', d: '열방 가운데 징조를 세우시고, 새 하늘과 새 땅을 지으시며, “모든 혈육이 내 앞에 나아와 예배하리라” 하십니다. 꺼지지 않는 불이 경계를 지킵니다.' }
+      ],
+      question: '나는 하나님을 위하여 “무슨 집을 짓고” 있습니까? 아니면 나의 가난한 마음을 하나님의 처소로 드리고 있습니까?',
+      hymns: ['545장 이 눈에 아무 증거 아니 뵈어도', '549장 내 주여 뜻대로', '305장 나 같은 죄인 살리신']
+    },
+    group: {
+      kicker: '소그룹 · 교재',
+      title: '하늘은 나의 보좌요 땅은 나의 발판이니',
+      ref: '이사야 66:1–24 · 5단계 · 약 50분',
+      steps: [
+        { n: '1', t: '마음 열기', d: '올 한 해 하나님을 위하여 “지어 드린 집”은 무엇이었습니까? 그 안에 내 마음은 담겨 있었습니까?' },
+        { n: '2', t: '본문 읽기', d: '이사야 66:1–24를 함께 읽고, 하나님이 찾으시는 처소(1–2절)와 어머니의 위로(13절)를 표시해 봅시다.', q: '“너희가 나를 위하여 무슨 집을 지으랴” — 하나님은 왜 건물이 아니라 마음을 찾으실까요?' },
+        { n: '3', t: '관찰', d: '‘떠는 자’(2·5절), ‘평강을 강 같이’(12절), ‘새 하늘과 새 땅’(22절), ‘모든 혈육’(23절)을 찾아봅시다.', q: '66장에서 하나님이 두 번이나 “떠는 자”를 말씀하시는 까닭은 무엇일까요?' },
+        { n: '4', t: '해석과 적용', d: '“소를 잡아 드리는 것은 살인함과 다름이 없이”(3절) — 마음이 빠진 예배는 오늘 우리에게 어떤 모습으로 나타납니까? 내가 하나님 앞에 내려놓아야 할 “집”은 무엇입니까?', q: '오늘 나의 마음을 하나님의 처소로 드리려면 무엇을 내려놓아야 합니까?' },
+        { n: '5', t: '마무리 기도', d: '“어머니가 자식을 위로함 같이” 우리를 위로하시는 하나님께 기도하고, 새찬송가 549장 「내 주여 뜻대로」로 마칩니다.' }
+      ]
+    }
+  };
+
+  var DEFAULT_HEADLINES = {
+    '2026-12-28': '하늘을 가르고 강림하소서',
+    '2026-12-29': '내가 여기 있노라',
+    '2026-12-30': '보라 내가 새 하늘과 새 땅을 창조하나니',
+    '2026-12-31': '하늘은 나의 보좌요 땅은 나의 발판이니'
+  };
+
+  var DEFAULT_CARDNEWS = {
+    '2026-12-31': [
+      'showcase/2026-12-31/card_01.jpg',
+      'showcase/2026-12-31/card_02.jpg',
+      'showcase/2026-12-31/card_03.jpg',
+      'showcase/2026-12-31/card_04.jpg',
+      'showcase/2026-12-31/card_05.jpg'
+    ]
+  };
+
+  /* ── 카드뉴스 글이 담긴 카드(이미지가 없을 때만 쓰는 대체 슬라이드) ── */
   var CARDS = [
     {
       cover: true,
-      theme: 'radial-gradient(circle at 76% 16%,rgba(255,251,238,.85),rgba(255,251,238,0) 30%),radial-gradient(120% 74% at 46% 118%,rgba(255,255,255,.34),rgba(255,255,255,0) 62%),linear-gradient(155deg,#6E8CA8,#A9BCC9 48%,#E4DCCB)',
+      theme: 'radial-gradient(circle at 76% 16%,rgba(255,251,238,.85),rgba(255,251,238,0) 30%),radial-gradient(120% 74% at 46% 118%,rgba(255,255,255,.34),rgba(255,255,255,0) 62%),linear-gradient(155deg,#7F92A8,#C9B79B 48%,#EFE4CF)',
       kicker: '세리토스장로교회 · 매일성경 묵상',
-      ref: '이사야 47장 1절 – 15절',
-      title: ['나뿐이라 하던', '도시의 마지막'],
-      sub: '우리의 구원자는 만군의 여호와'
+      ref: '이사야 66장 1절 – 24절',
+      title: ['하늘은 나의 보좌요', '땅은 나의 발판이니'],
+      sub: '마음이 가난하고 말씀 앞에 떠는 자를 돌보시는 하나님'
     },
     {
       theme: 'linear-gradient(150deg,#8FA693,#C9D6C6 55%,#EDE7D8)',
       num: '01',
-      ref: '이사야 47:1–4',
-      title: ['티끌에 앉으라'],
-      text: '처녀 딸 바벨론은 아직 무너진 적이 없다고 자부했습니다. 그런데 하나님은 그를 티끌에 앉히십니다. 하나님이 무너뜨리시는 자리는 언제나 가장 확실하다 여겼던 그 자리였습니다. <span class="hl2">그 심판의 노래 한가운데 예배의 고백이 놓입니다</span>. 우리에게는 구원자가 계십니다.'
+      ref: '이사야 66:1–2',
+      title: ['하늘은 나의 보좌요 땅은 나의 발판이니', '마음이 가난하고 심령에 통회하며 떠는 자'],
+      text: '하나님은 “하늘은 나의 보좌요 땅은 나의 발판이니 너희가 나를 위하여 <span class="hl2">무슨 집을 지으랴</span>” 하고 물으시고, “마음이 가난하고 심령에 통회하며 내 말을 듣고 떠는 자 그 사람은 내가 돌보려니와” 하십니다. 하나님이 찾으시는 처소는 건물이 아니라 가난한 마음입니다.'
     },
     {
       theme: 'linear-gradient(150deg,#7E86A8,#B7B9D0 55%,#EADFD6)',
       num: '02',
-      ref: '이사야 47:5–11',
-      title: ['나뿐이라 하던 마음'],
-      text: '바벨론은 두 번이나 “나뿐이라 나 외에 다른 이가 없도다”라고 말했습니다. 그 말은 원래 <span class="hl2">하나님만 하실 수 있던 말이었습니다</span>. 죄는 나쁜 일을 하는 것이 아니라 하나님의 자리에 앉으려는 것입니다. 긍휼을 잊은 권력은 늙은이에게 무거운 멍에를 지웠습니다.'
+      ref: '이사야 66:3–9',
+      title: ['시온은 진통을 하기 전에 해산하며', '내가 아이를 갖도록 하였은즉 해산하게 하지 아니하겠느냐'],
+      text: '하나님은 “소를 잡아 드리는 것은 살인함과 다름이 없이 하고”라며 형식뿐인 예배를 책망하시고, “여호와의 말씀으로 말미암아 떠는 자들아”라고 부르십니다. 그리고 “시온은 진통을 하기 전에 해산하며”라고 하십니다. <span class="hl2">하나님은 시작하신 일을 해산하게 하시는 분</span>입니다.'
     },
     {
       theme: 'linear-gradient(150deg,#9A7F7B,#CDB4AB 55%,#EFE3D5)',
       num: '03',
-      ref: '이사야 47:12–15',
-      title: ['구원할 자가 없으리라'],
-      text: '그 도시가 평생 의지한 주술과 별 읽기는 마지막 날 아무도 구원하지 못합니다. 그들은 초개 같아서 불에 타고 맙니다. <span class="hl2">그 불은 덥게 할 숯불도, 그 앞에 앉을 만한 불도 아니었습니다</span>. 우리가 잘못 의지한 것은 우리를 구하지도, 따뜻하게 하지도 못합니다. 운명을 읽으려는 노력은 사람을 지치게 할 뿐입니다.'
+      ref: '이사야 66:10–14',
+      title: ['어머니가 자식을 위로함 같이', '보라 내가 그에게 평강을 강 같이 주리니'],
+      text: '“예루살렘을 사랑하는 자들이여 다 그 성읍과 함께 기뻐하라” 하십니다. 하나님은 “평강을 강 같이” 주시고, <span class="hl2">“어머니가 자식을 위로함 같이 내가 너희를 위로할 것인즉”</span> 하십니다. 그 위로는 어머니의 품 같아, 우리의 마른 뼈를 살리시고 마음을 기쁘게 하십니다.'
     },
     {
       theme: 'linear-gradient(150deg,#8E7A4E,#C6B489 55%,#F1E8CF)',
       num: '04',
-      ref: '이사야 47:4',
-      title: ['우리의 구원자는', '만군의 여호와'],
-      text: '<span class="hl2">“우리의 구원자는 그의 이름이 만군의 여호와 이스라엘의 거룩한 이시니라.”</span> 구원자(고엘)는 가까운 친족이 되어 값을 치르고 잃은 것을 되찾아 주는 분입니다. 바벨론에는 구원할 자가 없었지만, 우리에게는 이 이름이 있습니다. 그 이름이 예수 그리스도 안에서 우리에게 오셨습니다.'
+      ref: '이사야 66:15–24',
+      title: ['보라 여호와께서 불에 둘러싸여 강림하시리니', '모든 혈육이 내 앞에 나아와 예배하리라'],
+      text: '하나님은 불에 둘러싸여 강림하시고, “내가 그들 가운데에서 징조를 세워서” 남은 자를 열방으로 보내십니다. <span class="hl2">“내가 지을 새 하늘과 새 땅이 내 앞에 항상 있는 것 같이 너희 자손과 너희 이름이 항상 있으리라.”</span> 마지막에 “그 벌레가 죽지 아니하며 그 불이 꺼지지 아니하여”라고 경고하십니다.'
     }
   ];
 
-  /* ── 본문 주해 ─────────────────────────────────────────── */
-  var EXEGESIS = {
-    label: '본문 주해',
-    ref: '이사야 47:1–15 · 2026.12.08 새벽예배',
-    title: '우리의 구원자는 만군의 여호와',
-    thesis: '바벨론은 “나뿐이라 나 외에 다른 이가 없도다”라고 말했습니다. 그 말은 원래 하나님만 하실 수 있는 말이었습니다. 하나님은 그 모든 것이 하루에 무너지는 것을 보여 주시고, 바로 그 심판 한가운데 자기 백성의 고백을 세우십니다.',
-    why: '우리를 지키는 것은 우리의 지혜와 안전장치가 아니라 하나님의 긍휼입니다. 충분하다 여기는 순간 긍휼을 잊고, 긍휼을 잊는 순간 약한 자를 짓누르게 됩니다.',
-    structure: [
-      { key: 'A', title: '1–3절 · 내려와 티끌에 앉으라', text: '세 번의 ‘앉으라’가 왕좌를 땅으로 옮깁니다.' },
-      { key: 'B', title: '4절 · 심판 한가운데의 예배', text: '“우리의 구원자는 만군의 여호와 이스라엘의 거룩한 이시니라.”', center: true },
-      { key: 'C', title: '5–7절 · 잠잠히 앉으라', text: '긍휼을 잊고 자기 종말을 생각하지 않은 자리.' },
-      { key: 'A′', title: '8–11절 · ‘나뿐이라’의 몰락', text: '훔친 언어가 ‘한 날에’, ‘홀연히’ 무너집니다.' },
-      { key: 'B′', title: '12–15절 · 구원할 자가 없으리라', text: '‘구원하다’가 세 번 부정되고, 4절의 긍정이 남습니다.' }
-    ],
-    words: [
-      { heb: 'גֹּאֵל', name: '고엘', read: 'go’el', gloss: '구원자, 기업 무를 자 · 4절', note: '가까운 친족이 되어 값을 치르고 잃은 것을 되찾는 분(룻 4장). 히브리서 2:14–17에서 그리스도께 성취되었습니다.' },
-      { heb: 'עָפָר', name: '아파르', read: 'afar', gloss: '티끌, 흙먼지 · 1절', note: '“티끌에 앉으라” — 왕좌의 정반대 자리. 하나님이 정하신 낮아짐의 자리입니다.' },
-      { heb: 'אֶפֶס', name: '에페스', read: 'ephes', gloss: '나뿐이라, 끝 · 8·10절', note: '45:5과 46:9에서 하나님만 하신 말씀을 바벨론이 두 번 훔쳐 씁니다.' }
-    ],
-    context: '46장 1–13절의 약속 — “내가 품고 구하여 내리라” — 바로 뒤에 47장이 옵니다. 회복의 약속 다음에, 그 회복을 가로막던 제국의 심판이 옵니다.'
+  /* ── 상태 ─────────────────────────────────────────────── */
+  var store = {
+    showcase: DEFAULT_SHOWCASE,
+    headlines: DEFAULT_HEADLINES,
+    cardnews: DEFAULT_CARDNEWS,
+    days: null,          /* daily-word/data.json 의 days (최신순) */
+    latest: null,        /* 오늘(한국 시간) 기준 최신 날짜의 말씀 */
+    flow: null,          /* 이번 주 본문 흐름 계산 결과 */
+    cardDate: '2026-12-31',
+    cardPassage: '이사야 66:1–24',
+    cardTitle: '하늘은 나의 보좌요 땅은 나의 발판이니'
   };
 
-  /* ── 강단 18pt 요약 ────────────────────────────────────── */
-  var PULPIT = {
-    kicker: '강단 요약 · 18pt',
-    title: '우리의 구원자는 만군의 여호와',
-    ref: '이사야 47:1–15 · 2026. 12. 8 (화) 새벽예배',
-    tag: 'A4 1장',
-    verseLabel: '중심 구절 · 47:4',
-    verse: '우리의 구원자는 그의 이름이 만군의 여호와 이스라엘의 거룩한 이시니라',
-    points: [
-      { t: '티끌에 앉으라 — 높아진 자리의 끝', r: '47:1–4', d: '‘처녀 딸’의 자부심에 시녀의 자리를 명하십니다. 그 명령 끝에서 심판의 노래가 예배로 꺾입니다.' },
-      { t: '나뿐이라 하는 마음 — 지혜가 너를 유혹하였다', r: '47:5–11', d: '하나님의 말을 훔친 교만, 긍휼을 잊은 권력. 무너짐은 ‘한 날에’, ‘홀연히’ 옵니다.' },
-      { t: '구원할 자가 없으리라 — 주술과 별을 의지한 도시', r: '47:12–15', d: '평생 의지한 것이 초개 같아 불에 탑니다. 세 번의 부정 끝에 4절의 긍정이 남습니다.' }
-    ],
-    question: '나는 무엇을 나의 안전으로 삼고 있습니까? 그것이 무너질 때 내게 남아 있는 고백은 무엇입니까?',
-    hymns: ['505장 온 세상이 캄캄하여서', '393장 오 신실하신 주', '549장 내 주여 뜻대로']
-  };
+  /* ── 유틸 ─────────────────────────────────────────────── */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function $(id) { return document.getElementById(id); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseISO(iso) {
+    var p = String(iso || '').split('-');
+    return { y: +p[0], m: +p[1], d: +p[2] };
+  }
+  function isoFromUTC(t) {
+    return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate());
+  }
+  function isoAdd(iso, delta) {
+    var p = parseISO(iso);
+    return isoFromUTC(new Date(Date.UTC(p.y, p.m - 1, p.d + delta)));
+  }
+  function dowOf(iso) {
+    var p = parseISO(iso);
+    return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+  }
+  var WD_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
+  var WD_LONG = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  function fmtDot(iso) { var p = parseISO(iso); return p.y + '. ' + p.m + '. ' + p.d; }
+  function fmtMD(iso) { var p = parseISO(iso); return pad2(p.m) + '.' + pad2(p.d); }
+  function fmtLong(iso) { var p = parseISO(iso); return p.y + '년 ' + p.m + '월 ' + p.d + '일 ' + WD_LONG[dowOf(iso)]; }
 
-  /* ── 미디어 링크 ──────────────────────────────────────── */
-  var MEDIA = [
-    {
-      cls: 'yt', glyph: '▶',
-      title: '묵상 쇼츠 · 이사야 47장',
-      ref: 'YouTube Shorts · 다음 날 아침 6시(KST) 공개',
-      href: 'https://youtube.com/shorts/Yms0XZSdO0o',
-      go: '영상 열기'
-    },
-    {
-      cls: 'pod', glyph: '◉',
-      title: '매일성경 팟캐스트',
-      ref: '본문 낭독 + 오디오 묵상 · 16:9',
-      href: 'https://youtu.be/iBlwFRLi4Rs',
-      go: '듣기'
-    },
-    {
-      cls: 'blog', glyph: 'N',
-      title: '네이버 블로그 묵상',
-      ref: '나뿐이라 하던 도시의 마지막',
-      href: 'https://blog.naver.com/heaven0115/224508013149',
-      go: '글 읽기'
+  function dayByDate(date) {
+    if (!store.days) return null;
+    for (var i = 0; i < store.days.length; i++) {
+      if (store.days[i].date === date) return store.days[i];
     }
-  ];
+    return null;
+  }
+  function headlineOf(day) {
+    if (!day) return '';
+    if (store.headlines[day.date]) return store.headlines[day.date];
+    var vt = String(day.videoTitle || '').split('|')[0].replace(/\s+$/, '').trim();
+    return vt || day.passage || '';
+  }
 
-  /* ── 소그룹 5단계 ─────────────────────────────────────── */
-  var GROUP = {
-    kicker: '소그룹 · 교재',
-    title: '나뿐이라 하던 도시의 마지막',
-    ref: '이사야 47:1–15 · 5단계 · 약 50분',
-    steps: [
-      { n: '1', t: '마음 열기', d: '이번 주에 “나 혼자 감당한다”고 여겼던 일은 무엇이었습니까? 그 일을 누구와 나누었습니까?' },
-      { n: '2', t: '본문 읽기', d: '이사야 47:1–15를 함께 읽고, 목소리가 바뀌는 4절을 표시해 봅시다.', q: '심판의 노래 한가운데 왜 예배의 고백이 놓였을까요?' },
-      { n: '3', t: '관찰', d: '세 번의 ‘앉으라’(1·5절)와 두 번의 ‘나뿐이라’(8·10절), 그리고 바벨론이 의지한 주술·주문·별(9·12–13절)을 찾아봅시다.', q: '바벨론이 가장 확실하다고 여긴 것은 무엇이었습니까?' },
-      { n: '4', t: '해석과 적용', d: '“네 지혜와 네 지식이 너를 유혹하였음이라”(10절) — 우리의 재능이 하나님 자리에 놓였던 때가 있었습니까? 6절의 ‘늙은이의 멍에’처럼, 내가 누군가에게 지운 멍에는 무엇입니까?', q: '오늘 내가 내려놓아야 할 ‘나뿐이라’는 무엇입니까?' },
-      { n: '5', t: '마무리 기도', d: '“우리의 구원자는 만군의 여호와”를 함께 고백하며 기도하고, 새찬송가 393장 「오 신실하신 주」로 마칩니다.' }
-    ]
-  };
+  /* ── 이번 주 본문 흐름 계산 (한국 시간 기준) ───────────── */
+  function computeFlow(days) {
+    if (!days || !days.length) return null;
+    var sorted = days.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var today = todayInSeoul();
+    var byDate = {};
+    sorted.forEach(function (d) { byDate[d.date] = d; });
+    var current = byDate[today] ? today : null;
+    if (!current) {
+      for (var i = 0; i < sorted.length; i++) {
+        if (sorted[i].date <= today) { current = sorted[i].date; break; }
+      }
+    }
+    if (!current) current = sorted[0].date;
+    var monday = isoAdd(current, -((dowOf(current) + 6) % 7));
+    var sunday = isoAdd(monday, 6);
+    var week = sorted.filter(function (d) { return d.date >= monday && d.date <= sunday; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return { today: today, current: current, latest: byDate[current], monday: monday, sunday: sunday, week: week };
+  }
+
+  function renderFlow() {
+    var rows = $('weekRows');
+    var tag = $('weekFlowTag');
+    var f = store.flow;
+    if (!rows || !f || !f.week.length) return;
+    rows.innerHTML = f.week.map(function (d) {
+      var isToday = d.date === f.today;
+      var isNow = d.date === f.current;
+      var chip = isToday ? ' <span class="now-chip">오늘 · 이번 편</span>'
+        : (isNow ? ' <span class="now-chip">이번 편</span>' : '');
+      return '<article class="week-row' + (isNow ? ' is-now' : '') + '">' +
+        '<span class="week-date">' + fmtMD(d.date) + '<small>' + WD_SHORT[dowOf(d.date)] + '</small></span>' +
+        '<div class="week-body">' +
+          '<p class="week-ref">' + esc(d.passage) + chip + '</p>' +
+          '<h4>' + esc(headlineOf(d)) + '</h4>' +
+          '<p class="week-line">' + esc(d.meditation || '') + '</p>' +
+        '</div></article>';
+    }).join('');
+    if (tag) {
+      var first = f.week[0].date;
+      var last = f.week[f.week.length - 1].date;
+      if (first === last) tag.textContent = fmtDot(first) + ' 새벽예배';
+      else if (parseISO(first).y === parseISO(last).y) {
+        var p = parseISO(last);
+        tag.textContent = fmtDot(first) + ' – ' + p.m + '. ' + p.d + ' 새벽예배';
+      } else tag.textContent = fmtDot(first) + ' – ' + fmtDot(last) + ' 새벽예배';
+    }
+  }
+
+  /* ── 결과물 체험 머리말 ───────────────────────────────── */
+  function renderShowcaseHead() {
+    var el = $('showcaseDesc');
+    var note = $('showcaseNewer');
+    var d = store.latest || store.showcase;
+    var same = d.date === store.showcase.date;
+    if (el) {
+      var title = same ? store.showcase.title : headlineOf(d);
+      var service = same ? (store.showcase.service || '새벽예배') : '새벽예배';
+      el.innerHTML = fmtLong(d.date) + ' ' + esc(service) + ', <strong>' + esc(d.passage) + ' 「' + esc(title) + '」</strong> 설교 한 편으로 만든 자료입니다. 탭을 눌러 그대로 확인해 보세요.';
+    }
+    if (note) {
+      if (same) {
+        note.hidden = true;
+        note.innerHTML = '';
+      } else {
+        note.hidden = false;
+        note.innerHTML = '주해 · 강단 18pt 요약 · 소그룹 교재는 ' + fmtLong(store.showcase.date) + ' ' +
+          esc(store.showcase.passage) + ' 본문 기준입니다. 오늘의 말씀은 <a href="./daily-word/">오늘의 매일성경</a>에서도 보실 수 있습니다.';
+      }
+    }
+  }
+
+  /* ── 카드뉴스 ─────────────────────────────────────────── */
+  var cnIndex = 0;
+  var cnEl = $('cardNews');
+  var cnIdxEl = $('cnIndex');
+  var cnTotalEl = $('cnTotal');
+  var cnDotsEl = $('cnDots');
+  var cnCapEl = $('cnCaption');
+
+  function cardImages() {
+    var set = store.cardnews[store.cardDate];
+    return (set && set.length) ? set : null;
+  }
+  function cardCount() {
+    var imgs = cardImages();
+    return imgs ? imgs.length : CARDS.length;
+  }
+  function paintDots() {
+    if (!cnDotsEl) return;
+    var n = cardCount();
+    if (cnDotsEl.children.length !== n) {
+      var out = '';
+      for (var i = 0; i < n; i++) {
+        out += '<button type="button" class="cn-dot" role="tab" aria-label="' + (i + 1) + '번째 카드" data-i="' + i + '"></button>';
+      }
+      cnDotsEl.innerHTML = out;
+    }
+    Array.prototype.forEach.call(cnDotsEl.children, function (d, i) {
+      d.className = 'cn-dot' + (i === cnIndex ? ' is-on' : '');
+      d.setAttribute('aria-current', i === cnIndex ? 'true' : 'false');
+    });
+  }
+
+  function renderCardNews() {
+    if (!cnEl) return;
+    var imgs = cardImages();
+    var n = imgs ? imgs.length : CARDS.length;
+    if (cnIndex < 0 || cnIndex >= n) cnIndex = 0;
+    var html;
+    if (imgs) {
+      var alt = fmtLong(store.cardDate) + ' ' + store.cardPassage + ' 카드뉴스 ' + (cnIndex + 1) + '/' + n +
+        (store.cardTitle ? ' — ' + store.cardTitle : '');
+      html = '<figure class="cn-img-wrap"><img class="cn-img" src="' + esc(imgs[cnIndex]) + '" alt="' + esc(alt) +
+        '" width="1080" height="1350" decoding="async"></figure>';
+    } else {
+      var c = CARDS[cnIndex];
+      if (!c) return;
+      if (c.cover) {
+        html =
+          '<div class="cn-cover" style="--c1:#6E8CA8;background:' + c.theme + '">' +
+            '<p class="cv-kicker">' + esc(c.kicker) + '</p>' +
+            '<div class="cv-rule"></div>' +
+            '<p class="cv-ref">' + esc(c.ref) + '</p>' +
+            '<h3 class="cv-title">' + c.title.map(esc).join('<br>') + '</h3>' +
+            '<p class="cv-sub">' + esc(c.sub) + '</p>' +
+          '</div>';
+      } else {
+        html =
+          '<div class="cn-slide" style="background:' + c.theme + '">' +
+            '<div class="cn-water" style="background:' + c.theme + '"></div>' +
+          '</div>' +
+          '<div class="cn-body">' +
+            '<div class="cn-top"><span class="cn-num">' + esc(c.num) + '</span>' +
+            '<span class="cn-ref">' + esc(c.ref) + '</span></div>' +
+            '<h3 class="cn-title">' + c.title.map(esc).join('<br>') + '</h3>' +
+            '<p class="cn-text">' + c.text + '</p>' +
+            '<div class="cn-foot"><span>세리토스장로교회 · 매일성경 묵상</span><span>' + (cnIndex + 1) + ' / ' + CARDS.length + '</span></div>' +
+          '</div>';
+      }
+    }
+    cnEl.innerHTML = html;
+    if (cnIdxEl) cnIdxEl.textContent = String(cnIndex + 1);
+    if (cnTotalEl) cnTotalEl.textContent = String(n);
+    paintDots();
+  }
+
+  function stepCard(dir) {
+    var n = cardCount();
+    cnIndex = (cnIndex + dir + n) % n;
+    renderCardNews();
+  }
+
+  function applyCardDate() {
+    var map = store.cardnews || {};
+    var keys = Object.keys(map).filter(function (k) { return Array.isArray(map[k]) && map[k].length; }).sort();
+    var latestDate = (store.latest && store.latest.date) || store.showcase.date;
+    var pick = null;
+    for (var i = 0; i < keys.length; i++) { if (keys[i] <= latestDate) pick = keys[i]; }
+    if (!pick && keys.length) pick = keys[keys.length - 1];
+    store.cardDate = pick || store.showcase.date;
+    var day = dayByDate(store.cardDate);
+    var sameAsShowcase = store.cardDate === store.showcase.date;
+    store.cardPassage = (day && day.passage) || (sameAsShowcase ? store.showcase.passage : '');
+    store.cardTitle = store.headlines[store.cardDate] || (sameAsShowcase ? store.showcase.title : '') || '';
+    if (cnCapEl) {
+      cnCapEl.textContent = '카드뉴스 ' + cardCount() + '장 · ' + fmtLong(store.cardDate) + ' ' + store.cardPassage +
+        (store.cardTitle ? ' 「' + store.cardTitle + '」' : '');
+    }
+  }
+
+  if (cnEl) {
+    applyCardDate();
+    renderCardNews();
+    if (cnDotsEl) {
+      cnDotsEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-i]');
+        if (!b) return;
+        cnIndex = Number(b.getAttribute('data-i'));
+        renderCardNews();
+      });
+    }
+    var cnPrevBtn = $('cnPrev');
+    var cnNextBtn = $('cnNext');
+    if (cnPrevBtn) cnPrevBtn.addEventListener('click', function () { stepCard(-1); });
+    if (cnNextBtn) cnNextBtn.addEventListener('click', function () { stepCard(1); });
+    cnEl.setAttribute('tabindex', '0');
+    cnEl.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepCard(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepCard(1); }
+    });
+    /* 모바일 좌우 스와이프 */
+    var tx = null, ty = null;
+    cnEl.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { tx = null; return; }
+      tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+    }, { passive: true });
+    cnEl.addEventListener('touchend', function (e) {
+      if (tx === null) return;
+      var dx = e.changedTouches[0].clientX - tx;
+      var dy = e.changedTouches[0].clientY - ty;
+      tx = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepCard(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+
+  /* ── 주해 렌더 ────────────────────────────────────────── */
+  function renderExegesis() {
+    var exBox = $('exegesisBox');
+    var E = store.showcase.exegesis;
+    if (!exBox || !E) return;
+    exBox.innerHTML =
+      '<p class="paper-label">' + esc(E.label) + '</p>' +
+      '<p class="paper-ref">' + esc(E.ref) + '</p>' +
+      '<h3 class="paper-title">' + esc(E.title) + '</h3>' +
+      '<div class="paper-quote"><b>중심 명제</b>' + esc(E.thesis) + '</div>' +
+      '<div class="paper-h">문학 구조 · A–B–C–A′–B′</div>' +
+      '<ul class="struct">' + E.structure.map(function (s) {
+        return '<li' + (s.center ? ' class="is-center"' : '') + '>' +
+          '<span class="st-key">' + esc(s.key) + '</span>' +
+          '<span class="st-txt"><b>' + esc(s.title) + '</b>' + esc(s.text) + '</span></li>';
+      }).join('') + '</ul>' +
+      '<div class="paper-h">핵심 히브리어</div>' +
+      '<div class="words">' + E.words.map(function (w) {
+        return '<div class="word">' +
+          '<span class="word-heb" lang="he">' + w.heb + '</span>' +
+          '<span class="word-meta"><strong>' + esc(w.name) + '</strong><em>' + esc(w.read) + ' · ' + esc(w.gloss) + '</em>' +
+          '<p>' + esc(w.note) + '</p></span></div>';
+      }).join('') + '</div>' +
+      '<div class="paper-quote" style="margin-top:18px;background:#F8FAFC;border-color:var(--line-soft);color:var(--muted)"><b style="color:var(--muted)">전후 문맥</b>' + esc(E.context) + '</div>';
+  }
+
+  /* ── 강단 요약 렌더 ───────────────────────────────────── */
+  function renderPulpit() {
+    var ptBox = $('pulpitBox');
+    var P = store.showcase.pulpit;
+    if (!ptBox || !P) return;
+    ptBox.innerHTML =
+      '<div class="pulpit-head">' +
+        '<div class="ph-l"><p>' + esc(P.kicker) + '</p>' +
+        '<h3>' + esc(P.title) + '</h3>' +
+        '<p class="ph-ref">' + esc(P.ref) + '</p></div>' +
+        '<span class="pt-tag">' + esc(P.tag) + '</span>' +
+      '</div>' +
+      '<div class="pulpit-verse"><b>' + esc(P.verseLabel) + '</b>' + esc(P.verse) + '</div>' +
+      '<div class="pt-points">' + P.points.map(function (p, i) {
+        return '<div class="pt-point"><span class="pt-num">' + (i + 1) + '</span>' +
+          '<div><h4>' + esc(p.t) + '</h4><p>' + esc(p.r) + ' · ' + esc(p.d) + '</p></div></div>';
+      }).join('') + '</div>' +
+      '<div class="pulpit-verse" style="border-left-color:var(--indigo);background:var(--indigo-soft);color:var(--indigo-deep)"><b style="color:#5B55C0">오늘의 질문</b>' + esc(P.question) + '</div>' +
+      '<div class="pt-hymns"><b>추천 찬송 · 새찬송가</b><ul>' +
+        P.hymns.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') +
+      '</ul></div>';
+  }
+
+  /* ── 미디어 링크 (최신 말씀의 쇼츠·본편 + 블로그) ─────── */
+  function renderMedia() {
+    var mediaBox = $('mediaBox');
+    if (!mediaBox) return;
+    var d = store.latest || store.showcase;
+    var same = d.date === store.showcase.date;
+    var m = /^(\S+)\s*(\d+)\s*:/.exec(d.passage || '');
+    var shortBook = m ? m[1] + ' ' + m[2] + '장' : (d.passage || '');
+    var shortsId = d.shortsId || (same ? store.showcase.shortsId : '');
+    var videoId = d.videoId || (same ? store.showcase.videoId : '');
+    var items = [];
+    if (shortsId) {
+      items.push({ cls: 'yt', glyph: '▶', title: '묵상 쇼츠 · ' + shortBook, ref: 'YouTube Shorts · 한국 시간 아침 6시 공개', href: 'https://www.youtube.com/shorts/' + shortsId, go: '영상 열기' });
+    }
+    if (videoId) {
+      items.push({ cls: 'pod', glyph: '◉', title: '매일성경 팟캐스트', ref: '본문 낭독 + 오디오 묵상 · 16:9', href: 'https://youtu.be/' + videoId, go: '듣기' });
+    }
+    if (same && store.showcase.blog) {
+      items.push({ cls: 'blog', glyph: 'N', title: '네이버 블로그 묵상', ref: store.showcase.title, href: store.showcase.blog, go: '글 읽기' });
+    } else {
+      items.push({ cls: 'blog', glyph: 'N', title: '네이버 블로그 묵상', ref: '매일성경 묵상 글 모아보기', href: 'https://blog.naver.com/heaven0115', go: '블로그 열기' });
+    }
+    mediaBox.innerHTML = items.map(function (x) {
+      return '<a class="media-card" href="' + x.href + '" target="_blank" rel="noopener">' +
+        '<span class="media-ico ' + x.cls + '">' + x.glyph + '</span>' +
+        '<span class="media-body"><strong>' + esc(x.title) + '</strong><small>' + esc(x.ref) + '</small></span>' +
+        '<span class="media-go">' + esc(x.go) + ' →</span></a>';
+    }).join('');
+  }
+
+  /* ── 소그룹 렌더 ──────────────────────────────────────── */
+  function renderGroup() {
+    var gBox = $('groupBox');
+    var G = store.showcase.group;
+    if (!gBox || !G) return;
+    gBox.innerHTML =
+      '<div class="gs-head"><p>' + esc(G.kicker) + '</p>' +
+      '<h3>' + esc(G.title) + '</h3><small>' + esc(G.ref) + '</small></div>' +
+      '<ol class="steps">' + G.steps.map(function (s) {
+        return '<li class="step"><span class="step-n">' + s.n + '</span>' +
+          '<div><h4>' + esc(s.t) + '</h4><p>' + esc(s.d) + '</p>' +
+          (s.q ? '<p class="q">' + esc(s.q) + '</p>' : '') + '</div></li>';
+      }).join('') + '</ol>';
+  }
+
+  function renderShowcaseAll() {
+    renderShowcaseHead();
+    if (cnEl) { applyCardDate(); renderCardNews(); }
+    renderExegesis();
+    renderPulpit();
+    renderMedia();
+    renderGroup();
+    renderFlow();
+  }
+
+  /* ── 최신 데이터 불러오기 (실패해도 기본값 그대로) ─────── */
+  function getJSON(url) {
+    var sep = url.indexOf('?') === -1 ? '?' : '&';
+    return fetch(url + sep + 't=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error(url + ' ' + res.status);
+      return res.json();
+    });
+  }
+
+  function applyManifest(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.headlines && typeof m.headlines === 'object') {
+      Object.keys(m.headlines).forEach(function (k) { store.headlines[k] = m.headlines[k]; });
+    }
+    if (m.cardnews && typeof m.cardnews === 'object') {
+      Object.keys(m.cardnews).forEach(function (k) {
+        if (Array.isArray(m.cardnews[k]) && m.cardnews[k].length) store.cardnews[k] = m.cardnews[k];
+      });
+    }
+    if (m.showcase && m.showcase.date && m.showcase.passage && m.showcase.title) {
+      var s = m.showcase;
+      var base = (s.date === DEFAULT_SHOWCASE.date) ? DEFAULT_SHOWCASE : {};
+      store.showcase = {
+        date: s.date,
+        service: s.service || base.service || '새벽예배',
+        passage: s.passage,
+        title: s.title,
+        subtitle: s.subtitle || base.subtitle || '',
+        shortsId: s.shortsId || base.shortsId || '',
+        videoId: s.videoId || base.videoId || '',
+        blog: s.blog || base.blog || '',
+        blogCardnews: s.blogCardnews || base.blogCardnews || '',
+        exegesis: s.exegesis || base.exegesis || null,
+        pulpit: s.pulpit || base.pulpit || null,
+        group: s.group || base.group || null
+      };
+    }
+  }
+
+  function boot() {
+    renderShowcaseAll();
+    var pLatest = getJSON('portal-latest.json').catch(function () { return null; });
+    var pDaily = getJSON('daily-word/data.json').catch(function () { return null; });
+    Promise.all([pLatest, pDaily]).then(function (res) {
+      var manifest = res[0];
+      var daily = res[1];
+      applyManifest(manifest);
+      if (daily && Array.isArray(daily.days) && daily.days.length) {
+        store.days = daily.days;
+        store.flow = computeFlow(daily.days);
+        store.latest = store.flow ? store.flow.latest : null;
+      }
+      renderShowcaseAll();
+    });
+  }
+
+  boot();
 
   /* ── 사역 도구 40개 ───────────────────────────────────── */
   var CATS = [
@@ -175,154 +602,6 @@
     { name: '하베스터 뮤직 AI 오피스', href: './office/?v=20261221a', ico: '🏢', cat: 'admin', desc: '7F 대표실·비서실부터 1F 로비·카페휴게실까지 — 층을 눌러 사역 도구 36개로 바로 입장' }
   ];
 
-  /* ── 유틸 ─────────────────────────────────────────────── */
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function $(id) { return document.getElementById(id); }
-
-  /* ── 카드뉴스 렌더 ────────────────────────────────────── */
-  var cnIndex = 0;
-  var cnEl = $('cardNews');
-  var cnIdxEl = $('cnIndex');
-  var cnDotsEl = $('cnDots');
-
-  function renderCardNews() {
-    var c = CARDS[cnIndex];
-    if (!c) return;
-    var html;
-    if (c.cover) {
-      html =
-        '<div class="cn-cover" style="--c1:#6E8CA8;background:' + c.theme + '">' +
-          '<p class="cv-kicker">' + esc(c.kicker) + '</p>' +
-          '<div class="cv-rule"></div>' +
-          '<p class="cv-ref">' + esc(c.ref) + '</p>' +
-          '<h3 class="cv-title">' + c.title.map(esc).join('<br>') + '</h3>' +
-          '<p class="cv-sub">' + esc(c.sub) + '</p>' +
-        '</div>';
-    } else {
-      html =
-        '<div class="cn-slide" style="background:' + c.theme + '">' +
-          '<div class="cn-water" style="background:' + c.theme + '"></div>' +
-        '</div>' +
-        '<div class="cn-body">' +
-          '<div class="cn-top"><span class="cn-num">' + esc(c.num) + '</span>' +
-          '<span class="cn-ref">' + esc(c.ref) + '</span></div>' +
-          '<h3 class="cn-title">' + c.title.map(esc).join('<br>') + '</h3>' +
-          '<p class="cn-text">' + c.text + '</p>' +
-          '<div class="cn-foot"><span>세리토스장로교회 · 매일성경 묵상</span><span>' + (cnIndex + 1) + ' / ' + CARDS.length + '</span></div>' +
-        '</div>';
-    }
-    cnEl.innerHTML = html;
-    if (cnIdxEl) cnIdxEl.textContent = String(cnIndex + 1);
-    if (cnDotsEl) {
-      Array.prototype.forEach.call(cnDotsEl.children, function (d, i) {
-        d.className = 'cn-dot' + (i === cnIndex ? ' is-on' : '');
-        d.setAttribute('aria-current', i === cnIndex ? 'true' : 'false');
-      });
-    }
-  }
-
-  function buildDots() {
-    if (!cnDotsEl) return;
-    cnDotsEl.innerHTML = CARDS.map(function (_, i) {
-      return '<button type="button" class="cn-dot" role="tab" aria-label="' + (i + 1) + '번째 카드" data-i="' + i + '"></button>';
-    }).join('');
-    cnDotsEl.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-i]');
-      if (!b) return;
-      cnIndex = Number(b.getAttribute('data-i'));
-      renderCardNews();
-    });
-  }
-
-  function stepCard(dir) {
-    cnIndex = (cnIndex + dir + CARDS.length) % CARDS.length;
-    renderCardNews();
-  }
-
-  if (cnEl) {
-    buildDots();
-    renderCardNews();
-    $('cnPrev').addEventListener('click', function () { stepCard(-1); });
-    $('cnNext').addEventListener('click', function () { stepCard(1); });
-    cnEl.setAttribute('tabindex', '0');
-    cnEl.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); stepCard(-1); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); stepCard(1); }
-    });
-  }
-
-  /* ── 주해 렌더 ────────────────────────────────────────── */
-  var exBox = $('exegesisBox');
-  if (exBox) {
-    exBox.innerHTML =
-      '<p class="paper-label">' + esc(EXEGESIS.label) + '</p>' +
-      '<p class="paper-ref">' + esc(EXEGESIS.ref) + '</p>' +
-      '<h3 class="paper-title">' + esc(EXEGESIS.title) + '</h3>' +
-      '<div class="paper-quote"><b>중심 명제</b>' + esc(EXEGESIS.thesis) + '</div>' +
-      '<div class="paper-h">문학 구조 · A–B–C–A′–B′</div>' +
-      '<ul class="struct">' + EXEGESIS.structure.map(function (s) {
-        return '<li' + (s.center ? ' class="is-center"' : '') + '>' +
-          '<span class="st-key">' + esc(s.key) + '</span>' +
-          '<span class="st-txt"><b>' + esc(s.title) + '</b>' + esc(s.text) + '</span></li>';
-      }).join('') + '</ul>' +
-      '<div class="paper-h">핵심 히브리어</div>' +
-      '<div class="words">' + EXEGESIS.words.map(function (w) {
-        return '<div class="word">' +
-          '<span class="word-heb" lang="he">' + w.heb + '</span>' +
-          '<span class="word-meta"><strong>' + esc(w.name) + '</strong><em>' + esc(w.read) + ' · ' + esc(w.gloss) + '</em>' +
-          '<p>' + esc(w.note) + '</p></span></div>';
-      }).join('') + '</div>' +
-      '<div class="paper-quote" style="margin-top:18px;background:#F8FAFC;border-color:var(--line-soft);color:var(--muted)"><b style="color:var(--muted)">전후 문맥</b>' + esc(EXEGESIS.context) + '</div>';
-  }
-
-  /* ── 강단 요약 렌더 ───────────────────────────────────── */
-  var ptBox = $('pulpitBox');
-  if (ptBox) {
-    ptBox.innerHTML =
-      '<div class="pulpit-head">' +
-        '<div class="ph-l"><p>' + esc(PULPIT.kicker) + '</p>' +
-        '<h3>' + esc(PULPIT.title) + '</h3>' +
-        '<p class="ph-ref">' + esc(PULPIT.ref) + '</p></div>' +
-        '<span class="pt-tag">' + esc(PULPIT.tag) + '</span>' +
-      '</div>' +
-      '<div class="pulpit-verse"><b>' + esc(PULPIT.verseLabel) + '</b>' + esc(PULPIT.verse) + '</div>' +
-      '<div class="pt-points">' + PULPIT.points.map(function (p, i) {
-        return '<div class="pt-point"><span class="pt-num">' + (i + 1) + '</span>' +
-          '<div><h4>' + esc(p.t) + '</h4><p>' + esc(p.r) + ' · ' + esc(p.d) + '</p></div></div>';
-      }).join('') + '</div>' +
-      '<div class="pulpit-verse" style="border-left-color:var(--indigo);background:var(--indigo-soft);color:var(--indigo-deep)"><b style="color:#5B55C0">오늘의 질문</b>' + esc(PULPIT.question) + '</div>' +
-      '<div class="pt-hymns"><b>추천 찬송 · 새찬송가</b><ul>' +
-        PULPIT.hymns.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') +
-      '</ul></div>';
-  }
-
-  /* ── 미디어 렌더 ──────────────────────────────────────── */
-  var mediaBox = $('mediaBox');
-  if (mediaBox) {
-    mediaBox.innerHTML = MEDIA.map(function (m) {
-      return '<a class="media-card" href="' + m.href + '" target="_blank" rel="noopener">' +
-        '<span class="media-ico ' + m.cls + '">' + m.glyph + '</span>' +
-        '<span class="media-body"><strong>' + esc(m.title) + '</strong><small>' + esc(m.ref) + '</small></span>' +
-        '<span class="media-go">' + esc(m.go) + ' →</span></a>';
-    }).join('');
-  }
-
-  /* ── 소그룹 렌더 ──────────────────────────────────────── */
-  var gBox = $('groupBox');
-  if (gBox) {
-    gBox.innerHTML =
-      '<div class="gs-head"><p>' + esc(GROUP.kicker) + '</p>' +
-      '<h3>' + esc(GROUP.title) + '</h3><small>' + esc(GROUP.ref) + '</small></div>' +
-      '<ol class="steps">' + GROUP.steps.map(function (s) {
-        return '<li class="step"><span class="step-n">' + s.n + '</span>' +
-          '<div><h4>' + esc(s.t) + '</h4><p>' + esc(s.d) + '</p>' +
-          (s.q ? '<p class="q">' + esc(s.q) + '</p>' : '') + '</div></li>';
-      }).join('') + '</ol>';
-  }
 
   /* ── 탭 ───────────────────────────────────────────────── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));

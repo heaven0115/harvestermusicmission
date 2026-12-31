@@ -382,6 +382,11 @@ strong{font-weight:700;}
   transition:background .18s,width .18s;
 }
 .cn-dot.is-on{background:var(--ink);width:16px;border-radius:999px;}
+.cn-img-wrap{margin:0;line-height:0;background:#FAF9F6;}
+.cn-img{display:block;width:100%;height:auto;aspect-ratio:4 / 5;}
+.cn-cap{margin:10px 2px 0;font-size:12.5px;font-weight:600;color:var(--muted);text-align:center;line-height:1.6;letter-spacing:-.01em;}
+.sec-newer{margin-top:10px;font-size:14px;line-height:1.7;color:var(--muted);}
+.sec-newer a{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--indigo-deep);border-bottom:1px solid rgba(55,48,163,.25);padding-bottom:1px;}
 
 /* ── 주해 · 강단 · 교재 종이 ───────────────────────────── */
 .paper{
@@ -815,6 +820,8 @@ strong{font-weight:700;}
   .hero h1{font-size:clamp(22px,6.2vw,26px);}
   .cn-cover{min-height:352px;}
   .cn-cover .cv-title{font-size:24px;}
+  .cn-cap{font-size:11.5px;}
+  .sec-newer{font-size:13px;}
   .cn-title{font-size:19px;}
   .cn-text{font-size:12.8px;line-height:1.78;}
   .cn-foot{font-size:9.6px;}
