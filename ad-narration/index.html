@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261230a">
+<link rel="stylesheet" href="styles.css?v=20261230b">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -37,24 +37,53 @@
 </header>
 
 <main class="wrap" id="main">
-  <!-- 샘플 선택 -->
+  <!-- 샘플 선택 · 새 대본 입력 -->
   <section class="sample-bar" aria-label="샘플 선택">
     <div class="sample-tabs" id="sampleTabs" role="tablist" aria-label="CPC 소식 샘플"></div>
+    <button type="button" class="btn-new-script" id="newScriptBtn" aria-expanded="false" aria-controls="newScriptPanel">＋ 새 대본 입력</button>
+  </section>
+
+  <!-- 새 대본 입력 패널 -->
+  <section class="new-script-panel" id="newScriptPanel" aria-labelledby="nspTitle" hidden>
+    <div class="nsp-head">
+      <h2 id="nspTitle">새 대본 입력</h2>
+      <button type="button" class="nsp-close" id="newScriptClose" aria-label="새 대본 입력 닫기">✕</button>
+    </div>
+    <div class="nsp-row">
+      <label class="nsp-field nsp-field-title">
+        <span class="nsp-label">제목</span>
+        <input type="text" id="nsTitle" class="nsp-input" placeholder="예) 2027년 1월 10일 주일 CPC 소식" maxlength="80" autocomplete="off">
+      </label>
+      <label class="nsp-field nsp-field-date">
+        <span class="nsp-label">날짜 <em>선택</em></span>
+        <input type="date" id="nsDate" class="nsp-input">
+      </label>
+    </div>
+    <label class="nsp-field">
+      <span class="nsp-label">대본 본문</span>
+      <textarea id="nsBody" class="nsp-body" rows="9" placeholder="대본을 통째로 붙여넣으세요. 빈 줄이나 ➊~➓ / 1.~9. 번호로 구간을 자동으로 나눕니다."></textarea>
+    </label>
+    <p class="nsp-hint">➊~➓ 기호나 1.~9. 번호로 시작하는 줄, 또는 빈 줄을 기준으로 구간을 자동으로 나눕니다. 나눈 구간은 저장 뒤 ‘대본 수정’에서 다시 고칠 수 있습니다. 저장한 대본은 이 기기에만 보관됩니다.</p>
+    <p class="nsp-error" id="nsError" role="alert" hidden></p>
+    <div class="nsp-actions">
+      <button type="button" class="btn btn-gold" id="nsSaveBtn">자동 구간 나누어 저장</button>
+      <button type="button" class="btn btn-line" id="nsCancelBtn">취소</button>
+    </div>
   </section>
 
   <p class="load-state" id="loadState" role="status" aria-live="polite">샘플을 불러오는 중…</p>
 
   <!-- 버전 비교 재생기 -->
-  <section aria-labelledby="playerTitle">
+  <section id="playerSec" aria-labelledby="playerTitle">
     <div class="sec-head">
       <h2 id="playerTitle">샘플 듣기 · 버전 비교</h2>
-      <p class="sec-desc">재생 속도를 조금씩 느리게·빠르게 맞춰 실제 템포를 확인해 보세요. 속도는 두 버전에 함께 적용됩니다.</p>
+      <p class="sec-desc" id="playerDesc">재생 속도를 조금씩 느리게·빠르게 맞춰 실제 템포를 확인해 보세요. 속도는 두 버전에 함께 적용됩니다.</p>
     </div>
     <div class="player-grid" id="playerGrid"></div>
   </section>
 
   <!-- 구간별 대본 -->
-  <section class="script-sec" aria-labelledby="scriptTitle">
+  <section class="script-sec" id="scriptSec" aria-labelledby="scriptTitle">
     <div class="sec-head script-head">
       <div>
         <h2 id="scriptTitle">구간별 대본</h2>
@@ -63,10 +92,26 @@
       <div class="script-actions">
         <button type="button" class="btn btn-gold" id="copyAllBtn">번호 빼고 전체 복사</button>
         <button type="button" class="btn btn-line" id="printBtn">대본 인쇄</button>
+        <button type="button" class="btn btn-navy" id="editToggleBtn">대본 수정</button>
+        <button type="button" class="btn btn-line btn-danger" id="deleteSampleBtn" hidden>대본 삭제</button>
+        <button type="button" class="btn btn-gold" id="saveEditBtn" hidden>저장</button>
+        <button type="button" class="btn btn-line" id="cancelEditBtn" hidden>취소</button>
+        <button type="button" class="btn btn-line btn-danger" id="restoreBtn" hidden>원본으로 되돌리기</button>
       </div>
     </div>
+    <div class="edit-note" id="editNote" hidden>
+      <div class="edit-note-top">
+        <span class="edit-chip">✏️ 수정됨 · 이 기기에 저장됨</span>
+        <button type="button" class="btn btn-sm btn-line" id="shareLinkBtn">수정본 공유 링크</button>
+      </div>
+      <p class="edit-warn">※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다.</p>
+    </div>
+    <p class="edit-tip" id="editTip" hidden>구간 <b>제목·번호 배지·본문</b>을 고치고 순서를 옮기거나 삭제·추가할 수 있습니다. <b>저장</b>을 누르면 이 기기에 저장되어 보기 화면·복사·인쇄에 그대로 반영됩니다.</p>
     <div class="voice-info" id="voiceInfo">목소리 정보 · ElevenLabs · Jiyoung - Warm and Clear</div>
     <div class="script-list" id="scriptList"></div>
+    <div class="script-edit-foot" id="editFoot" hidden>
+      <button type="button" class="btn btn-line btn-add" id="addSectionBtn">＋ 구간 추가</button>
+    </div>
   </section>
 </main>
 
@@ -83,7 +128,7 @@
   <p class="noscript">이 페이지의 샘플 재생기와 대본을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p>
 </noscript>
 
-<script src="app.js?v=20261230a" defer></script>
+<script src="app.js?v=20261230b" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>
