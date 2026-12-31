@@ -323,7 +323,7 @@
     var samples = allSamples();
     if (!samples.length) return;
     idx = Math.max(0, Math.min(samples.length - 1, idx));
-    stopTts(true);
+    ttsStop(true);
     cancelRecording(true);
     state.awOpenForNoAudio = false;
     homeAudioWork();
@@ -535,7 +535,7 @@
   function togglePlay(p) {
     var a = p.audio;
     if (a.paused || a.ended) {
-      stopTts(true);
+      ttsStop(true);
       /* 한 번에 한 버전만 재생 */
       state.players.forEach(function (o) {
         if (o !== p && !o.audio.paused) { try { o.audio.pause(); } catch (e) {} }
@@ -785,7 +785,7 @@
   function startEdit() {
     var sample = currentSample();
     if (!sample) return;
-    stopTts(true);
+    ttsStop(true);
     cancelRecording(true);
     clearTtsHighlight();
     state.draft = effectiveOf(sample);
@@ -855,7 +855,7 @@
       ? '이 샘플의 대본을 처음 원본(data.json)으로 되돌릴까요?\n이 기기에 저장된 수정 내용이 삭제됩니다.'
       : '수정하던 내용을 버리고 처음 원본으로 되돌릴까요?';
     if (!window.confirm(msg)) return;
-    stopTts(true);
+    ttsStop(true);
     delete state.overrides[sample.id];
     saveOverrides();
     state.editing = false;
@@ -1485,7 +1485,7 @@
     if (state.awOpenForNoAudio) {
       if (!mountAudioWorkInNoAudio()) { state.awOpenForNoAudio = false; return; }
     } else {
-      stopTts(true);
+      ttsStop(true);
       cancelRecording(true);
       homeAudioWork();
     }
@@ -1785,7 +1785,7 @@
       setRecStatus('이 브라우저는 마이크 녹음(MediaRecorder)을 지원하지 않습니다. 아이폰 사파리·크롬 최신 버전에서 사용해 주세요.', 'warn');
       return;
     }
-    stopTts(true);
+    ttsStop(true);
     pausePlayersAudio();
     rec.pending = true;
     rec.reqId++;
@@ -2185,7 +2185,7 @@
       b.setAttribute('tabindex', on ? '0' : '-1');
     });
     if (archive) {
-      stopTts(true);
+      ttsStop(true);
       cancelRecording(true);
       ensureArchive();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
@@ -2590,8 +2590,8 @@
     setupAudioWorkEvents();
     paintTtsRate();
     loadData();
-    window.addEventListener('beforeunload', function () { stopTts(true); cancelRecording(true); });
-    window.addEventListener('pagehide', function () { stopTts(true); cancelRecording(true); });
+    window.addEventListener('beforeunload', function () { ttsStop(true); cancelRecording(true); });
+    window.addEventListener('pagehide', function () { ttsStop(true); cancelRecording(true); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
