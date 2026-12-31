@@ -1642,7 +1642,7 @@
     var item = tts.items[tts.idx];
     if (!item) { ttsFinish(gen); return; }
     ttsHighlightSec(item.sec);
-    setTtsStatus('재생 중 · ' + ttsSectionLabel(item.sec), 'live');
+    setTtsStatus('재생 중 · ' + ttsSectionLabel(item.sec) + ' (안 들리면 아이폰 무음 모드 해제 · Safari 권장)', 'live');
     var u;
     try { u = new window.SpeechSynthesisUtterance(item.text); }
     catch (e) { ttsFail('음성 읽어 주기를 시작하지 못했습니다.'); return; }
@@ -1652,6 +1652,7 @@
     u.rate = ttsRate();
     u.pitch = 1;
     u.volume = 1;
+    tts.curUtterance = u;
     u.onend = function () {
       if (gen !== tts.gen) return;
       tts.idx++;
