@@ -1669,7 +1669,7 @@
     if (!clip) { meta.textContent = ''; return; }
     var parts = [];
     if (clip.duration) parts.push(fmtTime(clip.duration));
-    if (clip.size) parts.push(Math.max(1, Math.round(clip.size / 1024)) + 'KB');
+    if (clip.size) parts.push(clip.size >= 1048576 ? (clip.size / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(clip.size / 1024)) + 'KB');
     if (clip.updatedAt) parts.push(elStamp(clip.updatedAt) + ' 생성');
     parts.push('이 기기에 저장됨');
     meta.textContent = parts.join(' · ');
