@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="googlebot" content="noindex, nofollow">
-<title>CPC 영상광고 나레이션 샘플 · 세리토스장로교회</title>
-<meta name="description" content="세리토스장로교회 주일 CPC 소식 영상광고 나레이션 샘플 — 버전별로 듣고 같은 톤·속도로 따라 녹음하고 MP3로 내려받습니다.">
+<title>CPC 영상광고 나레이션 샘플 · 지난 파일 · 세리토스장로교회</title>
+<meta name="description" content="세리토스장로교회 주일 CPC 소식 영상광고 나레이션 샘플 — 버전별로 듣고 같은 톤·속도로 따라 녹음하고 MP3로 내려받습니다. 지난 영상광고 대본 151편을 검색해 참고하고 새 대본으로 불러옵니다.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261230b">
+<link rel="stylesheet" href="styles.css?v=20261230c">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -37,6 +37,15 @@
 </header>
 
 <main class="wrap" id="main">
+  <!-- 화면 전환 탭: 샘플 · 대본 / 지난 파일 -->
+  <nav class="main-tabs" aria-label="화면 전환">
+    <div class="main-tabs-inner" id="mainTabs" role="tablist" aria-label="화면 선택">
+      <button type="button" class="main-tab is-on" id="tabSample" role="tab" aria-selected="true" aria-controls="viewSample" data-view="sample">샘플 · 대본</button>
+      <button type="button" class="main-tab" id="tabArchive" role="tab" aria-selected="false" aria-controls="viewArchive" data-view="archive">지난 파일 <span class="cnt" id="archiveTabCount">151</span></button>
+    </div>
+  </nav>
+
+  <div id="viewSample" role="tabpanel" aria-labelledby="tabSample">
   <!-- 샘플 선택 · 새 대본 입력 -->
   <section class="sample-bar" aria-label="샘플 선택">
     <div class="sample-tabs" id="sampleTabs" role="tablist" aria-label="CPC 소식 샘플"></div>
@@ -113,6 +122,43 @@
       <button type="button" class="btn btn-line btn-add" id="addSectionBtn">＋ 구간 추가</button>
     </div>
   </section>
+  </div>
+
+  <!-- 지난 파일 (교회 이메일함에 받은 CPC 영상광고 대본 아카이브) -->
+  <div id="viewArchive" role="tabpanel" aria-labelledby="tabArchive" hidden>
+    <section class="arch-intro" aria-labelledby="archTitle">
+      <div class="sec-head arch-head">
+        <h2 id="archTitle">지난 파일 <span class="arch-total" id="archTotal">151</span>편</h2>
+        <p class="sec-desc" id="archIntroDesc">교회 이메일함에 받은 CPC 영상광고 메일을 정리했습니다. 비슷한 행사 광고 문구를 찾아 참고하고, 그대로 새 대본으로 불러올 수 있습니다.</p>
+      </div>
+      <p class="arch-privacy" id="archPrivacy" hidden></p>
+      <div class="arch-search-row">
+        <label class="arch-search-wrap" for="archSearch">
+          <span class="arch-search-ico" aria-hidden="true">🔍</span>
+          <input type="search" id="archSearch" class="arch-search" placeholder="행사·키워드 검색 (예: 성탄, 추수감사, 공동의회, 헌금내역서, AWANA, 칸타타, 세례, VBS, 특새)" autocomplete="off" enterkeyhint="search" aria-label="지난 파일 검색">
+          <button type="button" class="arch-search-clear" id="archClear" aria-label="검색어 지우기" hidden>✕</button>
+        </label>
+      </div>
+      <div class="arch-result-row">
+        <p class="arch-result" id="archResult" role="status" aria-live="polite"></p>
+        <button type="button" class="arch-reset-link" id="archReset2" hidden>조건 초기화</button>
+      </div>
+      <div class="arch-filter-block">
+        <div class="arch-filter-label">연도</div>
+        <div class="arch-chips" id="archYears" role="group" aria-label="연도 필터"></div>
+      </div>
+      <div class="arch-filter-block">
+        <div class="arch-filter-label">자주 찾는 행사</div>
+        <div class="arch-chips" id="archTags" role="group" aria-label="행사 빠른 태그"></div>
+      </div>
+    </section>
+    <p class="arch-state" id="archLoading" role="status" aria-live="polite">지난 파일을 불러오는 중…</p>
+    <div class="arch-list" id="archList"></div>
+    <div class="arch-empty" id="archEmpty" hidden>
+      <p>조건에 맞는 지난 파일이 없습니다.</p>
+      <button type="button" class="btn btn-line btn-sm" id="archReset">검색·필터 초기화</button>
+    </div>
+  </div>
 </main>
 
 <footer class="site-foot">
@@ -128,7 +174,7 @@
   <p class="noscript">이 페이지의 샘플 재생기와 대본을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p>
 </noscript>
 
-<script src="app.js?v=20261230b" defer></script>
+<script src="app.js?v=20261230c" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

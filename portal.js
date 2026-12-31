@@ -560,7 +560,7 @@
   ];
 
   var TOOLS = [
-    { name: 'CPC 영상광고 나레이션', href: './ad-narration/', ico: '🎙️', cat: 'sermon', isNew: true, desc: '주일 CPC 소식 나레이션 샘플 듣기 · 버전 비교 · 속도 조절 · MP3 다운로드 · 구간별 대본' },
+    { name: 'CPC 영상광고 나레이션', href: './ad-narration/', ico: '🎙️', cat: 'sermon', isNew: true, desc: '주일 CPC 소식 나레이션 샘플 듣기 · 버전 비교 · 속도 조절 · MP3 다운로드 · 구간별 대본 · 지난 파일 151편 검색' },
     { name: '사역의 한 주', href: './weekly/', ico: '🗓️', cat: 'sermon', desc: '주간 보드 · 설교 서재 404편 · 강단 PDF와 묵상카드' },
     { name: '성경공부 · 교재 스튜디오', href: './bible-study/', ico: '📐', cat: 'edu', desc: '본문에서 교재·핸드아웃·나눔지를 만드는 스튜디오' },
     { name: '오늘의 매일성경', href: './daily-word/', ico: '📖', cat: 'sermon', desc: '성도가 여는 오늘의 본문과 묵상 카드' },
