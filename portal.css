@@ -646,6 +646,14 @@ strong{font-weight:700;}
   min-width:0;
 }
 .tool:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:#CBD5E1;}
+.tool.is-new{border-color:#EAD58F;box-shadow:0 0 0 2px rgba(201,162,39,.16),var(--shadow-sm);}
+.tool.is-new:hover{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.22),var(--shadow-md);}
+.tool-new{
+  flex:0 0 auto;align-self:flex-start;margin-left:auto;
+  padding:2px 7px;border-radius:999px;
+  background:linear-gradient(160deg,var(--gold),#DDBB4E);
+  color:#1E1602;font-size:9.5px;font-weight:900;letter-spacing:.06em;line-height:1.5;
+}
 .tool-top{display:flex;align-items:center;gap:10px;min-width:0;}
 .tool-ico{
   width:40px;height:40px;border-radius:12px;display:grid;place-items:center;

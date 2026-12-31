@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<title>CPC 영상광고 나레이션 샘플 · 세리토스장로교회</title>
+<meta name="description" content="세리토스장로교회 주일 CPC 소식 영상광고 나레이션 샘플 — 버전별로 듣고 같은 톤·속도로 따라 녹음하고 MP3로 내려받습니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CPC 나레이션">
+<meta name="theme-color" content="#0F172A">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../hm-logo.jpg">
+<link rel="icon" href="../hm-logo.jpg">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
+<link rel="stylesheet" href="styles.css?v=20261230a">
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+<a class="portal-back" id="portalBack" href="../" hidden>‹ 사역 통합 포탈</a>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <p class="eyebrow">세리토스장로교회 · CPC 영상광고</p>
+    <h1>CPC 영상광고 나레이션 샘플</h1>
+    <p class="hero-guide" id="guideText">샘플을 듣고 같은 톤·속도로 녹음해 주세요. 번호 ➊~➏은 읽지 않습니다.</p>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <!-- 샘플 선택 -->
+  <section class="sample-bar" aria-label="샘플 선택">
+    <div class="sample-tabs" id="sampleTabs" role="tablist" aria-label="CPC 소식 샘플"></div>
+  </section>
+
+  <p class="load-state" id="loadState" role="status" aria-live="polite">샘플을 불러오는 중…</p>
+
+  <!-- 버전 비교 재생기 -->
+  <section aria-labelledby="playerTitle">
+    <div class="sec-head">
+      <h2 id="playerTitle">샘플 듣기 · 버전 비교</h2>
+      <p class="sec-desc">재생 속도를 조금씩 느리게·빠르게 맞춰 실제 템포를 확인해 보세요. 속도는 두 버전에 함께 적용됩니다.</p>
+    </div>
+    <div class="player-grid" id="playerGrid"></div>
+  </section>
+
+  <!-- 구간별 대본 -->
+  <section class="script-sec" aria-labelledby="scriptTitle">
+    <div class="sec-head script-head">
+      <div>
+        <h2 id="scriptTitle">구간별 대본</h2>
+        <p class="sec-desc">➊~➏ 표시는 보시는 분을 위한 순서 표시입니다. <b>나레이션에서는 읽지 않습니다.</b></p>
+      </div>
+      <div class="script-actions">
+        <button type="button" class="btn btn-gold" id="copyAllBtn">번호 빼고 전체 복사</button>
+        <button type="button" class="btn btn-line" id="printBtn">대본 인쇄</button>
+      </div>
+    </div>
+    <div class="voice-info" id="voiceInfo">목소리 정보 · ElevenLabs · Jiyoung - Warm and Clear</div>
+    <div class="script-list" id="scriptList"></div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>세리토스장로교회 · CPC 영상광고 나레이션 샘플</p>
+    <p class="foot-small">샘플은 ElevenLabs로 만든 참고 음원입니다. 링크만 열면 로그인 없이 바로 들으실 수 있습니다.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript>
+  <p class="noscript">이 페이지의 샘플 재생기와 대본을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p>
+</noscript>
+
+<script src="app.js?v=20261230a" defer></script>
+<script src="../portal-nav.js?v=20261212a" defer></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "CPC 영상광고 나레이션 샘플",
+  "short_name": "CPC 나레이션",
+  "description": "세리토스장로교회 주일 CPC 소식 영상광고 나레이션 샘플 — 버전별 청취·속도 조절·MP3 다운로드·구간별 대본",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF8F3",
+  "theme_color": "#0F172A",
+  "lang": "ko",
+  "icons": [
+    { "src": "../hm-logo.jpg", "sizes": "any", "type": "image/jpeg", "purpose": "any" }
+  ]
+}

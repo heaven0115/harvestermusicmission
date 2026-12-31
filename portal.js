@@ -123,7 +123,7 @@
     ]
   };
 
-  /* ── 사역 도구 39개 ───────────────────────────────────── */
+  /* ── 사역 도구 40개 ───────────────────────────────────── */
   var CATS = [
     { key: 'all', label: '전체' },
     { key: 'sermon', label: '설교·말씀·미디어' },
@@ -133,6 +133,7 @@
   ];
 
   var TOOLS = [
+    { name: 'CPC 영상광고 나레이션', href: './ad-narration/', ico: '🎙️', cat: 'sermon', isNew: true, desc: '주일 CPC 소식 나레이션 샘플 듣기 · 버전 비교 · 속도 조절 · MP3 다운로드 · 구간별 대본' },
     { name: '사역의 한 주', href: './weekly/', ico: '🗓️', cat: 'sermon', desc: '주간 보드 · 설교 서재 404편 · 강단 PDF와 묵상카드' },
     { name: '성경공부 · 교재 스튜디오', href: './bible-study/', ico: '📐', cat: 'edu', desc: '본문에서 교재·핸드아웃·나눔지를 만드는 스튜디오' },
     { name: '오늘의 매일성경', href: './daily-word/', ico: '📖', cat: 'sermon', desc: '성도가 여는 오늘의 본문과 묵상 카드' },
@@ -382,9 +383,10 @@
 
     grid.innerHTML = list.map(function (t) {
       var catLabel = (CATS.filter(function (c) { return c.key === t.cat; })[0] || {}).label || '';
-      return '<a class="tool" href="' + t.href + '">' +
+      return '<a class="tool' + (t.isNew ? ' is-new' : '') + '" href="' + t.href + '">' +
         '<span class="tool-top"><span class="tool-ico" aria-hidden="true">' + t.ico + '</span>' +
-        '<span class="tool-name">' + esc(t.name) + '</span></span>' +
+        '<span class="tool-name">' + esc(t.name) + '</span>' +
+        (t.isNew ? '<span class="tool-new">NEW</span>' : '') + '</span>' +
         '<span class="tool-desc">' + esc(t.desc) + '</span>' +
         '<span class="tool-visits" data-app="' + esc(slugOf(t.href)) + '" title="이 앱의 오늘 · 누적 방문자 수">' +
           '<span aria-hidden="true">👥</span> 오늘 <b>–</b> · 누적 <b>–</b>' +
@@ -428,7 +430,7 @@
   }
 
   /* ── 앱별 오늘·누적 방문자 수 (Supabase) ─────────────────
-     38개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
+     40개 도구 카드에 작은 배지를 붙이고, 「내 사역 도구」 머리에
      전체 합계를 한 줄로 보여 줍니다.
      RPC가 아직 없거나 실패하면 조용히 '–' 로 둔 상태로 둡니다. */
   var SB_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co';
