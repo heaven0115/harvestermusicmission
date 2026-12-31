@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261231b">
+<link rel="stylesheet" href="styles.css?v=20261231c">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -121,9 +121,36 @@
           <span class="aw-ico" aria-hidden="true">🎧</span>
           <div>
             <h3 class="aw-title">수정본 다시 듣기 · 재녹음</h3>
-            <p class="aw-sub">수정한 대본으로 바로 들려주거나, 내 목소리로 다시 녹음해 들어 보세요.</p>
+            <p class="aw-sub">수정한 대본을 일레븐랩스 목소리로 바로 만들거나, 내 목소리로 다시 녹음해 들어 보세요.</p>
           </div>
         </div>
+
+        <!-- 0. ElevenLabs (Jiyoung) 바로 생성 · 듣기 -->
+        <section class="aw-block aw-el" aria-labelledby="elTitle">
+          <h4 class="aw-block-title" id="elTitle">✨ ElevenLabs로 바로 생성 · 듣기 <span class="aw-tag aw-tag-el">진짜 목소리 · Jiyoung</span></h4>
+          <p class="aw-desc">수정한 대본을 일레븐랩스 ‘Jiyoung - Warm and Clear’ 목소리로 바로 만들어 들어 보세요. 만든 MP3는 이 기기에 저장됩니다.</p>
+          <div class="aw-el-pass" id="elPassRow">
+            <label class="aw-el-pass-label" for="elPasscode">관리 번호</label>
+            <input type="password" id="elPasscode" class="aw-el-pass-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="관리 번호 4자리">
+            <span class="aw-el-pass-saved" id="elPassSaved" hidden>✓ 번호 저장됨</span>
+            <button type="button" class="btn btn-line btn-sm" id="elPassChange" hidden>번호 바꾸기</button>
+          </div>
+          <p class="aw-el-hint" id="elPassHint">처음 한 번만 4자리 번호를 넣으면 이 기기에 기억합니다.</p>
+          <button type="button" class="btn btn-gold aw-btn aw-el-main" id="elGenBtn">✨ ElevenLabs로 생성해서 듣기</button>
+          <p class="aw-status" id="elStatus" role="status" aria-live="polite"></p>
+          <div class="aw-el-result" id="elResult" hidden>
+            <div class="aw-take-head">
+              <span class="aw-take-chip aw-take-chip-el">✨ ElevenLabs · Jiyoung</span>
+              <span class="aw-take-meta" id="elMeta"></span>
+            </div>
+            <audio id="elAudio" controls playsinline preload="metadata"></audio>
+            <div class="aw-take-actions">
+              <button type="button" class="btn btn-gold" id="elSaveBtn">⬇️ MP3 다운로드</button>
+              <button type="button" class="btn btn-line btn-danger" id="elDelBtn">이 오디오 삭제</button>
+            </div>
+            <p class="aw-el-stale" id="elStale" hidden>※ 대본이 바뀌었습니다. ‘다시 생성’을 눌러 새 대본으로 만드세요.</p>
+          </div>
+        </section>
 
         <!-- 1. 브라우저 AI 음성으로 바로 듣기 -->
         <section class="aw-block aw-tts" aria-labelledby="ttsTitle">
@@ -238,7 +265,7 @@
   <p class="noscript">이 페이지의 샘플 재생기와 대본을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p>
 </noscript>
 
-<script src="app.js?v=20261231c" defer></script>
+<script src="app.js?v=20261231d" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

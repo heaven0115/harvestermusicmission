@@ -338,6 +338,7 @@
     resetAudioWorkUI();
     paintTake(sample.id);
     ensureTakeLoaded(sample.id);
+    elEnsureLoaded(sample.id);
   }
 
   function destroyPlayers() {
@@ -787,6 +788,7 @@
     if (!sample) return;
     ttsStop(true);
     cancelRecording(true);
+    try { var ea0 = $('elAudio'); if (ea0 && !ea0.paused) ea0.pause(); } catch (e) {}
     clearTtsHighlight();
     state.draft = effectiveOf(sample);
     state.editing = true;
@@ -891,6 +893,7 @@
     if (nb) nb.textContent = state.awOpenForNoAudio ? '🎧 패널 닫기' : '🎧 수정본 듣기 · 재녹음';
     var rb = $('restoreBtn');
     if (rb) rb.disabled = !ov && !state.dirty;
+    if (workVisible) paintElForSample();
   }
 
   /* ── 새 대본 입력 패널 ────────────────────────────────── */
@@ -1121,6 +1124,13 @@
       delete state.takes[sample.id];
       delete state.takeLoaded[sample.id];
       idbDeleteTake(sample.id);
+    }
+    var eck = elc.clips[sample.id];
+    if (eck) {
+      if (eck.url) { try { URL.revokeObjectURL(eck.url); } catch (e) {} }
+      delete elc.clips[sample.id];
+      delete elc.loaded[sample.id];
+      idbDeleteClip(sample.id);
     }
     saveCustomSamples();
     state.editing = false;
@@ -1456,9 +1466,12 @@
     var warn = $('editWarn');
     if (!warn) return;
     var hasTake = !!(sample && state.takes[sample.id]);
+    var hasElClip = !!(sample && elc.clips[sample.id]);
     warn.textContent = hasTake
       ? '※ 수정본 대본 · 내 재녹음 오디오가 저장되어 있습니다.'
-      : '※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다. 아래에서 수정본을 바로 듣거나 재녹음할 수 있어요.';
+      : (hasElClip
+        ? '※ 수정본 대본 · ElevenLabs로 새로 만든 오디오가 저장되어 있습니다.'
+        : '※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다. 아래에서 수정본을 바로 듣거나 재녹음할 수 있어요.');
   }
 
   function homeAudioWork() {
@@ -1494,6 +1507,369 @@
       var w = $('audioWork');
       if (w) setTimeout(function () { try { w.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 60);
     }
+  }
+
+  /* ── 0. ElevenLabs (Jiyoung) 바로 생성 · 듣기 ──────────────
+     수정본 대본을 Supabase Edge Function(ad-narration-tts)에 보내
+     ElevenLabs ‘Jiyoung - Warm and Clear’ MP3를 받아 이 기기에 저장한다.
+     ElevenLabs 키는 서버(Edge Function Secret)에만 있고 여기에는 없다. */
+  var EL_URL = 'https://ucjatlhehtxsynvjvrwb.supabase.co/functions/v1/ad-narration-tts';
+  var EL_KEY = 'sb_publishable_Mbq-EqecF3uvYA3XBj8JHw_SpRd4gpD';
+  var EL_PASS_KEY = 'adn_tts_pass_v1';
+  var EL_GEN_LABEL = '✨ ElevenLabs로 생성해서 듣기';
+  var EL_REGEN_LABEL = '🔄 다시 생성';
+  var EL_TIMEOUT_MS = 180000;
+  var EL_MAX_CHARS = 4000;
+  var EL_DB = 'adn_el_v1';
+  var EL_STORE = 'clips';
+  var elDbPromise = null;
+  var elc = { busy: false, gen: 0, timer: null, startedAt: 0, clips: {}, mem: {}, loaded: {} };
+
+  function openElDb() {
+    if (elDbPromise) return elDbPromise;
+    elDbPromise = new Promise(function (resolve, reject) {
+      try {
+        if (!window.indexedDB) { reject(new Error('no-idb')); return; }
+        var req = window.indexedDB.open(EL_DB, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(EL_STORE)) db.createObjectStore(EL_STORE, { keyPath: 'id' });
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('idb-open')); };
+        req.onblocked = function () { reject(new Error('idb-blocked')); };
+      } catch (e) { reject(e); }
+    }).catch(function () { return null; });
+    return elDbPromise;
+  }
+  function idbGetClip(id) {
+    return openElDb().then(function (db) {
+      if (!db) return elc.mem[id] || null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(EL_STORE, 'readonly');
+          var req = tx.objectStore(EL_STORE).get(id);
+          req.onsuccess = function () { resolve(req.result || elc.mem[id] || null); };
+          req.onerror = function () { resolve(elc.mem[id] || null); };
+        } catch (e) { resolve(elc.mem[id] || null); }
+      });
+    });
+  }
+  function idbPutClip(record) {
+    return openElDb().then(function (db) {
+      if (!db) { elc.mem[record.id] = record; return false; }
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(EL_STORE, 'readwrite');
+          tx.objectStore(EL_STORE).put(record);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { elc.mem[record.id] = record; resolve(false); };
+          tx.onabort = function () { elc.mem[record.id] = record; resolve(false); };
+        } catch (e) { elc.mem[record.id] = record; resolve(false); }
+      });
+    }).catch(function () { elc.mem[record.id] = record; return false; });
+  }
+  function idbDeleteClip(id) {
+    delete elc.mem[id];
+    return openElDb().then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(EL_STORE, 'readwrite');
+          tx.objectStore(EL_STORE).delete(id);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function () { return false; });
+  }
+
+  function elTextFingerprint(t) {
+    var s = String(t || ''), h = 5381, i;
+    for (i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return s.length + '-' + h.toString(36);
+  }
+  function elCleanText(sample) {
+    var eff = effectiveOf(sample);
+    var text = scriptPlainText(eff);
+    return String(text || '')
+      .replace(/[➊➋➌➍➎➏➐➑➒➓①②③④⑤⑥⑦⑧⑨⑩▸▹•]/g, ' ')
+      .replace(/[ \t\u00a0]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+  function elGetPass() {
+    try { return String(window.localStorage.getItem(EL_PASS_KEY) || '').replace(/\D/g, '').slice(0, 4); }
+    catch (e) { return ''; }
+  }
+  function elSavePass(p) {
+    try { window.localStorage.setItem(EL_PASS_KEY, String(p)); } catch (e) {}
+  }
+  function elClearPass() {
+    try { window.localStorage.removeItem(EL_PASS_KEY); } catch (e) {}
+  }
+  function setElStatus(text, kind) {
+    var node = $('elStatus');
+    if (!node) return;
+    node.textContent = text || '';
+    node.classList.toggle('is-warn', kind === 'warn');
+    node.classList.toggle('is-live', kind === 'live');
+  }
+  function elStopTimer() {
+    if (elc.timer) { clearInterval(elc.timer); elc.timer = null; }
+  }
+  function elTwo(n) { return (n < 10 ? '0' : '') + n; }
+  function elStamp(ms) {
+    try {
+      var d = new Date(ms);
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + elTwo(d.getHours()) + ':' + elTwo(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+
+  function elEnsureLoaded(id) {
+    if (!id || elc.loaded[id]) return;
+    elc.loaded[id] = true;
+    idbGetClip(id).then(function (r) {
+      if (!r || !r.blob) return;
+      if (elc.clips[id]) return;
+      var url = null;
+      try { url = URL.createObjectURL(r.blob); } catch (e) { return; }
+      elc.clips[id] = {
+        blob: r.blob, mime: r.mime || 'audio/mpeg', size: r.size || r.blob.size || 0,
+        duration: r.duration || 0, updatedAt: r.updatedAt || 0, textKey: r.textKey || '', url: url
+      };
+      if (currentSample() && currentSample().id === id) { paintElForSample(); updateEditUI(); }
+    }).catch(function () {});
+  }
+
+  function elStoreClip(sampleId, clip) {
+    var old = elc.clips[sampleId];
+    if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (e) {} }
+    var url = URL.createObjectURL(clip.blob);
+    elc.clips[sampleId] = {
+      blob: clip.blob, mime: clip.mime, size: clip.size,
+      duration: clip.duration, updatedAt: clip.updatedAt, textKey: clip.textKey, url: url
+    };
+    elc.loaded[sampleId] = true;
+    idbPutClip({ id: sampleId, blob: clip.blob, mime: clip.mime, size: clip.size, duration: clip.duration, updatedAt: clip.updatedAt, textKey: clip.textKey });
+  }
+
+  function paintElPass() {
+    var input = $('elPasscode'), saved = $('elPassSaved'), change = $('elPassChange'), hint = $('elPassHint');
+    var p = elGetPass();
+    if (input) input.hidden = !!p;
+    if (saved) saved.hidden = !p;
+    if (change) change.hidden = !p;
+    if (hint) hint.textContent = p ? '이 기기에 번호가 저장되어 있어 다시 넣지 않아도 됩니다.' : '처음 한 번만 4자리 번호를 넣으면 이 기기에 기억합니다.';
+  }
+
+  function paintElMeta(clip) {
+    var meta = $('elMeta');
+    if (!meta) return;
+    if (!clip) { meta.textContent = ''; return; }
+    var parts = [];
+    if (clip.duration) parts.push(fmtTime(clip.duration));
+    if (clip.size) parts.push(Math.max(1, Math.round(clip.size / 1024)) + 'KB');
+    if (clip.updatedAt) parts.push(elStamp(clip.updatedAt) + ' 생성');
+    parts.push('이 기기에 저장됨');
+    meta.textContent = parts.join(' · ');
+  }
+
+  function paintElForSample() {
+    var sample = currentSample();
+    var clip = sample ? elc.clips[sample.id] : null;
+    var busy = !!elc.busy;
+    var btn = $('elGenBtn'), res = $('elResult'), audio = $('elAudio'), stale = $('elStale');
+    if (btn) {
+      btn.disabled = busy;
+      btn.textContent = busy
+        ? ('⏳ 생성 중… ' + Math.max(0, Math.round((Date.now() - elc.startedAt) / 1000)) + '초')
+        : (clip ? EL_REGEN_LABEL : EL_GEN_LABEL);
+    }
+    if (res) res.hidden = !clip;
+    if (clip) {
+      if (audio) {
+        if (audio.getAttribute('src') !== clip.url) {
+          audio.src = clip.url;
+          try { audio.load(); } catch (e) {}
+        }
+      }
+      paintElMeta(clip);
+      if (stale) {
+        var nowKey = sample ? elTextFingerprint(elCleanText(sample)) : '';
+        stale.hidden = !clip.textKey || clip.textKey === nowKey;
+      }
+    } else {
+      if (audio) {
+        try { audio.pause(); } catch (e) {}
+        audio.removeAttribute('src');
+        try { audio.load(); } catch (e) {}
+      }
+      if (stale) stale.hidden = true;
+      paintElMeta(null);
+    }
+    paintElPass();
+  }
+
+  function elStopOthers() {
+    ttsStop(true);
+    pausePlayersAudio();
+    try { var ra = $('recAudio'); if (ra && !ra.paused) ra.pause(); } catch (e) {}
+    try { var ea = $('elAudio'); if (ea && !ea.paused) ea.pause(); } catch (e) {}
+  }
+
+  function elGenerate() {
+    if (elc.busy) return;
+    var sample = currentSample();
+    if (!sample) return;
+    var text = elCleanText(sample);
+    if (!text) { setElStatus('생성할 대본이 없습니다.', 'warn'); return; }
+    if (text.length > EL_MAX_CHARS) {
+      setElStatus('대본이 너무 깁니다 (' + text.length.toLocaleString() + '자). 한 번에 4,000자까지 만들 수 있어요.', 'warn');
+      return;
+    }
+    var pass = elGetPass();
+    var input = $('elPasscode');
+    if (!pass && input) pass = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+    if (!/^\d{4}$/.test(pass)) {
+      setElStatus('관리 번호 4자리를 먼저 입력해 주세요.', 'warn');
+      if (input) { try { input.focus(); } catch (e) {} }
+      return;
+    }
+    elStopOthers();
+    elc.busy = true;
+    elc.gen++;
+    var gen = elc.gen;
+    elc.startedAt = Date.now();
+    var sampleId = sample.id;
+    setElStatus('생성 중… 0초 · 일레븐랩스가 목소리를 만들고 있어요 (보통 20~60초)', 'live');
+    paintElForSample();
+    elStopTimer();
+    elc.timer = setInterval(function () {
+      if (gen !== elc.gen || !elc.busy) return;
+      var s = Math.max(0, Math.round((Date.now() - elc.startedAt) / 1000));
+      var b = $('elGenBtn');
+      if (b) b.textContent = '⏳ 생성 중… ' + s + '초';
+      setElStatus('생성 중… ' + s + '초 · 일레븐랩스가 목소리를 만들고 있어요 (보통 20~60초)', 'live');
+    }, 500);
+
+    var ac = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
+    var to = setTimeout(function () { if (ac) { try { ac.abort(); } catch (e) {} } }, EL_TIMEOUT_MS);
+    var opts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': EL_KEY, 'Authorization': 'Bearer ' + EL_KEY },
+      body: JSON.stringify({ text: text, passcode: pass })
+    };
+    if (ac) opts.signal = ac.signal;
+    fetch(EL_URL, opts).then(function (res) {
+      if (res.ok) {
+        return res.blob().then(function (blob) { return { ok: true, status: res.status, blob: blob }; });
+      }
+      return res.text().then(function (t) {
+        var code = '';
+        try { code = (JSON.parse(t) || {}).error || ''; } catch (e) {}
+        return { ok: false, status: res.status, error: code };
+      });
+    }).then(function (r) {
+      if (gen !== elc.gen) return;
+      clearTimeout(to);
+      elStopTimer();
+      elc.busy = false;
+      if (!r.ok) {
+        var msg;
+        if (r.status === 401 || r.error === 'invalid_passcode') {
+          msg = '관리 번호가 맞지 않습니다. 다시 입력해 주세요.';
+          if (elGetPass() === pass) elClearPass();
+        } else if (r.error === 'text_too_long' || r.status === 413) {
+          msg = '대본이 너무 길어 한 번에 만들 수 없습니다 (4,000자 이하). 대본을 나눠 주세요.';
+        } else if (r.error === 'empty_text' || r.status === 400) {
+          msg = '생성할 대본이 비어 있습니다.';
+        } else if (r.error === 'elevenlabs_rate_limit' || r.status === 429) {
+          msg = '일레븐랩스가 잠시 붐비고 있습니다. 1~2분 뒤 다시 시도해 주세요.';
+        } else if (r.error === 'elevenlabs_auth') {
+          msg = '일레븐랩스 연결에 문제가 있습니다(키 확인 필요). 목사님께 알려 주세요.';
+        } else if (r.status === 404) {
+          msg = 'ElevenLabs 생성 기능이 아직 연결되지 않았습니다. (함수 없음)';
+        } else {
+          msg = '생성하지 못했습니다. (' + (r.error || ('HTTP ' + r.status)) + ') 잠시 뒤 다시 시도해 주세요.';
+        }
+        setElStatus(msg, 'warn');
+        paintElForSample();
+        return;
+      }
+      if (!r.blob || r.blob.size < 500) {
+        setElStatus('만들어진 소리가 비어 있습니다. 다시 시도해 주세요.', 'warn');
+        paintElForSample();
+        return;
+      }
+      elSavePass(pass);
+      var clip = { blob: r.blob, mime: 'audio/mpeg', size: r.blob.size, duration: 0, updatedAt: Date.now(), textKey: elTextFingerprint(text) };
+      if (currentSample() && currentSample().id === sampleId) {
+        elStoreClip(sampleId, clip);
+        paintElForSample();
+        var ea = $('elAudio');
+        if (ea) {
+          try {
+            ea.currentTime = 0;
+            var pr = ea.play();
+            if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+          } catch (e) {}
+        }
+        setElStatus('✅ 생성 완료! 아래 오디오에서 바로 들어 보세요. MP3로 저장할 수도 있어요.', 'live');
+        updateEditUI();
+      } else {
+        /* 보고 있는 샘플이 바뀐 뒤라도 이 기기에는 저장해 둔다 */
+        elStoreClip(sampleId, clip);
+      }
+      toast('ElevenLabs 오디오를 생성했습니다');
+    }).catch(function (err) {
+      if (gen !== elc.gen) return;
+      clearTimeout(to);
+      elStopTimer();
+      elc.busy = false;
+      var aborted = !!(err && err.name === 'AbortError');
+      setElStatus(aborted ? '시간이 오래 걸려 생성을 멈췄습니다. 다시 시도해 주세요.' : '생성하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.', 'warn');
+      paintElForSample();
+    });
+  }
+
+  function elSaveFile() {
+    var sample = currentSample();
+    var clip = sample && elc.clips[sample.id];
+    if (!clip || !clip.url) { toast('저장할 오디오가 없습니다'); return; }
+    var base = String((sample.title || 'CPC_나레이션')).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').slice(0, 60) || 'CPC_나레이션';
+    var a = document.createElement('a');
+    a.href = clip.url;
+    a.download = base + '_ElevenLabs_Jiyoung.mp3';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    document.body.removeChild(a);
+    toast('MP3 파일을 저장했습니다 (' + a.download + ')');
+  }
+
+  function elDeleteClip() {
+    var sample = currentSample();
+    if (!sample) return;
+    var clip = elc.clips[sample.id];
+    if (!clip) return;
+    if (!window.confirm('이 기기에 저장된 ElevenLabs 오디오를 삭제할까요?')) return;
+    try { var ea = $('elAudio'); if (ea) ea.pause(); } catch (e) {}
+    if (clip.url) { try { URL.revokeObjectURL(clip.url); } catch (e) {} }
+    delete elc.clips[sample.id];
+    idbDeleteClip(sample.id);
+    setElStatus('오디오를 삭제했습니다.');
+    paintElForSample();
+    updateEditUI();
+    toast('ElevenLabs 오디오를 삭제했습니다');
+  }
+
+  function elChangePass() {
+    elClearPass();
+    setElStatus('');
+    paintElPass();
+    var input = $('elPasscode');
+    if (input) { input.value = ''; try { input.focus(); } catch (e) {} }
   }
 
   /* ── 1. 브라우저 AI 음성으로 수정본 바로 듣기 ──────────── */
@@ -2074,6 +2450,10 @@
   }
 
   function resetAudioWorkUI() {
+    elc.gen++;
+    elc.busy = false;
+    elStopTimer();
+    setElStatus('');
     state.reqPayload = null;
     var row = $('reqActions'); if (row) row.hidden = true;
     var mb = $('reqMainBtn'); if (mb) { mb.disabled = false; mb.textContent = REQ_MAIN_LABEL; }
@@ -2084,9 +2464,31 @@
     setTtsStatus(tts.supported ? TTS_DEFAULT_MSG : TTS_UNSUPPORTED_MSG, tts.supported ? '' : 'warn');
     paintTtsUI();
     paintRecUI();
+    paintElForSample();
   }
 
   function setupAudioWorkEvents() {
+    bind('elGenBtn', elGenerate);
+    bind('elSaveBtn', elSaveFile);
+    bind('elDelBtn', elDeleteClip);
+    bind('elPassChange', elChangePass);
+    var elPin = $('elPasscode');
+    if (elPin) elPin.addEventListener('input', function () {
+      var v = String(elPin.value || '').replace(/\D/g, '').slice(0, 4);
+      if (v !== elPin.value) elPin.value = v;
+    });
+    var elAudio = $('elAudio');
+    if (elAudio) elAudio.addEventListener('loadedmetadata', function () {
+      var sample = currentSample();
+      if (!sample) return;
+      var clip = elc.clips[sample.id];
+      if (!clip || elAudio.getAttribute('src') !== clip.url) return;
+      if (isFinite(elAudio.duration) && elAudio.duration > 0 && Math.abs((clip.duration || 0) - elAudio.duration) > 0.05) {
+        clip.duration = elAudio.duration;
+        paintElMeta(clip);
+        idbPutClip({ id: sample.id, blob: clip.blob, mime: clip.mime, size: clip.size, duration: clip.duration, updatedAt: clip.updatedAt, textKey: clip.textKey });
+      }
+    });
     bind('ttsPlayBtn', ttsPlay);
     bind('ttsPauseBtn', ttsPause);
     bind('ttsResumeBtn', ttsResume);
@@ -2188,6 +2590,7 @@
     if (archive) {
       ttsStop(true);
       cancelRecording(true);
+      try { var ea1 = $('elAudio'); if (ea1 && !ea1.paused) ea1.pause(); } catch (e) {}
       ensureArchive();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     }
