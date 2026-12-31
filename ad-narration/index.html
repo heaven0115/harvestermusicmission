@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261230c">
+<link rel="stylesheet" href="styles.css?v=20261231a">
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -113,7 +113,71 @@
         <span class="edit-chip">✏️ 수정됨 · 이 기기에 저장됨</span>
         <button type="button" class="btn btn-sm btn-line" id="shareLinkBtn">수정본 공유 링크</button>
       </div>
-      <p class="edit-warn">※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다.</p>
+      <p class="edit-warn" id="editWarn">※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다. 아래에서 수정본을 바로 듣거나 재녹음할 수 있어요.</p>
+
+      <!-- 수정본 다시 듣기 · 재녹음 패널 -->
+      <div class="audio-work" id="audioWork" hidden>
+        <div class="aw-head">
+          <span class="aw-ico" aria-hidden="true">🎧</span>
+          <div>
+            <h3 class="aw-title">수정본 다시 듣기 · 재녹음</h3>
+            <p class="aw-sub">수정한 대본으로 바로 들려주거나, 내 목소리로 다시 녹음해 들어 보세요.</p>
+          </div>
+        </div>
+
+        <!-- 1. 브라우저 AI 음성으로 바로 듣기 -->
+        <section class="aw-block aw-tts" aria-labelledby="ttsTitle">
+          <h4 class="aw-block-title" id="ttsTitle">🔊 수정본 바로 듣기 <span class="aw-tag">브라우저 AI 음성 · 무료</span></h4>
+          <p class="aw-desc">지금 저장된 수정본 대본을 이 기기의 한국어 음성으로 읽어 줍니다. 번호(➊~➏)는 읽지 않아요.</p>
+          <div class="aw-controls" role="group" aria-label="수정본 읽어 주기 조작">
+            <button type="button" class="btn btn-gold aw-btn" id="ttsPlayBtn">▶ 재생</button>
+            <button type="button" class="btn btn-line aw-btn" id="ttsPauseBtn">❚❚ 일시정지</button>
+            <button type="button" class="btn btn-line aw-btn" id="ttsResumeBtn">▶ 계속</button>
+            <button type="button" class="btn btn-line aw-btn" id="ttsStopBtn">■ 정지</button>
+          </div>
+          <p class="aw-status" id="ttsStatus" role="status" aria-live="polite">버튼을 누르면 지금 저장된 수정본 대본을 읽어 드립니다.</p>
+          <p class="aw-rate" id="ttsRate"></p>
+        </section>
+
+        <!-- 2. 내 목소리로 재녹음 · 듣기 -->
+        <section class="aw-block aw-rec" aria-labelledby="recTitle">
+          <h4 class="aw-block-title" id="recTitle">🎙️ 내 목소리로 재녹음 · 듣기</h4>
+          <p class="aw-desc">마이크로 수정본을 직접 읽어 녹음하고 바로 들어 보세요. 녹음은 이 기기에만 저장됩니다.</p>
+          <button type="button" class="btn aw-btn aw-rec-start" id="recStartBtn">● 녹음 시작</button>
+          <div class="aw-rec-live" id="recLive" hidden>
+            <span class="aw-rec-dot" aria-hidden="true"></span>
+            <span class="aw-rec-now">녹음 중…</span>
+            <span class="aw-rec-timer" id="recTimer">00:00</span>
+            <button type="button" class="btn aw-rec-stop" id="recStopBtn">■ 녹음 정지</button>
+          </div>
+          <p class="aw-status" id="recStatus" role="status" aria-live="polite"></p>
+          <div class="aw-take" id="recTake" hidden>
+            <div class="aw-take-head">
+              <span class="aw-take-chip">🎤 내 재녹음</span>
+              <span class="aw-take-meta" id="recTakeMeta"></span>
+            </div>
+            <audio id="recAudio" controls playsinline preload="metadata"></audio>
+            <div class="aw-take-actions">
+              <button type="button" class="btn btn-line" id="recAgainBtn">다시 녹음</button>
+              <button type="button" class="btn btn-gold" id="recSaveBtn">녹음 파일 저장</button>
+              <button type="button" class="btn btn-line btn-danger" id="recDelBtn">삭제</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. ElevenLabs 재녹음 요청 -->
+        <section class="aw-block aw-req" aria-labelledby="reqTitle">
+          <h4 class="aw-block-title" id="reqTitle">📨 ElevenLabs 재녹음 요청</h4>
+          <p class="aw-desc">수정본 대본과 공유 링크를 복사해 목사님께 ElevenLabs로 재녹음을 요청하세요. 버튼을 눌러도 저절로 보내지지 않습니다.</p>
+          <button type="button" class="btn btn-navy aw-btn aw-req-main" id="reqMainBtn">📨 수정본 대본+링크 복사하고 요청 준비</button>
+          <p class="aw-status" id="reqStatus" role="status" aria-live="polite"></p>
+          <div class="aw-req-actions" id="reqActions" hidden>
+            <button type="button" class="btn btn-line" id="reqCopyBtn">복사됨 · 다시 복사</button>
+            <a class="btn btn-gold" id="reqMailBtn" href="mailto:heaven0115@ilovecpc.com" role="button">✉️ 메일로 요청 보내기</a>
+            <button type="button" class="btn btn-line" id="reqShareBtn" hidden>📤 기기 공유</button>
+          </div>
+        </section>
+      </div>
     </div>
     <p class="edit-tip" id="editTip" hidden>구간 <b>제목·번호 배지·본문</b>을 고치고 순서를 옮기거나 삭제·추가할 수 있습니다. <b>저장</b>을 누르면 이 기기에 저장되어 보기 화면·복사·인쇄에 그대로 반영됩니다.</p>
     <div class="voice-info" id="voiceInfo">목소리 정보 · ElevenLabs · Jiyoung - Warm and Clear</div>
@@ -174,7 +238,7 @@
   <p class="noscript">이 페이지의 샘플 재생기와 대본을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p>
 </noscript>
 
-<script src="app.js?v=20261230c" defer></script>
+<script src="app.js?v=20261231a" defer></script>
 <script src="../portal-nav.js?v=20261212a" defer></script>
 </body>
 </html>

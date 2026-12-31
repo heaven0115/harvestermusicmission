@@ -46,7 +46,13 @@
     archQuery: '',
     archYear: 'all',
     archTag: '',
-    archOpen: {}
+    archOpen: {},
+    /* 수정본 다시 듣기 · 재녹음 */
+    takes: {},          /* sampleId → { blob, mime, size, duration, updatedAt, url } */
+    takeLoaded: {},     /* sampleId → true (IndexedDB 조회 완료) */
+    memTakes: {},       /* IndexedDB를 쓸 수 없을 때의 메모리 대체 저장소 */
+    awOpenForNoAudio: false,
+    reqPayload: null
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -317,6 +323,10 @@
     var samples = allSamples();
     if (!samples.length) return;
     idx = Math.max(0, Math.min(samples.length - 1, idx));
+    stopTts(true);
+    cancelRecording(true);
+    state.awOpenForNoAudio = false;
+    homeAudioWork();
     if (state.editing) { state.editing = false; state.draft = null; state.dirty = false; }
     state.sampleIndex = idx;
     paintTabs();
@@ -325,6 +335,9 @@
     renderPlayers(sample);
     renderScript(sample);
     applySpeed(state.speed, true);
+    resetAudioWorkUI();
+    paintTake(sample.id);
+    ensureTakeLoaded(sample.id);
   }
 
   function destroyPlayers() {
@@ -340,7 +353,10 @@
       '<div class="no-audio-ico" aria-hidden="true">🎧</div>' +
       '<p class="no-audio-title">아직 녹음된 오디오 샘플이 없는 대본입니다.</p>' +
       '<p class="no-audio-desc">완성된 대본을 복사해 녹음하거나, 목사님께 전달해 ElevenLabs 샘플 생성을 요청하실 수 있습니다.</p>' +
-      '<button type="button" class="btn btn-gold no-audio-copy" id="noAudioCopyBtn">번호 빼고 전체 복사</button>' +
+      '<div class="no-audio-actions">' +
+        '<button type="button" class="btn btn-navy no-audio-work-btn" id="noAudioWorkBtn">🎧 수정본 듣기 · 재녹음</button>' +
+        '<button type="button" class="btn btn-gold no-audio-copy" id="noAudioCopyBtn">번호 빼고 전체 복사</button>' +
+      '</div>' +
     '</div>';
   }
 
@@ -519,6 +535,7 @@
   function togglePlay(p) {
     var a = p.audio;
     if (a.paused || a.ended) {
+      stopTts(true);
       /* 한 번에 한 버전만 재생 */
       state.players.forEach(function (o) {
         if (o !== p && !o.audio.paused) { try { o.audio.pause(); } catch (e) {} }
@@ -551,6 +568,7 @@
   function applySpeed(v, silent) {
     var sp = roundSpeed(v);
     state.speed = sp;
+    paintTtsRate();
     if (!silent) saveSpeed(sp);
     state.players.forEach(function (p) {
       try {
@@ -605,9 +623,9 @@
         return '<p>' + esc(t) + '</p>';
       }).join('') + '</div>';
   }
-  function sectionCardHtml(sec) {
+  function sectionCardHtml(sec, i) {
     var numbered = !!(sec && sec.badge && String(sec.badge).trim());
-    return '<article class="script-card' + (numbered ? ' is-numbered' : '') + '">' + sectionInnerHtml(sec) + '</article>';
+    return '<article class="script-card' + (numbered ? ' is-numbered' : '') + '"' + (typeof i === 'number' ? ' data-sec="' + i + '"' : '') + '>' + sectionInnerHtml(sec) + '</article>';
   }
 
   function renderScript(sample) {
@@ -620,7 +638,7 @@
     } else {
       var html = '';
       if (eff.opening) html += '<p class="script-opening"><span>여는 말</span>' + esc(eff.opening) + '</p>';
-      html += (eff.sections || []).map(sectionCardHtml).join('');
+      html += (eff.sections || []).map(function (s, i) { return sectionCardHtml(s, i); }).join('');
       list.innerHTML = html;
     }
     updateEditUI();
@@ -767,6 +785,9 @@
   function startEdit() {
     var sample = currentSample();
     if (!sample) return;
+    stopTts(true);
+    cancelRecording(true);
+    clearTtsHighlight();
     state.draft = effectiveOf(sample);
     state.editing = true;
     state.dirty = false;
@@ -834,6 +855,7 @@
       ? '이 샘플의 대본을 처음 원본(data.json)으로 되돌릴까요?\n이 기기에 저장된 수정 내용이 삭제됩니다.'
       : '수정하던 내용을 버리고 처음 원본으로 되돌릴까요?';
     if (!window.confirm(msg)) return;
+    stopTts(true);
     delete state.overrides[sample.id];
     saveOverrides();
     state.editing = false;
@@ -847,6 +869,8 @@
     var editing = !!state.editing;
     var sample = currentSample();
     var ov = hasOverride(sample);
+    var noVersions = !(sample && sample.versions && sample.versions.length);
+    var customNoAudio = !!(sample && sample.custom) && noVersions;
     function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
     show('copyAllBtn', !editing);
     show('printBtn', !editing);
@@ -858,6 +882,13 @@
     show('editFoot', editing);
     show('editTip', editing);
     show('editNote', !editing && ov);
+    /* 수정본 다시 듣기 · 재녹음 패널: 수정본이 있으면 배너 안, 새 대본(오디오 없음)은 no-audio 박스에서 열기 */
+    var workVisible = !editing && (ov || (customNoAudio && state.awOpenForNoAudio));
+    if (!editing && ov) { state.awOpenForNoAudio = false; homeAudioWork(); }
+    show('audioWork', workVisible);
+    paintEditWarn(sample);
+    var nb = $('noAudioWorkBtn');
+    if (nb) nb.textContent = state.awOpenForNoAudio ? '🎧 패널 닫기' : '🎧 수정본 듣기 · 재녹음';
     var rb = $('restoreBtn');
     if (rb) rb.disabled = !ov && !state.dirty;
   }
@@ -1084,6 +1115,13 @@
     }
     if (idx >= 0) state.customSamples.splice(idx, 1);
     if (state.overrides[sample.id]) { delete state.overrides[sample.id]; saveOverrides(); }
+    var tk = state.takes[sample.id];
+    if (tk) {
+      if (tk.url) { try { URL.revokeObjectURL(tk.url); } catch (e) {} }
+      delete state.takes[sample.id];
+      delete state.takeLoaded[sample.id];
+      idbDeleteTake(sample.id);
+    }
     saveCustomSamples();
     state.editing = false;
     state.draft = null;
@@ -1270,6 +1308,818 @@
     });
   }
 
+  /* ── 수정본 다시 듣기 · 재녹음 ──────────────────────────── */
+  var TTS_DEFAULT_MSG = '버튼을 누르면 지금 저장된 수정본 대본을 읽어 드립니다.';
+  var TTS_UNSUPPORTED_MSG = '이 브라우저는 음성 읽어 주기(speechSynthesis)를 지원하지 않습니다. 아래 ‘내 목소리로 재녹음’을 사용해 주세요.';
+  var REQ_MAIN_LABEL = '📨 수정본 대본+링크 복사하고 요청 준비';
+  var MAIL_TO = 'heaven0115@ilovecpc.com';
+  var MAILTO_MAX = 8000;
+
+  var tts = {
+    supported: (typeof window.speechSynthesis !== 'undefined') && (typeof window.SpeechSynthesisUtterance !== 'undefined'),
+    active: false,
+    paused: false,
+    gen: 0,
+    items: [],
+    idx: 0,
+    curSec: null
+  };
+
+  var rec = {
+    active: false, pending: false, stopping: false, cancelled: false, cancelSilent: false,
+    recorder: null, stream: null, chunks: [], timer: null,
+    startedAt: 0, sampleId: '', mime: '', reqId: 0
+  };
+
+  /* ── 내 녹음 저장 (IndexedDB · 실패 시 메모리 대체) ─────── */
+  var TAKES_DB = 'adn_takes_v1';
+  var TAKES_STORE = 'takes';
+  var takesDbPromise = null;
+
+  function openTakesDb() {
+    if (takesDbPromise) return takesDbPromise;
+    takesDbPromise = new Promise(function (resolve, reject) {
+      try {
+        if (!window.indexedDB) { reject(new Error('no-idb')); return; }
+        var req = window.indexedDB.open(TAKES_DB, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(TAKES_STORE)) db.createObjectStore(TAKES_STORE, { keyPath: 'id' });
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('idb-open')); };
+        req.onblocked = function () { reject(new Error('idb-blocked')); };
+      } catch (e) { reject(e); }
+    }).catch(function () { return null; });
+    return takesDbPromise;
+  }
+  function idbGetTake(id) {
+    return openTakesDb().then(function (db) {
+      if (!db) return state.memTakes[id] || null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(TAKES_STORE, 'readonly');
+          var req = tx.objectStore(TAKES_STORE).get(id);
+          req.onsuccess = function () { resolve(req.result || state.memTakes[id] || null); };
+          req.onerror = function () { resolve(state.memTakes[id] || null); };
+        } catch (e) { resolve(state.memTakes[id] || null); }
+      });
+    });
+  }
+  function idbPutTake(record) {
+    return openTakesDb().then(function (db) {
+      if (!db) { state.memTakes[record.id] = record; return false; }
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(TAKES_STORE, 'readwrite');
+          tx.objectStore(TAKES_STORE).put(record);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { state.memTakes[record.id] = record; resolve(false); };
+          tx.onabort = function () { state.memTakes[record.id] = record; resolve(false); };
+        } catch (e) { state.memTakes[record.id] = record; resolve(false); }
+      });
+    }).catch(function () { state.memTakes[record.id] = record; return false; });
+  }
+  function idbDeleteTake(id) {
+    delete state.memTakes[id];
+    return openTakesDb().then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(TAKES_STORE, 'readwrite');
+          tx.objectStore(TAKES_STORE).delete(id);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function () { return false; });
+  }
+
+  function ensureTakeLoaded(id) {
+    if (!id || state.takeLoaded[id]) return;
+    state.takeLoaded[id] = true;
+    idbGetTake(id).then(function (r) {
+      if (!r || !r.blob) return;
+      if (state.takes[id]) return;
+      var url = URL.createObjectURL(r.blob);
+      state.takes[id] = {
+        blob: r.blob,
+        mime: r.mime || r.blob.type || '',
+        size: r.size || r.blob.size || 0,
+        duration: r.duration || 0,
+        updatedAt: r.updatedAt || 0,
+        url: url
+      };
+      if (currentSample() && currentSample().id === id) { paintTake(id); updateEditUI(); }
+    }).catch(function () {});
+  }
+
+  function storeTake(sampleId, take) {
+    var old = state.takes[sampleId];
+    if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (e) {} }
+    var url = URL.createObjectURL(take.blob);
+    state.takes[sampleId] = {
+      blob: take.blob, mime: take.mime, size: take.size,
+      duration: take.duration, updatedAt: take.updatedAt, url: url
+    };
+    state.takeLoaded[sampleId] = true;
+    idbPutTake({ id: sampleId, blob: take.blob, mime: take.mime, size: take.size, duration: take.duration, updatedAt: take.updatedAt });
+  }
+
+  function paintTake(sampleId) {
+    var sample = currentSample();
+    if (!sample || sample.id !== sampleId) return;
+    var take = state.takes[sampleId];
+    var box = $('recTake'), audio = $('recAudio'), meta = $('recTakeMeta');
+    if (!box) return;
+    if (!take) {
+      box.hidden = true;
+      if (audio) {
+        try { audio.pause(); } catch (e) {}
+        audio.removeAttribute('src');
+        try { audio.load(); } catch (e) {}
+      }
+      return;
+    }
+    box.hidden = false;
+    if (audio && audio.getAttribute('src') !== take.url) {
+      audio.src = take.url;
+      try { audio.load(); } catch (e) {}
+    }
+    if (meta) {
+      meta.textContent = (take.duration ? fmtTime(take.duration) + ' · ' : '') +
+        (take.size ? fmtSize(take.size) + ' · ' : '') + '이 기기에 저장됨';
+    }
+  }
+
+  function paintEditWarn(sample) {
+    var warn = $('editWarn');
+    if (!warn) return;
+    var hasTake = !!(sample && state.takes[sample.id]);
+    warn.textContent = hasTake
+      ? '※ 수정본 대본 · 내 재녹음 오디오가 저장되어 있습니다.'
+      : '※ 대본이 수정되었습니다. 오디오 샘플은 기존 녹음본입니다. 아래에서 수정본을 바로 듣거나 재녹음할 수 있어요.';
+  }
+
+  function homeAudioWork() {
+    var work = $('audioWork'), note = $('editNote');
+    if (!work || !note) return;
+    if (work.parentNode !== note) note.appendChild(work);
+  }
+  function mountAudioWorkInNoAudio() {
+    var work = $('audioWork');
+    var host = document.querySelector('#playerGrid .no-audio');
+    if (!work || !host) return false;
+    host.appendChild(work);
+    return true;
+  }
+  function onNoAudioWorkBtn() {
+    var sample = currentSample();
+    if (!sample) return;
+    if (hasOverride(sample)) {
+      var work = $('audioWork');
+      if (work) { try { work.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+      return;
+    }
+    state.awOpenForNoAudio = !state.awOpenForNoAudio;
+    if (state.awOpenForNoAudio) {
+      if (!mountAudioWorkInNoAudio()) { state.awOpenForNoAudio = false; return; }
+    } else {
+      stopTts(true);
+      cancelRecording(true);
+      homeAudioWork();
+    }
+    updateEditUI();
+    if (state.awOpenForNoAudio) {
+      var w = $('audioWork');
+      if (w) setTimeout(function () { try { w.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 60);
+    }
+  }
+
+  /* ── 1. 브라우저 AI 음성으로 수정본 바로 듣기 ──────────── */
+  function ttsRate() {
+    var r = Number(state.speed);
+    if (!isFinite(r) || r <= 0) r = 1;
+    return Math.min(2, Math.max(0.5, r));
+  }
+  function paintTtsRate() {
+    var el = $('ttsRate');
+    if (!el) return;
+    el.textContent = '읽기 속도 ' + fmtSpeed(state.speed) + ' · 위 ‘재생 속도’에 맞춰 읽습니다';
+  }
+  function setTtsStatus(text, kind) {
+    var el = $('ttsStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-warn', kind === 'warn');
+    el.classList.toggle('is-live', kind === 'live');
+  }
+  function paintTtsUI() {
+    var play = $('ttsPlayBtn'), pause = $('ttsPauseBtn'), resume = $('ttsResumeBtn'), stop = $('ttsStopBtn');
+    if (!play) return;
+    var sup = tts.supported;
+    play.disabled = !sup || tts.active;
+    pause.disabled = !sup || !tts.active || tts.paused;
+    resume.disabled = !sup || !tts.active || !tts.paused;
+    stop.disabled = !sup || !tts.active;
+  }
+  function pickKoreanVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      var ko = [];
+      for (var i = 0; i < vs.length; i++) {
+        if (/^ko([-_]|$)/i.test(vs[i].lang || '')) ko.push(vs[i]);
+      }
+      if (!ko.length) return null;
+      function score(v) {
+        var s = 0;
+        if (/^ko[-_]KR$/i.test(v.lang || '')) s += 4;
+        if (v.localService) s += 1;
+        if (v.default) s += 1;
+        if (/yuna|sora|yujin|jiyoung|google|premium|enhanced|natural/i.test(v.name || '')) s += 2;
+        return s;
+      }
+      ko.sort(function (a, b) { return score(b) - score(a); });
+      return ko[0];
+    } catch (e) { return null; }
+  }
+  function chunkSpeechText(text, max) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    var rawParts = t.match(/[^.!?。！？…]+[.!?。！？…]*\s*/g) || [t];
+    var chunks = [];
+    var buf = '';
+    function flush() { if (buf.trim()) chunks.push(buf.trim()); buf = ''; }
+    rawParts.forEach(function (raw) {
+      var p = raw.trim();
+      if (!p) return;
+      if (buf && (buf.length + p.length + 1) > max) flush();
+      while (p.length > max) {
+        var cut = -1;
+        for (var k = max; k > Math.floor(max * 0.5); k--) {
+          var ch = p.charAt(k);
+          if (ch === ',' || ch === '，' || ch === ' ' || ch === '·' || ch === ':') { cut = k; break; }
+        }
+        if (cut < 0) cut = max;
+        var head = p.slice(0, cut + 1).trim();
+        if (head) chunks.push(head);
+        p = p.slice(cut + 1).trim();
+      }
+      if (!p) return;
+      if (buf && (buf.length + p.length + 1) > max) flush();
+      buf = buf ? (buf + ' ' + p) : p;
+    });
+    flush();
+    return chunks;
+  }
+  function ttsBuildItems(sample) {
+    var eff = effectiveOf(sample);
+    var items = [];
+    function push(sec, text) {
+      chunkSpeechText(text, 100).forEach(function (c) { items.push({ sec: sec, text: c }); });
+    }
+    if (eff.opening) push(-1, eff.opening);
+    (eff.sections || []).forEach(function (sec, i) {
+      (sec.paragraphs || []).forEach(function (p) { push(i, p); });
+    });
+    return items;
+  }
+  function clearTtsHighlight() {
+    var list = $('scriptList');
+    if (list) {
+      Array.prototype.forEach.call(list.querySelectorAll('.is-reading'), function (el) { el.classList.remove('is-reading'); });
+    }
+    tts.curSec = null;
+  }
+  function gentleScrollTo(el) {
+    if (!el) return;
+    try {
+      var r = el.getBoundingClientRect();
+      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      if (r.top < 64 || r.bottom > vh - 16) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (e) {}
+  }
+  function ttsHighlightSec(sec) {
+    var list = $('scriptList');
+    if (!list) return;
+    if (tts.curSec === sec && list.querySelector('.is-reading')) return;
+    Array.prototype.forEach.call(list.querySelectorAll('.is-reading'), function (el) { el.classList.remove('is-reading'); });
+    tts.curSec = sec;
+    var target = null;
+    if (sec < 0) target = list.querySelector('.script-opening');
+    else target = list.querySelector('.script-card[data-sec="' + sec + '"]') || list.querySelectorAll('.script-card')[sec] || null;
+    if (target) { target.classList.add('is-reading'); gentleScrollTo(target); }
+  }
+  function ttsSectionLabel(sec) {
+    if (sec < 0) return '여는 말';
+    var sample = currentSample();
+    var eff = sample ? effectiveOf(sample) : null;
+    var s = eff && eff.sections ? eff.sections[sec] : null;
+    if (!s) return '';
+    var badge = s.badge ? String(s.badge).trim() : '';
+    return (badge ? badge + ' ' : '') + (s.heading || ('구간 ' + (sec + 1)));
+  }
+  function ttsFail(msg) {
+    tts.gen++;
+    tts.active = false;
+    tts.paused = false;
+    clearTtsHighlight();
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    setTtsStatus(msg, 'warn');
+    paintTtsUI();
+  }
+  function ttsFinish(gen) {
+    if (gen !== tts.gen) return;
+    tts.gen++;
+    tts.active = false;
+    tts.paused = false;
+    clearTtsHighlight();
+    setTtsStatus('완료 · 수정본 대본을 끝까지 읽었습니다.', 'live');
+    paintTtsUI();
+  }
+  function ttsSpeakCurrent(gen) {
+    if (gen !== tts.gen || !tts.active) return;
+    var item = tts.items[tts.idx];
+    if (!item) { ttsFinish(gen); return; }
+    ttsHighlightSec(item.sec);
+    setTtsStatus('재생 중 · ' + ttsSectionLabel(item.sec), 'live');
+    var u;
+    try { u = new window.SpeechSynthesisUtterance(item.text); }
+    catch (e) { ttsFail('음성 읽어 주기를 시작하지 못했습니다.'); return; }
+    u.lang = 'ko-KR';
+    var voice = pickKoreanVoice();
+    if (voice) u.voice = voice;
+    u.rate = ttsRate();
+    u.pitch = 1;
+    u.volume = 1;
+    u.onend = function () {
+      if (gen !== tts.gen) return;
+      tts.idx++;
+      ttsSpeakCurrent(gen);
+    };
+    u.onerror = function (ev) {
+      if (gen !== tts.gen) return;
+      var code = ev && ev.error ? String(ev.error) : '';
+      if (code === 'interrupted' || code === 'canceled') return;
+      if (code === 'not-allowed') { ttsFail('브라우저가 소리 재생을 막았습니다. 다시 ‘재생’을 눌러 주세요.'); return; }
+      tts.idx++;
+      ttsSpeakCurrent(gen);
+    };
+    try { window.speechSynthesis.speak(u); }
+    catch (e) { ttsFail('음성 읽어 주기를 시작하지 못했습니다.'); }
+  }
+  function pausePlayersAudio() {
+    state.players.forEach(function (p) { try { if (!p.audio.paused) p.audio.pause(); } catch (e) {} });
+  }
+  function ttsPlay() {
+    if (!tts.supported) { setTtsStatus(TTS_UNSUPPORTED_MSG, 'warn'); return; }
+    var sample = currentSample();
+    if (!sample) return;
+    if (tts.active) { if (tts.paused) ttsResume(); return; }
+    var items = ttsBuildItems(sample);
+    if (!items.length) { setTtsStatus('읽을 대본이 없습니다.', 'warn'); return; }
+    pausePlayersAudio();
+    var ra = $('recAudio');
+    if (ra && !ra.paused) { try { ra.pause(); } catch (e) {} }
+    tts.items = items;
+    tts.idx = 0;
+    tts.active = true;
+    tts.paused = false;
+    tts.curSec = null;
+    tts.gen++;
+    var gen = tts.gen;
+    /* 아이폰 사파리는 클릭과 같은 사용자 동작 안에서 speak()를 처음 불러야 소리를 허용한다.
+       이미 읽고 있던 소리가 있을 때만 cancel 뒤 잠시 뒤에 시작한다. */
+    var hadSpeech = false;
+    try { hadSpeech = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending); } catch (e) {}
+    if (hadSpeech) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      setTimeout(function () { if (gen === tts.gen) ttsSpeakCurrent(gen); }, 40);
+    } else {
+      ttsSpeakCurrent(gen);
+    }
+    paintTtsUI();
+  }
+  function ttsPause() {
+    if (!tts.supported || !tts.active || tts.paused) return;
+    try { window.speechSynthesis.pause(); } catch (e) {}
+    tts.paused = true;
+    setTtsStatus('일시정지 — ‘계속’을 누르면 이어서 읽습니다.', 'live');
+    paintTtsUI();
+  }
+  function ttsResume() {
+    if (!tts.supported || !tts.active || !tts.paused) return;
+    try { window.speechSynthesis.resume(); } catch (e) {}
+    tts.paused = false;
+    var item = tts.items[tts.idx];
+    setTtsStatus('재생 중 · ' + (item ? ttsSectionLabel(item.sec) : ''), 'live');
+    paintTtsUI();
+  }
+  function ttsStop(silent) {
+    if (!tts.supported) return;
+    var was = tts.active;
+    tts.gen++;
+    tts.active = false;
+    tts.paused = false;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    clearTtsHighlight();
+    if (!silent && was) setTtsStatus('정지됨 — ‘재생’을 누르면 처음부터 다시 읽습니다.');
+    paintTtsUI();
+  }
+
+  /* ── 2. 내 목소리로 재녹음 · 듣기 (MediaRecorder) ──────── */
+  function setRecStatus(text, kind) {
+    var el = $('recStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-warn', kind === 'warn');
+    el.classList.toggle('is-live', kind === 'live');
+  }
+  function paintRecUI() {
+    var start = $('recStartBtn'), live = $('recLive');
+    if (!start || !live) return;
+    var sup = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    start.hidden = !!rec.active;
+    live.hidden = !rec.active;
+    start.disabled = !sup || !!rec.pending;
+  }
+  function paintRecTimer() {
+    var el = $('recTimer');
+    if (!el) return;
+    var s = Math.max(0, Math.floor((Date.now() - rec.startedAt) / 1000));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    el.textContent = (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function stopRecTracks() {
+    if (rec.stream) {
+      try { rec.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+    }
+    rec.stream = null;
+  }
+  function pickRecMime() {
+    if (!window.MediaRecorder || typeof window.MediaRecorder.isTypeSupported !== 'function') return '';
+    var cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/ogg;codecs=opus'];
+    for (var i = 0; i < cands.length; i++) {
+      try { if (window.MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
+    }
+    return '';
+  }
+  function recExt(mime) {
+    var m = String(mime || '').toLowerCase();
+    if (m.indexOf('mp4') >= 0 || m.indexOf('m4a') >= 0 || m.indexOf('aac') >= 0) return 'm4a';
+    if (m.indexOf('ogg') >= 0) return 'ogg';
+    if (m.indexOf('wav') >= 0) return 'wav';
+    if (m.indexOf('mpeg') >= 0) return 'mp3';
+    return 'webm';
+  }
+  function takeFileName(sample, mime) {
+    var base = String((sample && sample.title) || 'CPC_나레이션').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').slice(0, 60) || 'CPC_나레이션';
+    return base + '_내녹음.' + recExt(mime);
+  }
+  function startRecording() {
+    if (rec.active || rec.pending) return;
+    var sample = currentSample();
+    if (!sample) return;
+    if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setRecStatus('이 브라우저는 마이크 녹음(MediaRecorder)을 지원하지 않습니다. 아이폰 사파리·크롬 최신 버전에서 사용해 주세요.', 'warn');
+      return;
+    }
+    stopTts(true);
+    pausePlayersAudio();
+    rec.pending = true;
+    rec.reqId++;
+    var reqId = rec.reqId;
+    var sampleId = sample.id;
+    setRecStatus('마이크 사용을 허용해 주세요…', 'live');
+    paintRecUI();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (reqId !== rec.reqId) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        return;
+      }
+      var cur = currentSample();
+      if (!cur || cur.id !== sampleId || state.editing) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        rec.pending = false; paintRecUI(); setRecStatus('');
+        return;
+      }
+      rec.pending = false;
+      var mime = pickRecMime();
+      var mr = null;
+      try { mr = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream); }
+      catch (e1) { try { mr = new window.MediaRecorder(stream); } catch (e2) { mr = null; } }
+      if (!mr) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        paintRecUI();
+        setRecStatus('이 브라우저에서는 녹음을 시작할 수 없습니다. 다른 브라우저로 시도해 주세요.', 'warn');
+        return;
+      }
+      rec.recorder = mr;
+      rec.stream = stream;
+      rec.chunks = [];
+      rec.mime = mime || mr.mimeType || 'audio/webm';
+      rec.sampleId = sampleId;
+      rec.cancelled = false;
+      rec.stopping = false;
+      rec.active = true;
+      rec.startedAt = Date.now();
+      mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+      mr.onerror = function () {
+        rec.active = false; rec.stopping = false; rec.pending = false;
+        stopRecTracks();
+        if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+        paintRecUI();
+        setRecStatus('녹음 중 오류가 발생했습니다. 다시 시도해 주세요.', 'warn');
+      };
+      mr.onstop = function () { finishRecording(); };
+      try { mr.start(); } catch (e3) {
+        rec.active = false; stopRecTracks(); paintRecUI();
+        setRecStatus('녹음을 시작하지 못했습니다. 다시 시도해 주세요.', 'warn');
+        return;
+      }
+      if (rec.timer) clearInterval(rec.timer);
+      rec.timer = setInterval(paintRecTimer, 250);
+      paintRecTimer();
+      paintRecUI();
+      setRecStatus('녹음 중… — 아래 ‘녹음 정지’를 누르면 저장됩니다.', 'live');
+      try { var ra = $('recAudio'); if (ra && !ra.paused) ra.pause(); } catch (e) {}
+    }).catch(function (err) {
+      rec.pending = false;
+      paintRecUI();
+      var name = (err && err.name) ? String(err.name) : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+        setRecStatus('마이크 권한이 거부되었습니다. 주소창의 자물쇠(또는 aA) → 마이크를 ‘허용’으로 바꾼 뒤 다시 눌러 주세요.', 'warn');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setRecStatus('이 기기에서 마이크를 찾지 못했습니다. 마이크가 연결되어 있는지 확인해 주세요.', 'warn');
+      } else if (name === 'NotReadableError') {
+        setRecStatus('마이크가 다른 앱에서 사용 중입니다. 다른 앱을 닫고 다시 시도해 주세요.', 'warn');
+      } else {
+        setRecStatus('마이크를 시작하지 못했습니다. (' + (err && err.message ? err.message : '오류') + ')', 'warn');
+      }
+    });
+  }
+  function stopRecording() {
+    if (!rec.active || !rec.recorder || rec.stopping) return;
+    rec.stopping = true;
+    setRecStatus('녹음을 마무리하는 중…', 'live');
+    try {
+      if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+      else finishRecording();
+    } catch (e) {
+      finishRecording();
+    }
+  }
+  function cancelRecording(silent) {
+    if (rec.pending) {
+      rec.reqId++;
+      rec.pending = false;
+      paintRecUI();
+      if (!silent) setRecStatus('');
+    }
+    if (!rec.active) return;
+    if (rec.stopping) return;
+    rec.cancelled = true;
+    rec.cancelSilent = !!silent;
+    try {
+      if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
+      else finishRecording();
+    } catch (e) {
+      finishRecording();
+    }
+  }
+  function finishRecording() {
+    if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+    var wasCancelled = rec.cancelled;
+    var cancelSilent = rec.cancelSilent;
+    var sampleId = rec.sampleId;
+    var chunks = rec.chunks.slice();
+    var mime = rec.mime || 'audio/webm';
+    var dur = Math.max(0, (Date.now() - rec.startedAt) / 1000);
+    stopRecTracks();
+    rec.active = false; rec.pending = false; rec.stopping = false;
+    rec.cancelled = false; rec.cancelSilent = false;
+    rec.recorder = null; rec.chunks = [];
+    paintRecUI();
+    if (wasCancelled) {
+      setRecStatus(cancelSilent ? '' : '녹음을 취소했습니다.');
+      return;
+    }
+    if (!chunks.length) {
+      setRecStatus('녹음된 소리가 없습니다. 마이크에 가까이 대고 다시 시도해 주세요.', 'warn');
+      return;
+    }
+    var blob = new Blob(chunks, { type: (mime.split(';')[0] || 'audio/webm') });
+    var take = { blob: blob, mime: blob.type || mime, size: blob.size, duration: dur, updatedAt: Date.now() };
+    storeTake(sampleId, take);
+    setRecStatus('녹음을 저장했습니다 · 아래에서 바로 들어 보세요.', 'live');
+    paintTake(sampleId);
+    if (currentSample() && currentSample().id === sampleId) updateEditUI();
+    toast('내 녹음을 이 기기에 저장했습니다');
+  }
+  function saveRecordingFile() {
+    var sample = currentSample();
+    var take = sample && state.takes[sample.id];
+    if (!take || !take.url) { toast('저장할 녹음이 없습니다'); return; }
+    var a = document.createElement('a');
+    a.href = take.url;
+    a.download = takeFileName(sample, take.mime);
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    document.body.removeChild(a);
+    toast('녹음 파일을 저장했습니다 (' + a.download + ')');
+  }
+  function deleteRecording() {
+    var sample = currentSample();
+    if (!sample) return;
+    var take = state.takes[sample.id];
+    if (!take) return;
+    if (!window.confirm('이 기기에 저장된 내 녹음 파일을 삭제할까요?')) return;
+    try { var ra = $('recAudio'); if (ra) ra.pause(); } catch (e) {}
+    if (take.url) { try { URL.revokeObjectURL(take.url); } catch (e) {} }
+    delete state.takes[sample.id];
+    idbDeleteTake(sample.id);
+    paintTake(sample.id);
+    updateEditUI();
+    setRecStatus('녹음을 삭제했습니다.');
+    toast('내 녹음 파일을 삭제했습니다');
+  }
+
+  /* ── 3. ElevenLabs 재녹음 요청 ────────────────────────── */
+  function setReqStatus(text, kind) {
+    var el = $('reqStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-warn', kind === 'warn');
+    el.classList.toggle('is-live', kind === 'live');
+  }
+  function composeRequestPayload(sample) {
+    return new Promise(function (resolve) {
+      var eff = effectiveOf(sample);
+      var ov = hasOverride(sample);
+      var base = window.location.href.split('#')[0];
+      var linkP = ov ? encodeSharePayload(sample, eff).then(function (token) {
+        var link = base + '#edit=' + token;
+        return link.length <= SHARE_MAX_LEN ? link : base;
+      }).catch(function () { return base; }) : Promise.resolve(base);
+      linkP.then(function (url) {
+        var script = scriptPlainText(eff);
+        var head = ['CPC 영상광고 나레이션 재녹음 요청 (ElevenLabs)', '제목: ' + (sample.title || 'CPC 나레이션')];
+        if (sample.date) head.push('날짜: ' + sample.date);
+        /* 1) 공유 링크를 포함한 전문 (클립보드 복사용) */
+        var lines = head.slice();
+        lines.push('', '[수정본 공유 링크]', url);
+        if (!ov) lines.push('(이 대본은 이 기기에만 저장된 새 대본입니다. 아래 [수정본 대본]을 그대로 사용해 주세요.)');
+        lines.push('', '[수정본 대본]', script);
+        var text = lines.join('\n');
+        /* 2) 메일 본문용 짧은 버전 — 긴 공유 링크 대신 앱 주소만 (URL 길이 제한 대비) */
+        var sLines = head.slice();
+        sLines.push('', '[수정본 대본]', script, '', '[앱 주소]', base);
+        sLines.push('(수정본 대본은 위 본문을 그대로 사용해 주세요.)');
+        var textShort = sLines.join('\n');
+        resolve({
+          sampleId: sample.id,
+          title: sample.title || 'CPC 나레이션',
+          text: text,
+          textShort: textShort,
+          url: url,
+          base: base,
+          mailTruncated: false,
+          mailShort: false
+        });
+      });
+    });
+  }
+  function buildMailto(to, subject, bodies, maxUrl) {
+    function mk(b) {
+      return 'mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(b.replace(/\n/g, '\r\n'));
+    }
+    for (var i = 0; i < bodies.length; i++) {
+      var u = mk(bodies[i]);
+      if (u.length <= maxUrl) return { href: u, truncated: false, index: i };
+    }
+    var body = bodies[bodies.length - 1];
+    var note = '\n\n…(메일 본문 길이 제한으로 여기서 줄였습니다. 전체 대본은 앱에서 복사한 내용을 붙여넣어 주세요.)';
+    var lo = 0, hi = body.length;
+    while (lo < hi) {
+      var mid = Math.ceil((lo + hi) / 2);
+      if (mk(body.slice(0, mid) + note).length <= maxUrl) lo = mid; else hi = mid - 1;
+    }
+    return { href: mk(body.slice(0, lo) + note), truncated: true, index: bodies.length - 1 };
+  }
+  function prepareRequest() {
+    var sample = currentSample();
+    if (!sample) return;
+    var btn = $('reqMainBtn');
+    var sampleId = sample.id;
+    if (btn) { btn.disabled = true; btn.textContent = '준비 중…'; }
+    composeRequestPayload(sample).then(function (payload) {
+      if (!currentSample() || currentSample().id !== sampleId) {
+        if (btn) { btn.disabled = false; btn.textContent = REQ_MAIN_LABEL; }
+        return;
+      }
+      state.reqPayload = payload;
+      var mail = buildMailto(MAIL_TO, 'CPC 나레이션 재녹음 요청 · ' + payload.title, [payload.text, payload.textShort], MAILTO_MAX);
+      payload.mailTruncated = mail.truncated;
+      payload.mailShort = (mail.index === 1);
+      var mailBtn = $('reqMailBtn');
+      if (mailBtn) mailBtn.setAttribute('href', mail.href);
+      return copyText(payload.text).then(function () { return true; }).catch(function () { return false; }).then(function (copied) {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ 복사됨 · 대본+링크 다시 복사'; }
+        var row = $('reqActions');
+        if (row) row.hidden = false;
+        var cp = $('reqCopyBtn');
+        if (cp) cp.textContent = '복사됨 · 다시 복사';
+        setReqStatus(copied
+          ? '수정본 대본과 링크를 복사했습니다 (' + payload.text.length.toLocaleString() + '자). 아래 버튼으로 메일·기기 공유로 전달하세요.'
+          : '자동 복사가 되지 않았습니다. ‘다시 복사’를 누르거나 메일 버튼으로 보내 보세요.', copied ? 'live' : 'warn');
+        if (copied) toast('수정본 대본+링크를 복사했습니다');
+      });
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = REQ_MAIN_LABEL; }
+      setReqStatus('요청 내용을 만들지 못했습니다. 다시 시도해 주세요.', 'warn');
+    });
+  }
+  function recopyRequest() {
+    if (!state.reqPayload) { prepareRequest(); return; }
+    copyText(state.reqPayload.text).then(function () {
+      var cp = $('reqCopyBtn');
+      if (cp) cp.textContent = '복사됨 · 다시 복사';
+      setReqStatus('수정본 대본과 링크를 다시 복사했습니다 (' + state.reqPayload.text.length.toLocaleString() + '자).', 'live');
+      toast('다시 복사했습니다');
+    }).catch(function () {
+      setReqStatus('복사가 되지 않았습니다. 대본을 길게 눌러 직접 복사해 주세요.', 'warn');
+    });
+  }
+  function shareRequest() {
+    if (!state.reqPayload) return;
+    if (typeof navigator.share !== 'function') {
+      toast('이 브라우저는 기기 공유를 지원하지 않습니다. 복사한 내용을 붙여넣어 보내 주세요.');
+      return;
+    }
+    var data = { title: 'CPC 나레이션 재녹음 요청 · ' + state.reqPayload.title, text: state.reqPayload.text };
+    try {
+      var pr = navigator.share(data);
+      if (pr && typeof pr.catch === 'function') {
+        pr.catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          toast('공유를 열지 못했습니다. 복사한 내용을 붙여넣어 보내 주세요.');
+        });
+      }
+    } catch (e) {
+      toast('공유를 열지 못했습니다.');
+    }
+  }
+
+  function resetAudioWorkUI() {
+    state.reqPayload = null;
+    var row = $('reqActions'); if (row) row.hidden = true;
+    var mb = $('reqMainBtn'); if (mb) { mb.disabled = false; mb.textContent = REQ_MAIN_LABEL; }
+    setReqStatus('');
+    var cp = $('reqCopyBtn'); if (cp) cp.textContent = '복사됨 · 다시 복사';
+    var mail = $('reqMailBtn'); if (mail) mail.setAttribute('href', 'mailto:' + MAIL_TO);
+    setRecStatus('');
+    setTtsStatus(tts.supported ? TTS_DEFAULT_MSG : TTS_UNSUPPORTED_MSG, tts.supported ? '' : 'warn');
+    paintTtsUI();
+    paintRecUI();
+  }
+
+  function setupAudioWorkEvents() {
+    bind('ttsPlayBtn', ttsPlay);
+    bind('ttsPauseBtn', ttsPause);
+    bind('ttsResumeBtn', ttsResume);
+    bind('ttsStopBtn', function () { ttsStop(false); });
+    bind('recStartBtn', startRecording);
+    bind('recStopBtn', stopRecording);
+    bind('recAgainBtn', function () {
+      var a = $('recAudio'); if (a) { try { a.pause(); } catch (e) {} }
+      rec.stopping = false;
+      startRecording();
+    });
+    bind('recSaveBtn', saveRecordingFile);
+    bind('recDelBtn', deleteRecording);
+    bind('reqMainBtn', prepareRequest);
+    bind('reqCopyBtn', recopyRequest);
+    bind('reqShareBtn', shareRequest);
+    var mail = $('reqMailBtn');
+    if (mail) {
+      mail.addEventListener('click', function () {
+        if (!state.reqPayload) return;
+        if (state.reqPayload.mailTruncated) toast('본문이 길어 일부만 담았습니다 · 전체 대본은 복사된 내용을 붙여넣어 주세요');
+        else if (state.reqPayload.mailShort) toast('공유 링크가 길어 메일에는 대본 전문과 앱 주소를 담았습니다');
+      });
+    }
+    var share = $('reqShareBtn');
+    if (share) share.hidden = (typeof navigator.share !== 'function');
+    if (tts.supported) {
+      try { window.speechSynthesis.getVoices(); } catch (e) {}
+    }
+    paintTtsUI();
+    paintRecUI();
+    if (!tts.supported) setTtsStatus(TTS_UNSUPPORTED_MSG, 'warn');
+  }
+
   /* ── 버튼 연결 ────────────────────────────────────────── */
   function bind(id, fn) {
     var el = $(id);
@@ -1293,7 +2143,8 @@
     var grid = $('playerGrid');
     if (grid) {
       grid.addEventListener('click', function (e) {
-        if (e.target.closest('#noAudioCopyBtn')) copyAllScript();
+        if (e.target.closest('#noAudioCopyBtn')) { copyAllScript(); return; }
+        if (e.target.closest('#noAudioWorkBtn')) { onNoAudioWorkBtn(); return; }
       });
     }
   }
@@ -1334,6 +2185,8 @@
       b.setAttribute('tabindex', on ? '0' : '-1');
     });
     if (archive) {
+      stopTts(true);
+      cancelRecording(true);
       ensureArchive();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     }
@@ -1734,7 +2587,11 @@
     setupScriptActions();
     setupScriptListEvents();
     setupArchiveEvents();
+    setupAudioWorkEvents();
+    paintTtsRate();
     loadData();
+    window.addEventListener('beforeunload', function () { stopTts(true); cancelRecording(true); });
+    window.addEventListener('pagehide', function () { stopTts(true); cancelRecording(true); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
