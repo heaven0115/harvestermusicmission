@@ -146,7 +146,7 @@
     if (state.absenceState === 'ready' || state.absenceState === 'loading') return;
     state.absenceState = 'loading';
     try {
-      var res = await fetch(ABSENCE_URL + '?v=20261227a', { credentials: 'omit' });
+      var res = await fetch(ABSENCE_URL + '?v=20261231a', { credentials: 'omit' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var payload = await res.json();
       var out = await decryptAny(payload, pass);
@@ -156,6 +156,23 @@
       state.absence = obj;
       state.absenceState = 'ready';
       if (!state.absDate || !obj.weeks.some(function (w) { return w.date === state.absDate; })) state.absDate = obj.weeks[0].date;
+      /* 2026-12-31: 출결 자료의 가정 id 를 명단(data.enc.json) id 로 맞추면서, 이 기기에 옛 id 로 저장된
+         연락 완료·메모가 있으면 새 id 로 이어 줍니다. */
+      try {
+        var moved = false;
+        (obj.weeks || []).forEach(function (w) {
+          var day = state.absContact && state.absContact[w.date];
+          if (!day) return;
+          (w.items || []).forEach(function (it) {
+            if (!it.legacy_id) return;
+            if (day[it.legacy_id] != null) {
+              if (day[it.id] == null) day[it.id] = day[it.legacy_id];
+              delete day[it.legacy_id]; moved = true;
+            }
+          });
+        });
+        if (moved) saveAbsContact();
+      } catch (e) {}
     } catch (e) {
       state.absence = null;
       state.absenceState = 'fail';
@@ -170,7 +187,7 @@
     if (state.attendState === 'ready' || state.attendState === 'loading') return;
     state.attendState = 'loading';
     try {
-      var res = await fetch(ATTEND_URL + '?v=20261230a', { credentials: 'omit' });
+      var res = await fetch(ATTEND_URL + '?v=20261231a', { credentials: 'omit' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var out = await decryptAny(await res.json(), pass);
       var obj = out.data;
@@ -349,7 +366,13 @@
         '<td><span class="abs-badge' + absBadgeCls(it) + '">' + esc(absBadgeTextFor(it)) + '</span>' + extra + '</td>' +
         '<td>' + ph + '</td></tr>';
     });
-    return '<div class="abs-tablebox">' +
+    var adminNote = state.role === 'admin'
+      ? '<p class="abs-adminhint">📷 사진을 누르면 그 가정의 사진을 올리거나 바꿀 수 있습니다. 사진이 없는 집은 <b class="plus">＋</b> 표시가 있습니다.</p>'
+      : '';
+    return '<button type="button" class="abs-printbtn" data-act="abs-print">🖨️ PDF 저장 · 출력</button>' +
+      '<p class="abs-printhint">인쇄 화면에서 두 손가락으로 펼치면 PDF로 저장할 수 있어요. (지금 고른 공동체·상태 그대로 인쇄됩니다)</p>' +
+      adminNote +
+      '<div class="abs-tablebox">' +
       '<div class="abs-tabletop"><span class="tt">한눈에 표 · ' + m.list.length + '가정</span>' +
         '<button type="button" class="abs-copybtn" data-act="abs-copy">📋 표 복사</button></div>' +
       '<div class="abs-tscroll"><table class="abs-table">' +
@@ -366,6 +389,48 @@
       lines.push([it.comm, it.dist + ' ' + it.sun, it.name, st, it.phone || ''].join('\t'));
     });
     return lines.join('\n');
+  }
+  function buildAbsPrintHTML(m) {
+    var w = m.w, cat = m.cat;
+    var sm = (state.absComm !== 'all' && m.sm && m.sm.comm && m.sm.comm[state.absComm]) ? m.sm.comm[state.absComm] : (m.sm || {});
+    var dateLabel = w.label || fmtDate(w.date);
+    var catT = absCatTitle(cat, sm);
+    var commT = state.absComm === 'all' ? '전체 공동체' : state.absComm + ' 공동체';
+    var title = 'CPC 공동체 · ' + (cat === 'absent' ? '결석자 ' : '') + '한눈에 표';
+    var html = '<h1>' + esc(title) + '</h1>' +
+      '<p class="pr-sub">세리토스장로교회 · ' + esc(dateLabel) + ' · ' + esc(catT) + ' · ' + esc(commT) + ' · ' + m.list.length + '가정 · 출력 ' + esc(todayISO()) + '</p>';
+    if (!m.list.length) { html += '<p class="pr-row">해당하는 가정이 없습니다.</p>'; return html; }
+    html += '<table class="pr-abs"><colgroup><col class="pc0"><col class="pc1"><col class="pc2"><col class="pc3"><col class="pc4"></colgroup>' +
+      '<thead><tr><th class="cph">사진</th><th>공동체·교구·순</th><th>이름</th><th>상태/사유</th><th>전화/연락</th></tr></thead><tbody>';
+    m.list.forEach(function (it) {
+      var rec = absRec(w.date, it.id) || {};
+      var photo = photoOf(it.id);
+      var ph = photo
+        ? '<span class="pr-ph"><img src="' + esc(photo) + '" alt=""></span>'
+        : '<span class="pr-ph"><span class="pr-ini">' + esc(initialOf(it.name)) + '</span></span>';
+      var extra = '';
+      if (cat !== 'attend') {
+        if (rec.done) extra += '<span class="pr-extra done">✓ 연락 완료</span>';
+        if (rec.memo) extra += '<span class="pr-extra">' + esc(rec.memo) + '</span>';
+      }
+      var tel = it.phone ? esc(it.phone) : '<span class="pr-muted">연락처 없음</span>';
+      if (it.phone2) tel += '<span class="pr-extra">☎ ' + esc(it.phone2) + '</span>';
+      html += '<tr>' +
+        '<td class="cph">' + ph + '</td>' +
+        '<td><b>' + esc(it.comm) + '</b> <span class="pr-muted">' + esc((it.dist + ' ' + it.sun).trim()) + '</span></td>' +
+        '<td><b class="pr-name">' + esc(it.name) + '</b>' + (it.role ? '<span class="pr-role">' + esc(it.role) + '</span>' : '') + '</td>' +
+        '<td>' + esc(absBadgeTextFor(it)) + extra + '</td>' +
+        '<td>' + tel + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+  function printAbsTable() {
+    var m = absModel();
+    if (!m || !m.list.length) { toast('인쇄할 명단이 없습니다.', true); return; }
+    var pa = $('printArea'); if (!pa) { return; }
+    pa.innerHTML = buildAbsPrintHTML(m);
+    window.print();
   }
   async function copyText(txt) {
     try {
@@ -508,13 +573,18 @@
         html += '</div>';
       });
     }
+    var keepY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var oldTs = p.querySelector('.abs-tscroll'), keepX = oldTs ? oldTs.scrollLeft : 0;
     p.innerHTML = html;
+    if (keepX) { var newTs = p.querySelector('.abs-tscroll'); if (newTs) newTs.scrollLeft = keepX; }
     if (state.absScroll) {
       state.absScroll = false;
       var head = $('absListHead');
       if (head && head.scrollIntoView) {
         try { head.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { head.scrollIntoView(); }
       }
+    } else if (keepY) {
+      try { window.scrollTo(0, keepY); } catch (e) {}
     }
   }
   /* ---------------- 결석자·문자 — 이름 옆 사진 보기 · (관리자) 사진 올리기/바꾸기/되돌리기 ---------------- */
@@ -524,7 +594,13 @@
     var inner = photo
       ? '<img src="' + esc(photo) + '" alt="' + esc(name) + ' 사진" loading="lazy">'
       : '<span class="pini" aria-hidden="true">' + esc(initialOf(name)) + '</span>';
-    return '<button type="button" class="abs-pbtn' + (cls ? ' ' + cls : '') + '" data-act="abs-photo" data-id="' + esc(mid) + '" aria-label="' + esc(name + (admin ? ' 사진 크게 보기·바꾸기' : ' 사진 크게 보기')) + '">' + inner + '</button>';
+    if (admin) {
+      inner += photo
+        ? '<span class="pcam" aria-hidden="true">📷</span>'
+        : '<span class="padd" aria-hidden="true">＋</span>';
+    }
+    var label = name + (admin ? (photo ? ' — 사진 크게 보기·바꾸기' : ' — 사진 없음 · 눌러서 사진 올리기') : ' 사진 크게 보기');
+    return '<button type="button" class="abs-pbtn' + (cls ? ' ' + cls : '') + (admin ? (photo ? ' has-photo' : ' no-photo') : '') + '" data-act="abs-photo" data-id="' + esc(mid) + '" aria-label="' + esc(label) + '">' + inner + '</button>';
   }
   function absItemFor(id) {
     var w = absWeek(), aW = attWeek(w && w.date), pool = [];
@@ -3052,6 +3128,7 @@
         renderAbsent(); return;
       }
       if (act === 'abs-photo') { openAbsPhotoModal(el.dataset.id); return; }
+      if (act === 'abs-print') { printAbsTable(); return; }
       if (act === 'abs-view') { state.absView = state.absView === 'table' ? 'cards' : 'table'; renderAbsent(); return; }
       if (act === 'abs-copy') {
         var am = absModel(); if (!am) return;
@@ -3166,6 +3243,8 @@
       if (e.target.classList && e.target.classList.contains('modal-bg')) { closeModal(); return; }
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+    /* 인쇄 창을 닫으면 임시 인쇄 영역을 비웁니다 */
+    window.addEventListener('afterprint', function () { var pa = $('printArea'); if (pa) pa.innerHTML = ''; });
 
     /* 방문자 수 (portal-nav.js) */
     window.addEventListener('hm:visit-stats', function (e) { paintVisits(e && e.detail); });

@@ -536,6 +536,15 @@ img{max-width:100%}
 .abs-copybtn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:800;color:var(--navy-2);min-height:40px;white-space:nowrap}
 .abs-copybtn:active{background:var(--line-2)}
 .abs-copybtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* 한눈에 표 — PDF 저장·출력 버튼 · 안내 */
+.abs-printbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin:0 0 5px;
+  border-radius:14px;border:2px solid var(--ok);background:#eef8f3;color:#145a43;
+  font-size:17.5px;font-weight:800;letter-spacing:-.01em;box-shadow:var(--shadow);padding:8px 12px;line-height:1.3}
+.abs-printbtn:active{background:#ddefe7;transform:translateY(1px)}
+.abs-printbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.abs-printhint{font-size:12px;font-weight:700;color:var(--muted);line-height:1.5;margin:0 2px 10px;text-align:center}
+.abs-adminhint{font-size:12.5px;font-weight:700;color:var(--navy-2);background:#eef2f8;border:1px dashed #cdd8e6;border-radius:10px;padding:7px 10px;margin:0 0 10px;text-align:center;line-height:1.55}
+.abs-adminhint .plus{display:inline-block;background:var(--navy);color:#fff;border-radius:5px;padding:0 5px;font-weight:800;line-height:1.4}
 .abs-tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 .abs-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px}
 .abs-table th{background:#eef2f8;color:var(--navy-2);font-weight:800;font-size:11.5px;text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);letter-spacing:-.03em}
@@ -548,10 +557,18 @@ img{max-width:100%}
   box-shadow:0 1px 2px rgba(21,42,68,.10);cursor:pointer;position:relative}
 .abs-pbtn img{width:100%;height:100%;object-fit:cover;display:block}
 .abs-pbtn .pini{font-weight:800;color:#5d7591;line-height:1}
-.abs-pbtn.c{width:52px;height:52px;border-radius:14px}
-.abs-pbtn.c .pini{font-size:20px}
-.abs-pbtn.t{width:36px;height:36px;border-radius:10px}
-.abs-pbtn.t .pini{font-size:14px}
+.abs-pbtn.c{width:56px;height:56px;border-radius:15px}
+.abs-pbtn.c .pini{font-size:22px}
+.abs-pbtn.t{width:44px;height:44px;border-radius:11px}
+.abs-pbtn.t .pini{font-size:17px}
+/* 관리자: 사진 없는 집은 ＋ 배지(점선 테두리), 사진 있는 집은 작은 카메라 배지 — 어디를 눌러 채우는지 한눈에 */
+.abs-pbtn .padd{position:absolute;right:0;bottom:0;width:20px;height:20px;display:flex;align-items:center;justify-content:center;
+  background:var(--navy);color:#fff;font-size:13px;font-weight:800;line-height:1;border-radius:8px 0 9px 0;pointer-events:none}
+.abs-pbtn .pcam{position:absolute;right:1px;bottom:1px;width:17px;height:17px;display:flex;align-items:center;justify-content:center;
+  background:rgba(21,42,68,.82);color:#fff;font-size:8.5px;line-height:1;border-radius:50%;pointer-events:none}
+.abs-pbtn.no-photo{border:2px dashed #7d97b5;background:#f3f7fc}
+.abs-pbtn.t .padd{width:18px;height:18px;font-size:12px;border-radius:7px 0 8px 0}
+.abs-pbtn.t .pcam{width:15px;height:15px;font-size:8px}
 .abs-pbtn:active{transform:translateY(1px);background:#dfe8f3}
 .abs-pbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .abs-namecell{display:flex;align-items:flex-start;gap:6px;min-width:0}
@@ -572,7 +589,8 @@ img{max-width:100%}
   .abs-table th,.abs-table td{padding:6px 4px}
   .abs-table col.c1{width:16%}.abs-table col.c2{width:36%}.abs-table col.c3{width:22%}.abs-table col.c4{width:26%}
   .abs-table .c-name b{font-size:13px}
-  .abs-pbtn.t{width:34px;height:34px;border-radius:9px}
+  .abs-pbtn.t{width:42px;height:42px;border-radius:10px}
+  .abs-pbtn.t .pini{font-size:16px}
   .abs-namecell{gap:5px}
   .abs-tel{font-size:10.5px}
 }
@@ -651,4 +669,33 @@ img{max-width:100%}
   .print-area .pr-row{font-size:10.5pt;margin:2pt 0;white-space:pre-wrap}
   .print-area .pr-row b{font-weight:800}
   .toast, .modal-bg, .lock, .adminbar{display:none !important}
+}
+
+/* ---------------- 인쇄 (결석자·한눈에 표 PDF) ---------------- */
+@page{size:A4 portrait;margin:12mm 10mm}
+@media print{
+  html,body{background:#fff !important}
+  .app,.lock,#lockScreen,#modalRoot,.toast{display:none !important}
+  .print-area{display:block !important;position:static !important;width:auto !important;padding:0 !important;color:#000;background:#fff}
+  .print-area h1{font-size:19pt;font-weight:800;margin:0 0 4pt;color:#000}
+  .print-area .pr-sub{font-size:10pt;color:#222;margin:0 0 9pt}
+  .print-area .pr-abs{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
+  .print-area .pr-abs col.pc0{width:14mm}
+  .print-area .pr-abs col.pc1{width:24mm}
+  .print-area .pr-abs col.pc2{width:52mm}
+  .print-area .pr-abs col.pc3{width:42mm}
+  .print-area .pr-abs col.pc4{width:42mm}
+  .print-area .pr-abs thead{display:table-header-group}
+  .print-area .pr-abs tr{break-inside:avoid;page-break-inside:avoid}
+  .print-area .pr-abs th,.print-area .pr-abs td{border:1px solid #8a97a8;padding:3.2pt 4pt;text-align:left;vertical-align:middle;line-height:1.3;overflow-wrap:anywhere;word-break:keep-all;background:#fff}
+  .print-area .pr-abs th{background:#e9eef5 !important;font-size:9pt;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-area .pr-abs td.cph,.print-area .pr-abs th.cph{text-align:center;padding:2.5pt 2pt}
+  .print-area .pr-ph{display:inline-flex;width:12mm;height:12mm;border-radius:1.6mm;overflow:hidden;align-items:center;justify-content:center;border:1px solid #8a97a8;background:#eef2f7;vertical-align:middle}
+  .print-area .pr-ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .print-area .pr-ini{font-size:14pt;font-weight:800;color:#333}
+  .print-area .pr-name{font-size:10.5pt;font-weight:800;color:#000}
+  .print-area .pr-role{display:block;font-size:8.5pt;color:#333;font-weight:600}
+  .print-area .pr-muted{color:#444;font-weight:600}
+  .print-area .pr-extra{display:block;font-size:8.5pt;color:#222;margin-top:1pt}
+  .print-area .pr-extra.done{color:#145a43;font-weight:800}
 }
