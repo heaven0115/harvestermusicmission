@@ -599,6 +599,23 @@ img{max-width:100%}
 .abs-tsms:active{background:var(--navy-2);transform:translateY(1px)}
 .abs-tsms:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .abs-table .abs-tsms + .abs-tsmall{margin-top:4px}
+/* 결석자·문자 — 연락처 직접 입력·수정 (표의 ✏️ 버튼 · 연락처 없음 ＋ 연락처 입력 · 카드 버튼) */
+.abs-phact{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:wrap}
+.abs-table .abs-phact{gap:3px;margin-top:4px}
+.abs-table .abs-phact .abs-tsms{margin-top:0}
+.abs-phedit{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:38px;padding:0;border-radius:9px;border:1px solid var(--line);background:#eef2f8;color:var(--navy-2);font-size:13px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.abs-phedit:active{background:var(--line-2);transform:translateY(1px)}
+.abs-phedit:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.abs-table .abs-phedit{width:30px}
+.abs-phadd{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:40px;margin-top:4px;padding:4px 4px;border-radius:10px;border:1.5px dashed var(--navy-3);background:#f2f6fc;color:var(--navy);font-size:11.5px;font-weight:800;line-height:1.25;letter-spacing:-.03em;white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.abs-phadd:active{background:#e3ebf6;transform:translateY(1px)}
+.abs-phadd:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.abs-phadd.card{min-height:52px;margin-top:6px;border-radius:12px;border:2px solid var(--navy);background:var(--navy);color:#fff;font-size:17px;gap:6px;letter-spacing:-.01em}
+.abs-phadd.card:active{background:var(--navy-2)}
+.abs-btns button.abs-phbtn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:0 4px;border-radius:12px;font-size:16px;font-weight:800;border:1px solid var(--line);background:#eef2f8;color:var(--navy-2);white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.abs-btns button.abs-phbtn:active{background:var(--line-2);transform:translateY(1px)}
+.abs-btns button.abs-phbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.abs-table .c-ph .abs-edited{display:block;width:max-content}
 /* 상태·사유 수정 모달 */
 .st-sec{margin-bottom:12px}
 .st-lab{display:block;font-size:14.5px;font-weight:800;color:var(--navy-2);margin-bottom:6px}
@@ -636,6 +653,7 @@ img{max-width:100%}
   .abs-pbtn.t .pini{font-size:16px}
   .abs-namecell{gap:5px}
   .abs-tel{font-size:10.5px}
+  .abs-table .abs-tsms{padding:0 6px}
 }
 
 /* ---------------- 모달 ---------------- */

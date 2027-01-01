@@ -22,7 +22,9 @@
   var LS_MINE = 'cpc_soon_mine_v1';
   var LS_PROBE = 'cpc_soon_probe_v1';
   var LS_ABS_CONTACT = 'cpc_soon_abs_contact_v1';
-  var LS_ABS_STATUS = 'cpc_soon_abs_status_v1';  var ADMIN_SCOPE = '__admin__';
+  var LS_ABS_STATUS = 'cpc_soon_abs_status_v1';
+  var LS_ABS_PHONE = 'cpc_soon_phone_overrides_v1';
+  var ADMIN_SCOPE = '__admin__';
   var ABS_COMMS = ['믿음', '소망', '사랑', '생명'];
 
   var ROOMS = ['믿음', '소망', '사랑', '생명', '미배정'];
@@ -45,7 +47,7 @@
     tab: 'community', district: 'all', sun: 'all', q: '',
     data: null, mode: 'local', probed: false, pinError: false,
     dirPhotos: {}, dirPhotoState: 'idle',
-    absence: null, absenceState: 'idle', absDate: '', absComm: 'all', absStatus: 'all', absContact: {}, absStatusOv: {},
+    absence: null, absenceState: 'idle', absDate: '', absComm: 'all', absStatus: 'all', absContact: {}, absStatusOv: {}, absPhoneOv: {},
     attend: null, attendState: 'idle', absCat: 'absent', absSvc: 'all', absView: 'cards', absScroll: false,
     leaders: {}, updates: [], messages: [], visitations: [], reports: [], resources: [],
     leaderConfig: {}, myUpdates: [], memberOverrides: {},
@@ -262,13 +264,36 @@
     return { st: ov.st, reason: String(ov.reason || '') };
   }
   function absWithOv(date, it) {
-    if (!it || it.st === 'attend') return it;
-    var ov = absOvGet(date, it.id);
-    if (!ov) return it;
+    if (!it) return it;
+    var ov = it.st === 'attend' ? null : absOvGet(date, it.id);
+    var po = absPhoneOv(it.id);
+    if (!ov && !po) return it;
     var c = {};
     Object.keys(it).forEach(function (k) { c[k] = it[k]; });
-    c.st = ov.st; c.reason = ov.reason; c._ed = 1;
+    if (ov) { c.st = ov.st; c.reason = ov.reason; c._ed = 1; }
+    if (po) { c.phone = po.phone; c.phone2 = po.home; c._phEd = 1; }
     return c;
+  }
+  /* 연락처 직접 입력·수정 (2026-12-31) — 이 기기에만 저장. 키는 명단의 정식 가정 id(m-XXX) → { phone, home }.
+     주일이 바뀌어도 같은 가정에 그대로 붙고, Supabase soon_* 테이블 미적용이라 기기 간 동기화는 하지 않습니다. */
+  function loadAbsPhoneOv() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_ABS_PHONE) || '{}');
+      state.absPhoneOv = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) { state.absPhoneOv = {}; }
+  }
+  function saveAbsPhoneOv() {
+    try {
+      if (!state.absPhoneOv || !Object.keys(state.absPhoneOv).length) localStorage.removeItem(LS_ABS_PHONE);
+      else localStorage.setItem(LS_ABS_PHONE, JSON.stringify(state.absPhoneOv));
+    } catch (e) {}
+  }
+  function absPhoneOv(id) {
+    var ov = state.absPhoneOv && state.absPhoneOv[String(id)];
+    if (!ov || typeof ov !== 'object') return null;
+    var phone = String(ov.phone || '').trim(), home = String(ov.home || '').trim();
+    if (!phone) return null;
+    return { phone: phone, home: home };
   }
   function absSmWithOv(date, baseSm, rawItems) {
     var has = false, i;
@@ -328,19 +353,31 @@
         '<div class="abs-meta">' + esc(meta) + '</div></div>' +
       '</div>' +
       (it.memo ? '<div class="abs-note">' + esc(it.memo) + '</div>' : '') +
-      (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + alt + '</div>'
+      (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + (it._phEd ? ' <span class="abs-edited">수정됨</span>' : '') + alt + '</div>'
                 : '<div class="abs-phone none">연락처가 없습니다</div>') +
-      '<div class="abs-btns">' +
-        (tel ? '<a class="tel" href="' + esc(tel) + '" aria-label="' + esc(it.name) + ' 전화">📞 전화</a>'
-             : '<a class="tel off" aria-disabled="true">📞 전화</a>') +
-        (sms ? '<a class="sms" href="' + esc(sms) + '" aria-label="' + esc(it.name) + '에게 문자">💬 문자</a>'
-             : '<a class="sms off" aria-disabled="true">💬 문자</a>') +
-      '</div>' +
+      absPhoneBtnsHTML(it, tel, sms) +
       '<div class="abs-contact">' +
         '<label class="abs-done"><input type="checkbox" data-act="abs-done" data-id="' + esc(it.id) + '"' + (rec.done ? ' checked' : '') + '> 연락 완료</label>' +
         '<input class="abs-memo" type="text" data-act="abs-memo" data-id="' + esc(it.id) + '" maxlength="120" placeholder="메모 (예: 부재중 · 저녁 연락)" value="' + esc(rec.memo || '') + '">' +
       '</div>' +
     '</article>';
+  }
+  /* 카드 보기 — 전화·문자 버튼 줄. 연락처가 없으면 큰 `＋ 연락처 입력` 버튼, 있으면 `✏️ 수정` 버튼 */
+  function absPhoneBtnsHTML(it, tel, sms) {
+    if (!it.phone) {
+      return '<button type="button" class="abs-phadd card" data-act="abs-phoneedit" data-id="' + esc(it.id) + '" aria-label="' + esc(it.name + ' 연락처 입력') + '">＋ 연락처 입력</button>' +
+        '<div class="abs-btns">' +
+          '<a class="tel off" aria-disabled="true">📞 전화</a>' +
+          '<a class="sms off" aria-disabled="true">💬 문자</a>' +
+        '</div>';
+    }
+    return '<div class="abs-btns">' +
+      (tel ? '<a class="tel" href="' + esc(tel) + '" aria-label="' + esc(it.name) + ' 전화">📞 전화</a>'
+           : '<a class="tel off" aria-disabled="true">📞 전화</a>') +
+      (sms ? '<a class="sms" href="' + esc(sms) + '" aria-label="' + esc(it.name) + '에게 문자">💬 문자</a>'
+           : '<a class="sms off" aria-disabled="true">💬 문자</a>') +
+      '<button type="button" class="abs-phbtn" data-act="abs-phoneedit" data-id="' + esc(it.id) + '" aria-label="' + esc(it.name + ' 연락처 수정') + '">✏️ 수정</button>' +
+    '</div>';
   }
   function updateAbsProgress() {
     var el = $('absProgress'); if (!el) return;
@@ -395,7 +432,7 @@
     return { w: w, aW: aW, full: full, items: items, rawItems: rawItems, sm: sm, cat: cat, base: base, inComm: inComm, list: list };
   }
   function attCardHTML(it) {
-    var tel = telHref(it.phone);
+    var tel = telHref(it.phone), sms = smsHref(it.phone, pastorSmsBody(it.comm));
     var meta = [it.comm, it.dist, it.sun, it.role].filter(Boolean).join(' · ');
     var alt = it.phone2 ? '<span class="alt">☎ ' + esc(it.phone2) + '</span>' : '';
     return '<article class="abscard st-att" data-abs-id="' + esc(it.id) + '">' +
@@ -404,8 +441,9 @@
           '<span class="abs-badge att">' + esc(svcLabel(it.svc)) + '</span></div>' +
         '<div class="abs-meta">' + esc(meta) + '</div></div>' +
       '</div>' +
-      (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + alt + '</div>' : '<div class="abs-phone none">연락처가 없습니다</div>') +
-      (tel ? '<div class="abs-btns"><a class="tel" href="' + esc(tel) + '" aria-label="' + esc(it.name) + ' 전화">📞 전화</a></div>' : '') +
+      (it.phone ? '<div class="abs-phone">📞 ' + esc(it.phone) + (it._phEd ? ' <span class="abs-edited">수정됨</span>' : '') + alt + '</div>'
+                : '<div class="abs-phone none">연락처가 없습니다</div>') +
+      absPhoneBtnsHTML(it, tel, sms) +
     '</article>';
   }
   function absTableHTML(m) {
@@ -427,8 +465,16 @@
         ? (tel ? '<a class="abs-tel" href="' + esc(tel) + '">' + esc(it.phone) + '</a>' : '<span class="abs-tel">' + esc(it.phone) + '</span>')
         : '<span class="abs-tel muted">연락처 없음</span>';
       var sms = it.phone ? smsHref(it.phone, pastorSmsBody(it.comm)) : '';
-      if (sms) ph += '<a class="abs-tsms" href="' + esc(sms) + '" aria-label="' + esc(it.name + '에게 문자 (담당 ' + pastorNameOf(it.comm) + ' 목사)') + '">💬 문자</a>';
-      if (it.phone2) ph += '<span class="abs-tsmall">☎ ' + esc(it.phone2) + '</span>';
+      if (it.phone) {
+        ph += '<div class="abs-phact">' +
+          (sms ? '<a class="abs-tsms" href="' + esc(sms) + '" aria-label="' + esc(it.name + '에게 문자 (담당 ' + pastorNameOf(it.comm) + ' 목사)') + '">💬 문자</a>' : '') +
+          '<button type="button" class="abs-phedit" data-act="abs-phoneedit" data-id="' + esc(it.id) + '" aria-label="' + esc(it.name + ' 연락처 수정' + (it._phEd ? ' (수정됨)' : '')) + '" title="연락처 수정">✏️</button>' +
+        '</div>';
+        if (it.phone2) ph += '<span class="abs-tsmall">☎ ' + esc(it.phone2) + '</span>';
+        if (it._phEd) ph += '<span class="abs-edited">수정됨</span>';
+      } else {
+        ph += '<button type="button" class="abs-phadd" data-act="abs-phoneedit" data-id="' + esc(it.id) + '" aria-label="' + esc(it.name + ' 연락처 입력') + '">＋ 연락처 입력</button>';
+      }
       rows += '<tr>' +
         '<td><span class="tcomm">' + esc(it.comm) + '</span><span class="tdist">' + esc(it.dist + ' ' + it.sun) + '</span></td>' +
         '<td class="c-name"><div class="abs-namecell">' + absPhotoHTML(it.id, it.name, 't') +
@@ -439,7 +485,7 @@
     var adminNote = state.role === 'admin'
       ? '<p class="abs-adminhint">📷 사진을 누르면 그 가정의 사진을 올리거나 바꿀 수 있습니다. 사진이 없는 집은 <b class="plus">＋</b> 표시가 있습니다.</p>'
       : '';
-    var editHint = '<p class="abs-edit-hint">✏️ <b>상태/사유</b> 배지를 누르면 상태·사유를 고칠 수 있어요 (이 기기에 저장) · 💬 <b>문자</b>는 공동체 담당 목사님(믿음·소망 최용진 / 사랑·생명 유효석) 이름으로 정해진 문구가 채워집니다.</p>';
+    var editHint = '<p class="abs-edit-hint">✏️ <b>상태/사유</b> 배지·<b>연락처 ✏️</b>를 누르면 상태·사유·전화번호를 고칠 수 있어요 (이 기기에 저장) · 💬 <b>문자</b>는 공동체 담당 목사님(믿음·소망 최용진 / 사랑·생명 유효석) 이름으로 정해진 문구가 채워집니다.</p>';
     return '<button type="button" class="abs-printbtn" data-act="abs-print">🖨️ PDF 저장 · 출력</button>' +
       '<p class="abs-printhint">인쇄 화면에서 두 손가락으로 펼치면 PDF로 저장할 수 있어요. (지금 고른 공동체·상태 그대로 인쇄됩니다)</p>' +
       adminNote +
@@ -912,6 +958,91 @@
       toast('원래 상태·사유로 되돌렸습니다.');
     });
   }
+  /* ---------------- 결석자·문자 — 연락처 직접 입력·수정 (이 기기에 저장) ---------------- */
+  function absRawItemFor(id) {
+    var w = absWeek(), aW = attWeek(w && w.date), pool = [];
+    if (state.attendState === 'ready' && aW && aW.items) pool = pool.concat(aW.items);
+    if (w && w.items) pool = pool.concat(w.items);
+    var hit = null;
+    pool.forEach(function (x) { if (!hit && String(x.id) === String(id)) hit = x; });
+    if (hit) return hit;
+    var mb = memberById(id);
+    return mb ? { id: mb.id, name: mb.name, comm: communityOfMember(id), dist: mb.district || '', sun: mb.sun || '', role: mb.role || '', phone: mb.phone || '', phone2: '' } : null;
+  }
+  function openAbsPhoneModal(id) {
+    var base = absRawItemFor(id);
+    if (!base) return;
+    var basePhone = String(base.phone || '').trim();
+    var baseHome = String(base.phone2 || '').trim();
+    var curPhone = phoneFmt(basePhone), curHome = phoneFmt(baseHome);
+    var ov = absPhoneOv(id);
+    if (ov) { curPhone = ov.phone; curHome = ov.home || ''; }
+    var meta = [base.comm, base.dist, base.sun].filter(Boolean).join(' · ');
+    var html = '<div class="modal-head"><h2>✏️ 연락처 ' + ((basePhone || ov) ? '수정' : '입력') + '</h2><button type="button" class="modal-close" data-close="1" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="target-box"><div class="tb"><div class="nm">' + esc(base.name) + '</div><div class="mt">' + esc(meta) + (base.role ? ' · ' + esc(base.role) : '') + ' · 원래: ' + esc(basePhone || '연락처 없음') + '</div></div></div>' +
+      '<div class="st-sec"><label class="st-lab" for="phMain">전화번호 <span class="st-sub">(휴대폰)</span></label>' +
+      '<input type="tel" id="phMain" class="st-input" inputmode="tel" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="예: (714) 123-4567" value="' + esc(curPhone) + '"></div>' +
+      '<div class="st-sec"><label class="st-lab" for="phHome">집전화 <span class="st-sub">(없으면 비워 두세요 · 선택)</span></label>' +
+      '<input type="tel" id="phHome" class="st-input" inputmode="tel" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="예: (714) 123-4567" value="' + esc(curHome) + '"></div>' +
+      '<p class="st-preview" id="phPreview"></p>' +
+      (ov ? '<div class="abs-photo-btns"><button type="button" class="btn-sm danger" id="phRevert">↩️ 원래대로</button></div>' : '') +
+      '<p class="hint">📱 이 기기에만 저장됩니다 — 다른 기기와는 공유되지 않아요. 저장하면 표·카드·표 복사·PDF에 바로 반영돼요.</p>' +
+      '<p class="err" id="phErr"></p></div>' +
+      '<div class="modal-foot"><button type="button" class="btn ghost" data-close="1">취소</button><button type="button" class="btn primary grow" id="phSave">저장</button></div>';
+    openModal(html);
+    var inp = $('phMain'), homeInp = $('phHome'), prev = $('phPreview');
+    function curVal() { return { phone: phoneFmt(inp ? inp.value : ''), home: phoneFmt(homeInp ? homeInp.value : '') }; }
+    function sync() {
+      var v = curVal();
+      prev.textContent = '표시될 번호: ' + (v.phone || '연락처 없음') + (v.home ? ' · 집전화 ' + v.home : '');
+    }
+    [inp, homeInp].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('input', function () { var err = $('phErr'); if (err) err.textContent = ''; sync(); });
+      el.addEventListener('blur', function () { var f = phoneFmt(el.value); if (f && el.value !== f) { el.value = f; sync(); } });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); var sv = $('phSave'); if (sv) sv.click(); }
+      });
+    });
+    sync();
+    if (inp) { try { inp.focus(); } catch (e) {} }
+    var saveBtn = $('phSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var err = $('phErr'); if (err) err.textContent = '';
+      var v = curVal();
+      if (!v.phone) {
+        if (err) err.textContent = '전화번호를 입력해 주세요.';
+        if (inp) inp.focus();
+        return;
+      }
+      if (phoneRaw(v.phone).length < 7) {
+        if (err) err.textContent = '전화번호를 다시 확인해 주세요. (예: (714) 123-4567)';
+        if (inp) inp.focus();
+        return;
+      }
+      if (v.home && phoneRaw(v.home).length < 7) {
+        if (err) err.textContent = '집전화 번호를 다시 확인해 주세요. (없으면 비워 두세요)';
+        if (homeInp) homeInp.focus();
+        return;
+      }
+      var same = v.phone === phoneFmt(basePhone) && v.home === phoneFmt(baseHome);
+      if (same) delete state.absPhoneOv[String(id)];
+      else state.absPhoneOv[String(id)] = { phone: v.phone, home: v.home };
+      saveAbsPhoneOv();
+      closeModal();
+      renderAbsent();
+      toast(same ? '원래 연락처와 같아 수정 표시를 지웠습니다.' : '연락처를 저장했습니다. (이 기기에 저장)');
+    });
+    var rv = $('phRevert');
+    if (rv) rv.addEventListener('click', function () {
+      delete state.absPhoneOv[String(id)];
+      saveAbsPhoneOv();
+      closeModal();
+      renderAbsent();
+      toast('원래 연락처로 되돌렸습니다.');
+    });
+  }
   function initialOf(name) {
     var s = String(name || '').trim();
     if (!s) return '?';
@@ -942,13 +1073,29 @@
   function digits(phone) {
     var d = String(phone || '').replace(/\D/g, '');
     if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
-    return d.length === 10 ? d : '';
+    return (d.length === 10 && d.charAt(0) !== '0') ? d : '';
   }
-  function telHref(phone) { var d = digits(phone); return d ? 'tel:+1' + d : ''; }
+  /* 10자리 미국 번호는 (XXX) XXX-XXXX 로 정리해 보여줍니다. 한국 번호·기타 형식은 적은 그대로 둡니다. */
+  function phoneFmt(v) {
+    var s = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+    if (!s) return '';
+    var d = s.replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    if (d.length === 10 && d.charAt(0) !== '0') return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6);
+    return s;
+  }
+  function phoneRaw(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function telHref(phone) {
+    var d = digits(phone);
+    if (d) return 'tel:+1' + d;
+    var raw = phoneRaw(phone);
+    return raw.length >= 7 ? 'tel:' + raw : '';
+  }
   function smsHref(phone, body) {
     var d = digits(phone);
-    if (!d) return '';
-    return 'sms:+1' + d + '&body=' + encodeURIComponent(body || '');
+    if (d) return 'sms:+1' + d + '&body=' + encodeURIComponent(body || '');
+    var raw = phoneRaw(phone);
+    return raw.length >= 7 ? 'sms:' + raw + '&body=' + encodeURIComponent(body || '') : '';
   }
   function ytId(url) {
     var u = String(url || '').trim();
@@ -1821,6 +1968,7 @@
     state.attend = null; state.attendState = 'idle'; state.absCat = 'absent'; state.absSvc = 'all'; state.absView = 'cards'; state.absScroll = false;
     loadAbsContact();
     loadAbsStatusOv();
+    loadAbsPhoneOv();
     state.lrSlot = null; state.laSlot = null;
     try { sessionStorage.setItem(SS_SESSION, JSON.stringify({ pass: pass, scope: opts.scope || '' })); } catch (e) {}
     await loadState(false);
@@ -3337,6 +3485,7 @@
       }
       if (act === 'abs-photo') { openAbsPhotoModal(el.dataset.id); return; }
       if (act === 'abs-stedit') { openAbsStatusModal(el.dataset.id); return; }
+      if (act === 'abs-phoneedit') { openAbsPhoneModal(el.dataset.id); return; }
       if (act === 'abs-print') { printAbsTable(); return; }
       if (act === 'abs-view') { state.absView = state.absView === 'table' ? 'cards' : 'table'; renderAbsent(); return; }
       if (act === 'abs-copy') {
