@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하베스터 워십플로우 — 예배 준비부터 현장 송출까지</title>
+<meta name="description" content="100% 무료·무제한 한국어 예배 올인원 웹앱 — 예배 순서표·주보 자동 파싱·찬양 송폼·설교/성경 슬라이드·프로젝터 송출 창·무대 프롬프터·움직이는 예배 배경·진짜 PPTX 저장">
+<meta name="theme-color" content="#080f1f">
+<link rel="stylesheet" href="wf.css?v=20270101a">
+</head>
+<body data-mode="app" data-role-filter="전체">
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-ico" aria-hidden="true">🎚️</span>
+      <div>
+        <b>하베스터 워십플로우</b>
+        <small id="hdrChurch">세리토스 장로교회</small>
+      </div>
+    </div>
+    <span class="free-badge">100% 무료 · 무제한</span>
+    <div class="top-actions">
+      <button type="button" class="btn ghost icon" id="btnTheme" title="다크/라이트 전환" aria-label="다크 라이트 전환">🌙</button>
+      <button type="button" class="btn gold" data-action="open-live">📺 송출 창</button>
+      <button type="button" class="btn" data-action="open-stage">🎭 프롬프터</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="워십플로우 메뉴">
+    <button type="button" class="tab is-on" data-tab="service" role="tab" aria-selected="true">📋 예배 순서표</button>
+    <button type="button" class="tab" data-tab="songs" role="tab" aria-selected="false">🎵 찬양 라이브러리</button>
+    <button type="button" class="tab" data-tab="slides" role="tab" aria-selected="false">📖 설교·성경 슬라이드</button>
+    <button type="button" class="tab" data-tab="live" role="tab" aria-selected="false">📺 송출</button>
+    <button type="button" class="tab" data-tab="studio" role="tab" aria-selected="false">🎨 배경 스튜디오</button>
+    <button type="button" class="tab" data-tab="calendar" role="tab" aria-selected="false">📅 달력·설정</button>
+  </nav>
+
+  <main>
+    <!-- ═══════════ 1. 예배 순서표 ═══════════ -->
+    <section id="tab-service" class="tab-panel is-on" role="tabpanel">
+      <div class="svc-chips" id="svcChips"></div>
+
+      <div class="card">
+        <div class="svc-head">
+          <div class="field wide">
+            <label class="fld" for="svcName">예배 이름</label>
+            <input id="svcName" type="text" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="fld" for="svcDate">날짜</label>
+            <input id="svcDate" type="date">
+          </div>
+          <div class="field">
+            <label class="fld" for="svcTime">시작 시각</label>
+            <input id="svcTime" type="time">
+          </div>
+          <div class="field">
+            <label class="fld" for="svcRepeat">반복</label>
+            <label class="row" style="min-height:42px"><input id="svcRepeat" type="checkbox"> <span>매주 반복</span></label>
+          </div>
+        </div>
+        <div class="svc-stats" id="svcStats"></div>
+        <div class="svc-tools">
+          <button type="button" class="btn gold" data-action="open-live">📺 송출 창 열기</button>
+          <button type="button" class="btn" data-action="open-stage">🎭 무대 프롬프터</button>
+          <button type="button" class="btn" data-action="export-pptx">⬇️ PPTX 다운로드</button>
+          <button type="button" class="btn" data-action="print-order">🖨️ 인쇄용 순서표</button>
+          <button type="button" class="btn ghost" data-action="add-item">＋ 순서 추가</button>
+          <button type="button" class="btn ghost" data-action="del-service" title="이 예배 삭제">🗑️ 예배 삭제</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <h2>예배 순서</h2>
+          <span class="sub" id="roleHint">역할을 고르면 담당 순서가 강조됩니다. ⋮⋮ 를 끌어 순서를 바꿀 수 있어요.</span>
+        </div>
+        <div class="role-filter" id="roleFilter"></div>
+        <ol class="item-list" id="itemList"></ol>
+        <div id="itemEmpty" class="sub mt12" hidden>순서가 비어 있습니다. 「＋ 순서 추가」 또는 아래 주보 붙여넣기로 채워 보세요.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <h2>📋 주보 붙여넣기 → 자동 순서 파싱</h2>
+          <span class="sub">찬양·기도·성경봉독·설교·응답찬양·봉헌·축도를 줄마다 인식합니다.</span>
+        </div>
+        <textarea id="bulletinText" rows="7" placeholder="주보의 예배 순서를 그대로 붙여넣으세요. 예)&#10;11:00 찬양 — 찬양팀 10분&#10;11:10 대표기도 3분&#10;11:13 성경봉독 시편 23편 1–4절 2분&#10;11:15 설교 골짜기에서도 함께 — 유효석 목사 25분&#10;11:40 응답 찬양 5분&#10;11:45 봉헌 5분&#10;11:50 축도 1분"></textarea>
+        <div class="row mt8">
+          <button type="button" class="btn" data-action="parse-bulletin">✨ 순서 자동 파싱</button>
+          <button type="button" class="btn ghost sm" data-action="bulletin-sample">예시 채우기</button>
+          <button type="button" class="btn ghost sm" data-action="bulletin-clear">지우기</button>
+        </div>
+        <div id="parseWrap" class="parse-area mt12" hidden>
+          <div class="parse-preview" id="parsePreview"></div>
+          <div>
+            <p class="sub" id="parseInfo"></p>
+            <div class="row mt8">
+              <button type="button" class="btn gold" data-action="apply-parse">현재 예배에 적용</button>
+              <button type="button" class="btn" data-action="apply-parse-new">새 예배로 저장</button>
+              <button type="button" class="btn ghost" data-action="cancel-parse">취소</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 2. 찬양 라이브러리 ═══════════ -->
+    <section id="tab-songs" class="tab-panel" role="tabpanel">
+      <div class="song-layout">
+        <div class="card">
+          <div class="card-h">
+            <h2>🎵 찬양</h2>
+            <button type="button" class="btn gold sm sp" data-action="new-song">＋ 새 찬양</button>
+          </div>
+          <input id="songSearch" type="search" placeholder="곡명·작사 검색" autocomplete="off" class="mb8">
+          <p class="sub mt8">무제한 등록 · 절/후렴/브릿지/간주 블록 · 곡마다 여러 송폼 저장</p>
+          <div class="song-list mt8" id="songList"></div>
+        </div>
+        <div class="card" id="songEditorCard">
+          <div id="songEditor"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 3. 설교·성경 슬라이드 ═══════════ -->
+    <section id="tab-slides" class="tab-panel" role="tabpanel">
+      <div class="slide-layout">
+        <div>
+          <div class="card">
+            <div class="card-h">
+              <h2>📖 설교 원고 → 슬라이드</h2>
+              <span class="sub">단락/문장을 눌러 한 번에 슬라이드 추가</span>
+            </div>
+            <div class="row">
+              <label class="btn sm" for="sermonFile">📄 .txt / .md 업로드</label>
+              <input id="sermonFile" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+              <select id="sermonSplit" aria-label="나누기 방식" style="width:auto;min-width:130px">
+                <option value="para">단락 그대로</option>
+                <option value="sent">문장별로 나누기</option>
+              </select>
+              <button type="button" class="btn sm" data-action="split-sermon">✂️ 원고 나누기</button>
+              <button type="button" class="btn ghost sm" data-action="clear-sermon">지우기</button>
+            </div>
+            <textarea id="sermonText" rows="6" class="mt8" placeholder="설교 원고를 붙여넣거나 .txt / .md 파일을 올리세요. 빈 줄로 단락이 나뉩니다."></textarea>
+            <div class="row mt8">
+              <button type="button" class="btn gold sm" data-action="add-all-chunks">＋ 전체 슬라이드 추가</button>
+              <span class="sub" id="sermonInfo"></span>
+            </div>
+            <div class="chunk-list mt8" id="chunkList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h2>✝️ 성경 · 교독문 빠른 입력</h2></div>
+            <div class="form-2">
+              <div class="field">
+                <label class="fld" for="bibleTitle">제목 (책·교독문)</label>
+                <input id="bibleTitle" type="text" placeholder="예) 시편 23편 1–4절 · 교독문 1번" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="fld" for="bibleLinesPer">슬라이드당 줄 수</label>
+                <select id="bibleLinesPer">
+                  <option value="1">1줄</option>
+                  <option value="2">2줄</option>
+                  <option value="3" selected>3줄</option>
+                  <option value="4">4줄</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label class="fld" for="bibleText">본문 (줄바꿈으로 절 구분)</label>
+              <textarea id="bibleText" rows="5" placeholder="여호와는 나의 목자시니 내게 부족함이 없으리로다&#10;그가 나를 푸른 풀밭에 누이시며..."></textarea>
+            </div>
+            <div class="row">
+              <button type="button" class="btn gold" data-action="add-bible">✝️ 성경 슬라이드 추가</button>
+              <button type="button" class="btn ghost sm" data-action="bible-sample">예시 채우기</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-h">
+              <h2>📺 송출 큐</h2>
+              <span class="sub" id="deckCount"></span>
+            </div>
+            <div class="row">
+              <button type="button" class="btn sm" data-action="build-song-slides">🎵 예배 찬양 송폼으로 채우기</button>
+              <button type="button" class="btn sm" data-action="build-service-slides">✨ 순서표 전체로 채우기</button>
+              <button type="button" class="btn ghost sm" data-action="clear-deck">큐 비우기</button>
+            </div>
+            <ol class="deck-list mt8" id="deckList"></ol>
+            <div id="deckEmpty" class="sub mt12" hidden>송출 큐가 비어 있습니다. 설교 원고·성경 본문을 추가하거나 「순서표 전체로 채우기」를 눌러 보세요.</div>
+            <div class="row mt12">
+              <button type="button" class="btn gold" data-action="export-pptx">⬇️ PPTX 다운로드</button>
+              <button type="button" class="btn" data-action="open-live">📺 송출 창 열기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 4. 송출 컨트롤 ═══════════ -->
+    <section id="tab-live" class="tab-panel" role="tabpanel">
+      <div class="live-layout">
+        <div>
+          <div class="card">
+            <div class="card-h">
+              <h2>📺 송출 미리보기</h2>
+              <span class="pill" id="liveConnBadge">송출 창 대기</span>
+            </div>
+            <div class="preview-box" id="previewBox">
+              <canvas id="previewCanvas" aria-hidden="true"></canvas>
+              <div class="pv-empty" id="previewEmpty">송출할 슬라이드가 없습니다</div>
+              <div class="pv-overlay pos-center al-center" id="previewOverlay">
+                <div class="pv-lines" id="previewLines"></div>
+              </div>
+              <div class="pv-tag" id="previewTag" hidden></div>
+              <div class="pv-black" id="previewBlack" hidden>⬛ 블랙아웃</div>
+              <div class="pv-logo" id="previewLogo" hidden>
+                <span style="font-size:7cqw">🎚️</span>
+                <b id="previewLogoChurch">세리토스 장로교회</b>
+                <small id="previewLogoSub">예배 중</small>
+              </div>
+            </div>
+            <div class="live-nav">
+              <button type="button" class="btn" data-action="slide-prev">◀ 이전</button>
+              <span class="live-index" id="liveIndex">0 / 0</span>
+              <button type="button" class="btn gold" data-action="slide-next">다음 ▶</button>
+              <button type="button" class="btn" data-action="slide-clear">숨김</button>
+            </div>
+            <div class="toggle-row mt12">
+              <button type="button" class="btn" data-action="toggle-blackout" id="btnBlackout">⬛ 블랙아웃 <kbd>B</kbd></button>
+              <button type="button" class="btn" data-action="toggle-logo" id="btnLogo">🏷️ 로고·가사 숨김 <kbd>L</kbd></button>
+              <button type="button" class="btn gold" data-action="open-live">📺 송출 창 열기</button>
+              <button type="button" class="btn" data-action="open-stage">🎭 무대 프롬프터</button>
+            </div>
+            <div class="kbd-row">
+              <span><kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd> 이동</span>
+              <span><kbd>B</kbd> 블랙아웃</span>
+              <span><kbd>L</kbd> 로고 화면</span>
+              <span>송출 창에서도 같은 키가 동작하며 컨트롤 화면과 실시간 동기화됩니다.</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h3>글자 모양</h3></div>
+            <div class="ctrl-grid">
+              <div class="ctrl-box">
+                <h4>글꼴</h4>
+                <div class="seg" id="segFont">
+                  <button type="button" data-font="sans">고딕</button>
+                  <button type="button" data-font="serif">명조</button>
+                  <button type="button" data-font="round">둥근 고딕</button>
+                </div>
+              </div>
+              <div class="ctrl-box">
+                <h4>정렬</h4>
+                <div class="seg" id="segAlign">
+                  <button type="button" data-align="left">왼쪽</button>
+                  <button type="button" data-align="center">가운데</button>
+                  <button type="button" data-align="right">오른쪽</button>
+                </div>
+              </div>
+              <div class="ctrl-box">
+                <h4>세로 위치</h4>
+                <div class="seg" id="segPos">
+                  <button type="button" data-pos="top">위</button>
+                  <button type="button" data-pos="center">가운데</button>
+                  <button type="button" data-pos="bottom">아래</button>
+                </div>
+              </div>
+              <div class="ctrl-box">
+                <h4>글자 크기 <span id="txtSizeVal">100%</span></h4>
+                <input id="txtSize" type="range" min="60" max="150" step="5" value="100">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>⏱️ 타이머 (예배 · 설교)</h3></div>
+            <div class="row between">
+              <div class="timer-big" id="mainTimer">30:00</div>
+              <div class="seg" id="timerPresets" style="flex:0 1 220px">
+                <button type="button" data-tmin="20">20분</button>
+                <button type="button" data-tmin="30">30분</button>
+                <button type="button" data-tmin="45">45분</button>
+              </div>
+            </div>
+            <div class="row mt8">
+              <input id="timerCustom" type="number" min="1" max="240" placeholder="분" style="width:90px" aria-label="타이머 분 설정">
+              <button type="button" class="btn sm" data-action="timer-set-custom">설정</button>
+              <button type="button" class="btn sm gold" data-action="timer-start">▶ 시작</button>
+              <button type="button" class="btn sm" data-action="timer-pause">⏸ 일시정지</button>
+              <button type="button" class="btn sm" data-action="timer-reset">↺ 리셋</button>
+              <button type="button" class="btn sm" data-action="timer-plus">＋1분</button>
+            </div>
+            <p class="sub mt8">무대 프롬프터에도 같은 타이머가 표시되며, 프롬프터에서 조작해도 여기에 반영됩니다.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h3>💬 무대 프롬프터로 한 줄 메시지</h3></div>
+            <div class="row">
+              <input id="stageMsgInput" type="text" maxlength="80" placeholder="예) 다음 곡 2절로 바로 넘어가 주세요" class="grow" autocomplete="off">
+              <button type="button" class="btn gold" data-action="send-stage-msg">보내기</button>
+            </div>
+            <div class="row mt8">
+              <button type="button" class="btn ghost sm" data-action="quick-msg" data-msg="잠시만 기다려 주세요">잠시만 기다려 주세요</button>
+              <button type="button" class="btn ghost sm" data-action="quick-msg" data-msg="다음 순서로 넘어갑니다">다음 순서로 넘어갑니다</button>
+              <button type="button" class="btn ghost sm" data-action="quick-msg" data-msg="설교 시작합니다">설교 시작합니다</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h3>송출 큐</h3><span class="sub" id="liveDeckCount"></span></div>
+            <ol class="deck-list live-list" id="liveDeckList"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 5. 배경 스튜디오 ═══════════ -->
+    <section id="tab-studio" class="tab-panel" role="tabpanel">
+      <div class="studio-layout">
+        <div class="card">
+          <div class="card-h">
+            <h2>🎨 움직이는 예배 배경</h2>
+            <span class="pill gold">AI 크레딧 0원</span>
+            <span class="pill" id="bgAppliedBadge" hidden>✅ 송출 배경 적용됨</span>
+          </div>
+          <div class="studio-canvas-wrap">
+            <canvas id="studioCanvas"></canvas>
+            <span class="studio-badge" id="studioBadge">🌫️ 안개 능선</span>
+            <span class="studio-badge rec-badge" id="recBadge" style="left:auto;right:10px;display:none">● REC <span id="recSec">0</span>s</span>
+          </div>
+          <div class="row mt12">
+            <button type="button" class="btn gold" data-action="bg-apply">📺 송출 배경으로 바로 적용</button>
+            <button type="button" class="btn" data-action="bg-png">⬇️ PNG 저장</button>
+            <button type="button" class="btn" data-action="bg-webm">🎬 WebM 저장</button>
+            <select id="recSecSel" aria-label="영상 길이" style="width:auto;min-width:96px">
+              <option value="5" selected>5초</option>
+              <option value="7">7초</option>
+              <option value="10">10초</option>
+            </select>
+          </div>
+          <p class="sub mt8" id="bgStatus">미리보기는 실시간으로 움직입니다. 「송출 배경으로 바로 적용」을 누르면 송출 창과 프롬프터 배경에 즉시 반영됩니다.</p>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>프리셋</h3></div>
+            <div class="preset-grid" id="presetGrid"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>내 사진 합성</h3></div>
+            <div class="row">
+              <label class="btn sm" for="bgPhotoInput">📷 사진 올리기</label>
+              <input id="bgPhotoInput" type="file" accept="image/*" hidden>
+              <button type="button" class="btn ghost sm" data-action="bg-photo-clear">사진 제거</button>
+              <span class="sub" id="bgPhotoInfo">사진 없음</span>
+            </div>
+            <p class="sub mt8">사진 위에 천천히 움직이는 줌·드리프트와 빛·색조·어둡게 효과가 합성됩니다.</p>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>빛 · 색조 · 움직임</h3></div>
+            <div class="slider-row"><span>빛 강도</span><input id="bgLight" type="range" min="40" max="180" value="100"><output id="bgLightOut">100%</output></div>
+            <div class="slider-row"><span>색조</span><input id="bgHue" type="range" min="-180" max="180" value="0"><output id="bgHueOut">0°</output></div>
+            <div class="slider-row"><span>움직임 속도</span><input id="bgSpeed" type="range" min="0" max="250" value="100"><output id="bgSpeedOut">1.0×</output></div>
+            <div class="slider-row"><span>어둡게</span><input id="bgDim" type="range" min="0" max="85" value="38"><output id="bgDimOut">38%</output></div>
+            <button type="button" class="btn ghost sm mt8" data-action="bg-reset">슬라이더 초기화</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 6. 달력·설정 ═══════════ -->
+    <section id="tab-calendar" class="tab-panel" role="tabpanel">
+      <div class="cal-layout">
+        <div class="card">
+          <div class="cal-head">
+            <b id="calTitle">2027년 1월</b>
+            <button type="button" class="btn sm icon" data-action="cal-prev" aria-label="이전 달">◀</button>
+            <button type="button" class="btn sm" data-action="cal-today">오늘</button>
+            <button type="button" class="btn sm icon" data-action="cal-next" aria-label="다음 달">▶</button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="row mt12">
+            <button type="button" class="btn gold sm" data-action="cal-add-service">＋ 선택한 날짜에 예배 추가</button>
+            <span class="sub" id="calSelLabel"></span>
+          </div>
+          <div class="sel-day-list mt12" id="selDayList"></div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-h"><h3>⚙️ 화면 · 교회 설정</h3></div>
+            <div class="set-grid">
+              <div class="field">
+                <label class="fld" for="setChurch">교회 이름</label>
+                <input id="setChurch" type="text" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="fld" for="setFont">기본 글꼴</label>
+                <select id="setFont">
+                  <option value="sans">고딕 (Pretendard/맑은 고딕)</option>
+                  <option value="serif">명조 (Nanum Myeongjo/바탕)</option>
+                  <option value="round">둥근 고딕 (Apple SD Gothic Neo)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="fld" for="setSize">기본 글씨 크기 <span id="setSizeOut">100%</span></label>
+                <input id="setSize" type="range" min="60" max="150" step="5" value="100">
+              </div>
+              <div class="field">
+                <label class="fld">테마</label>
+                <div class="seg" id="setTheme">
+                  <button type="button" data-theme-set="dark">🌙 다크</button>
+                  <button type="button" data-theme-set="light">☀️ 라이트</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h3>💾 데이터 백업 (JSON)</h3></div>
+            <div class="row">
+              <button type="button" class="btn" data-action="export-json">⬇️ 전체 데이터 내보내기</button>
+              <label class="btn sm" for="importJson">📥 JSON 불러오기</label>
+              <input id="importJson" type="file" accept=".json,application/json" hidden>
+              <button type="button" class="btn danger sm" data-action="reset-sample">↺ 샘플 데이터로 초기화</button>
+            </div>
+            <p class="sub mt8" id="saveStatus">자동 저장 준비됨</p>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h3>👥 방문자 수</h3></div>
+            <div class="stat-cards">
+              <div class="stat"><b id="visitToday">–</b><small>오늘</small></div>
+              <div class="stat"><b id="visitTotal">–</b><small>누적</small></div>
+              <div class="stat"><b id="statCounts" style="font-size:15px;padding-top:4px">–</b><small>예배 · 찬양 · 슬라이드</small></div>
+            </div>
+            <p class="sub mt8">이 앱의 오늘·누적 방문자 수입니다(한국 시간 기준). 데이터는 이 기기의 브라우저에만 저장됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p>하베스터 워십플로우 · 세리토스 장로교회 사역 도구 — 100% 무료 · 무제한. 모든 데이터는 이 브라우저에만 저장됩니다.</p>
+  </footer>
+</div>
+
+<!-- 송출/프롬프터 모드 루트 (JS가 채움) -->
+<div id="liveRoot" hidden></div>
+<div id="stageRoot" hidden></div>
+<div id="stageMsg" aria-live="assertive"></div>
+
+<!-- 순서 편집 다이얼로그 -->
+<dialog id="itemDlg">
+  <div class="dlg-h"><b id="itemDlgTitle">순서 편집</b><button type="button" class="btn ghost sm" data-dlg-close="itemDlg">✕</button></div>
+  <div class="dlg-b">
+    <div class="form-2">
+      <div class="field">
+        <label class="fld" for="itTitle">순서 이름</label>
+        <input id="itTitle" type="text" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="fld" for="itType">종류</label>
+        <select id="itType"></select>
+      </div>
+      <div class="field">
+        <label class="fld" for="itOwner">담당자</label>
+        <input id="itOwner" type="text" autocomplete="off" placeholder="예) 찬양팀 · 유효석 목사">
+      </div>
+      <div class="field">
+        <label class="fld" for="itMinutes">소요 시간(분)</label>
+        <input id="itMinutes" type="number" min="0" max="240" step="1">
+      </div>
+      <div class="field">
+        <label class="fld" for="itRole">역할 (필터용)</label>
+        <select id="itRole">
+          <option value="">없음</option>
+          <option value="찬양팀">찬양팀</option>
+          <option value="설교자">설교자</option>
+          <option value="방송팀">방송팀</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="fld" for="itNote">부제 · 본문</label>
+        <input id="itNote" type="text" autocomplete="off" placeholder="예) 시편 23편 1–4절">
+      </div>
+    </div>
+    <div class="field" id="itSongWrap" hidden>
+      <label class="fld" for="itSong">찬양곡</label>
+      <select id="itSong"></select>
+    </div>
+    <div class="form-2" id="itFormWrap" hidden>
+      <div class="field">
+        <label class="fld" for="itForm">송폼</label>
+        <select id="itForm"></select>
+      </div>
+      <div class="field">
+        <label class="fld" for="itKey">키</label>
+        <select id="itKey"></select>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-f">
+    <button type="button" class="btn danger" id="itDelete">🗑️ 삭제</button>
+    <span style="flex:1 1 auto"></span>
+    <button type="button" class="btn ghost" data-dlg-close="itemDlg">취소</button>
+    <button type="button" class="btn gold" id="itSave">저장</button>
+  </div>
+</dialog>
+
+<!-- PPTX 내보내기 다이얼로그 -->
+<dialog id="exportDlg">
+  <div class="dlg-h"><b>⬇️ PPTX 내보내기 (16:9 와이드)</b><button type="button" class="btn ghost sm" data-dlg-close="exportDlg">✕</button></div>
+  <div class="dlg-b">
+    <p class="sub">현재 예배 세트에서 슬라이드로 만들 항목을 골라 주세요. 송폼 순서대로 절·후렴이 펼쳐지고, 설교·성경 슬라이드가 이어집니다.</p>
+    <div id="exportRows" class="mt12"></div>
+    <p class="sub mt12" id="exportInfo"></p>
+  </div>
+  <div class="dlg-f">
+    <button type="button" class="btn ghost" data-dlg-close="exportDlg">취소</button>
+    <button type="button" class="btn gold" id="exportGo">⬇️ .pptx 다운로드</button>
+  </div>
+</dialog>
+
+<!-- 인쇄용 순서표 -->
+<div id="printSheet"></div>
+
+<div id="toast" role="status"></div>
+
+<script src="backgrounds.js?v=20270101a" defer></script>
+<script src="vendor/pptxgen.bundle.js?v=20270101a" defer></script>
+<script src="app.js?v=20270101a" defer></script>
+</body>
+</html>
